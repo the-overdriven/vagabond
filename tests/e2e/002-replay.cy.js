@@ -1,9 +1,10 @@
-function beginDeterministicReplayGame(name = 'Replay E2E Tester') {
+function beginDeterministicReplayGame(name = 'Replay E2E Tester', size = 'L') {
   cy.visit('/')
   cy.get('#raceOverlay .panelbox').should('be.visible')
 
   cy.get('#raceName').clear().type(name)
   cy.get('#replayToggle').check()
+  cy.get('#worldSizeSelect').select(size)
   cy.get('#btnBegin').click()
   cy.get('#loadingOverlay').should('not.be.visible')
   cy.get('#raceOverlay').should('not.have.class', 'show')
@@ -207,7 +208,7 @@ describe('Replay save/load determinism', () => {
 
 describe('Status counters through save and replay', () => {
   it('restores active effects and reproduces their counters without desync', () => {
-    beginDeterministicReplayGame('Status Replay Tester')
+    beginDeterministicReplayGame('Status Replay Tester', 'XS')
     cy.window().then(win => win.eval(`
       player.berryRegenTurns = 100
       player.invisibleTurns = 20
@@ -240,7 +241,7 @@ describe('Status counters through save and replay', () => {
 
 describe('Catalog food through save and replay', () => {
   it('preserves stacked Wyrdling food duration, unique items, and depleted scroll stock', () => {
-    beginDeterministicReplayGame('Catalog Replay Tester')
+    beginDeterministicReplayGame('Catalog Replay Tester', 'XS')
     cy.window().then(win => win.eval(`
       player.race = 'wyrdling'
       player.berryRegenTurns = 0
@@ -274,7 +275,7 @@ describe('Catalog food through save and replay', () => {
 describe('Batch brewing through save and replay', () => {
   it('records one batch action and reproduces its ingredients, potions, and gold', () => {
     let expected
-    beginDeterministicReplayGame('Brewing Replay Tester')
+    beginDeterministicReplayGame('Brewing Replay Tester', 'XS')
     cy.window().then(win => win.eval(`
       player.inventory = []; addInventoryItem('herb', {count: 7}); player.gold = 30
       replayRecording = false; replayData = null; startReplayRecording()

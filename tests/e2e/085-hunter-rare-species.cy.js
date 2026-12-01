@@ -105,6 +105,7 @@ describe('World-wide rare hunt species exclusions', () => {
   it('clears killed-species history only when generating a new world', () => {
     cy.window().then(win => win.eval(`(async () => {
       worldKilledSpecies.add('DRUSK')
+      applyWorldTraits([], 'XS')
       WORLD_SEED=246813579;rngState=WORLD_SEED
       await generateNewWorld()
       huntCheck(worldKilledSpecies.size===0,'new world clears prior-world history')

@@ -3,6 +3,7 @@ describe('Deep cave topology variation',()=>{
   it('keeps all dry routes and stairs usable after seeded geometry and save/replay',()=>{
     cy.visit('/')
     cy.get('#raceName').clear().type('Cave Topology Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay',{timeout:60000}).should('not.be.visible')
     cy.window().then(win=>win.eval(`(async()=>{

@@ -2,6 +2,7 @@ describe('Dwarven Ruins ordinary doors', () => {
   beforeEach(() => {
     cy.visit('/')
     cy.get('#raceName').clear().type('Dwarven Door Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay').should('not.be.visible')
     cy.get('#raceOverlay').should('not.have.class', 'show')

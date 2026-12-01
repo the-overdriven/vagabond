@@ -2,6 +2,7 @@ describe('Dwarven Ruins populated prison cells', () => {
   it('guarantees functional prison quotas, bars, and budgeted prisoner rewards', () => {
     cy.visit('/')
     cy.get('#raceName').clear().type('Prison Cell Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay').should('not.be.visible')
     cy.window().then(win => win.eval(`(async () => {

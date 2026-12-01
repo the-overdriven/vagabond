@@ -2,6 +2,7 @@ describe('Deep Caves 2.0 — rewards and permanent clues', () => {
   it('budgets rewards across complexes and persists real inhabitants’ spoor', () => {
     cy.visit('/')
     cy.get('#raceName').clear().type('Cave Rewards Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay', {timeout:60000}).should('not.be.visible')
     cy.window().then(win => win.eval(`(async()=>{

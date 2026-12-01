@@ -2,6 +2,7 @@ describe('Deep cave complexes and persistent topology',()=>{
   it('keeps source maps, optional links, entrances and territories stable after save/replay initialization',()=>{
     cy.visit('/')
     cy.get('#raceName').clear().type('Cave Complex Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay',{timeout:60000}).should('not.be.visible')
     cy.window().then(win=>win.eval(`(async()=>{
