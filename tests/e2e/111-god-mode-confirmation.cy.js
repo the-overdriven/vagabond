@@ -2,6 +2,7 @@ describe('God Mode Highscores confirmation', () => {
   beforeEach(() => {
     cy.visit('/')
     cy.get('#raceName').clear().type('God Mode Confirmation Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay', {timeout: 60000}).should('not.be.visible')
     cy.get('#raceOverlay', {timeout: 90000}).should('not.have.class', 'show')

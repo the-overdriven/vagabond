@@ -2,6 +2,7 @@ describe('Far wandering after a chase', () => {
   it('rebuilds its route after the player escapes to water and never skips tiles', () => {
     cy.visit('/')
     cy.get('#raceName').clear().type('Wander Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay', {timeout: 60000}).should('not.be.visible')
     cy.get('#raceOverlay').should('not.have.class', 'show')

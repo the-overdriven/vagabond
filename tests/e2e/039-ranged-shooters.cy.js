@@ -4,6 +4,7 @@ function beginShooterGame() {
   cy.get('#raceOverlay .panelbox').should('be.visible')
   cy.window().then(win => win.eval('WORLD_SEED = 42424242; rngState = WORLD_SEED'))
   cy.get('#raceName').clear().type('Shooter Tester')
+  cy.get('#worldSizeSelect').select('XS')
   cy.get('#btnBegin').click()
   cy.get('#loadingOverlay', {timeout: 60000}).should('not.be.visible')
   cy.get('#raceOverlay').should('not.have.class', 'show')

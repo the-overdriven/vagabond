@@ -2,6 +2,7 @@ describe('God Mode artifact identification',()=>{
   it('grants a missing Pickaxe and all eligible test artifacts once and preserves them in saves',()=>{
     cy.visit('/')
     cy.get('#raceName').clear().type('God Pickaxe Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay',{timeout:60000}).should('not.be.visible')
     cy.window().then(win=>{

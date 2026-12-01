@@ -12,6 +12,7 @@ function beginNewGame(name = 'E2E Tester') {
     .clear()
     .type(name)
 
+  cy.get('#worldSizeSelect').select('XS')
   cy.get('#btnBegin').click()
 
   // Begin now generates the world asynchronously. Give only this expensive

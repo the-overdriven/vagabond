@@ -2,6 +2,7 @@ describe('Nonblocking level-up feedback', () => {
   it('combines level gains without adding turns or RNG and suppresses replay feedback', () => {
     cy.visit('/')
     cy.get('#raceName').clear().type('Level Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay', {timeout: 60000}).should('not.be.visible')
     cy.get('#raceOverlay').should('not.have.class','show')
@@ -42,6 +43,7 @@ describe('Nonblocking level-up feedback', () => {
   it('awards capped melee-hit XP and preserves the cap across saves and replay', () => {
     cy.visit('/')
     cy.get('#raceName').clear().type('Melee XP Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay', {timeout:60000}).should('not.be.visible')
     cy.get('#raceOverlay').should('not.have.class','show')

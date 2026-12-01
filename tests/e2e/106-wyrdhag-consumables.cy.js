@@ -2,6 +2,7 @@ describe('Wyrdhag consumable healing and individual monster loot', () => {
   it('uses one boosted healing item per lifetime, flees when wounded, and persists its spent charge', () => {
     cy.visit('/')
     cy.get('#raceName').clear().type('Wyrdhag Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay', {timeout:60000}).should('not.be.visible')
     cy.window().then(win => win.eval(`(() => {
@@ -47,6 +48,7 @@ describe('Wyrdhag consumable healing and individual monster loot', () => {
   it('has one exclusive 19.8% drop group with equal absolute item chances', () => {
     cy.visit('/')
     cy.get('#raceName').clear().type('Wyrdhag Loot Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay', {timeout:60000}).should('not.be.visible')
     cy.window().then(win => win.eval(`(() => {
@@ -83,6 +85,7 @@ describe('Wyrdhag consumable healing and individual monster loot', () => {
   it('animates the inspected HP bar after healing without delaying actual HP', () => {
     cy.visit('/')
     cy.get('#raceName').clear().type('Wyrdhag Bar Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay', {timeout:60000}).should('not.be.visible')
     cy.window().then(win => win.eval(`(() => {

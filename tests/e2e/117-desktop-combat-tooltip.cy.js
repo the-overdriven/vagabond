@@ -5,6 +5,7 @@ function beginNewGame(name) {
   cy.visit('/')
   cy.get('#raceOverlay .panelbox').should('be.visible')
   cy.get('#raceName').clear().type(name)
+  cy.get('#worldSizeSelect').select('XS')
   cy.get('#btnBegin').click()
   cy.get('#loadingOverlay', {timeout: 60000}).should(($overlay) => {
     expect($overlay.text(), 'world generation status').not.to.include('failed')

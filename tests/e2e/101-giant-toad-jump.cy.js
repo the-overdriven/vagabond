@@ -2,6 +2,7 @@ describe('Giant Toad generic Jump',()=>{
   it('prepares and completes a positioning leap without adding a floor marker',()=>{
     cy.visit('/')
     cy.get('#raceName').clear().type('Toad Jump Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay',{timeout:60000}).should('not.be.visible')
     cy.window().then(win=>win.eval(`(()=>{
