@@ -66,8 +66,8 @@ async function main(){
       const save=buildSaveObject()
       save.enemies=[{...invalid,equipment:bow,atk:25,
         gearBonuses:{atk:2,def:0,spd:0,hp:0,maxHp:0},
-        level:0,alive:true,x:10,y:10,baseName:'Gorgon',name:'Gorgon',geomancyBuriedUntil:0,groundingLostAbilities:[],geomancyPetrifiedUntil:0},
-        {...cyclops,level:0,alive:true,x:11,y:10,geomancyBuriedUntil:0,groundingLostAbilities:[],geomancyPetrifiedUntil:0,shotsRemaining:7}]
+        level:0,alive:true,x:10,y:10,baseName:'Gorgon',name:'Gorgon',geomancyBuriedUntil:0,groundingLostAbilities:[],omensRootUntil:0,omensCurseUntil:0,omensWeakenUntil:0,geomancyPetrifiedUntil:0},
+        {...cyclops,level:0,alive:true,x:11,y:10,geomancyBuriedUntil:0,groundingLostAbilities:[],omensRootUntil:0,omensCurseUntil:0,omensWeakenUntil:0,geomancyPetrifiedUntil:0,shotsRemaining:7}]
       const beforeRng=rngState
       loadGameFromObject(save,{isReplayInit:true})
       check(enemies[0].equipment===null&&enemies[0].atk===23&&
