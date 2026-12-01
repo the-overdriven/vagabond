@@ -8,6 +8,7 @@ describe('Monster silhouette caves',()=>{
     it('keeps connected deep layouts and save/replay state for '+seed,()=>{
       cy.visit('/')
       cy.get('#raceName').clear().type('Silhouette Tester')
+      cy.get('#worldSizeSelect').select('XS')
       cy.get('#btnBegin').click()
       cy.get('#loadingOverlay',{timeout:60000}).should('not.be.visible')
       cy.window().then(win=>win.eval(`(async()=>{

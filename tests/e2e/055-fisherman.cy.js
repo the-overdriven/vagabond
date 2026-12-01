@@ -1,6 +1,7 @@
-function begin() {
+function begin(size = 'L') {
   cy.visit('/')
   cy.get('#raceName').clear().type('Fisherman Tester')
+  cy.get('#worldSizeSelect').select(size)
   cy.get('#btnBegin').click()
   cy.get('#loadingOverlay').should('not.be.visible')
   cy.get('#raceOverlay').should('not.have.class', 'show')
@@ -193,7 +194,7 @@ describe('Fisherman and swimming', () => {
   })
 
   it('rejects banks with no eligible distant target and uses the same deterministic target at activation', () => {
-    begin()
+    begin('XS')
     cy.window().then(win => {
       const result=win.eval(`(() => {
         enemies=[];npcs=[];groundItems=[];occupied=new Set()
@@ -280,7 +281,7 @@ describe('Fisherman and swimming', () => {
   })
 
   it('relocates only ordinary enemies to deterministic reachable species terrain outside safety zones', () => {
-    begin()
+    begin('XS')
     cy.window().then(win => {
       const result = win.eval(`(() => {
         enemies=[];npcs=[];groundItems=[];occupied=new Set()
@@ -381,7 +382,7 @@ describe('Fisherman and swimming', () => {
   })
 
   it('uses movement and waits, learns before drowning, persists counters, and excludes rivers and ice', () => {
-    begin()
+    begin('XS')
     cy.window().then(async win => {
       const result = await win.eval(`(async () => {
         replayAnimationsDisabled=true

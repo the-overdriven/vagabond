@@ -2,6 +2,7 @@ describe('Dwarven prison shooter density', () => {
   it('guarantees a D2 gallery and one armed guard for every six ordinary cell tiles', () => {
     cy.visit('/')
     cy.get('#raceName').clear().type('Prison Shooter Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay').should('not.be.visible')
     cy.window().then(win => win.eval(`(async () => {

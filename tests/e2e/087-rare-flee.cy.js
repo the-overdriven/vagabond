@@ -4,6 +4,7 @@ function beginFleeGame() {
   cy.get('#raceOverlay .panelbox').should('be.visible')
   cy.window().then(win => win.eval('WORLD_SEED=246813579; rngState=WORLD_SEED'))
   cy.get('#raceName').clear().type('Rare Flee Tester')
+  cy.get('#worldSizeSelect').select('XS')
   cy.get('#btnBegin').click()
   cy.get('#loadingOverlay', {timeout:60000}).should('not.be.visible')
   cy.window().then(win => win.eval(`(() => {
