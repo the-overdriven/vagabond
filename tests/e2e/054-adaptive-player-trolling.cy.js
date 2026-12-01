@@ -2,6 +2,7 @@ describe('Adaptive Player Trolling', () => {
   beforeEach(() => {
     cy.visit('/')
     cy.get('#raceName').clear().type('World Rules Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay', {timeout: 60000}).should('not.be.visible')
     cy.get('#raceOverlay').should('not.have.class', 'show')

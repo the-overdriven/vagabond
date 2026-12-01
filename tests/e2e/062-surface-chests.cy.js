@@ -2,6 +2,7 @@ describe('Surface edge chests', () => {
   it('keeps ordinary chest density proportional to walkable land', () => {
     cy.visit('/')
     cy.get('#raceName').clear().type('Chest Density Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay', {timeout: 60000}).should('not.be.visible')
     cy.get('#raceOverlay').should('not.have.class', 'show')
@@ -64,6 +65,7 @@ describe('Surface edge chests', () => {
   it('places twelve guarded chests along the edges, including five in the north', () => {
     cy.visit('/')
     cy.get('#raceName').clear().type('Chest Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay', {timeout: 60000}).should('not.be.visible')
     cy.get('#raceOverlay').should('not.have.class', 'show')

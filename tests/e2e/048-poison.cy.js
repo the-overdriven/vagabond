@@ -2,6 +2,7 @@ describe('Monster poison', () => {
   it('counts distinct venom targets or undead attempts only in cursed worlds', () => {
     cy.visit('/')
     cy.get('#raceName').clear().type('Venom Eater Trigger Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#raceOverlay').should('not.have.class', 'show')
     cy.window().then(win => win.eval(`(() => {
@@ -52,6 +53,7 @@ describe('Monster poison', () => {
   it('does not poison on a damaging glancing melee hit', () => {
     cy.visit('/')
     cy.get('#raceName').clear().type('Glancing Poison Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#raceOverlay').should('not.have.class', 'show')
     cy.window().then(win => win.eval(`(() => {
@@ -83,6 +85,7 @@ describe('Monster poison', () => {
   it('coats a melee weapon, preserves it on misses and glances, and poisons only living enemies', () => {
     cy.visit('/')
     cy.get('#raceName').clear().type('Venom Melee Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#raceOverlay').should('not.have.class', 'show')
     cy.window().then(win => win.eval(`(async () => {
@@ -178,6 +181,7 @@ describe('Monster poison', () => {
   it('prepares one bow arrow, keeps it through melee, and loses it on a missed shot', () => {
     cy.visit('/')
     cy.get('#raceName').clear().type('Venom Bow Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#raceOverlay').should('not.have.class', 'show')
     cy.window().then(win => win.eval(`(async () => {
@@ -257,6 +261,7 @@ describe('Monster poison', () => {
   it('refreshes without stacking, persists, ticks, and is cured at full HP', () => {
     cy.visit('/')
     cy.get('#raceName').clear().type('Poison Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#raceOverlay').should('not.have.class', 'show')
     cy.window().then(win => win.eval(`(() => {
@@ -311,6 +316,7 @@ describe('Monster poison', () => {
         })
       }
       cy.get('#raceName').clear().type('Poison UI')
+      cy.get('#worldSizeSelect').select('XS')
       cy.get('#btnBegin').click()
       cy.get('#raceOverlay').should('not.have.class','show')
       cy.window().then(win => win.eval('player.poisonTurns=20; updateHud()'))

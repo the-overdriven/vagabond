@@ -2,6 +2,7 @@ describe('Mine-only encounters and darkness', () => {
   it('keeps 19 species in the mines, limits their sight radius, and persists their population', () => {
     cy.visit('/')
     cy.get('#raceName').clear().type('Mine Population Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay').should('not.be.visible')
     cy.window().then(win => win.eval(`(async()=>{

@@ -2,6 +2,7 @@ describe('Dwarven prison bars, doors, and projectile lanes', () => {
   it('keeps barred cells visible and shoot-through without making them walkable', () => {
     cy.visit('/')
     cy.get('#raceName').clear().type('Dwarven Prison Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay').should('not.be.visible')
     cy.window().then(win => win.eval(`(() => {

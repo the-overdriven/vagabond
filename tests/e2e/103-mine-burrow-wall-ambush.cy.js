@@ -111,6 +111,7 @@ describe('Mine creatures: hidden Burrow and Wall Ambush',()=>{
   it('spawns a concealed Trogloraptor on the thirteenth distinct mineral extraction, once per run',()=>{
     cy.visit('/')
     cy.get('#raceName').clear().type('Mine Ambush Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay',{timeout:60000}).should('not.be.visible')
     cy.window().then(win=>win.eval(`(() => {
@@ -181,6 +182,7 @@ describe('Mine creatures: hidden Burrow and Wall Ambush',()=>{
   it('awakens the Depth Guardian only after 30 broken mine walls and five safe turns',()=>{
     cy.visit('/')
     cy.get('#raceName').clear().type('Depth Guardian Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay',{timeout:60000}).should('not.be.visible')
     cy.window().then(win=>win.eval(`(() => {

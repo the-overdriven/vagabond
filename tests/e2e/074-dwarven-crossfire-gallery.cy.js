@@ -2,6 +2,7 @@ describe('Dwarven Ruins crossfire prison galleries', () => {
   it('builds optional deep firing corridors with real shooters, reward doors, and persistent geometry', () => {
     cy.visit('/')
     cy.get('#raceName').clear().type('Crossfire Gallery Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay').should('not.be.visible')
     cy.window().then(win => win.eval(`(async () => {

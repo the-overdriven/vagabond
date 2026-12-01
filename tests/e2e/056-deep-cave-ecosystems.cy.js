@@ -2,6 +2,7 @@ describe('Deep Caves 2.0 parametric ecosystem', () => {
   it('produces territory populations without predictable cave scenarios and preserves their save/replay state', () => {
     cy.visit('/')
     cy.get('#raceName').clear().type('Ecosystem Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay', {timeout:60000}).should('not.be.visible')
     cy.window().then(win => win.eval(`(async () => {

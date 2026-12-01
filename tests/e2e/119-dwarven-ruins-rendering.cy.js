@@ -144,6 +144,7 @@ describe('Dwarven rubble and column floor layers', () => {
   it('composites over recorded per-level terrain, never a guessed floor', () => {
     cy.visit('/')
     cy.get('#raceName').clear().type('Dwarven Overlay Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay').should('not.be.visible')
     cy.window().then(win => {

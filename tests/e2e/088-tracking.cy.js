@@ -6,6 +6,7 @@ describe('Tracking and beast evidence', () => {
     // Tracking uses its own scenario below; keep startup independent of the clock.
     cy.window().then(win => win.eval('WORLD_SEED = 123456789; rngState = WORLD_SEED'))
     cy.get('#raceName').clear().type('Tracking Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay', {timeout: 60000}).should($overlay => {
       expect($overlay.text(), 'startup status for seed 123456789').not.to.include('failed')
@@ -32,7 +33,7 @@ describe('Tracking and beast evidence', () => {
       window.trackAssert = (condition, message) => { if (!condition) throw new Error(message) }
       window.trackEnemy = (extra = {}) => ({id: 'track-test', name: 'Wolf', baseName: 'Wolf',
         x: 40, y: 40, level: 0, alive: true, wander: 'far', abilities: [], humanoid: false,
-        groundingLostAbilities: [],
+        groundingLostAbilities: [],omensRootUntil: 0,omensCurseUntil: 0,omensWeakenUntil: 0,
         hp: 20, maxHp: 20, atk: 1, def: 0, spd: 1, tier: 1, aggro: 1,
         farTargetX: 40, farTargetY: 25, ...extra})
     })()`))

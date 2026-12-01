@@ -4,6 +4,7 @@ function beginShooterGame() {
   cy.get('#raceOverlay .panelbox').should('be.visible')
   cy.window().then(win => win.eval('WORLD_SEED = 42424242; rngState = WORLD_SEED'))
   cy.get('#raceName').clear().type('Shooter Tester')
+  cy.get('#worldSizeSelect').select('XS')
   cy.get('#btnBegin').click()
   cy.get('#loadingOverlay', {timeout: 60000}).should('not.be.visible')
   cy.get('#raceOverlay').should('not.have.class', 'show')
@@ -39,7 +40,7 @@ function beginShooterGame() {
         shooterAbility:extra.shooterAbility ?? ability, shotsRemaining:extra.shotsRemaining ?? 10,
         shooterMode:extra.shooterMode ?? 'ranged',
         equipment:extra.equipment ?? null, prefix:extra.prefix ?? null, crit:!!extra.crit,
-        groundingLostAbilities:[],
+        groundingLostAbilities:[],omensRootUntil:0,omensCurseUntil:0,omensWeakenUntil:0,
         ...extra
       }
       enemies.push(e); occupied.add(keyXY(e.x,e.y)); return e

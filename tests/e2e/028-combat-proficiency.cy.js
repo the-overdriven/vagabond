@@ -2,6 +2,7 @@ describe('Use-based combat proficiency', () => {
   it('trains four distinct skills through combat, blocks a hit and restores progress through saves', () => {
     cy.visit('/')
     cy.get('#raceName').clear().type('Proficiency Tester')
+    cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay', {timeout:60000}).should('not.be.visible')
     cy.window().then(win => win.eval(`(async () => {

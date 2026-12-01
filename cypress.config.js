@@ -9,6 +9,10 @@ module.exports = defineConfig({
     supportFile: 'tests/support/e2e.js',
     setupNodeEvents(on) {
       on('task', {
+        logHighscoresCheckpoint(step) {
+          console.log(`[highscores-exclusion] ${step}`)
+          return null
+        },
         logWorldGenerationSeeds({spec, test, state, generations}) {
           for (const generation of generations) {
             console.log(`[worldgen] ${JSON.stringify({spec, test, state, ...generation})}`)
