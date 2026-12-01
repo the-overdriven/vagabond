@@ -17425,6 +17425,7 @@ more difficult:
       ['🏆 Strongest slain enemy', player.strongestEnemyKilled
         ? `${player.strongestEnemyKilled.name} (strength ${Math.round(player.strongestEnemyKilled.strength)})` : 'None'],
       ['📍 Position', player.x + ', ' + player.y],
+      ['💪 Strength', Highscores.strength(playerPermanentStats())],
     ]
     for (const [k, v, skillKey] of rows) {
       const d = document.createElement('div')
