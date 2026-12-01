@@ -439,7 +439,8 @@ test('domain powers are guaranteed on gear, unique across overlapping domains, a
     if (base.rangedAtk) assert.deepEqual(pool, ['long_shot','deadeye','crippling_shot','ambusher'], 'bows allow shared Ambusher, not unrelated martial powers')
   }
   assert.ok(run('eligibleArtifactTrinketNouns(3).includes("Feather")'))
-  assert.ok(!run('eligibleArtifactTrinketNouns(3).includes("Amulet")'))
+  assert.ok(run('eligibleArtifactTrinketNouns(3).includes("Amulet")'))
+  assert.ok(run('artifactAbilityPool({kind:"artifact",artifactSlot:"trinket",noun:"Orb"}).includes("premonition")'))
   assert.ok(run('artifactAbilityPool({kind:"artifact",artifactSlot:"trinket",noun:"Feather"}).length===23'))
   assert.deepEqual(clone(run(`(() => {
     ARTIFACT_ABILITIES.domains.shields=['brace','fleetfoot'];

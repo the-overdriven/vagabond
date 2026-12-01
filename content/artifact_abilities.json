@@ -64,16 +64,19 @@
       "geomancy"
     ],
     "Orb": [
-      "geomancy"
+      "geomancy",
+      "omens"
     ],
     "Grimoire": [
       "geomancy"
     ],
     "Rune": [
-      "geomancy"
+      "geomancy",
+      "omens"
     ],
     "Hexagram": [
-      "geomancy"
+      "geomancy",
+      "omens"
     ],
     "Circlet": [
       "geomancy"
@@ -112,7 +115,8 @@
       "geomancy"
     ],
     "Idol": [
-      "geomancy"
+      "geomancy",
+      "omens"
     ],
     "Crozier": [
       "geomancy"
@@ -125,6 +129,69 @@
     ],
     "Trowel": [
       "geomancy"
+    ],
+    "Amulet": [
+      "omens"
+    ],
+    "Ring": [
+      "omens"
+    ],
+    "Skull": [
+      "omens"
+    ],
+    "Mirror": [
+      "omens"
+    ],
+    "Mask": [
+      "omens"
+    ],
+    "Token": [
+      "omens"
+    ],
+    "Chalice": [
+      "omens"
+    ],
+    "Effigy": [
+      "omens"
+    ],
+    "Relic": [
+      "omens"
+    ],
+    "Talisman": [
+      "omens"
+    ],
+    "Fetish": [
+      "omens"
+    ],
+    "Icon": [
+      "omens"
+    ],
+    "Locket": [
+      "omens"
+    ],
+    "Reliquary": [
+      "omens"
+    ],
+    "Bone": [
+      "omens"
+    ],
+    "Hourglass": [
+      "omens"
+    ],
+    "Tooth": [
+      "omens"
+    ],
+    "Veil": [
+      "omens"
+    ],
+    "Censer": [
+      "omens"
+    ],
+    "Emblem": [
+      "omens"
+    ],
+    "Urn": [
+      "omens"
     ]
   },
   "domains": {
@@ -257,6 +324,32 @@
       "runic_fuse",
       "runebound_aegis",
       "spell_cairn"
+    ],
+    "omens": [
+      "premonition",
+      "death_omen",
+      "fortune_seeker",
+      "prophetic_dreams",
+      "second_chance",
+      "foresight",
+      "cruel_destiny",
+      "fortunes_veil",
+      "borrowed_luck",
+      "tempting_fate",
+      "twist_of_fate",
+      "patient_fortune",
+      "tides_of_fate",
+      "destinys_chosen",
+      "marked_by_fate",
+      "wheel_of_fortune",
+      "harbinger",
+      "curseweaver",
+      "blessing_in_disguise",
+      "cursed_reflection",
+      "chain_of_fate",
+      "defiance",
+      "grim_bargain",
+      "divine_intervention"
     ]
   },
   "abilities": {
@@ -1138,7 +1231,10 @@
       "radius": 3,
       "duration": 3,
       "maxTier": 4,
-      "damage": [5, 10],
+      "damage": [
+        5,
+        10
+      ],
       "resistChance": 0.1,
       "depthTransferChance": 0.2,
       "cooldown": 500,
@@ -1231,6 +1327,209 @@
         "homecomingscroll",
         "wayfaringscroll"
       ]
+    },
+    "premonition": {
+      "name": "Premonition",
+      "description": "An exclamation mark warns you when an unseen enemy is pursuing you on your level.",
+      "enabled": true,
+      "priceBonus": 350
+    },
+    "death_omen": {
+      "name": "Death Omen",
+      "description": "A floating skull points toward the nearest stronger enemy within 10 tiles on your level.",
+      "radius": 10,
+      "distance": 5,
+      "enabled": true,
+      "priceBonus": 400
+    },
+    "fortune_seeker": {
+      "name": "Fortune Seeker",
+      "description": "A floating chest points toward the nearest unopened chest within 10 tiles on your level.",
+      "radius": 10,
+      "distance": 5,
+      "enabled": true,
+      "priceBonus": 400
+    },
+    "prophetic_dreams": {
+      "name": "Prophetic Dreams",
+      "description": "A safe rest at a lit fireplace reveals unknown terrain and monsters once per Z below ground or in the Tower. Tower dreams reveal the surface. Magic Find increases the vision size.",
+      "enabled": true,
+      "priceBonus": 400
+    },
+    "second_chance": {
+      "name": "Second Chance",
+      "description": "After an ordinary missed melee attack, bow shot or failed fresh concealment roll, a 50% chance repeats the original roll once.",
+      "chance": 0.5,
+      "enabled": true,
+      "priceBonus": 550
+    },
+    "foresight": {
+      "name": "Foresight",
+      "description": "An ordinary miss on your GRACE follow-up makes that enemy miss its next direct attack against you.",
+      "enabled": true,
+      "priceBonus": 350
+    },
+    "cruel_destiny": {
+      "name": "Cruel Destiny",
+      "description": "An ordinary miss or active enemy dodge marks the foe. Your next damaging hit that rolls a random weapon power doubles its proc chances, up to 100%.",
+      "chanceMultiplier": 2,
+      "enabled": true,
+      "priceBonus": 400
+    },
+    "fortunes_veil": {
+      "name": "Fortune's Veil",
+      "description": "Fresh successful concealment rolls build +10% surprise attack damage, once per player action, up to +50%. The first surprise attack attempt spends the entire bonus.",
+      "damagePerStack": 0.1,
+      "maxStacks": 5,
+      "enabled": true,
+      "priceBonus": 400
+    },
+    "borrowed_luck": {
+      "name": "Borrowed Luck",
+      "description": "Borrow luck for 20 direct attack attempts: +10 percentage points to your critical chance and enemy miss chance. Then repay it for 30 attempts at -5 percentage points to both. The debt persists without the trinket.",
+      "luckAttempts": 20,
+      "unluckyAttempts": 30,
+      "luckBonus": 0.1,
+      "unluckyPenalty": 0.05,
+      "cooldown": 500,
+      "active": true,
+      "enabled": true,
+      "priceBonus": 450
+    },
+    "tempting_fate": {
+      "name": "Tempting Fate",
+      "description": "Below 50% HP, gain +2 MF for kills and +5 percentage points to critical chance. Below 25% HP, both bonuses double. Other loot is unaffected.",
+      "threshold": 0.5,
+      "deepThreshold": 0.25,
+      "mfPerTier": 2,
+      "critPerTier": 0.05,
+      "enabled": true,
+      "priceBonus": 450
+    },
+    "twist_of_fate": {
+      "name": "Twist of Fate",
+      "description": "Arm the power to steal the next enemy critical hit that reaches you. It becomes a normal hit; your next eligible direct hit becomes critical. Misses preserve the stolen critical.",
+      "cooldown": 400,
+      "active": true,
+      "enabled": true,
+      "priceBonus": 450
+    },
+    "patient_fortune": {
+      "name": "Patient Fortune",
+      "description": "Five combat failures prepare this power. Activate it to skip the ordinary miss roll on your next attack. Immunity and active enemy evasion still apply and preserve the prepared attack.",
+      "failures": 5,
+      "active": true,
+      "enabled": true,
+      "priceBonus": 400
+    },
+    "tides_of_fate": {
+      "name": "Tides of Fate",
+      "description": "Swim across 7 different tiles for a charge, up to 2 per swim. Each charge grants +20% damage on your next damaging direct hit and 25% reduction on your next incoming damaging direct hit on dry land. Store up to 2 charges of each kind.",
+      "tilesPerCharge": 7,
+      "maxCharges": 2,
+      "damageBonus": 0.2,
+      "damageReduction": 0.25,
+      "enabled": true,
+      "priceBonus": 400
+    },
+    "destinys_chosen": {
+      "name": "Destiny’s Chosen",
+      "description": "Earn 400 XP to prepare one prophecy. Use it without spending a turn to remove a random active debuff inflicted by an enemy. Excess XP is lost.",
+      "xpCost": 400,
+      "active": true,
+      "enabled": true,
+      "priceBonus": 400
+    },
+    "marked_by_fate": {
+      "name": "Marked by Fate",
+      "description": "Mark a random visible unmarked enemy within 10 tiles. Its strength for artifact loot and disarmed equipment conversion is increased by 50%. Marks persist until the enemy dies or you lose the power.",
+      "radius": 10,
+      "strengthMultiplier": 1.5,
+      "cooldown": 500,
+      "active": true,
+      "enabled": true,
+      "priceBonus": 450
+    },
+    "wheel_of_fortune": {
+      "name": "Wheel of Fortune",
+      "description": "Spin for an equal chance of a blessing or misfortune: healing, Death Shield, Luck, Weakness, Unlucky, or a stronger hostile creature. Only possible outcomes are rolled.",
+      "healFraction": 0.5,
+      "luckAttempts": 20,
+      "luckBonus": 0.1,
+      "unluckyAttempts": 30,
+      "unluckyPenalty": 0.05,
+      "weaknessTurns": 20,
+      "weaknessPenalty": 3,
+      "cooldown": 300,
+      "active": true,
+      "enabled": true,
+      "priceBonus": 350
+    },
+    "harbinger": {
+      "name": "Harbinger",
+      "description": "A prophetic vision gives you three turns to prepare for an approaching threat.",
+      "warningTurns": 3,
+      "enabled": true,
+      "priceBonus": 400
+    },
+    "divine_intervention": {
+      "name": "Divine Intervention",
+      "description": "Before a fatal direct enemy hit, automatically try one random eligible defense or consume a usable protective scroll. The rescue can fail. Cooldown: 700 turns after an attempt.",
+      "cooldown": 700,
+      "enabled": true,
+      "priceBonus": 550
+    },
+    "grim_bargain": {
+      "name": "Grim Bargain",
+      "description": "A fatal direct enemy hit leaves you at 1 HP. The attacker must die within the next 10 full turns or you die. Cooldown: 666 turns after the bargain ends.",
+      "duration": 10,
+      "cooldown": 666,
+      "enabled": true,
+      "priceBonus": 550
+    },
+    "defiance": {
+      "name": "Defiance",
+      "description": "A direct enemy hit that removes at least 30% of your maximum HP and leaves you alive below 25% HP grants +10 DEF for 5 turns. Further qualifying hits refresh the duration without stacking.",
+      "damageThreshold": 0.3,
+      "hpThreshold": 0.25,
+      "defBonus": 10,
+      "duration": 5,
+      "enabled": true,
+      "priceBonus": 400
+    },
+    "chain_of_fate": {
+      "name": "Chain of Fate",
+      "description": "A successful random artifact power grants +10 percentage points to the next eligible power roll in the same action. Success continues the chain; failure breaks it.",
+      "chanceBonus": 0.1,
+      "enabled": true,
+      "priceBonus": 500
+    },
+    "cursed_reflection": {
+      "name": "Cursed Reflection",
+      "description": "Enemy poison, roots, petrification, curses, confusion, weakness and slowing can be reflected onto their source. 40% chance, +5 percentage points per active cursed artifact, up to 70%. Reflected statuses bypass resistance to that status.",
+      "chance": 0.4,
+      "chancePerCurse": 0.05,
+      "maxChance": 0.7,
+      "enabled": true,
+      "priceBonus": 500
+    },
+    "blessing_in_disguise": {
+      "name": "Blessing in Disguise",
+      "description": "Actual periodic curse harm, Ashen Wanderer swimming damage, blocked regeneration from Nomad’s Curse and extra enemy phases from Never Look Back grant a random +2 ATK, +2 DEF or +10 percentage points critical chance for 3 turns. Bonuses stack and expire independently.",
+      "duration": 3,
+      "statBonus": 2,
+      "critBonus": 0.1,
+      "enabled": true,
+      "priceBonus": 450
+    },
+    "curseweaver": {
+      "name": "Curseweaver",
+      "description": "Each active cursed artifact or distinct harmful status grants +1 ATK, +1 DEF and +5% direct damage, up to five. A curse and its own temporary penalties count only once.",
+      "maxStacks": 5,
+      "statPerStack": 1,
+      "damagePerStack": 0.05,
+      "enabled": true,
+      "priceBonus": 500
     }
   },
   "pricing": {

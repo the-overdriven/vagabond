@@ -193,6 +193,7 @@ function buildSaveObject() {
       godMode: player.godMode,
       godArtifactStockGranted: player.godArtifactStockGranted === true,
       wayfaring: structuredClone(player.wayfaring),
+      omens: structuredClone(player.omens),
       godInvisible: player.godMode ? player.godInvisible !== false : false,
       lastPositionChangeTurn: player.lastPositionChangeTurn,
       artifactBraveryCharge: player.artifactBraveryCharge === true,
@@ -289,6 +290,9 @@ function buildSaveObject() {
       poisonDamageRemaining: e.poisonDamageRemaining,
       poisonDamagePerTurn: e.poisonDamagePerTurn,
       poisonAppliedTurn: e.poisonAppliedTurn,
+      omensRootUntil: e.omensRootUntil,
+      omensCurseUntil: e.omensCurseUntil,
+      omensWeakenUntil: e.omensWeakenUntil,
       artifactSlowUntilTurn: e.artifactSlowUntilTurn,
       artifactSunderStacks: e.artifactSunderStacks,
       artifactBlindAtkPenalty: e.artifactBlindAtkPenalty,
@@ -517,6 +521,12 @@ function saveGame() {
     log('Cannot save while watching a replay.', 'info')
     return
   }
+  // Chain of Fate is action-local; never export a partially resolved chain
+  // between asynchronous follow-up strikes. Ordinary stable saves are unchanged.
+  if (ArtifactOmens.pendingChainAction()) {
+    log('Finish the current action before saving.', 'info')
+    return
+  }
   let json
   try {
     json = JSON.stringify(buildSaveObject())
@@ -558,6 +568,7 @@ function saveGame() {
 }
 
 function loadGameFromObject(data, opts = {}) {
+  ArtifactOmens.endAction()
   setAutoForage(false)
   clearLevelUpPopup()
   closeNpcMenu()
@@ -571,6 +582,10 @@ function loadGameFromObject(data, opts = {}) {
     throw new Error('This save uses a different game format. Please start a new world.')
   }
   ArtifactWayfaring.validate(data.player?.wayfaring)
+  ArtifactOmens.validate(data.player?.omens,data.mapWidth,data.mapHeight)
+  if (!Array.isArray(data.player.curseDebuffs) || data.player.curseDebuffs.some(d=>
+      !Number.isSafeInteger(d.curseSourceId) || d.curseSourceId<=0 || d.curseSourceId>data.player.omens.curseSourceSerial))
+    throw new Error('Invalid saved artifact curse provenance')
   ArtifactGeomancy.verifyCairnInventory(data.player?.inventory,data.player?.equip)
   // Stone lifetime, underlays, and mining progress affect future movement.
   // Reject missing fields rather than silently accepting an incompatible save.
@@ -983,6 +998,7 @@ function loadGameFromObject(data, opts = {}) {
 
   Object.assign(player, data.player)
   player.wayfaring = structuredClone(data.player.wayfaring)
+  player.omens = structuredClone(data.player.omens)
   Frostwalker.restore()
   ArtifactGeomancy.resetDerivedState()
   ArtifactGeomancy.syncLodestone(true)
@@ -1137,6 +1153,8 @@ function loadGameFromObject(data, opts = {}) {
   // loads (pre-this-field saves) need this.
   if (!isReplayInit) ensureMerchantStock()
   enemies = (data.enemies || []).map(e => {
+    if (!['omensRootUntil','omensCurseUntil','omensWeakenUntil'].every(key=>Number.isSafeInteger(e[key])&&e[key]>=0))
+      throw new Error('Invalid reflected enemy status deadlines')
     const tmpl = enemyTemplateForSavedEnemy(e)
     let level = e.level || 0
     let levelKind = e.levelKind || null
@@ -1186,6 +1204,9 @@ function loadGameFromObject(data, opts = {}) {
       poisonDamageRemaining: e.poisonDamageRemaining,
       poisonDamagePerTurn: e.poisonDamagePerTurn,
       poisonAppliedTurn: e.poisonAppliedTurn,
+      omensRootUntil: e.omensRootUntil,
+      omensCurseUntil: e.omensCurseUntil,
+      omensWeakenUntil: e.omensWeakenUntil,
       artifactSlowUntilTurn: e.artifactSlowUntilTurn,
       artifactSunderStacks: e.artifactSunderStacks,
       artifactBlindAtkPenalty: e.artifactBlindAtkPenalty,

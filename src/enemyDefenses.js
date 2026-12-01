@@ -47,7 +47,7 @@ function exposeEnemyAfterMelee(e) {
 
 function triggerEnemyShellRetreat(e) {
   if(!enemyHasAbility(e,'shellRetreat') || !e.alive || e.hp<=0 || e.shellRetreatUsed ||
-      e.hp>=e.maxHp*ENEMY_DEFENSE_CONFIG.shellRetreat.healthThreshold)return false
+      e.hp>=ArtifactOmens.enemyMaxHp(e)*ENEMY_DEFENSE_CONFIG.shellRetreat.healthThreshold)return false
   const cfg=ENEMY_DEFENSE_CONFIG.shellRetreat
   e.shellRetreatUsed=true
   // The triggering attack still calls enemyTurn. Preserve two FULL following
@@ -73,7 +73,7 @@ function tickEnemyRegeneration() {
     e.regenPhase++
     if(e.regenPhase<cfg.intervalTurns)continue
     e.regenPhase=0
-    const healed=Math.min(cfg.healAmount,Math.max(0,e.maxHp-e.hp))
+    const healed=Math.min(cfg.healAmount,Math.max(0,ArtifactOmens.enemyMaxHp(e)-e.hp))
     if(healed<=0)continue
     e.hp+=healed
     if(enemyIsVisibleOnMainView(e))spawnDamageNumber(e.x,e.y,`+${healed}`,'#82e49b')

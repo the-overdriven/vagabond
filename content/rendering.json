@@ -1460,6 +1460,10 @@
     }
   },
   "projectiles": {
+    "omenReflection": {
+      "glyph": "✦",
+      "color": "#c7a5f6"
+    },
     "deathBolt": {
       "glyph": "☠",
       "color": "#c7a5f6",

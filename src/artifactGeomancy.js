@@ -322,7 +322,7 @@ const ArtifactGeomancy = (() => {
       ArtifactWayfaring.playerAggression(e)
       wakeSleepingEnemy(e)
       alarmEnemy(e)
-      if (chance(rule('earthmaw','resistChance'))) {
+      if (!ArtifactOmens.proc('earthmaw',rule('earthmaw','resistChance'),null,true,true)) {
         if (seen) spawnDamageNumber(e.x,e.y,e.name+' resisted','#d7c6a9',quakeLeadMs,1100)
         resisted++;continue
       }
@@ -372,7 +372,7 @@ const ArtifactGeomancy = (() => {
     if (!(damage>0) || !e?.alive || e.hp<=0 || !weapon ||
         (weapon.rangedRange || 0)>0 || equippedShortBow() ||
         !playerHasArtifactAbility('petrify') || petrified(e) ||
-        !chance(rule('petrify','chance'))) return false
+        !ArtifactOmens.proc('petrify',rule('petrify','chance'))) return false
     e.geomancyPetrifiedUntil=turnCount+rule('petrify','duration')+1
     cancelPreparedEnemyAbility(e)
     if (enemyIsVisibleOnMainView(e)) {

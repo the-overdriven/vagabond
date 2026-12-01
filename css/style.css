@@ -1207,6 +1207,7 @@ body.hint-collapsed #hint .panel-toggle {
 .artifact-domain-power.domain-shields { color: #f1d17c; }
 .artifact-domain-power.domain-wayfaring { color: #79ddd0; }
 .artifact-domain-power.domain-geomancy { color: #e0ae78; }
+.artifact-domain-power.domain-omens { color: #c9a0f4; }
 
 .inv-tab-mobile { display: none; }
 @media (max-width: 720px), (pointer: coarse) {

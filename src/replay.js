@@ -99,7 +99,7 @@ let replayRngCallers = []
        path (movement/combat/loot/etc.) reproduces the exact same run. */
 // v2 records non-turn NPC service interactions (e.g. opening the Herbalist)
 // because they mutate talkFreezeTurns and therefore affect future RNG consumption.
-const REPLAY_VERSION = 26
+const REPLAY_VERSION = 29
 const REPLAY_ACTION_DELAY_MS = 99
 // const REPLAY_ACTION_DELAY_MS = 169
 
@@ -174,9 +174,16 @@ function findReplayItemIndex(list, replayId, fallbackIdx) {
 let skipPreRecordedItemAction = false
 let recordingAction = null
 let recordingActionSerial = 0
+// Logical gameplay scopes exist with or without recording. Explicit action
+// completion must not depend on the recorder's microtask or visual timing.
+const gameplayActionScopes = new WeakMap()
 // For synchronous services/foraging, close the scope after the calling event
 // handler. Async movement/wait close explicitly in finally (see index.html).
-function finishRecordedReplayAction(expectedAction) {
+function finishRecordedReplayAction(expectedAction, finishGameplay=true) {
+  if (finishGameplay && expectedAction && gameplayActionScopes.has(expectedAction)) {
+    ArtifactOmens.endAction(gameplayActionScopes.get(expectedAction))
+    gameplayActionScopes.delete(expectedAction)
+  }
   // A queued movement can begin from flushPendingMove before the previous
   // async tryMove finally runs. Never let that older finally close the newer
   // action's scope.
@@ -194,7 +201,12 @@ function recordReplayAction(action) {
     skipPreRecordedItemAction = false
     return
   }
-  if (!replayRecording || replayPlaying) return
+  // Scope starts even when replay recording is disabled or playback is active.
+  const gameplayScope=ArtifactOmens.beginAction()
+  if (!replayRecording || replayPlaying) {
+    gameplayActionScopes.set(action,gameplayScope)
+    return action
+  }
   ensureReplayItemIds()
   // No gameplay RNG belongs to the previous action simply because the user
   // has not pressed a key yet. The previous scope should have been closed.
@@ -206,13 +218,14 @@ function recordReplayAction(action) {
     _rngStart: replayData.rng.length
   }
   replayData.actions.push(entry)
+  gameplayActionScopes.set(entry,gameplayScope)
   recordingAction = entry
   const serial = ++recordingActionSerial
   if (action.type !== 'move' && action.type !== 'skipTurn' && action.type !== 'castFireball') {
     // Synchronous event handlers have completed when this callback runs.
     Promise.resolve().then(() => {
       if (!surfaceCatchupBusy && recordingAction === entry && recordingActionSerial === serial)
-        finishRecordedReplayAction()
+        finishRecordedReplayAction(entry,false)
     })
   }
   return entry
@@ -316,6 +329,12 @@ function finishReplayPlayback() {
 }
 
 async function runReplayAction(action) {
+  ArtifactOmens.beginAction()
+  try { return await resolveReplayAction(action) }
+  finally { ArtifactOmens.endAction() }
+}
+
+async function resolveReplayAction(action) {
   switch (action.type) {
     case 'godTravel':
       if (!useGodModeTravel(action.direction))
@@ -460,10 +479,10 @@ async function runReplayAction(action) {
       // otherwise use the recorded id, then a deterministic fallback that does
       // not steal an artifact reserved by a later identification action.
       let idx = -1
-      if (action.action==='wayfaringPower' || action.action==='geomancyPower') {
+      if (action.action==='wayfaringPower' || action.action==='geomancyPower' || action.action==='omensPower') {
         idx=player.inventory.findIndex(item=>item?.replayId===action.replayId && item.identified &&
           (action.action==='geomancyPower' ? item.artifactSlot==='trinket' &&
-            ARTIFACT_ABILITIES.domains.geomancy.includes(item.abilityId) : ArtifactWayfaring.activeItem(item)))
+            ARTIFACT_ABILITIES.domains.geomancy.includes(item.abilityId) : action.action==='omensPower' ? ArtifactOmens.activeItem(item) : ArtifactWayfaring.activeItem(item)))
       } else if (action.action === 'identifyArtifact') {
         if (Number.isInteger(action.idx)) {
           const indexedItem = player.inventory[action.idx]

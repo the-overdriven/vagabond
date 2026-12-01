@@ -70,6 +70,7 @@ const ArtifactWayfaring = (() => {
     artifactAbilityMessage('permafrost','Permafrost protects you from the freezing cold.','A strange power protects you from the freezing cold.')
   }
   function inventoryChanged(item) {
+    ArtifactOmens.inventoryChanged()
     if (item?.abilityId === 'one_with_the_wild') reconcileTruce()
     if (item?.abilityId === 'forestwalker' && !has('forestwalker')) clearForestwalk()
     if (item?.abilityId === 'unseen' && !has('unseen')) clearUnseen()
@@ -138,7 +139,7 @@ const ArtifactWayfaring = (() => {
           rule(id,'trailblazerEligible')!==false && s.cooldowns[id]>turnCount)
         if (!active.length) continue
         const bonus=artifactXpBonusPP()/100
-        const reduction=1+(bonus>0 && chance(Math.min(1,bonus))?1:0)
+        const reduction=1+(bonus>0 && ArtifactOmens.proc('trailblazer',Math.min(1,bonus),null,active.some(id=>s.cooldowns[id]>turnCount+1))?1:0)
         reduceCooldowns(id => active.includes(id), reduction)
       }
     }
@@ -189,6 +190,12 @@ const ArtifactWayfaring = (() => {
   function regenAmount(amount) {
     return has('nomads_curse') ? (state().discoveredPrevious ? amount*rule('nomads_curse','regenMultiplier') : 0) : amount
   }
+  function healRegeneration(amount) {
+    const actual=regenAmount(amount)
+    if (amount>0 && actual===0 && player.hp>0 && player.hp<playerMaxHp() && has('nomads_curse'))
+      ArtifactOmens.curseHarm()
+    return healPlayer(actual)
+  }
   function damage() { state().enduranceSteps=0; state().ordinaryStep=false }
   function ordinaryStep() { state().ordinaryStep=has('endurance') }
   function finishTurn() {
@@ -199,7 +206,7 @@ const ArtifactWayfaring = (() => {
       if(++s.enduranceSteps>=rule('endurance','steps')) {
         s.enduranceSteps=0
         healPlayer(Math.max(1,Math.floor(playerMaxHp()*rule('endurance','healFraction'))))
-        if(raceDef()?.regenEvery) healPlayer(regenAmount(1))
+        if(raceDef()?.regenEvery) healRegeneration(1)
         Campfires.extraFoodPulse()
         artifactAbilityMessage('endurance','Endurance restores your strength.','A strange power restores your strength.')
       }
@@ -241,18 +248,19 @@ const ArtifactWayfaring = (() => {
     let phases=1-(s.longstriderSkip?1:0)
     s.longstriderSkip=false
     if (has('never_look_back')) {
-      if (s.discoveredPrevious && chance(rule('never_look_back','skipChance'))) {
+      if (s.discoveredPrevious && ArtifactOmens.proc('never_look_back',rule('never_look_back','skipChance'),null,phases>0)) {
         phases--
         artifactAbilityMessage('never_look_back','Never Look Back quickens your actions!', 'A strange power quickens your actions!')
       } else if (!s.discoveredPrevious && chance(rule('never_look_back','extraChance'))) {
         phases++
         artifactAbilityMessage('never_look_back','Never Look Back gives enemies an additional turn!', 'A strange power gives enemies an additional turn!', 'bad')
+        ArtifactOmens.curseHarm()
       }
     }
     return Math.max(0,phases)
   }
   function onDodge() {
-    if (!has('windwalker') || state().windwalkerReady || !chance(rule('windwalker','chance'))) return
+    if (!has('windwalker') || state().windwalkerReady || !ArtifactOmens.proc('windwalker',rule('windwalker','chance'))) return
     state().windwalkerReady=true
     artifactAbilityMessage('windwalker','Windwalker: a free step is ready!', 'You spot an opening to slip away!')
   }
@@ -296,6 +304,7 @@ const ArtifactWayfaring = (() => {
     if(damage){
       log(id==='emberwalker'?`The lava burns you for ${damage} HP.`:`Swimming burns you for ${damage} HP.`,'bad')
       spawnDamageNumber(player.x,player.y,damage,RENDER_STYLE.damage.playerHit)
+      if(id==='ashen_wanderer') ArtifactOmens.curseHarm()
     }
     absorbPlayerFatalDamage();checkPlayerHealthWarning()
     if(player.hp<=0)die(null,cause)
@@ -329,9 +338,12 @@ const ArtifactWayfaring = (() => {
       environmentDamage('ashen_wanderer',rule('ashen_wanderer','swimDamageFraction'),'ashen curse')
   }
   function rechargeCastaway() { state().castawaySpent=false }
+  function castawayShore() {
+    return has('castaway')&&!state().castawaySpent&&isActuallySwimming()?drowningShore(true):null
+  }
   function rescueCastaway() {
-    if(player.hp>0||!has('castaway')||state().castawaySpent||!isActuallySwimming())return false
-    const shore=drowningShore(true)
+    if(player.hp>0)return false
+    const shore=castawayShore()
     if(!shore)return false
     state().castawaySpent=true
     const skill=raceHas('swims')?100:player.swimming
@@ -508,10 +520,12 @@ const ArtifactWayfaring = (() => {
       Math.floor(Math.max(0,playerMf())/rule('farsight','mfPerSize')))
   }
   function farsightTargets() {
-    const seen=currentZ===0?discovered:undergroundDiscovered, size=farsightSize()
-    const w=map[0]?.length||0,h=map.length, result=[]
+    return surveyTargets(map,currentZ===0?discovered:undergroundDiscovered,
+      farsightSize(),currentZ<0?surveyComponent(map,player.x,player.y):null)
+  }
+  function surveyTargets(terrain,seen,size,component=null,excluded=null) {
+    const w=terrain?.[0]?.length||0,h=terrain?.length||0, result=[]
     if(!seen||w<size||h<size)return result
-    const component=currentZ<0?surveyComponent(map,player.x,player.y):null
     // Integral grids make every square check constant time and keep the scan
     // independent of viewport, actor positions and RNG.
     const stride=w+1, bad=new Int32Array(stride*(h+1)), connected=component?new Int32Array(bad.length):null
@@ -519,8 +533,8 @@ const ArtifactWayfaring = (() => {
     for(let y=0;y<h;y++) {
       let b=0,c=0,f=0
       for(let x=0;x<w;x++) {
-        const tile=map[y][x], reachable=component?.cells[y*w+x]||0
-        b+=Number(!!seen[y]?.[x]||!tile||tile==='towervoid'||(!!component&&surveyPassable(tile)&&!reachable))
+        const tile=terrain[y][x], reachable=component?.cells[y*w+x]||0
+        b+=Number(!!seen[y]?.[x]||!tile||tile==='towervoid'||excluded?.(x,y)||(!!component&&surveyPassable(tile)&&!reachable))
         c+=reachable
         const i=(y+1)*stride+x+1
         bad[i]=bad[i-stride]+b
@@ -679,13 +693,14 @@ const ArtifactWayfaring = (() => {
     return {p,path}
   }
   function fooled(e,target,delay=0) {
+    ArtifactOmens.markPhantomTarget(e)
     if(!state().phantomSurprise.includes(e.id))state().phantomSurprise.push(e.id)
     log(`The ${e.name} attacks your phantom!`,'good')
     spawnDamageNumber(target.p.x,target.p.y,'Phantom!','#c7a5f6',delay)
   }
   function divert(e,range,projectile=false,feedback=true) {
     const target=phantomTarget(e,range,projectile)
-    if(!target||!chance(rule('phantom_trail','decoyChance')))return null
+    if(!target||!ArtifactOmens.proc('phantom_trail',rule('phantom_trail','decoyChance')))return null
     if(feedback)fooled(e,target)
     return target
   }
@@ -699,8 +714,13 @@ const ArtifactWayfaring = (() => {
     const ranged=shot&&phantomTarget(e,shot.range||effectiveAggroRange(e),true)
     const useRanged=!!ranged&&(!melee||e.shooterMode==='ranged')
     const target=useRanged?ranged:melee
-    if(!target||!chance(rule('phantom_trail','decoyChance')))return false
-    if(switchEnemyShooterMode(e,useRanged?'ranged':'melee'))return true
+    if(!target)return false
+    let switched=false
+    const fooled=ArtifactOmens.proc('phantom_trail',rule('phantom_trail','decoyChance'),()=>{
+      switched=switchEnemyShooterMode(e,useRanged?'ranged':'melee');return !switched
+    })
+    if(switched)return true
+    if(!fooled)return false
     if(useRanged){
       e.shotsRemaining=Math.max(0,e.shotsRemaining-1)
       attackPhantomRanged(e,target,shot.projectile,RANGED_CONFIG.projectileAnimationMs,true)
@@ -726,8 +746,8 @@ const ArtifactWayfaring = (() => {
     state().phantomSurprise.splice(i,1);return true
   }
   function forgetEnemy(e) {state().stealth.observers=state().stealth.observers.filter(o=>o.id!==e.id);const i=state().phantomSurprise.indexOf(e.id);if(i>=0)state().phantomSurprise.splice(i,1)}
-  return {farsightSize,farsightTargets,farsightRegion,farsightEnemies,caveSurvey,describeCave,moved,reconcileTruce,stopTrucePursuit,exposedTo,beginStealthTurn,fighting,coverAvailable,forestGap,unseenActive,ignoresCover,cachedUnseen,rememberUnseen,forestBonus,ambushChance,preventsBeastAmbush,forestSuccess,takeForestDodge,truce,playerAggression,peace,exhaustWaterWalking,ruleWaterDuration,waterRemaining,walkingOnWater,waterLand,lavaEntry,lavaWalk,lavaImmune,environmentalTurn,rechargeCastaway,rescueCastaway,baselinePosition,rememberPosition,activeItem,canActivate,activate,rushStep,finishRush,rushRemaining,phantomPosition,divert,distractPursuer,attackPhantomMelee,attackPhantomRanged,takeSurprise,forgetEnemy,blinkTargets,backtrackTarget,freshState, validate, templeCap, discover, visitDepth, effectiveMining, restEvery,
+  return {farsightSize,farsightTargets,surveyTargets,surveyComponent,farsightRegion,farsightEnemies,caveSurvey,describeCave,moved,reconcileTruce,stopTrucePursuit,exposedTo,beginStealthTurn,fighting,coverAvailable,forestGap,unseenActive,ignoresCover,cachedUnseen,rememberUnseen,forestBonus,ambushChance,preventsBeastAmbush,forestSuccess,takeForestDodge,truce,playerAggression,peace,exhaustWaterWalking,ruleWaterDuration,waterRemaining,walkingOnWater,waterLand,lavaEntry,lavaWalk,lavaImmune,environmentalTurn,rechargeCastaway,castawayShore,rescueCastaway,baselinePosition,rememberPosition,activeItem,canActivate,activate,rushStep,finishRush,rushRemaining,phantomPosition,divert,distractPursuer,attackPhantomMelee,attackPhantomRanged,takeSurprise,forgetEnemy,blinkTargets,backtrackTarget,freshState, validate, templeCap, discover, visitDepth, effectiveMining, restEvery,
     rootImmune, clearRoot, webPullDistance, countOrdinaryStep, enemyPhases, onDodge, clearFreeStep, clearCombat, stepContext, onStep, takeCritBonus,
-    cooldownRemaining, startCooldown, reduceCooldowns, regenAmount, damage, ordinaryStep, finishTurn, resetEndurance, coldTerrain, positionStats, maxHpPct, adrenalineSpeed, homecomingBlocker, drifterMagicFind,
+    cooldownRemaining, startCooldown, reduceCooldowns, regenAmount, healRegeneration, damage, ordinaryStep, finishTurn, resetEndurance, coldTerrain, positionStats, maxHpPct, adrenalineSpeed, homecomingBlocker, drifterMagicFind,
     terrainDefense, terrainSpeed, extraDownhillPush, syncHealth, clearFreezing, inventoryChanged}
 })()

@@ -4431,6 +4431,20 @@ status reapplications refresh the duration and never stack with themselves.
 | Mummy — Curse | 25% of damaging melee hits | −2 ATK | 4 player turns | None |
 | Banshee — Wail | 25% per eligible enemy action; line of sight and ≤4 tiles | Confusion: every movement attempt has a 40% chance to choose a different, currently walkable, unoccupied adjacent tile | 5 player turns | 7 complete turns |
 
+Cursed Reflection can return these effects and hostile Poison, Slow and
+Weaken to their source. Reflected poison uses the ordinary monster poison
+budget even against venom-immune species. Root prevents voluntary movement
+and evasion while allowing stationary attacks, spells and support; forced
+movement remains possible. Reflected gaze uses the temporary stone statue
+status (three turns, including its ordinary damage immunity). Mummy Curse
+reduces combat ATK by two for four turns; Wail uses existing monster
+confusion for five turns. Reflected Slow and Weaken last five turns, reducing
+SPD or maximum HP by 10% (rounded penalty up, minimum one). Weaken clamps
+current HP and healing to its effective maximum without changing permanent
+HP, loot strength or XP; expiry does not heal. Reapplications refresh rather
+than stack. Deadlines are saved and replayed; effects do not depend on
+animation timing.
+
 The Banshee's Wail may trigger at four tiles even though its ordinary AGGRO
 is three. When a player tries to attack an adjacent monster, confusion does
 **not** redirect that deliberate melee action. It also never redirects into
@@ -7300,6 +7314,7 @@ The domain catalog lives in `content/artifact_abilities.json`:
 | Shield | `bulwark`, `shields` |
 | Feather, Girdle, Tippet, Scarf, Anklet, Flint, Sextant, Shoehorn, Adze, Amphora, Jug, Rope, Bridle, Saddle | `wayfaring` |
 | Tome, Orb, Grimoire, Rune, Hexagram, Circlet, Sealstone, Diadem, Bangle, Flint, Muddler, Bonefolder, Scriber, Cauldron, Stone, Chisel, Gong, Seal, Idol, Crozier, Grindstone, Mallet, Trowel | `geomancy` |
+| Amulet, Ring, Skull, Mirror, Mask, Token, Chalice, Effigy, Relic, Talisman, Fetish, Icon, Locket, Reliquary, Bone, Hourglass, Tooth, Veil, Censer, Emblem, Urn, Orb, Rune, Hexagram, Idol | `omens` |
 
 Specific item bases can add more domains. The eligible pool is the **union of
 all enabled, unique ability IDs** in the item's domains: every power in that
@@ -7687,6 +7702,302 @@ level and its matching cave masks share the same terrain mutation; legacy
 Crypt 2 remains a separate map exception. Stone colors and popup presentation
 do not affect gameplay determinism.
 
+### Omens — signs and prophetic visions
+
+Omens belongs to 25 trinket bases, including Orb, Rune, Hexagram and Idol,
+which also belong to Geomancy. Carried trinkets grant their passive powers
+without identification; identical powers do not stack. Signs are visual
+information, never additional sight, discovered terrain, or targeting range.
+They use world coordinates and current level identity, including the legacy
+Crypt exception, independently of camera position or screen size.
+
+| Power | Rule |
+|---|---|
+| Premonition | A single `!` appears beside the player while an unseen enemy on the current level is actively pursuing them. It reveals neither direction nor count. Enemies retreating, distracted by a phantom, or no longer pursuing do not qualify. |
+| Death Omen | A floating skull points toward the nearest living enemy within 10 tiles whose effective combat strength (ATK + DEF + SPD + GRACE, using the existing strength comparison) exceeds the player's. |
+| Fortune Seeker | A floating chest points toward the nearest unopened chest within 10 tiles. An unrevealed mimic counts exactly like a real chest. |
+| Prophetic Dreams | A safe, uninterrupted rest turn by a lit fire may reveal a completely unknown square of terrain and the creatures in it. The square uses Farsight's size: 4×4, plus one tile per side for each 5 MF, up to 6×6. Underground, the square must belong to the connected accessible region. In the Tower, it is on the surface, outside the Tower footprint. Dreams do not occur on the surface. Full-HP rest is allowed if a vision is possible. Only successful visions spend the once-per-sleeping-Z allowance. |
+
+Directional signs use one of eight directions and are drawn five tiles away,
+with stable coordinate tie-breaking and a visual offset when signs overlap.
+They stay inside the viewport and may appear over walls or unknown terrain.
+Appearance of a sign produces one message and popup; unchanged signs never
+repeat the message. Hidden artifact names remain concealed.
+
+A successful dream opens a remote vision of the actual target level and
+stops queued rest. Creatures are visible in the vision until the next turn;
+terrain discovery remains permanent. Hidden wall ambushers and underground
+burrowed creatures remain concealed. The view does not reveal ground items,
+change the player's Z or position, extend combat FOV, or consume render RNG.
+Dream allowances and active vision state are stored in the save and replayed
+from the rest action. Closing or viewing the vision does not consume a turn.
+
+### Omens — combat fortune
+
+| Power | Rule |
+|---|---|
+| Second Chance | After an ordinary melee or bow miss, or a fresh failed concealment roll, a 50% chance grants one retry with the original probability. It neither repeats the attack action nor spends another arrow; immunity, active evasion and cached concealment are unaffected. |
+| Foresight | An ordinary final miss on a GRACE follow-up marks its target. That foe's next direct attack against the player misses automatically, before other dodge resources are spent. |
+| Cruel Destiny | A final ordinary miss or active enemy evasion marks any surviving target. The next damaging hit that actually rolls a weapon's random power spends the mark and doubles the power's base proc probability (cap 100%). A weapon without an eligible proc (e.g. Soul Eater on a nonlethal hit), or a zero-damage hit, preserves the mark. Other gear, ordinary critical rolls, and incidental secondary random choices are unaffected. |
+| Fortune's Veil | Each fresh successful concealment roll adds +10% surprise damage, at most once per player turn, to a maximum of +50%. Cached rolls never add charges. The next attack attempt against an unaware foe, a foe unable to see the player, or a foe distracted by a phantom spends all charges, even if it misses. The bonus multiplies direct damage before prepared flat bonuses. |
+
+Foresight and Cruel Destiny marks are independent per enemy, never stack,
+and persist across levels and loss of aggro until used, the enemy dies, or
+no copy of their power remains carried. Foresight does not spend a mark on
+an invalid shot or attack diverted to a phantom. Cruel Destiny boosts
+melee weapon procs including Lifesteal and direct-kill Soul Eater, and the
+bow's Crippling Shot; it does not boost poison duration or other secondary
+random choices. Fortune's Veil progress clears when its last trinket is
+lost. Its status and messages conceal the power before identification.
+All counters and enemy IDs are saved; combat rerolls use gameplay RNG only.
+
+### Omens — borrowed fortune and risk
+
+| Power | Rule |
+|---|---|
+| Borrowed Luck | An identified trinket can be activated for one turn, with a 500-turn cooldown. The next 20 direct attack attempts gain +10 percentage points to the player's critical chance and enemy miss chance, then the next 30 attempts take −5 percentage points to both. The full phase applies to each attempt; the next attempt changes phase. Misses, immunity and active evasion count; redirected phantom attacks, interrupted attacks and environmental damage do not. GRACE strikes count separately; Second Chance retries do not. |
+| Tempting Fate | Below 50% current effective maximum HP, gain +2 MF for player-credited enemy loot and +5 percentage points to direct attack critical chance. Below 25%, gain +4 MF and +10 percentage points instead. At exactly 25% or 50%, the higher HP tier applies. The MF bonus does not affect the global MF stat, chests, disarm conversion or other loot. |
+
+Borrowed Luck cannot be activated again until both its debt and its cooldown
+are finished, including after dropping or selling the trinket. The cooldown
+is per power, independent of other domains. Its phases and remaining attempts
+are saved, and no UI read or animation changes them. Tempting Fate is evaluated
+from actual HP; its status and transition messages respect identification.
+
+### Omens — prepared fortune
+
+| Power | Rule |
+|---|---|
+| Twist of Fate | Activate the identified trinket for one turn (400-turn cooldown). The next enemy melee or ranged critical that reaches the player becomes an ordinary hit, before damage reductions. Glancing hits, shield blocks, God's Chosen, dodges and Sacred Aegis absorption do not spend the power. The player's next critical-eligible melee or bow hit is critical; misses, immunity, active evasion and glancing hits preserve the stolen critical. |
+| Patient Fortune | Five final misses, active enemy evasions or failed random defensive rolls charge the power. Defensive failures include ordinary melee/projectile dodges, armor glancing rolls, shield blocks and prepared Bulwark Evasion; at most one failure per incoming blow. Deterministic defenses, immunity and a miss rescued by Second Chance do not count. Activate the identified trinket for one turn to skip the ordinary miss roll on the next melee or bow attack. Immunity and active evasion preserve the armed attack; no further progress accrues while armed. |
+
+Both powers persist across levels and are cleared when the last trinket
+with that power leaves the inventory. Twist of Fate's cooldown is independent
+and is not reset by losing the trinket. Patient Fortune has no turn cooldown.
+Prepared states and progress are saved and replayed; status reads do not
+advance either power. Messages appear on readiness, arming and use, not
+on every failed roll, and preserve unidentified artifact secrecy.
+
+### Omens — tides and prophecy
+
+| Power | Rule |
+|---|---|
+| Tides of Fate | Each 7 distinct tiles entered while actually swimming grants one offensive and one defensive charge, up to 2 pairs per continuous swim. Returning to the same tile, waiting, forced movement, teleportation, ice, shallow rivers and Water Walking do not earn progress. Leaving actual swimming or changing levels resets swim progress, not the stored charges. Store up to 2 of each independently. On dry land, the next damaging direct melee or bow hit gains +20% damage, and the next incoming damaging melee or projectile hit loses 25% damage, rounded to the nearest integer. The offensive multiplier precedes Reaper reserve damage and arrow guard mitigation. Each spends only its respective charge; misses, fully absorbed hits and periodic/environmental damage do not spend charges. |
+| Destiny's Chosen | Earn 400 XP after XP modifiers to prepare one prophecy. Excess XP is lost while ready. Use the identified trinket without spending a turn to clear one uniformly selected active enemy debuff: poison, rooting, petrification, mummy curse, banshee confusion, weakness or effective slow. No valid status means no use or random roll. It works while rooted, confused or affected by a gaze. Equipment curses, potion effects, environmental hazards and fortune debt are excluded. |
+
+Both powers retain their stored progress across levels, but lose it when the
+last matching trinket leaves the inventory. Neither has a turn cooldown.
+Poison records whether its current application came from an enemy; cure and
+expiry clear that source. Prophecy uses ordinary status removal, including
+root/confusion source cleanup; removing weakness does not grant HP. Readiness
+and charge use have feedback without revealing unidentified powers. All progress,
+charges and poison provenance are saved, and prophecy selection uses gameplay RNG.
+
+### Omens — marked fortune
+
+Marked by Fate (450g power bonus) is an identified, one-turn activation with
+an independent 500-turn cooldown. It randomly marks one visible unmarked
+living enemy on the current level within 10 tiles. No valid target means no
+turn, cooldown or random roll. Marks are visible on the enemy, do not stack,
+and persist through aggro loss, travel and further activations until death
+or loss of the last matching trinket. Marked enemies use
+`round(1.5 × permanent loot strength)` for artifact trinket drops and gear
+conversion, including physical Disarm. Normal drop eligibility, probability
+caps, the one conversion attempt per enemy, actual combat stats, XP and
+strongest-kill records are unchanged. Marks and cooldowns persist in saves
+and replay; losing the power does not reset its cooldown.
+
+### Omens — Wheel of Fortune
+
+Wheel of Fortune (350g power bonus) is an identified, one-turn activation
+with its own 300-turn cooldown. First roll a fair 50/50 blessing or
+misfortune, then choose uniformly from that side's feasible outcomes.
+If either side is empty, the wheel stays ready without spending RNG or a
+turn. Already active wheel effects and a ready Death Shield are not rolled
+again; healing is unavailable at full HP.
+
+| Blessing | Effect |
+|---|---|
+| Healing | Restore 50% of maximum HP, rounded up, capped at maximum HP. |
+| Death Shield | Prepare the ordinary single-use fatal damage protection. |
+| Luck | +10 percentage points to own critical chance and enemy miss chance for 20 direct attack attempts. |
+
+| Misfortune | Effect |
+|---|---|
+| Weakness | −3 ATK and −3 DEF for 20 turns; not an enemy debuff and cannot be removed by Destiny’s Chosen. |
+| Unlucky | −5 percentage points to own critical chance and enemy miss chance for 30 direct attack attempts. |
+| Summoning | A hostile creature stronger than the player in the existing combat-strength comparison appears on a legal nearby tile in the current habitat. |
+
+Wheel Luck and Unlucky have separate counters, add their modifiers to
+Borrowed Luck, and never replace or reset its debt. Each qualifying strike
+uses a snapshot of all modifiers, including the last attempt of each effect.
+Wheel effects persist without the trinket; cooldowns are independent of
+other powers. Summoning uses ordinary non-unique hostile species suited to
+the local habitat and existing summon placement rules, excluding occupied
+cells, ground items, transition tiles, traps and sanctuary. The new foe
+cannot attack during the activation turn itself. All wheel state, including
+the Weakness deadline, is saved and replayed; outcome eligibility is read-only.
+
+### Omens — Harbinger
+
+In Cursed World, Harbinger warns of an earned adaptive threat and grants
+three full player turns to prepare before it can appear. The warning does not
+identify the threat, location or trigger. See [Adaptive Player
+Trolling](#adaptive-player-trolling) for reservation and placement rules.
+
+### Omens — Curseweaver
+
+Each active cursed artifact (ordinary or intrinsic) and distinct harmful
+status grants +1 ATK, +1 DEF and +5% direct damage, capped at five sources
+(+5 ATK, +5 DEF, +25% damage). Separate copies of cursed artifacts count
+individually; temporary penalties from a given curse share its source and
+never count in addition to that active item. Residual penalties from a
+removed item count as one source until they expire. Poison (including from
+potions), rooting, petrification, mummy curse, confusion, weakness, effective
+Slow, Unlucky and Wheel Weakness count; two simultaneous Unlucky effects count
+as one status. Environmental damage, drowning and freezing do not count.
+
+The bonus affects current combat stats, not permanent stats or fixed bow
+ATK. Direct melee and bow strikes multiply damage alongside existing
+percentage bonuses before prepared flat damage. The status shows the three
+bonuses for identified powers; changes in total stacks give feedback without
+repeating messages on unchanged stacks. Curse provenance and the last
+announced stack total persist across saves and replay.
+
+### Omens — Blessing in Disguise
+
+Each actual harmful consequence of an active periodic artifact curse grants
+one random bonus, with equal probability: +2 ATK, +2 DEF or +10 percentage
+points to critical chance. Losing no normal HP or gold grants nothing.
+Temporary curse stat penalties qualify when applied. Ashen Wanderer qualifies
+when swimming actually costs normal HP, Never Look Back when its extra enemy
+phase is granted, and Nomad’s Curse when a real racial or food regeneration
+pulse is blocked while HP is missing. Exile, Drifter and Troglodyte do not
+award blessings from their intrinsic restrictions or positional penalties.
+
+Each blessing lasts three player turns and expires independently; identical
+bonuses stack without a separate cap. A Never Look Back grant takes effect
+before the extra phase and its triggering turn counts toward the duration. Bonuses affect current combat stats and
+melee/bow critical chances, not permanent stats or fixed bow ATK. Removing an
+artifact prevents new grants if its power is no longer active, but existing
+blessings retain their expiry. Death clears them. Identified powers show the
+current combined bonuses; unidentified powers use neutral feedback. The
+bonus type and expiry are saved and replayed deterministically.
+
+### Omens — Cursed Reflection
+
+After a hostile status proc succeeds, roll a 40% chance plus 5 percentage
+points per active cursed artifact (ordinary or intrinsic), capped at 70%.
+Separate cursed items count separately. Success prevents the new application
+on the player and applies the reflected effect to the original caster or
+attacker without a second resistance or reflection roll. Existing player
+statuses are not cleansed. Equipment curses, potions, disarm and dispel are
+excluded. Root immunity and Fleetfoot prevent their respective hostile
+status from qualifying. The caster still spends its action and cooldown.
+See [Monster-applied status effects](#monster-applied-status-effects) for
+reflected effects and durations. Feedback names only identified powers;
+unseen sources are not identified by the log or map.
+
+### Omens — Chain of Fate
+
+A successful random positive artifact power grants +10 percentage points
+to the next eligible artifact proc in the same action, across domains.
+The bonus is applied after Cruel Destiny doubles the weapon's base chance,
+with a final cap of 100%. A successful proc passes the same bonus onward;
+a failed proc (including a rolled effect that accomplishes nothing) breaks
+the chain. Ineligible powers do not use or extend it. A later unboosted
+success can restart it. Duplicate trinkets do not increase the bonus.
+
+The chain includes weapon status and control procs, life steal, shield bash,
+Bulwark Evasion, Second Chance's retry grant, Cursed Reflection, Petrify,
+Divine Intervention's additional defense roll,
+Earthmaw's chance to overcome resistance, Phantom Trail's diversion,
+Windwalker, Trailblazer's extra reduction and Never Look Back's beneficial
+phase skip. Ordinary hit, critical, concealment, damage, loot and monster
+rolls, harmful curse procs, Wheel of Fortune outcomes and secondary effect
+choices (e.g. Blindness's variant or Earthmaw's descent) do not participate.
+Reflection's ordinary 70% cap applies before the separate chain bonus.
+
+GRACE, follow-up strikes and enemy reactions (including extra phases) share
+the action's chain. A new accepted action, a finished world turn, death or
+loading clears it; removing the last matching trinket discards the bonus.
+An automatic forage turn is a separate turn even if recorded with movement.
+The action-local context is not a persistent status or save field. Feedback
+is given for the first successful boosted proc per action, using neutral
+text for unidentified powers, without additional RNG or animation-dependent
+timing. A chain in the middle of an unresolved action cannot be exported;
+completed turns need no extra persistent save state.
+
+### Omens — Defiance
+
+A direct melee or projectile hit from an enemy grants +10 DEF if the actual
+loss of ordinary HP is at least 30% of maximum HP and the player survives
+with strictly less than 25% of maximum HP, without a fatal-damage rescue.
+Temporary HP absorption, mitigation and avoided attacks do not count as HP
+loss. Poison ticks, traps, environmental damage and HP costs do not qualify.
+
+The bonus applies immediately to subsequent hits, including GRACE, and lasts
+through the next five world turns. A qualifying hit refreshes the duration,
+never adds another bonus. Healing or losing the trinket does not cancel an
+already granted bonus; new activations require an active trinket. Death ends
+the bonus. It affects current DEF only, as a flat addition after other
+percentage defense and terrain modifiers. The HUD shows the bonus and remaining
+time for an identified power; activation feedback never reveals an unknown one.
+
+### Omens — Grim Bargain
+
+After Castaway, a prepared Death Shield and Divine Intervention, a fatal direct enemy hit can
+leave the player at 1 HP and bind them to the attacker for ten full world
+turns. The triggering action does not count. The attacker must actually die,
+from any cause, including traps or poison; removal without death is not enough.
+The last enemy phase of the tenth turn still counts. The player can heal,
+change levels or lose the trinket without breaking the pact. Other rescues
+remain available, but a second pact cannot begin while one is active.
+
+The target is tracked by its persistent enemy ID. The player has a dark aura,
+a countdown and a mark on the target whenever visible. No hidden target is
+revealed by the mark. On fulfillment, or if the player dies while bound,
+the pact ends and its 666-turn cooldown begins. Expiry itself kills the player
+without any fatal-damage rescue. A new permadeath character has no pact or
+cooldown. Poison ticks, environmental hazards and HP costs cannot initiate one.
+
+### Omens — Divine Intervention
+
+When a direct enemy melee or projectile hit would exhaust ordinary HP after
+mitigation and temporary HP, Divine Intervention automatically chooses one
+eligible rescue uniformly at random. Castaway with a legal shore and an
+already prepared Death Shield take precedence. Each eligible failed random
+ordinary dodge, armor deflection, shield block or prepared Bulwark Evasion
+is one candidate; a second deflection cannot stack with an existing one.
+Each usable scroll kind is one candidate regardless of stack size.
+
+| Scroll | Eligibility and outcome |
+|---|---|
+| Death Shield | Not already prepared; the new shield is spent by the pending fatal hit. |
+| Invisibility | Attacker can lose the player to invisibility; excludes True Sight and blind enemies. |
+| Fear | Attacker can be frightened and is not forced into cornered melee; a distant ranged attacker can also lose its attack. |
+| Chaos | Player or attacker has a legal relocation; after casting, recheck both actors' positions, targeting, range and projectile path. |
+
+Scrolls obey the ordinary swimming restriction. A selected scroll consumes
+one item, with normal scroll-use telemetry but no extra action or replay
+input. A defense repeats its recorded probability, with Chain of Fate
+eligible for its additional roll. A block or armor deflection reduces the
+original noncritical damage to one third before the same mitigation; it may
+still be fatal. No attack, damage or critical roll is restarted. An avoided
+hit does not spend the temporary HP buffer, Rhythm Guard or Tides of Fate,
+charge HP-loss powers, apply contact effects or grant enemy lifesteal.
+Already attempted ordinary defenses are not refunded. Defiance does not
+trigger from a hit survived through intervention.
+
+Any attempted intervention starts the independent 700-turn cooldown even
+if the rescue fails. If there are no eligible candidates, no RNG, item or
+cooldown is spent. Grim Bargain can still rescue a remaining lethal blow.
+Subsequent hits, including GRACE, resolve independently. Environmental and
+periodic damage and special area attacks do not initiate intervention.
+Cooldown is stored in the shared ability cooldown map and survives loss of
+the trinket. Messages and popups report the real result and consumed scroll
+without naming unidentified artifact powers.
+
 ### Enabled powers
 
 | Power | Domain | Rule |
@@ -7996,7 +8307,9 @@ The artifact maintains a curse timer.
 When its interval is reached, a curse effect triggers. Only an equipped
 weapon, shield or armor artifact—or an unequipped passive trinket—advances a
 curse timer. Putting equippable cursed gear into the backpack suspends its
-curse without resetting elapsed active turns.
+curse without resetting elapsed active turns. Each temporary stat penalty
+retains the identity of its originating artifact for Curseweaver, including
+after equipment changes or trading.
 
 ---
 
@@ -8812,7 +9125,9 @@ it from wounded fleeing. Ordinary Ruins warnings from moving fleeing monsters
 still apply.
 
 **Death Shield:** Castaway, when available with a safe reachable shore during
-actual swimming, resolves before Death Shield. Death Shield protects against
+actual swimming, resolves before Death Shield. If neither protects a fatal
+direct enemy hit, Divine Intervention may attempt a rescue, followed by
+Grim Bargain if the hit is still fatal. Death Shield protects against
 melee, ranged attacks, poison, freezing, drowning, poisonous mushrooms and
 dungeon traps. The charge is consumed immediately at damage resolution; another
 hit or hazard in the same turn can kill the player. Melee and ranged combat logs
@@ -12665,6 +12980,24 @@ consumes one slot, not one per member. On the surface, two threats are allowed
 per map-size-scaled region. Nemesis is an independent encounter that can
 appear **in addition to both slots** on the last ruin floor, without a
 probability roll when a legal undiscovered spawn site exists.
+
+**Harbinger:** An earned hostile encounter is reserved rather than placed
+immediately. Each reservation has its own three-turn deadline, excluding the
+triggering action. At the end of the third subsequent player turn, the game
+attempts placement; the new threat cannot attack during that turn. A pending
+special threat occupies its normal lifetime-budget slot until it appears.
+When placement succeeds in another eligible region or Z level, that region
+pays the slot instead. The original slot is released. Threats cannot bypass
+habitat, undiscovered-tile, terrain, occupancy or entrance restrictions, or
+exceed the destination budget. If placement is not legal, the threat waits
+and is retried on subsequent turns, including after a level change. Events
+bound to a particular room, region, campfire or existing actor retain those
+constraints; an event whose required actor has died cannot resurrect it.
+Non-hostile outcomes are not delayed. Removing the trinket does not cancel
+reservations. The selected event, any already chosen variant, deadline and
+budget reservation persist in saves and replay; placement-dependent choices
+are made only when the encounter can materialize. No warning is repeated
+when retrying or loading. Existing checkpoint and one-time limits still apply.
 
 **Scheduled encounter checks:** The first optional check happens on the
 **500th actual walking step** or upon first reaching **Dwarven Ruins floor 2**,

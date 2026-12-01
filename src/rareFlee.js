@@ -86,7 +86,7 @@ function rareCatch(e) {
 // sighting. During later sightings it can interrupt flight as usual, without
 // spending a turn or advancing flight based on animation timing.
 function rareFleeBlocksAttack(e) {
-  if (!rareFleeEligible(e)) return false
+  if (ArtifactOmens.enemyRooted(e) || !rareFleeEligible(e)) return false
   if (rareFleePlayerHidden(e)) {
     e.rareFleeTurns = 0
     e.rareFleeAcc = 0

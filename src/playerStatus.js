@@ -4,6 +4,73 @@
 function activePlayerStatuses() {
   if (player.hp <= 0) return []
   const statuses = []
+  const veil=ArtifactOmens.veilBonus()
+  if (veil>0) {
+    const known=playerKnowsArtifactAbility('fortunes_veil')
+    statuses.push({id:'omens-veil',icon:'✧',label:known?"Fortune's Veil":'Magic',counter:known?`+${Math.round(veil*100)}%`:'',tone:'up',
+      detail:known?'Stored damage bonus for your next surprise attack.':'A mysterious power is gathering.'})
+  }
+  const luck=ArtifactOmens.luckStatus()
+  if (luck) statuses.push({id:'omens-luck',icon:'♣',label:luck.phase==='luck'?'Luck':'Unlucky',counter:`${luck.remaining} attempts`,tone:luck.phase==='luck'?'up':'down',
+    detail:`Borrowed Luck: ${luck.modifier>0?'+':''}${Math.round(luck.modifier*100)} percentage points to your critical chance and enemy miss chance. Each direct attack attempt counts.`})
+  if (ArtifactOmens.temptingTier()) {
+    const known=playerKnowsArtifactAbility('tempting_fate')
+    statuses.push({id:'omens-tempting',icon:'✧',label:known?'Tempting Fate':'Magic',counter:known?`+${ArtifactOmens.temptingMf()} MF · +${Math.round(ArtifactOmens.temptingCrit()*100)}% crit`:'',tone:'up',
+      detail:known?'Extra magic find applies only to loot from your kills.':'A mysterious power responds to your condition.'})
+  }
+  const fate=player.omens
+  if (fate.grimPact) {
+    const known=playerKnowsArtifactAbility('grim_bargain')
+    const target=enemies.find(e=>e.id===fate.grimPact.targetId)
+    statuses.push({id:'omens-grim-pact',icon:'☠',label:known?'Grim Bargain':'Dark bond',counter:`${ArtifactOmens.grimRemaining()}t`,tone:'down',
+      detail:known?`Your life is forfeit unless ${target?.name || 'the bound enemy'} dies before the pact ends.`:'A dark bond binds your life.'})
+  }
+  if (ArtifactOmens.defianceBonus()) {
+    const known=playerKnowsArtifactAbility('defiance')
+    statuses.push({id:'omens-defiance',icon:'✧',label:known?'Defiance':'Magic',counter:known?`+${ArtifactOmens.defianceBonus()} DEF · ${Math.min(artifactRule('defiance','duration'),fate.defianceUntil-turnCount)}t`:'',tone:'up',
+      detail:known?'Temporary defense against further blows.':'A mysterious power is protecting you.'})
+  }
+  const blessings=[['ATK',ArtifactOmens.blessingBonus('atk')],['DEF',ArtifactOmens.blessingBonus('def')],['% crit',Math.round(ArtifactOmens.blessingBonus('crit')*100)]]
+  if (blessings.some(([,n])=>n>0)) {
+    const known=playerKnowsArtifactAbility('blessing_in_disguise')
+    const counter=blessings.filter(([,n])=>n>0).map(([label,n])=>`+${n}${label.startsWith('%')?'':' '}${label}`).join(' · ')
+    statuses.push({id:'omens-blessings',icon:'✧',label:known?'Blessing in Disguise':'Magic',counter:known?counter:'',tone:'up',
+      detail:known?'Temporary curse blessings stack and expire independently.':'A mysterious power is strengthening you.'})
+  }
+  const curseStats=ArtifactOmens.curseweaverStats()
+  if (curseStats) {
+    const known=playerKnowsArtifactAbility('curseweaver')
+    statuses.push({id:'omens-curseweaver',icon:'✧',label:known?'Curseweaver':'Magic',counter:known?`+${curseStats} ATK · +${curseStats} DEF · +${Math.round(ArtifactOmens.curseweaverDamage()*100)}% dmg`:'',tone:'up',
+      detail:known?'Active curses and distinct harmful statuses increase combat stats and direct damage.':'A mysterious power is strengthening you.'})
+  }
+  for (const [key,label,modifier,tone] of [['wheelLuck','Luck',artifactRule('wheel_of_fortune','luckBonus'),'up'],
+      ['wheelUnlucky','Unlucky',-artifactRule('wheel_of_fortune','unluckyPenalty'),'down']]) {
+    if (fate[key]) statuses.push({id:`omens-${key}`,icon:'♣',label:`Wheel: ${label}`,counter:`${fate[key]} attempts`,tone,
+      detail:`Wheel of Fortune: ${modifier>0?'+':''}${Math.round(modifier*100)} percentage points to your critical chance and enemy miss chance. Stacks with Borrowed Luck.`})
+  }
+  if (ArtifactOmens.wheelWeakness()) statuses.push({id:'omens-wheel-weakness',icon:'↓',label:'Wheel: Weakness',
+    counter:`${fate.wheelWeaknessUntil-turnCount}t`,tone:'down',detail:`−${ArtifactOmens.wheelWeakness()} ATK and DEF.`})
+  if (fate.twist!=='idle' && playerHasArtifactAbility('twist_of_fate')) {
+    const known=playerKnowsArtifactAbility('twist_of_fate')
+    statuses.push({id:'omens-twist',icon:'✧',label:known?'Twist of Fate':'Magic',counter:known?(fate.twist==='armed'?'Armed':'Critical ready'):'',tone:'up',
+      detail:known?(fate.twist==='armed'?'The next qualifying enemy critical is stolen.':'Your next eligible hit becomes critical.'):'A mysterious power is waiting.'})
+  }
+  if ((fate.patientFailures || fate.patientArmed) && playerHasArtifactAbility('patient_fortune')) {
+    const known=playerKnowsArtifactAbility('patient_fortune')
+    statuses.push({id:'omens-patient',icon:'✧',label:known?'Patient Fortune':'Magic',counter:known?(fate.patientArmed?'Armed':`${fate.patientFailures}/${artifactRule('patient_fortune','failures')}`):'',tone:'up',
+      detail:known?'Combat failures prepare an attack that skips the ordinary miss roll.':'A mysterious power is gathering.'})
+  }
+  if ((fate.tideTiles.length || fate.tideAttack || fate.tideDefense) && playerHasArtifactAbility('tides_of_fate')) {
+    const known=playerKnowsArtifactAbility('tides_of_fate')
+    const progress=isActuallySwimming()?` · ${fate.tideTiles.length}/${artifactRule('tides_of_fate','tilesPerCharge')*artifactRule('tides_of_fate','maxCharges')} tiles`:''
+    statuses.push({id:'omens-tides',icon:'≈',label:known?'Tides of Fate':'Magic',counter:known?`Hits ${fate.tideAttack} · Guards ${fate.tideDefense}${progress}`:'',tone:'up',
+      detail:known?'Stored offensive and defensive charges are spent separately on damaging direct hits on dry land.':'A mysterious power is gathering.'})
+  }
+  if (fate.prophecyXp && playerHasArtifactAbility('destinys_chosen')) {
+    const known=playerKnowsArtifactAbility('destinys_chosen'),cost=artifactRule('destinys_chosen','xpCost')
+    statuses.push({id:'omens-prophecy',icon:'✧',label:known?"Destiny's Chosen":'Magic',counter:known?(fate.prophecyXp===cost?'Ready':`${fate.prophecyXp}/${cost} XP`):'',tone:'up',
+      detail:known?'Use the prophecy to remove a random active enemy debuff without spending a turn.':'A mysterious power is gathering.'})
+  }
   const rushSteps = ArtifactWayfaring.rushRemaining()
   if (rushSteps) statuses.push({id:'artifact-rush',icon:'➤',label:'Rush',counter:`${rushSteps} steps`,tone:'up',
     detail:'Rush: move normally using the direction keys, D-pad or adjacent tiles. Press T, Enter or Escape, or tap your character to finish early.'})

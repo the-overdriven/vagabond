@@ -84,7 +84,8 @@ describe('Gear bases on procedural artifacts', () => {
         name:'Test Feather',identified:true,abilityId:'highlander'}
       const flint={kind:'artifact',artifactSlot:'trinket',noun:'Flint',
         name:'Test Flint',identified:true,abilityId:'earthmaw'}
-      for (const [item,domain] of [[feather,'wayfaring'],[flint,'geomancy']]) {
+      const orb={kind:'artifact',artifactSlot:'trinket',noun:'Orb',name:'Test Orb',identified:true,abilityId:'premonition'}
+      for (const [item,domain] of [[feather,'wayfaring'],[flint,'geomancy'],[orb,'omens']]) {
         const el=document.createElement('span')
         appendItemStatLine(el,item,'',itemStatLine(item))
         check(el.querySelector('.domain-'+domain)?.textContent===artifactAbilityDefinition(item).name,
@@ -114,7 +115,7 @@ describe('Gear bases on procedural artifacts', () => {
       player.weakenTurns=0;player.stoneSkinTurns=0;player.berserkTurns=0;player.curseDebuffs=[]
       player.slowTurns=0;player.speedPotionTurns=0;player.gazeTurns=0
       replayAnimationsDisabled=true;replayRecording=false
-      const wanted=ARTIFACT_ABILITIES.domains.wayfaring.concat(ARTIFACT_ABILITIES.domains.geomancy.filter(id=>ARTIFACT_ABILITIES.abilities[id].enabled))
+      const wanted=['wayfaring','geomancy','omens'].flatMap(domain=>ARTIFACT_ABILITIES.domains[domain].filter(id=>ARTIFACT_ABILITIES.abilities[id].enabled))
       check(['petrify','sounding_stone','grounding'].every(id=>wanted.includes(id)),
         'completed Geomancy status, listening and suppression powers are rollable')
       check(artifactDomains({kind:'artifact',artifactSlot:'trinket',noun:'Flint'}).includes('wayfaring') &&

@@ -83,6 +83,7 @@ const PRECACHE_URLS = [
   './src/version.js',
   './src/artifactWayfaring.js',
   './src/artifactGeomancy.js',
+  './src/artifactOmens.js',
   './img/tiles/boulder-underground-1.png',
   './img/tiles/boulder-underground-2.png',
   './img/tiles/boulder-underground-3.png',

@@ -316,6 +316,10 @@ const TowerMaze = (() => {
       monsterStrength(template)<monsterStrength(minotaur)
   }
 
+  function wheelEncounterTemplates(z) {
+    return [...(z===-1?[2,3]:[2,3,4]).flatMap(enemyPool),ENEMY_TEMPLATE_BY_NAME.Minotaur]
+  }
+
   function sampleMazeEnemy(tier) {
     const sampled=pickWeighted(enemyPool(tier),t=>t.rarity)
     return weakerThanMinotaur(sampled) && chance(0.30)
@@ -475,6 +479,6 @@ const TowerMaze = (() => {
     return towerMaze.levels.map(l=>({z:l.z,...l.metrics,monsters:l.enemySpots.length}))
   }
   return {candidateScanner,generate,restore,inRegion,isProtectedWall,isMazeActor,populate,
-    sampleMazeEnemy,weakerThanMinotaur,
+    sampleMazeEnemy,weakerThanMinotaur,wheelEncounterTemplates,
     atLever,toggle,switchStairs,populationMetrics}
 })()

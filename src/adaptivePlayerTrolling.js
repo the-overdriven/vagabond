@@ -12,7 +12,7 @@ const AdaptivePlayerTrolling = (() => {
   const LURE_DIRS = [[0,-1],[1,0],[0,1],[-1,0]]
   const fresh = () => ({merchantSalesGold: 0, merchantPurchasesGold: 0,
     templeClearanceTargets: null, templeClearanceKills: 0, scrollUses: 0, scrollKindsUsed: [],
-    completed: [], floorThreats: {}, events: {},
+    completed: [], floorThreats: {}, events: {}, harbingerPending: [],
     deathsBySpecies: {}, lastDeathBySpecies: {}, deathSerial: 0, floorChecks: {}, selfFireballHits: 0,
     poisonedEnemyIds: [], undeadVenomAttempts: 0,
     oculusTargetIds: [], oculusLastAttackTurn: null, oculusEngagementSerial: 0,
@@ -33,11 +33,15 @@ const AdaptivePlayerTrolling = (() => {
   let killSummary = null
   let encounterActors = null
   let spawnSearch = null
+  let resolvingHarbinger = null
+  let harbingerBeforeTurn = false
 
   function clearDerivedState() {
     killSummary = null
     encounterActors = null
     spawnSearch = null
+    resolvingHarbinger = null
+    harbingerBeforeTurn = false
   }
 
   function killTotals() {
@@ -743,7 +747,7 @@ const AdaptivePlayerTrolling = (() => {
       return inventoryCounts = {meat, gear}
     }
     if (!state.triggerFlags.merchant_expansion && (Math.max(state.merchantSalesGold, state.merchantPurchasesGold) >= e.merchant_expansion.minTradeGold ||
-        completed('merchant_expansion'))) markTrigger('merchant_expansion')
+        unavailable('merchant_expansion'))) markTrigger('merchant_expansion')
     if (!state.triggerFlags.nemesis && (!!nemesisSpecies())) markTrigger('nemesis')
     if (!state.triggerFlags.fan_club && (!!matchingEquippedPrefix())) markTrigger('fan_club')
     if (!state.triggerFlags.self_fireball && (state.selfFireballHits >= e.self_fireball.minSelfHits)) markTrigger('self_fireball')
@@ -798,6 +802,7 @@ const AdaptivePlayerTrolling = (() => {
           !(kind === 'homecomingscroll' || kind.startsWith('scrollOf')) || !itemDefinition(kind)) ||
         new Set(saved.scrollKindsUsed).size !== saved.scrollKindsUsed.length ||
         !Array.isArray(saved.completed) || !saved.floorThreats || !saved.events ||
+        !validHarbingerQueue(saved.harbingerPending) ||
         !saved.triggerFlags || typeof saved.triggerFlags !== 'object' ||
         Array.isArray(saved.triggerFlags) ||
         Object.keys(saved.triggerFlags).length !== TRIGGER_IDS.length ||
@@ -929,6 +934,7 @@ const AdaptivePlayerTrolling = (() => {
       triggerFlags: structuredClone(saved.triggerFlags),
       completed: saved.completed.slice(),
       floorThreats: structuredClone(saved.floorThreats),
+      harbingerPending: structuredClone(saved.harbingerPending),
       events: structuredClone(saved.events),
       deathsBySpecies: structuredClone(saved.deathsBySpecies),
       lastDeathBySpecies: structuredClone(saved.lastDeathBySpecies),
@@ -1103,6 +1109,11 @@ const AdaptivePlayerTrolling = (() => {
   }
 
   function completed(id) { return state.completed.includes(id) }
+  // Pending one-time encounters are unavailable to every other trigger, but
+  // are not completed until the original spawn routine commits them.
+  function unavailable(id) {
+    return completed(id) || state.harbingerPending.some(p=>p.once && p.id===id && p!==resolvingHarbinger)
+  }
 
   function merchantFloorPrice(item, pricesByTier) {
     if (!item || !['weapon', 'shield', 'armor'].includes(item.kind)) return 0
@@ -1138,7 +1149,7 @@ const AdaptivePlayerTrolling = (() => {
   // not monster deaths caused by traps or other enemies. Reuse the existing
   // player kill ledger, so no redundant counters or save fields are required.
   function beastHunterEligible() {
-    if (!active() || completed('beast_hunter')) return false
+    if (!active() || unavailable('beast_hunter')) return false
     const cfg = config.events.beast_hunter
     const {beasts, total} = killTotals()
     return beasts >= cfg.minBeastKills && total > 0 &&
@@ -1149,7 +1160,7 @@ const AdaptivePlayerTrolling = (() => {
   // share a base species, while trap-only kills never enter this tally. Do not
   // store a duplicate species counter in the adaptive save state.
   function lastSurvivorSpecies() {
-    if (!active() || completed('last_survivor')) return []
+    if (!active() || unavailable('last_survivor')) return []
     const cfg = config.events.last_survivor
     const {entries, total} = killTotals()
     const kills = entries.filter(([species]) => ENEMY_TEMPLATE_BY_NAME[species] &&
@@ -1183,7 +1194,7 @@ const AdaptivePlayerTrolling = (() => {
   // far-wandering enemies are deliberately never required. Later arrivals in
   // the circle are included when a kill is resolved, not on animation frames.
   function trackTempleClearanceTargets() {
-    if (!active() || currentZ !== 0 || completed('merchant_expansion')) return
+    if (!active() || currentZ !== 0 || unavailable('merchant_expansion')) return
     if (state.templeClearanceTargets === null) state.templeClearanceTargets = []
     const targets = new Set(state.templeClearanceTargets)
     const radius = config.events.merchant_expansion.templeClearanceRadius
@@ -1198,7 +1209,7 @@ const AdaptivePlayerTrolling = (() => {
   }
 
   function expandMerchantStock(reason) {
-    if (!active() || completed('merchant_expansion')) return false
+    if (!active() || unavailable('merchant_expansion')) return false
     const event = config.events.merchant_expansion
     // New equipment is selected only at the moment the reward is granted.
     const levelCaps = event.progression.levelTierCaps
@@ -1223,7 +1234,7 @@ const AdaptivePlayerTrolling = (() => {
   }
 
   function onMerchantTransaction(kind, amount) {
-    if (!active() || completed('merchant_expansion')) return false
+    if (!active() || unavailable('merchant_expansion')) return false
     if (!['buy', 'sell'].includes(kind) || !Number.isFinite(amount) || amount <= 0) return false
     if (kind === 'sell') state.merchantSalesGold += amount
     else state.merchantPurchasesGold += amount
@@ -1234,7 +1245,7 @@ const AdaptivePlayerTrolling = (() => {
 
   // Called for every real death, including traps and other environmental harm.
   function onTempleClearanceKill(enemy) {
-    if (!active() || currentZ !== 0 || completed('merchant_expansion') ||
+    if (!active() || currentZ !== 0 || unavailable('merchant_expansion') ||
         !enemy || (enemy.level ?? 0) !== 0) return false
     trackTempleClearanceTargets() // Called while the defeated enemy is still in enemies.
     const targets = state.templeClearanceTargets
@@ -1247,7 +1258,7 @@ const AdaptivePlayerTrolling = (() => {
   }
 
   function onScrollResupply(kind) {
-    if (completed('scroll_restock') || typeof kind !== 'string' ||
+    if (unavailable('scroll_restock') || typeof kind !== 'string' ||
         !(kind === 'homecomingscroll' || kind.startsWith('scrollOf')) || !itemDefinition(kind)) return false
     state.scrollUses++
     if (!state.scrollKindsUsed.includes(kind)) state.scrollKindsUsed.push(kind)
@@ -1292,18 +1303,136 @@ const AdaptivePlayerTrolling = (() => {
   function availableThreatSlots(levelKind, level, caveIndex, x = player.x, y = player.y) {
     if (!active()) return 0
     const key = floorKey(levelKind, level, caveIndex, x, y)
-    return Math.max(0, threatLimit(levelKind) - (state.floorThreats[key] || 0))
+    return Math.max(0, threatLimit(levelKind) - (state.floorThreats[key] || 0) - reservedThreatSlots(key))
+  }
+
+  const HARBINGER_IDS = new Set([
+    'fan_club','venom_eater','oculus','previous_owner','undead_shield_hunter',
+    'mushroom_prophet','debt_collector','hungry_monster','gold_imp','low_hp_carrion',
+    'reckless_fighter','beast_hunter','last_survivor','strong_enemy_hunter',
+    'hidden_leader','unfinished_business','forest_spirit','nemesis','ancient_scarab',
+    'trogloraptor_ambush','depth_guardian','uninvited_guest','unused_scroll_ambush',
+    'explorer_galleries','unsold_equipment','forest_spirit_return'
+  ])
+  const HARBINGER_PAYLOADS = {
+    fan_club:{prefix:'string',gearTier:'integer'},previous_owner:{relicName:'string',possessor:'string'},
+    unfinished_business:{enemyId:'string'},nemesis:{species:'string'},last_survivor:{species:'string'},
+    trogloraptor_ambush:{x:'integer',y:'integer',z:'integer'},
+    uninvited_guest:{x:'integer',y:'integer',z:'integer',kind:'string'},
+    unused_scroll_ambush:{cave:'integer',region:'string',species:'string'},
+    unsold_equipment:{area:'string'},explorer_galleries:{z:'integer',room:'string'}
+  }
+  const HARBINGER_REPEATABLE = new Set(['unsold_equipment','explorer_galleries','forest_spirit_return'])
+  function validHarbingerQueue(queue) {
+    return Array.isArray(queue) && new Set(queue.map(p=>p?.key)).size===queue.length &&
+      queue.every(p=>{
+        if (!p || !HARBINGER_IDS.has(p.id) || typeof p.key!=='string' ||
+            p.once!==!HARBINGER_REPEATABLE.has(p.id) || (p.once ? p.key!==p.id : !p.key.startsWith(p.id+':')) ||
+            !Number.isSafeInteger(p.dueTurn) || p.dueTurn<0 ||
+            ((p.id==='nemesis' || !p.once) ? p.budgetKey!==null : typeof p.budgetKey!=='string' ||
+              !/^(?:surface:0:\d+,\d+|(?:chain|crypt2|tower):-?\d+:-?\d+)$/.test(p.budgetKey)) ||
+            !p.data || typeof p.data!=='object' || Array.isArray(p.data)) return false
+        const schema=HARBINGER_PAYLOADS[p.id] || {}
+        return Object.keys(p.data).length===Object.keys(schema).length &&
+          Object.entries(schema).every(([k,type])=>type==='integer'?Number.isSafeInteger(p.data[k]):
+            typeof p.data[k]==='string' && p.data[k].length>0)
+      })
+  }
+  function reservedThreatSlots(key) {
+    return state.harbingerPending.filter(p=>p!==resolvingHarbinger && p.budgetKey===key).length
+  }
+  function deferThreat(id, data={}, {kind=currentLevelKind(),z=currentZ,caveIndex=currentCave,
+      x=player.x,y=player.y,once=true,budget=true,key=id,beforeTurn=harbingerBeforeTurn}={}) {
+    if (resolvingHarbinger || !playerHasArtifactAbility('harbinger')) return false
+    if (state.harbingerPending.some(p=>p.key===key)) return true
+    if (budget && availableThreatSlots(kind,z,caveIndex,x,y)<1) return false
+    state.harbingerPending.push({id,key,once,data,budgetKey:budget?floorKey(kind,z,caveIndex,x,y):null,
+      dueTurn:turnCount+artifactRule('harbinger','warningTurns')+(beforeTurn?1:0)})
+    markTrigger(id)
+    artifactAbilityMessage('harbinger','Harbinger: a shadow crosses your thoughts. Something is coming.',
+      'A shadow crosses your thoughts. Something is coming.','bad')
+    return true
+  }
+  function withHarbingerTiming(beforeTurn, fn) {
+    const previous=harbingerBeforeTurn
+    harbingerBeforeTurn=beforeTurn
+    try {return fn()} finally {harbingerBeforeTurn=previous}
+  }
+  function finishHarbingerTurn() {
+    if (!active() || player.hp<=0 || deathTransition || !state.harbingerPending.length) return false
+    let spawned=false
+    // Each pending event gets at most one placement attempt per consumed turn.
+    // Exclude its own reservation while checking the destination budget. On a
+    // successful spawn recordThreat commits the destination and the origin is
+    // released; failure keeps the original reservation intact.
+    for (const pending of state.harbingerPending.slice()) {
+      if (pending.dueTurn>turnCount) continue
+      resolvingHarbinger=pending
+      spawnSearch={}
+      try {
+        if (resolveHarbingerThreat(pending)) {
+          state.harbingerPending.splice(state.harbingerPending.indexOf(pending),1)
+          spawned=true
+        }
+      } finally {resolvingHarbinger=null;spawnSearch=null}
+    }
+    return spawned
+  }
+  function resolveHarbingerThreat(pending) {
+    const {id,data}=pending, floor=fortLevel(), mine=currentMineLevel()
+    if (pending.once && completed(id)) return true
+    if (pending.budgetKey!==null && id!=='uninvited_guest' && !availableThreatSlots(currentLevelKind(),currentZ,
+        ['mushroom_prophet','debt_collector','fan_club','venom_eater','oculus','undead_shield_hunter','previous_owner','depth_guardian','trogloraptor_ambush'].includes(id)?-1:currentCave)) return false
+    switch(id) {
+      case 'fan_club': return !!floor && spawnFanClub(data.prefix,fanClubSpawnSites(),data.gearTier)
+      case 'venom_eater': return spawnVenomEater(venomEaterSites(floor || mine))
+      case 'oculus': return !!floor && floor.dungeonFloor>=floor.floorCount-1 && spawnChampionOculus(adaptiveMonsterSpawnSites(floor,config.events.oculus,ENEMY_TEMPLATE_BY_NAME.Oculus))
+      case 'undead_shield_hunter': return !!floor && floor.dungeonFloor>=floor.floorCount-1 && spawnShieldHunter(adaptiveMonsterSpawnSites(floor,config.events.undead_shield_hunter,ENEMY_TEMPLATE_BY_NAME[config.events.undead_shield_hunter.baseSpecies]))
+      case 'previous_owner': {
+        const options=previousOwnerSpawnOptions(floor)
+        if (!options) return false
+        options.relics=options.relics.filter(item=>item.name===data.relicName && item.possessor===data.possessor)
+        return spawnPreviousOwner(options)
+      }
+      case 'mushroom_prophet': return spawnMushroomProphet(mushroomProphetSites())
+      case 'debt_collector': return !!floor && floor.dungeonFloor>=floor.floorCount-1 && spawnDebtCollector(debtCollectorSites(floor))
+      case 'hungry_monster': return spawnHungryMonster(hungryMonsterOptions())
+      case 'gold_imp': return spawnGoldImp(goldImpSpawnSites())
+      case 'low_hp_carrion': case 'reckless_fighter': case 'beast_hunter': return spawnAdaptiveHunter(id,adaptiveHunterOptions(id))
+      case 'last_survivor': return spawnLastSurvivor(lastSurvivorOptions(data.species))
+      case 'strong_enemy_hunter': return spawnStrongEnemyPack(strongEnemyPackOptions())
+      case 'hidden_leader': return spawnHiddenLeader(hiddenLeaderOptions())
+      case 'unfinished_business': return !enemies.some(e=>e.id===data.enemyId && e.alive && e.hp>0) || spawnUnfinishedBusiness(unfinishedBusinessOptions().filter(o=>o.enemy.id===data.enemyId))
+      case 'forest_spirit': return spawnForestSpirit(forestSpiritSites(true))
+      case 'nemesis': return tryNemesis(data.species)
+      case 'ancient_scarab': return onNewSandDig(true)
+      case 'trogloraptor_ambush': return currentZ===data.z && onMineMineralExtracted(data.x,data.y,true)
+      case 'depth_guardian': return spawnDepthGuardian(guardianSites())
+      case 'uninvited_guest': {
+        const fire=groundItems.find(g=>g.kind==='campfire' && Campfires.burning(g) && onCurrentLevel(g) && g.x===data.x && g.y===data.y && currentZ===data.z && currentLevelKind()===data.kind)
+        return !!fire && onCampfireLit(fire,true)
+      }
+      case 'unused_scroll_ambush': return currentZ===0 && floorKey('surface',0,-1)===data.region && tryUnusedScrollAmbush(data.cave,data.species)
+      case 'unsold_equipment': return ordinaryThiefAreaKey()===data.area && tryOrdinaryThiefEncounter(true)
+      case 'explorer_galleries': return currentZ===data.z && (tryExplorerGalleries(data.room) || Object.hasOwn(state.explorerGalleryRolls,`chain:${data.z}:${data.room}`))
+      case 'forest_spirit_return': {
+        const enemy=forestSpiritEntity()
+        if (!enemy || !enemy.forestSpiritDormant) return true
+        return returnForestSpirit(enemy,forestSpiritSites(false))
+      }
+      default: return false
+    }
   }
 
   function recordThreat(id, levelKind, level, caveIndex, cost = 1, x = player.x, y = player.y) {
-    if (!active() || completed(id) || !Number.isInteger(cost) || cost < 1) return false
+    if (!active() || unavailable(id) || !Number.isInteger(cost) || cost < 1) return false
     const key = floorKey(levelKind, level, caveIndex, x, y)
     // Nemesis has a dedicated extra place and must never consume either
     // optional slot, even when it appears before those encounters.
     if (id === 'nemesis') {
       if (!config.limits.nemesisBonusThreat || cost > config.limits.nemesisBonusThreat) return false
     } else {
-      if ((state.floorThreats[key] || 0) + cost > threatLimit(levelKind)) return false
+      if (availableThreatSlots(levelKind,level,caveIndex,x,y) < cost) return false
       state.floorThreats[key] = (state.floorThreats[key] || 0) + cost
     }
     markTrigger(id)
@@ -1327,7 +1456,7 @@ const AdaptivePlayerTrolling = (() => {
   // A step onto a real floor mechanism counts once per trap identity. It is
   // recorded before damage and does not depend on whether the blow was dodged.
   function onPlayerTriggeredTrap(trap) {
-    if (!active() || !trap?.id || completed('trap_lure')) return false
+    if (!active() || !trap?.id || unavailable('trap_lure')) return false
     const key = String(trap.id)
     if (state.triggeredTrapIds.includes(key)) return false
     state.triggeredTrapIds.push(key)
@@ -1338,7 +1467,7 @@ const AdaptivePlayerTrolling = (() => {
   // reaching land. Merely waiting in water or dipping back onto the same bank
   // does not count. Damage must actually have been applied during the crossing.
   function onWaterEntered(from) {
-    if (!active() || completed('drowning_lure') || !from) return
+    if (!active() || unavailable('drowning_lure') || !from) return
     state.waterCrossing = {x:from.x,y:from.y,z:currentZ,steps:0,damaged:false}
   }
   function onWaterMoved() {
@@ -1353,7 +1482,7 @@ const AdaptivePlayerTrolling = (() => {
     if (!active()) return false
     const crossing = state.waterCrossing
     state.waterCrossing = null
-    if (!crossing || completed('drowning_lure') || crossing.z !== currentZ || !shore) return false
+    if (!crossing || unavailable('drowning_lure') || crossing.z !== currentZ || !shore) return false
     const cfg = config.events.drowning_lure
     const dx=shore.x-crossing.x,dy=shore.y-crossing.y
     const separation = Math.max(Math.abs(dx),Math.abs(dy))
@@ -1410,7 +1539,7 @@ const AdaptivePlayerTrolling = (() => {
   // path is shorter through a real pressure plate or spike trigger, but a
   // completely trap-free route must already exist and remain fairly short.
   function tryTrapLure() {
-    if (!active() || completed('trap_lure') ||
+    if (!active() || unavailable('trap_lure') ||
         state.triggeredTrapIds.length < config.events.trap_lure.minDistinctTraps ||
         !fortLevel()) return false
     const cfg=config.events.trap_lure
@@ -1456,7 +1585,7 @@ const AdaptivePlayerTrolling = (() => {
   // BFS proves the far shore can be reached without swimming or drowning.
   // Never alter terrain, force the hero into the water, or spawn inaccessible loot.
   function tryDrowningLure() {
-    if (!active() || completed('drowning_lure') ||
+    if (!active() || unavailable('drowning_lure') ||
         state.drowningCrossings < config.events.drowning_lure.minCrossings) return false
     const cfg=config.events.drowning_lure
     if (map[player.y]?.[player.x]==='water') return false
@@ -1492,7 +1621,7 @@ const AdaptivePlayerTrolling = (() => {
   // operations. World forage, corpse loot and ground pickups supply the count.
   // Player-dropped mushrooms are marked at drop time and cannot be farmed.
   function onMushroomsCollected(count = 1) {
-    if (!active() || completed('mushroom_prophet') ||
+    if (!active() || unavailable('mushroom_prophet') ||
         !Number.isInteger(count) || count < 1) return false
     state.mushroomsCollected = Math.min(config.events.mushroom_prophet.minMushroomsCollected,
       state.mushroomsCollected + count)
@@ -1504,7 +1633,7 @@ const AdaptivePlayerTrolling = (() => {
   // same visit. The episode concludes only when the hero walks away or changes
   // level; purifying even one mushroom means this visit was not ignored.
   function onHerbalistServicesOpened(npc) {
-    if (!active() || completed('ignored_mushroom_cleaning') ||
+    if (!active() || unavailable('ignored_mushroom_cleaning') ||
         npc?.name !== 'Herbalist' || currentZ !== 0 || state.herbalistVisit ||
         !player.inventory.some(item => item.kind === 'mushroom' && (item.count || 1) > 0)) return false
     state.herbalistVisit = {x:npc.x, y:npc.y, purified:false}
@@ -1520,7 +1649,7 @@ const AdaptivePlayerTrolling = (() => {
     if (!active() || !state.herbalistVisit) return false
     // Even if the player used another service, purification itself must have
     // taken place to avoid the reaction.
-    if (!state.herbalistVisit.purified && !completed('ignored_mushroom_cleaning'))
+    if (!state.herbalistVisit.purified && !unavailable('ignored_mushroom_cleaning'))
       state.herbalistIgnoredVisits++
     state.herbalistVisit = null
     return true
@@ -1538,9 +1667,9 @@ const AdaptivePlayerTrolling = (() => {
   // alive under the threshold. Spell/arrow travel and display callbacks never
   // advance an encounter. A whole ongoing fight can earn just one escape.
   function onPlayerWoundedEnemy(enemy, damage) {
-    if (!active() || completed('unfinished_business') || !enemy?.id ||
+    if (!active() || unavailable('unfinished_business') || !enemy?.id ||
         !(damage > 0) || !(enemy.hp > 0) || !enemy.alive ||
-        enemy.hp >= enemy.maxHp * config.events.unfinished_business.hpThreshold ||
+        enemy.hp >= ArtifactOmens.enemyMaxHp(enemy) * config.events.unfinished_business.hpThreshold ||
         enemy.adaptiveEventId || enemy.prefix || enemy.carriedDungeonKey ||
         enemy.stolenItem || enemy.stolenGold || enemy.pendingAbility ||
         enemy.dungeonRole === 'prisonShooter' ||
@@ -1566,14 +1695,14 @@ const AdaptivePlayerTrolling = (() => {
     }
     const cfg = config.events.unfinished_business
     const eligible = state.unfinishedFightCandidates.map(id => enemies.find(e => e.id === id && e.alive))
-      .filter(e => e && e.hp > 0 && e.hp < e.maxHp * cfg.hpThreshold &&
+      .filter(e => e && e.hp > 0 && e.hp < ArtifactOmens.enemyMaxHp(e) * cfg.hpThreshold &&
         (leftFloor && !onCurrentLevel(e) || !onCurrentLevel(e) ||
           Math.max(Math.abs(player.x - e.x), Math.abs(player.y - e.y)) >= cfg.escapeDistance))
     if (!eligible.length) {
       // Keep the fight pending while the hero has stopped swinging but has
       // not yet escaped. A later move can still complete the same fight.
       if (state.unfinishedFightCandidates.every(id => !enemies.some(e => e.id === id &&
-          e.alive && e.hp > 0 && e.hp < e.maxHp * cfg.hpThreshold))) {
+          e.alive && e.hp > 0 && e.hp < ArtifactOmens.enemyMaxHp(e) * cfg.hpThreshold))) {
         state.unfinishedFightCandidates=[]
         state.unfinishedLastAttackTurn=null
       }
@@ -1596,7 +1725,7 @@ const AdaptivePlayerTrolling = (() => {
   // Inspired aura is an identifiable group leader. Followers used to credit
   // one leader cannot also credit another: overlapping packs are one group.
   function onLeaderKilledFirst(enemy) {
-    if (!active() || completed('hidden_leader') || !enemy?.alive ||
+    if (!active() || unavailable('hidden_leader') || !enemy?.alive ||
         enemy.prefix !== 'Champion' || enemy.adaptiveEventId ||
         !enemy.id || !onCurrentLevel(enemy)) return false
     const cfg=config.events.hidden_leader
@@ -1621,7 +1750,7 @@ const AdaptivePlayerTrolling = (() => {
     onLeaderKilledFirst(enemy)
     onTempleClearanceKill(enemy)
     state.unfinishedFightCandidates = state.unfinishedFightCandidates.filter(id => id !== enemy?.id)
-    if (!active() || completed('unused_scroll_ambush') ||
+    if (!active() || unavailable('unused_scroll_ambush') ||
         !ordinaryCaveHere() || !state.caveVisit ||
         state.caveVisit.caveIndex !== currentCave) return
     const species=enemy?.baseName || enemy?.name
@@ -1632,13 +1761,14 @@ const AdaptivePlayerTrolling = (() => {
     return !!state.caveVisit && unusedScrollAmbushVisitReady(state.caveVisit)
   }
 
-  function tryUnusedScrollAmbush(departedCave) {
+  function tryUnusedScrollAmbush(departedCave, reservedSpecies = null) {
+    const delayed=reservedSpecies!==null
     const visit=state.caveVisit
     // Leaving the cave ends this visit, including a failed or impossible
     // attempt; future entries must earn the condition again.
-    state.caveVisit=null
-    if (!visit || visit.caveIndex!==departedCave || currentZ!==0 ||
-        !unusedScrollAmbushVisitReady(visit) ||
+    if (!delayed) state.caveVisit=null
+    if (currentZ!==0 || unavailable('unused_scroll_ambush') ||
+        (!delayed && (!visit || visit.caveIndex!==departedCave || !unusedScrollAmbushVisitReady(visit))) ||
         availableThreatSlots('surface',0,-1)<1) return false
     const cfg=config.events.unused_scroll_ambush
     const cave=caves[departedCave]
@@ -1646,9 +1776,9 @@ const AdaptivePlayerTrolling = (() => {
     const region=surfaceRegion(player.x,player.y).key
     const directions=[[0,-1],[1,0],[0,1],[-1,0]]
     const queue=[{x:player.x,y:player.y,d:0}],seen=new Set([keyXY(player.x,player.y)])
-    const pools=cfg.ambushSpecies.filter(name=>visit.kills[name]>0)
+    const species=delayed ? [reservedSpecies] : cfg.ambushSpecies.filter(name=>visit.kills[name]>0)
       .sort((a,b)=>visit.kills[b]-visit.kills[a] || a.localeCompare(b))
-      .map(name=>({name,tmpl:ENEMY_TEMPLATE_BY_NAME[name],sites:new Map()}))
+    const pools=species.map(name=>({name,tmpl:ENEMY_TEMPLATE_BY_NAME[name],sites:new Map()}))
     for(let i=0;i<queue.length;i++) {
       const {x,y,d}=queue[i]
       if (d>=cfg.minSpawnDistance && d<=cfg.maxSpawnDistance &&
@@ -1689,11 +1819,12 @@ const AdaptivePlayerTrolling = (() => {
     // placement consumes no RNG and never creates monsters in walls.
     const rollChance=(cave.entrances || []).length>cfg.multiExitThreshold ?
       cfg.multiExitChance : cfg.normalChance
-    if(!chance(rollChance)) {
+    if(!delayed && !chance(rollChance)) {
       debugEvent(`Unused Scroll Ambush at cave ${departedCave}: ${Math.round(rollChance*100)}% roll failed.`)
       return false
     }
     const {pool,groups}=chosen
+    if (deferThreat('unused_scroll_ambush',{cave:departedCave,region,species:pool.name},{caveIndex:-1})) return true
     const positions=pick(groups)
     if (!recordThreat('unused_scroll_ambush','surface',0,-1)) return false
     for (const pos of positions) {
@@ -1719,7 +1850,7 @@ const AdaptivePlayerTrolling = (() => {
   // already closed the visit so no additional tour of the cave can reuse it.
   function unusedScrollAmbushVisitReady(visit) {
     const cfg=config.events.unused_scroll_ambush
-    return active() && !completed('unused_scroll_ambush') && !state.scrollEverRead &&
+    return active() && !unavailable('unused_scroll_ambush') && !state.scrollEverRead &&
       visit.turns>=cfg.minTurnsInCave && cfg.ambushSpecies.some(name=>visit.kills[name]>0) &&
       cfg.scrollKinds.some(kind=>(player.inventory || []).reduce((total,item)=>
         total+(item?.kind===kind ? Math.max(0,item.count??1):0),0)>=cfg.minSameKindScrolls)
@@ -1737,12 +1868,12 @@ const AdaptivePlayerTrolling = (() => {
   // scroll leaves the backpack, invalidate the streak immediately even if
   // another scroll is picked up before the next action.
   function onScrollInventoryChanged() {
-    if (active() && !completed('unread_scrolls') && !state.scrollEverRead && !carryingScroll())
+    if (active() && !unavailable('unread_scrolls') && !state.scrollEverRead && !carryingScroll())
       state.unreadScrollTurns = 0
   }
 
   function oppositeWeaponTarget() {
-    if (!active() || completed('opposite_weapon') || completed('neglected_shield')) return null
+    if (!active() || unavailable('opposite_weapon') || unavailable('neglected_shield')) return null
     const c=config.events.opposite_weapon
     const one=player.combatSkills?.oneHanded || 0, two=player.combatSkills?.twoHanded || 0
     if (one>=c.minPrimarySkill && two<=c.maxOppositeSkill) return 'twoHanded'
@@ -1761,14 +1892,14 @@ const AdaptivePlayerTrolling = (() => {
 
   function finishShieldlessFight() {
     if (state.shieldlessFightLastAttackTurn===null) return
-    if (state.shieldlessFightEligible && !completed('neglected_shield') &&
-        !completed('opposite_weapon')) state.shieldlessFights++
+    if (state.shieldlessFightEligible && !unavailable('neglected_shield') &&
+        !unavailable('opposite_weapon')) state.shieldlessFights++
     state.shieldlessFightLastAttackTurn=null
     state.shieldlessFightEligible=false
   }
 
   function neglectedShieldEligible() {
-    return active() && !completed('neglected_shield') && !completed('opposite_weapon') &&
+    return active() && !unavailable('neglected_shield') && !unavailable('opposite_weapon') &&
       (player.combatSkills?.shielding || 0) <= config.events.neglected_shield.maxShieldingSkill &&
       state.shieldlessFights >= config.events.neglected_shield.minShieldlessFights
   }
@@ -1784,7 +1915,7 @@ const AdaptivePlayerTrolling = (() => {
   }
 
   function eligiblePreviousOwnerArtifacts() {
-    if (!active() || completed('previous_owner')) return []
+    if (!active() || unavailable('previous_owner')) return []
     return [...new Set(carriedNamedArtifacts())].filter(item=>!item.previousOwnerHauntedBy && !item.merchantPurchased)
   }
 
@@ -1839,7 +1970,7 @@ const AdaptivePlayerTrolling = (() => {
       return
     }
     state.unreadScrollLastTurn = turnCount
-    if (!completed('unread_scrolls') && !state.scrollEverRead && carryingScroll())
+    if (!unavailable('unread_scrolls') && !state.scrollEverRead && carryingScroll())
       state.unreadScrollTurns++
     syncTriggerFlags()
   }
@@ -1858,7 +1989,7 @@ const AdaptivePlayerTrolling = (() => {
   // the *actual* floor that earned the encounter. If it is too cramped for
   // safe placement, only that same floor can receive the remains later.
   function markEarlyDescent(firstVisit) {
-    if (!active() || !firstVisit || completed('early_descent') ||
+    if (!active() || !firstVisit || unavailable('early_descent') ||
         state.events.early_descent) return false
     const cfg=config.events.early_descent, kind=currentLevelKind()
     const toDepthTwo=currentZ===-2 && ['chain','crypt2'].includes(kind) &&
@@ -1889,7 +2020,7 @@ const AdaptivePlayerTrolling = (() => {
 
   function tryEarlyDescentRemains() {
     const pending=state.events.early_descent
-    if (!active() || !pending || completed('early_descent') ||
+    if (!active() || !pending || unavailable('early_descent') ||
         currentZ!==pending.z || currentLevelKind()!==pending.levelKind ||
         currentCave!==pending.caveIndex) return false
     const cfg=config.events.early_descent
@@ -1959,7 +2090,7 @@ const AdaptivePlayerTrolling = (() => {
   // The mockery is an ordinary, readable floor pickup (never in a chest).
   // The note does not consume either of the two monster encounter slots.
   function tryUnreadScrollNote() {
-    if (!active() || completed('unread_scrolls') || state.scrollEverRead || !fortLevel() ||
+    if (!active() || unavailable('unread_scrolls') || state.scrollEverRead || !fortLevel() ||
         !carryingScroll() ||
         state.unreadScrollTurns < config.events.unread_scrolls.minUnusedScrollTurns)
       return false
@@ -2003,7 +2134,7 @@ const AdaptivePlayerTrolling = (() => {
   // Special ground loot after drinking 20 potions. It can never be
   // identified in advance, and only appears at scheduled adaptive checks.
   function tryStrangeGreenPotion() {
-    if (!active() || completed('strange_green_potion') ||
+    if (!active() || unavailable('strange_green_potion') ||
         state.potionsDrunk < config.events.strange_green_potion.minPotionsDrunk) return false
     const cfg=config.events.strange_green_potion
     const kind=currentLevelKind()
@@ -2047,7 +2178,7 @@ const AdaptivePlayerTrolling = (() => {
   // After two qualifying deaths, an underground corpse holds two Life Potions.
   // This is non-hostile loot; there is no chest or special-threat cost.
   function tryUnusedHealingRemains() {
-    if (!active() || currentZ >= 0 || completed('unused_healing') ||
+    if (!active() || currentZ >= 0 || unavailable('unused_healing') ||
         state.unusedHealingDeaths < config.events.unused_healing.minDeaths) return false
     const cfg = config.events.unused_healing
     const levelKind = currentLevelKind()
@@ -2096,7 +2227,7 @@ const AdaptivePlayerTrolling = (() => {
   // slot. Its six individual mushrooms are normal pickup objects, never chest
   // contents. The whole cluster is committed together, never partly.
   function tryIgnoredMushroomCluster() {
-    if (!active() || completed('ignored_mushroom_cleaning') ||
+    if (!active() || unavailable('ignored_mushroom_cleaning') ||
         state.herbalistIgnoredVisits < config.events.ignored_mushroom_cleaning.minIgnoredVisits ||
         currentZ >= 0 || currentLevelKind() !== 'chain' ||
         !(currentZ === -1 || currentZ === -2 || fortLevel())) return false
@@ -2157,7 +2288,7 @@ const AdaptivePlayerTrolling = (() => {
   // A self-inflicted Fireball hit is one committed cast, not one damaged
   // tile or one animation frame. A canceled cast never reaches this hook.
   function onSelfFireballHit() {
-    if (!active() || completed('self_fireball')) return false
+    if (!active() || unavailable('self_fireball')) return false
     state.selfFireballHits++
     return state.selfFireballHits >= config.events.self_fireball.minSelfHits
   }
@@ -2166,7 +2297,7 @@ const AdaptivePlayerTrolling = (() => {
   // corridor. It uses the same pickup path as all other dropped consumables.
   // Do not count this as a special threat or roll its placement on UI refresh.
   function trySelfFireballLure() {
-    if (!active() || completed('self_fireball') ||
+    if (!active() || unavailable('self_fireball') ||
         state.selfFireballHits < config.events.self_fireball.minSelfHits ||
         currentZ >= 0 || !['chain','cave'].includes(currentLevelKind())) return false
     const event = config.events.self_fireball
@@ -2211,7 +2342,7 @@ const AdaptivePlayerTrolling = (() => {
   // The same enemy can never be counted twice, including after save/replay.
   // Evaluate before attack alarm/damage and ignore cosmetic animation timing.
   function onPlayerInitiatedStrongFight(enemy) {
-    if (!active() || completed('strong_enemy_hunter') || !enemy?.alive ||
+    if (!active() || unavailable('strong_enemy_hunter') || !enemy?.alive ||
         enemy.hp <= 0 || !enemy.id || enemy.adaptiveEventId || enemy.alarmed ||
         !onCurrentLevel(enemy) || enemyInsideSanctuary(enemy) || playerInsideSanctuary() ||
         state.strongFightsInitiated.includes(enemy.id)) return false
@@ -2233,7 +2364,7 @@ const AdaptivePlayerTrolling = (() => {
   // attacks and spells count just like melee. No RNG or presentation timing.
   function onCombatAttack(turn) {
     if (!active() || !Number.isInteger(turn) || turn < 0) return
-    if (!completed('neglected_shield') && !completed('opposite_weapon')) {
+    if (!unavailable('neglected_shield') && !unavailable('opposite_weapon')) {
       const last=state.shieldlessFightLastAttackTurn
       if (last !== null && turn-last > config.events.neglected_shield.quietTurns)
         finishShieldlessFight()
@@ -2244,14 +2375,14 @@ const AdaptivePlayerTrolling = (() => {
     }
     // Count attempts from both sides. This also prevents splitting a long
     // battle just because the player switched targets or weapons.
-    if (!completed('reckless_fighter')) state.combatLastAttackTurn = turn
-    if (!completed('unfinished_business')) {
+    if (!unavailable('reckless_fighter')) state.combatLastAttackTurn = turn
+    if (!unavailable('unfinished_business')) {
       if (state.unfinishedLastAttackTurn !== null &&
           turn - state.unfinishedLastAttackTurn > config.events.unfinished_business.quietTurns)
         finishUnfinishedFight()
       state.unfinishedLastAttackTurn = turn
     }
-    if (completed('oculus')) return
+    if (unavailable('oculus')) return
     const quiet = config.events.oculus.minAttackFreeTurns
     if (state.oculusLastAttackTurn === null || turn - state.oculusLastAttackTurn >= quiet) {
       state.oculusEngagementSerial++
@@ -2264,7 +2395,7 @@ const AdaptivePlayerTrolling = (() => {
   // counts. God-mode invisibility and repeated hits in one engagement don't.
   // At most one unique enemy can qualify per engagement.
   function onPlayerInvisibleHit(enemy, turn) {
-    if (!active() || completed('oculus') || !enemy?.id ||
+    if (!active() || unavailable('oculus') || !enemy?.id ||
         typeof enemy.id !== 'string' || !Number.isInteger(turn) ||
         state.oculusEngagementSerial <= 0 || state.oculusLastAttackTurn !== turn ||
         state.oculusEngagementCredited || state.oculusTargetIds.includes(enemy.id)) return false
@@ -2274,7 +2405,7 @@ const AdaptivePlayerTrolling = (() => {
   }
 
   function oculusEligible() {
-    return !completed('oculus') &&
+    return !unavailable('oculus') &&
       state.oculusTargetIds.length >= config.events.oculus.minSeparateEngagements
   }
 
@@ -2285,12 +2416,12 @@ const AdaptivePlayerTrolling = (() => {
   function onVenomAttempt(enemy) {
     if (!active() || !enemy || !enemy.alive || enemy.hp <= 0) return null
     if (enemy.adaptiveEventId === 'venom_eater') {
-      const amount = Math.min(Math.max(0, enemy.maxHp - enemy.hp),
-        Math.max(0, Math.round(enemy.maxHp * config.events.venom_eater.venomHealMaxHpRatio)))
+      const amount = Math.min(Math.max(0, ArtifactOmens.enemyMaxHp(enemy) - enemy.hp),
+        Math.max(0, Math.round(ArtifactOmens.enemyMaxHp(enemy) * config.events.venom_eater.venomHealMaxHpRatio)))
       enemy.hp += amount
       return {immune: true, healed: amount}
     }
-    if (!active() || completed('venom_eater')) return null
+    if (!active() || unavailable('venom_eater')) return null
     if (enemy.family === 'undead') {
       state.undeadVenomAttempts = Math.min(config.events.venom_eater.minUndeadPoisonAttempts,
         state.undeadVenomAttempts + 1)
@@ -2304,9 +2435,15 @@ const AdaptivePlayerTrolling = (() => {
 
   function venomEaterEligible() {
     const event = config.events.venom_eater
-    return !completed('venom_eater') &&
+    return !unavailable('venom_eater') &&
       (state.poisonedEnemyIds.length >= event.minDistinctPoisonedEnemies ||
         state.undeadVenomAttempts >= event.minUndeadPoisonAttempts)
+  }
+
+  function surfaceSpawnVisible(x,y) {
+    if (resolvingHarbinger || playerHasArtifactAbility('harbinger'))
+      return (x-player.x)**2+(y-player.y)**2<=UndergroundFov.RADIUS**2
+    return x>=camX && x<camX+VIEW_W && y>=camY && y<camY+VIEW_H
   }
 
   function separateFromAdaptiveThreats(x, y) {
@@ -2320,10 +2457,10 @@ const AdaptivePlayerTrolling = (() => {
   // wakes a Scarab with Champion stats doubled. The visible name/prefix is
   // still Champion, so its regular Champion aura and combat rules apply.
   // The count advances only when the caller has marked a fresh sand tile.
-  function onNewSandDig() {
-    if (!active() || completed('ancient_scarab') || currentZ !== 0 || player.hp <= 0) return false
+  function onNewSandDig(delayed = false) {
+    if (!active() || unavailable('ancient_scarab') || currentZ !== 0 || player.hp <= 0) return false
     const settings = config.events.ancient_scarab
-    state.dugSandCount++
+    if (!delayed) state.dugSandCount++
     if (state.dugSandCount <= settings.minPreviousDigs ||
         availableThreatSlots('surface', 0, -1) < 1) return false
 
@@ -2353,6 +2490,7 @@ const AdaptivePlayerTrolling = (() => {
       }
     }
     if (!spots.length) return false
+    if (deferThreat('ancient_scarab',{}, {beforeTurn:false,caveIndex:-1})) return true
     const pos=pick(spots)
     const enemy={name:'Champion Scarab',baseName:tmpl.name,prefix:'Champion',
       adaptiveEventId:'ancient_scarab',tier:tmpl.tier,humanoid:false,
@@ -2389,7 +2527,7 @@ const AdaptivePlayerTrolling = (() => {
   // The same wall cannot progress the threshold again; mineral nodes and
   // surface boulders are intentionally excluded by the mining action.
   function onMineWallBroken() {
-    if (!active() || completed('depth_guardian') || !currentMineLevel()) return false
+    if (!active() || unavailable('depth_guardian') || !currentMineLevel()) return false
     state.mineWallsBroken++
     const cfg=config.events.depth_guardian
     if (state.mineWallsBroken < cfg.minWallsBroken || state.depthGuardianWarning) return false
@@ -2414,7 +2552,7 @@ const AdaptivePlayerTrolling = (() => {
 
   function resolveDepthGuardianWarning() {
     const warning=state.depthGuardianWarning
-    if (!warning || completed('depth_guardian')) return false
+    if (!warning || unavailable('depth_guardian')) return false
     if (warning.z !== currentZ || !currentMineLevel()) {
       state.depthGuardianWarning=null
       return false
@@ -2422,6 +2560,15 @@ const AdaptivePlayerTrolling = (() => {
     if (turnCount - warning.startedAtTurn < config.events.depth_guardian.warningTurns) return false
     const sites=guardianSites()
     if (!sites.length) return false // defer, never materialize inside a wall or on the stairs
+    if (deferThreat('depth_guardian',{}, {caveIndex:-1})) {
+      state.depthGuardianWarning=null
+      return true
+    }
+    return spawnDepthGuardian(sites)
+  }
+
+  function spawnDepthGuardian(sites) {
+    if (!sites.length) return false
     const cfg=config.events.depth_guardian,tmpl=ENEMY_TEMPLATE_BY_NAME[cfg.baseSpecies],pos=pick(sites)
     const enemy={name:tmpl.name,baseName:tmpl.name,prefix:null,adaptiveEventId:'depth_guardian',
       family:tmpl.family,tier:tmpl.tier,humanoid:false,
@@ -2445,10 +2592,10 @@ const AdaptivePlayerTrolling = (() => {
     return true
   }
 
-  function onMineMineralExtracted(x, y) {
-    if (!active() || completed('trogloraptor_ambush') || !Mining.activeLevel() ||
+  function onMineMineralExtracted(x, y, delayed = false) {
+    if (!active() || unavailable('trogloraptor_ambush') || !Mining.activeLevel() ||
         !Number.isInteger(x) || !Number.isInteger(y)) return false
-    state.extractedMineralDeposits++
+    if (!delayed) state.extractedMineralDeposits++
     const settings = config.events.trogloraptor_ambush
     if (state.extractedMineralDeposits <= settings.minPreviousDeposits ||
         !enemyDepthBiomeEligible(ENEMY_TEMPLATE_BY_NAME.Trogloraptor, currentZ) ||
@@ -2488,6 +2635,7 @@ const AdaptivePlayerTrolling = (() => {
       }
     }
     if (!spots.length) return false  // No viable hiding spot: retry on next deposit.
+    if (deferThreat('trogloraptor_ambush',{x,y,z:currentZ},{caveIndex:-1,beforeTurn:true})) return true
     const spot=pick(spots)
     const enemy={name:base.name,baseName:base.name,prefix:null,
       adaptiveEventId:'trogloraptor_ambush',tier:base.tier,humanoid:false,
@@ -2546,7 +2694,7 @@ const AdaptivePlayerTrolling = (() => {
   // habitat clues. The Prophet cannot create a fake patch to justify itself.
   // All spots are path-connected, outside sight and near a fungal landmark.
   function mushroomProphetSites() {
-    if (!active() || completed('mushroom_prophet') || currentZ >= 0 ||
+    if (!active() || unavailable('mushroom_prophet') || currentZ >= 0 ||
         currentLevelKind() !== 'chain' ||
         state.mushroomsCollected < config.events.mushroom_prophet.minMushroomsCollected ||
         !availableThreatSlots('chain',currentZ,-1)) return []
@@ -2566,6 +2714,7 @@ const AdaptivePlayerTrolling = (() => {
 
   function spawnMushroomProphet(sites) {
     if (!sites.length) return false
+    if (deferThreat('mushroom_prophet',{}, {caveIndex:-1})) return true
     const pos = pick(sites), base = ENEMY_TEMPLATE_BY_NAME['Mushroom Prophet']
     const enemy = {
       name:base.name, baseName:base.name, prefix:null,
@@ -2593,10 +2742,10 @@ const AdaptivePlayerTrolling = (() => {
   // The ninth lighting (or later, when placement is impossible) may summon
   // exactly one visitor. Spawn before the action's enemy turn, and suppress
   // its action on that turn rather than relying on animation delays.
-  function onCampfireLit(fire) {
-    if (!active() || completed('uninvited_guest') || fire?.kind !== 'campfire' ||
+  function onCampfireLit(fire, delayed = false) {
+    if (!active() || unavailable('uninvited_guest') || fire?.kind !== 'campfire' ||
         !onCurrentLevel(fire)) return false
-    state.campfireLightings++
+    if (!delayed) state.campfireLightings++
     const settings = config.events.uninvited_guest
     if (state.campfireLightings <= settings.minPreviousLightings) return false
     const levelKind = currentLevelKind(), regionX = fire.x, regionY = fire.y
@@ -2635,8 +2784,16 @@ const AdaptivePlayerTrolling = (() => {
       }
     }
     if (!sites.length) return false
-    const spot=pick(sites)
-    const friendly=chance(settings.friendlyChance)
+    // Only hostile guests are threats; keep the peaceful visit immediate.
+    // Keep the original draw order when the power is not present.
+    let spot, friendly
+    if (delayed) {spot=pick(sites);friendly=false}
+    else if (playerHasArtifactAbility('harbinger')) {
+      friendly=chance(settings.friendlyChance)
+      if (!friendly && deferThreat('uninvited_guest',{x:fire.x,y:fire.y,z:currentZ,kind:levelKind},
+        {caveIndex:budgetCaveIndex,x:regionX,y:regionY,beforeTurn:true})) return true
+      spot=pick(sites)
+    } else {spot=pick(sites);friendly=chance(settings.friendlyChance)}
     const meal=friendly ? pick(settings.mealPool) : null
     const enemy={name:template.name,baseName:template.name,prefix:null,
       adaptiveEventId:'uninvited_guest',tier:template.tier,humanoid:true,
@@ -2645,7 +2802,7 @@ const AdaptivePlayerTrolling = (() => {
       x:spot.x,y:spot.y,homeX:spot.x,homeY:spot.y,homeTileType:map[spot.y][spot.x],
       level:currentZ,levelKind,caveIndex:currentCave,alive:true,aware:false,equipment:null,
       guestDisposition:friendly?'friendly':'warning',guestMealKind:meal,
-      summonedTurn:turnCount+1,guestHostileAtTurn:turnCount+1+settings.warningTurns}
+      summonedTurn:turnCount+(delayed?0:1),guestHostileAtTurn:turnCount+(delayed?0:1)+settings.warningTurns}
     addEnemy(enemy)
     occupied.add(keyXY(spot.x,spot.y))
     if (!recordThreat('uninvited_guest',levelKind,currentZ,budgetCaveIndex,1,regionX,regionY)) {
@@ -2695,7 +2852,7 @@ const AdaptivePlayerTrolling = (() => {
       const relic = carriedNamedArtifacts().find(item =>
         item.previousOwnerHauntedBy===enemy.name &&
         item.name===enemy.previousOwnerRelicName)
-      if (enemy.hp < enemy.maxHp || enemy.poisonTurns>0) enemy.previousOwnerProvoked=true
+      if (enemy.hp < ArtifactOmens.enemyMaxHp(enemy) || enemy.poisonTurns>0) enemy.previousOwnerProvoked=true
       if (!relic && !enemy.previousOwnerProvoked) {
         enemy.aggro=0
         enemy.aware=false
@@ -2718,7 +2875,7 @@ const AdaptivePlayerTrolling = (() => {
     }
     if (active() && enemy?.adaptiveEventId === 'uninvited_guest' && enemy.alive) {
       if (enemy.guestDisposition === 'friendly') {
-        if (enemy.hp >= enemy.maxHp && !enemy.poisonTurns) return true
+        if (enemy.hp >= ArtifactOmens.enemyMaxHp(enemy) && !enemy.poisonTurns) return true
         // A player who strikes the peaceful visitor gives up the meal.
         enemy.guestDisposition = 'hostile'
         enemy.guestMealKind = null
@@ -2739,7 +2896,7 @@ const AdaptivePlayerTrolling = (() => {
       if (enemy.debtDemandState === 'pending') return true
       // A preemptive attack is a refusal; never demand payment politely from
       // a player who has already injured the collector.
-      if (enemy.hp < enemy.maxHp || enemy.poisonTurns > 0) {
+      if (enemy.hp < ArtifactOmens.enemyMaxHp(enemy) || enemy.poisonTurns > 0) {
         enemy.debtDemandState = 'hostile'
         enemy.aware = true
         return true
@@ -2775,7 +2932,7 @@ const AdaptivePlayerTrolling = (() => {
   }
 
   function debtCollectorSites(floor) {
-    if (!active() || completed('debt_collector') ||
+    if (!active() || unavailable('debt_collector') ||
         state.dwarvenRemainsSearched < config.events.debt_collector.minRemainsSearched ||
         !availableThreatSlots('chain',currentZ,-1)) return []
     return adaptiveMonsterSpawnSites(floor,config.events.debt_collector,ENEMY_TEMPLATE_BY_NAME.Ghost)
@@ -2783,6 +2940,7 @@ const AdaptivePlayerTrolling = (() => {
 
   function spawnDebtCollector(sites) {
     if (!sites.length) return false
+    if (deferThreat('debt_collector',{}, {caveIndex:-1})) return true
     const spot=pick(sites), base=ENEMY_TEMPLATE_BY_NAME.Ghost
     const ghost={name:'Debt Collector', baseName:'Ghost', prefix:null,
       adaptiveEventId:'debt_collector',tier:base.tier,humanoid:base.humanoid,
@@ -2804,7 +2962,7 @@ const AdaptivePlayerTrolling = (() => {
 
   // Match the engraved owner of an existing artifact, not a new random name.
   function previousOwnerSpawnOptions(floor) {
-    if (!active() || completed('previous_owner') || !floor ||
+    if (!active() || unavailable('previous_owner') || !floor ||
         floor.dungeonFloor < floor.floorCount-1 ||
         !availableThreatSlots('chain',currentZ,-1)) return null
     const relics=eligiblePreviousOwnerArtifacts()
@@ -2825,7 +2983,9 @@ const AdaptivePlayerTrolling = (() => {
   function spawnPreviousOwner(options) {
     if (!active()) return false
     if (!options?.sites.length || !options.relics?.length) return false
-    const relic=pick(options.relics), spot=pick(options.sites)
+    const relic=options.relics.length===1 && resolvingHarbinger ? options.relics[0] : pick(options.relics)
+    if (deferThreat('previous_owner',{relicName:relic.name,possessor:relic.possessor},{caveIndex:-1})) return true
+    const spot=pick(options.sites)
     const name=relic.possessor
     const base=ENEMY_TEMPLATE_BY_NAME.Ghost
     const ghost={name,baseName:'Ghost',prefix:null,adaptiveEventId:'previous_owner',
@@ -2854,7 +3014,7 @@ const AdaptivePlayerTrolling = (() => {
   }
 
   function shieldHunterEligible() {
-    return active() && !completed('undead_shield_hunter') &&
+    return active() && !unavailable('undead_shield_hunter') &&
       (player.combatSkills?.marksmanship || 0) >= config.events.undead_shield_hunter.minMarksmanship
   }
 
@@ -2878,6 +3038,7 @@ const AdaptivePlayerTrolling = (() => {
 
   function spawnShieldHunter(sites) {
     if (!sites.length || !shieldHunterEligible()) return false
+    if (deferThreat('undead_shield_hunter',{}, {caveIndex:-1})) return true
     const cfg = config.events.undead_shield_hunter
     const pos = pick(sites), base = ENEMY_TEMPLATE_BY_NAME[cfg.baseSpecies]
     const enemy = {
@@ -2916,6 +3077,7 @@ const AdaptivePlayerTrolling = (() => {
 
   function spawnVenomEater(sites) {
     if (!sites.length) return false
+    if (deferThreat('venom_eater',{}, {caveIndex:-1})) return true
     const spot = pick(sites), base = ENEMY_TEMPLATE_BY_NAME['Venom Eater']
     const enemy = {
       baseName: base.name, name: base.name, prefix: null,
@@ -2941,6 +3103,7 @@ const AdaptivePlayerTrolling = (() => {
 
   function spawnChampionOculus(sites) {
     if (!sites.length) return false
+    if (deferThreat('oculus',{}, {caveIndex:-1})) return true
     const spot = pick(sites), base = ENEMY_TEMPLATE_BY_NAME.Oculus
     const enemy = {
       baseName: base.name, name: `Champion ${base.name}`, prefix: 'Champion',
@@ -3030,21 +3193,23 @@ const AdaptivePlayerTrolling = (() => {
         queue.push({x, y})
       }
     }
-    return candidates.length ? pick(candidates) : null
+    return candidates
   }
 
-  function tryNemesis() {
-    if (!active() || completed('nemesis') || currentLevelKind() !== 'chain') return false
+  function tryNemesis(reservedSpecies = null) {
+    if (!active() || unavailable('nemesis') || currentLevelKind() !== 'chain') return false
     const floor = deepLevels[chainDepthForZ(currentZ) - 2]
     if (!floor || floor.dungeonPackage !== 'dwarvenRuins' ||
         floor.dungeonFloor !== floor.floorCount) return false
-    const species = nemesisSpecies()
+    const species = reservedSpecies || nemesisSpecies()
     if (!species) return false
     const base = ENEMY_TEMPLATE_BY_NAME[species]
     const caveIndex = -1
     if (!config.limits.nemesisBonusThreat) return false
-    const spot = nemesisLocation(base)
-    if (!spot) return false
+    const sites = nemesisLocation(base)
+    if (!sites.length) return false
+    if (deferThreat('nemesis',{species},{budget:false})) return true
+    const spot=pick(sites)
     const enemy = {
       baseName: base.name, name: `Champion ${base.name}`, prefix: 'Champion',
       tier: base.tier, humanoid: !!base.humanoid,
@@ -3172,14 +3337,14 @@ const AdaptivePlayerTrolling = (() => {
     return applyGearModifier(base.name,item,modifier,0,tier)
   }
 
-  function spawnFanClub(prefix, clusters) {
+  function spawnFanClub(prefix, clusters, reservedGearTier = null) {
     const club=config.events.fan_club
     if (!clusters.length) return false
-    const positions = pick(clusters)
     const playerGearTier = Math.max(...club.equipmentKinds.map(kind => player.equip?.[kind]?.tier || 0))
-    const gearTier = Math.min(club.maxGearTier, Math.max(club.minGearTier, playerGearTier))
-    const key=floorKey('chain',currentZ,-1)
-    if ((state.floorThreats[key] || 0) >= config.limits.floorThreats) return false
+    const gearTier = reservedGearTier ?? Math.min(club.maxGearTier, Math.max(club.minGearTier, playerGearTier))
+    if (deferThreat('fan_club',{prefix,gearTier},{caveIndex:-1})) return true
+    const positions = pick(clusters)
+    if (availableThreatSlots('chain',currentZ,-1)<1) return false
     for (let i=0; i<club.members.length; i++) {
       const base=ENEMY_TEMPLATE_BY_NAME[club.members[i]], pos=positions[i]
       const enemy={name:`${prefix} ${base.name}`, baseName:base.name,
@@ -3205,13 +3370,13 @@ const AdaptivePlayerTrolling = (() => {
   // mid-turn. The next transition to a natural habitat attempts a real spawn.
   // Candidate scans are deterministic and consume no encounter RNG.
   function hungryMonsterOptions() {
-    if (!active() || completed('hungry_monster')) return []
+    if (!active() || unavailable('hungry_monster')) return []
     const cfg = config.events.hungry_monster
     const qualifiesMeat = cfg.eligibleMeatKinds.some(kind =>
       player.inventory.reduce((n, item) => n +
         (item.kind === kind ? Math.max(0, item.count || 1) : 0), 0) >= cfg.minCarriedMeat)
     const levelKind = currentLevelKind()
-    if (!qualifiesMeat || !['surface','chain'].includes(levelKind) ||
+    if ((!qualifiesMeat && resolvingHarbinger?.id!=='hungry_monster') || !['surface','chain'].includes(levelKind) ||
         availableThreatSlots(levelKind,currentZ,currentCave) < 1) return []
     const mine = currentZ < 0 && levelKind === 'chain' &&
       deepLevels[chainDepthForZ(currentZ) - 2]?.dungeonPackage === 'dwarvenMines'
@@ -3234,7 +3399,7 @@ const AdaptivePlayerTrolling = (() => {
             (currentZ!==0 || (biomes.has(map[y]?.[x]) &&
               surfaceRegion(x,y).key===surfaceRegion(player.x,player.y).key)) &&
             unexploredSpawnTile(x,y) &&
-            (currentZ===0 ? !(x>=camX && x<camX+VIEW_W && y>=camY && y<camY+VIEW_H) :
+            (currentZ===0 ? !surfaceSpawnVisible(x,y) :
               !undergroundTileVisible(x,y)) &&
             !occupied.has(keyXY(x,y)) &&
             !npcs.some(n=>currentZ===0 && n.x===x && n.y===y) &&
@@ -3262,7 +3427,8 @@ const AdaptivePlayerTrolling = (() => {
   }
 
   function spawnHungryMonster(options) {
-    if (!options?.length || completed('hungry_monster')) return false
+    if (!options?.length || unavailable('hungry_monster')) return false
+    if (deferThreat('hungry_monster')) return true
     const selected=pick(options), base=selected.tmpl, pos=pick(selected.sites)
     const cfg=config.events.hungry_monster
     const reduced=(value,factor)=>value>0 ? Math.max(0,Math.min(value-1,Math.round(value*factor))) : 0
@@ -3371,7 +3537,7 @@ const AdaptivePlayerTrolling = (() => {
   // coins instead of backpack items. The same off-screen/path-reachable/native
   // habitat constraints as Hungry Monster apply, with no extra worldgen roll.
   function goldImpSpawnSites() {
-    if (!active() || completed('gold_imp') || player.gold < config.events.gold_imp.minPlayerGold ||
+    if (!active() || unavailable('gold_imp') || (resolvingHarbinger?.id!=='gold_imp' && player.gold < config.events.gold_imp.minPlayerGold) ||
         !['surface','chain'].includes(currentLevelKind()) ||
         availableThreatSlots(currentLevelKind(),currentZ,currentCave) < 1) return []
     const tmpl=ENEMY_TEMPLATE_BY_NAME.Imp, cfg=config.events.gold_imp
@@ -3389,7 +3555,7 @@ const AdaptivePlayerTrolling = (() => {
           (currentZ!==0 || (['hill','forest'].includes(map[y]?.[x]) &&
             surfaceRegion(x,y).key===region && sanctuaryDistance(x,y)>FLEE_DISTANCE)) &&
           unexploredSpawnTile(x,y) &&
-          (currentZ===0 ? !(x>=camX && x<camX+VIEW_W && y>=camY && y<camY+VIEW_H) :
+          (currentZ===0 ? !surfaceSpawnVisible(x,y) :
             !undergroundTileVisible(x,y)) &&
           !occupied.has(keyXY(x,y)) && !npcs.some(n=>currentZ===0 && n.x===x && n.y===y) &&
           !groundItemAt(x, y) &&
@@ -3412,7 +3578,8 @@ const AdaptivePlayerTrolling = (() => {
   }
 
   function spawnGoldImp(sites) {
-    if(!sites?.length || completed('gold_imp')) return false
+    if(!sites?.length || unavailable('gold_imp')) return false
+    if (deferThreat('gold_imp')) return true
     const tmpl=ENEMY_TEMPLATE_BY_NAME.Imp, pos=pick(sites)
     const enemy={name:'Gold Imp',baseName:'Imp',adaptiveEventId:'gold_imp',
       tier:tmpl.tier,humanoid:tmpl.humanoid,family:tmpl.family,
@@ -3504,7 +3671,7 @@ const AdaptivePlayerTrolling = (() => {
           (kind!=='surface' || (surfaceRegion(x,y).key===region && sanctuaryDistance(x,y)>FLEE_DISTANCE &&
             Math.max(Math.abs(x-spawnPoint.x),Math.abs(y-spawnPoint.y))>=
               WORLD_GEN_CONFIG.surfaceEnemies.highTierMinTempleDistance)) &&
-          (kind==='surface' ? !(x>=camX && x<camX+VIEW_W && y>=camY && y<camY+VIEW_H) :
+          (kind==='surface' ? !surfaceSpawnVisible(x,y) :
             !undergroundTileVisible(x,y)) &&
           unexploredSpawnTile(x,y) &&
           !occupied.has(keyXY(x,y)) &&
@@ -3532,20 +3699,21 @@ const AdaptivePlayerTrolling = (() => {
     return options.filter(option=>option.sites.length)
   }
 
-  function tryOrdinaryThiefEncounter() {
+  function tryOrdinaryThiefEncounter(delayed = false) {
     if(!active())return false
     const key=ordinaryThiefAreaKey()
-    if(state.ordinaryThiefChecks.includes(key))return false
+    if(!delayed && state.ordinaryThiefChecks.includes(key))return false
     // Lock the first visit before scanning. An area with no legal thieves or
     // placements is not rerolled on the next step, avoiding repeat flood fills.
-    state.ordinaryThiefChecks.push(key)
+    if (!delayed) state.ordinaryThiefChecks.push(key)
     const candidates=ordinaryThiefSpawnOptions()
     if(!candidates.length)return false
     const cfg=config.modifiers.unsold_equipment
     const spare=player.inventory.reduce((n,it)=>n+
       (['weapon','armor'].includes(it.kind) ? Math.max(1,it.count||1) : 0),0)
     const probability=spare>=cfg.minUnequippedGear ? cfg.hoardingChance : cfg.normalChance
-    if(!chance(probability))return false
+    if(!delayed && !chance(probability))return false
+    if (deferThreat('unsold_equipment',{area:key},{once:false,budget:false,key:`unsold_equipment:${key}`})) return true
     const chosen=pickWeighted(candidates,option=>Math.max(0,option.tmpl.rarity||0))
     const pos=pick(chosen.sites),tmpl=chosen.tmpl
     const enemy={name:tmpl.name,baseName:tmpl.name,adaptiveEventId:'unsold_equipment',
@@ -3566,13 +3734,13 @@ const AdaptivePlayerTrolling = (() => {
   // A chosen instance receives its special ability; the template registry and
   // every ordinary member of its species remain unchanged.
   function adaptiveHunterOptions(eventId) {
-    if (!active() || completed(eventId) ||
+    if (!active() || unavailable(eventId) ||
         (eventId !== 'beast_hunter' && activeAdaptivePursuit()) ||
         availableThreatSlots(currentLevelKind(),currentZ,currentCave) < 1) return []
     const cfg = config.events[eventId], kind = currentLevelKind()
     if (!['surface','chain','crypt2'].includes(kind)) return []
-    if (eventId === 'beast_hunter' && (kind !== 'surface' || !beastHunterEligible())) return []
-    if (eventId === 'low_hp_carrion' &&
+    if (eventId === 'beast_hunter' && (kind !== 'surface' || (resolvingHarbinger?.id!==eventId && !beastHunterEligible()))) return []
+    if (eventId === 'low_hp_carrion' && resolvingHarbinger?.id!==eventId &&
         (state.lowHpTurns < cfg.minBelowHpTurns ||
          player.hp >= playerMaxHp() * cfg.playerHpRatio ||
          state.combatLastAttackTurn !== null)) return []
@@ -3605,7 +3773,7 @@ const AdaptivePlayerTrolling = (() => {
       if(distance>=cfg.minSpawnDistance && distance<=cfg.maxSpawnDistance &&
           (!region || (surfaceRegion(x,y).key===region && sanctuaryDistance(x,y)>FLEE_DISTANCE)) &&
           unexploredSpawnTile(x,y) &&
-          (currentZ===0 ? !(x>=camX && x<camX+VIEW_W && y>=camY && y<camY+VIEW_H) :
+          (currentZ===0 ? !surfaceSpawnVisible(x,y) :
             !undergroundTileVisible(x,y)) &&
           !occupied.has(keyXY(x,y)) &&
           !npcs.some(n=>currentZ===0 && n.x===x && n.y===y) &&
@@ -3636,7 +3804,7 @@ const AdaptivePlayerTrolling = (() => {
   // search finds native, connected, unseen habitat on the current level; if no
   // such site exists, nothing is removed or created and the event waits.
   function unfinishedBusinessOptions() {
-    if (!active() || completed('unfinished_business')) return []
+    if (!active() || unavailable('unfinished_business')) return []
     const cfg=config.events.unfinished_business, kind=currentLevelKind()
     if (!['surface','chain','crypt2'].includes(kind) ||
         state.unfinishedEscapes.length < cfg.minEscapes ||
@@ -3659,7 +3827,7 @@ const AdaptivePlayerTrolling = (() => {
         const tmpl=ENEMY_TEMPLATE_BY_NAME[species]
         if (!tmpl || tmpl.adaptiveOnly || tmpl.ultraRare) return false
         if (onCurrentLevel(enemy) && (currentZ===0
-          ? enemy.x>=camX && enemy.x<camX+VIEW_W && enemy.y>=camY && enemy.y<camY+VIEW_H
+          ? surfaceSpawnVisible(enemy.x,enemy.y)
           : undergroundTileVisible(enemy.x,enemy.y))) return false
         return currentZ===0 ? enemyBiomes(tmpl).some(b=>!b.startsWith('z-') && b!=='cave') :
           nativeUnderground ? nativeUnderground.has(species) :
@@ -3680,7 +3848,7 @@ const AdaptivePlayerTrolling = (() => {
             Math.max(Math.abs(x-player.x),Math.abs(y-player.y)) >= cfg.minSpawnDistance && !oldPos &&
             (!region || surfaceRegion(x,y).key===region &&
               sanctuaryDistance(x,y)>FLEE_DISTANCE && enemyBiomes(tmpl).includes(map[y]?.[x])) &&
-            (currentZ===0 ? !(x>=camX && x<camX+VIEW_W && y>=camY && y<camY+VIEW_H) :
+            (currentZ===0 ? !surfaceSpawnVisible(x,y) :
               !undergroundTileVisible(x,y)) &&
             !occupied.has(keyXY(x,y)) &&
             !npcs.some(n=>currentZ===0 && n.x===x && n.y===y) &&
@@ -3706,12 +3874,13 @@ const AdaptivePlayerTrolling = (() => {
   }
 
   function spawnUnfinishedBusiness(options) {
-    if (!options.length || completed('unfinished_business')) return false
+    if (!options.length || unavailable('unfinished_business')) return false
     const cfg=config.events.unfinished_business
     const {enemy,sites}=options[0]
     if (!enemy.alive || !enemies.includes(enemy)) return false
     const kind=currentLevelKind(), caveIndex=kind==='surface'?-1:currentCave
     if (!availableThreatSlots(kind,currentZ,caveIndex)) return false
+    if (deferThreat('unfinished_business',{enemyId:enemy.id},{caveIndex})) return true
     const spot=pick(sites), name=pick(monsterNames)
     const wasHere=onCurrentLevel(enemy), oldX=enemy.x, oldY=enemy.y
     // The enemy remains the SAME persistent creature, never an extra spawn.
@@ -3732,7 +3901,7 @@ const AdaptivePlayerTrolling = (() => {
     enemy.prefixBase=prefixBaseStats(enemy)
     enemy.prefix=cfg.returnPrefix
     applyEnemyPrefix(enemy,cfg.returnPrefix)
-    enemy.hp=enemy.maxHp
+    enemy.hp=ArtifactOmens.enemyMaxHp(enemy)
     enemy.name=`${name}, the Unfinished ${enemy.baseName || enemy.name}`
     enemy.adaptiveEventId='unfinished_business'
     occupied.add(keyXY(spot.x,spot.y))
@@ -3747,12 +3916,12 @@ const AdaptivePlayerTrolling = (() => {
   // All three participants must belong to the player's connected component,
   // stay out of sight, and leave stairs and exits unblocked. Failed placement
   // consumes neither a threat slot nor RNG; a later milestone can retry.
-  function lastSurvivorOptions() {
-    if (!active() || completed('last_survivor')) return []
+  function lastSurvivorOptions(reservedSpecies = null) {
+    if (!active() || unavailable('last_survivor')) return []
     const kind = currentLevelKind(), cfg = config.events.last_survivor
     if (!['surface','chain','crypt2'].includes(kind) ||
         availableThreatSlots(kind,currentZ,kind === 'surface' ? -1 : currentCave) < 1) return []
-    const names = lastSurvivorSpecies()
+    const names = reservedSpecies ? [reservedSpecies] : lastSurvivorSpecies()
     if (!names.length) return []
     const dungeonPackage = kind === 'chain' && currentZ < 0
       ? deepLevels[chainDepthForZ(currentZ)-2]?.dungeonPackage : null
@@ -3781,7 +3950,7 @@ const AdaptivePlayerTrolling = (() => {
             (!region || (surfaceRegion(x,y).key === region &&
               sanctuaryDistance(x,y) > FLEE_DISTANCE && enemyBiomes(tmpl).includes(map[y]?.[x]))) &&
             unexploredSpawnTile(x,y) &&
-            (currentZ === 0 ? !(x>=camX && x<camX+VIEW_W && y>=camY && y<camY+VIEW_H) :
+            (currentZ === 0 ? !surfaceSpawnVisible(x,y) :
               !undergroundTileVisible(x,y)) &&
             !occupied.has(keyXY(x,y)) &&
             !npcs.some(n=>currentZ===0 && n.x===x && n.y===y) &&
@@ -3821,7 +3990,7 @@ const AdaptivePlayerTrolling = (() => {
   // front rank is created from a shortest path to the player, rather than
   // just placing a cosmetic "rear" label on a random trio.
   function hiddenLeaderOptions() {
-    if (!active() || completed('hidden_leader')) return []
+    if (!active() || unavailable('hidden_leader')) return []
     const cfg=config.events.hidden_leader, kind=currentLevelKind()
     if (state.hiddenLeaderKills.length<cfg.minLeaderFirstKills ||
         !['surface','chain','crypt2'].includes(kind) ||
@@ -3860,8 +4029,7 @@ const AdaptivePlayerTrolling = (() => {
         (currentZ!==0 || (surfaceRegion(site.x,site.y).key===region &&
           sanctuaryDistance(site.x,site.y)>FLEE_DISTANCE &&
           enemyBiomes(tmpl).includes(map[site.y]?.[site.x]))) &&
-        (currentZ===0 ? !(site.x>=camX && site.x<camX+VIEW_W &&
-          site.y>=camY && site.y<camY+VIEW_H) : !undergroundTileVisible(site.x,site.y)) &&
+        (currentZ===0 ? !surfaceSpawnVisible(site.x,site.y) : !undergroundTileVisible(site.x,site.y)) &&
         !occupied.has(keyXY(site.x,site.y)) &&
         !npcs.some(n=>n.x===site.x&&n.y===site.y&&(currentZ===0||onCurrentLevel(n))) &&
         !groundItemAt(site.x, site.y) &&
@@ -3907,7 +4075,8 @@ const AdaptivePlayerTrolling = (() => {
   }
 
   function spawnHiddenLeader(options) {
-    if(!options?.length || completed('hidden_leader'))return false
+    if(!options?.length || unavailable('hidden_leader'))return false
+    if (deferThreat('hidden_leader')) return true
     const {tmpl,groups}=pick(options),positions=pick(groups)
     const kind=currentLevelKind(),caveIndex=kind==='surface'?-1:currentCave
     if(availableThreatSlots(kind,currentZ,caveIndex)<1)return false
@@ -3942,7 +4111,7 @@ const AdaptivePlayerTrolling = (() => {
   function takeHiddenLeaderTurn(enemy) {
     if(!active() || enemy?.adaptiveEventId!=='hidden_leader' ||
       enemy.hiddenLeaderRole!=='leader' || !enemy.alive || enemy.hp<=0 ||
-      !onCurrentLevel(enemy) || enemy.hp<enemy.maxHp || enemy.poisonTurns>0 ||
+      !onCurrentLevel(enemy) || enemy.hp<ArtifactOmens.enemyMaxHp(enemy) || enemy.poisonTurns>0 ||
       Math.max(Math.abs(enemy.x-player.x),Math.abs(enemy.y-player.y))<=ATTACK_RANGE ||
       !enemies.some(other=>other!==enemy && other.alive && other.hp>0 &&
         onCurrentLevel(other) && other.adaptiveEventId==='hidden_leader' &&
@@ -3954,7 +4123,7 @@ const AdaptivePlayerTrolling = (() => {
   // habit of starting unfairly ambitious fights. Reuse native species and
   // ordinary gangPower/shooting, not synthetic extra damage or teleports.
   function strongEnemyPackOptions() {
-    if (!active() || completed('strong_enemy_hunter')) return []
+    if (!active() || unavailable('strong_enemy_hunter')) return []
     const cfg=config.events.strong_enemy_hunter,kind=currentLevelKind()
     if (state.strongFightsInitiated.length < cfg.minInitiatedFights ||
         !['surface','chain','crypt2'].includes(kind) ||
@@ -3987,7 +4156,7 @@ const AdaptivePlayerTrolling = (() => {
            (!region || (surfaceRegion(x,y).key===region &&
              sanctuaryDistance(x,y)>FLEE_DISTANCE && enemyBiomes(tmpl).includes(map[y]?.[x]))) &&
            unexploredSpawnTile(x,y) &&
-           (currentZ===0 ? !(x>=camX && x<camX+VIEW_W && y>=camY && y<camY+VIEW_H) :
+           (currentZ===0 ? !surfaceSpawnVisible(x,y) :
              !undergroundTileVisible(x,y)) &&
            !occupied.has(keyXY(x,y)) &&
            !npcs.some(n=>n.x===x&&n.y===y&&(currentZ===0||onCurrentLevel(n))) &&
@@ -4025,7 +4194,8 @@ const AdaptivePlayerTrolling = (() => {
   }
 
   function spawnStrongEnemyPack(options) {
-    if(!options?.length||completed('strong_enemy_hunter'))return false
+    if(!options?.length||unavailable('strong_enemy_hunter'))return false
+    if (deferThreat('strong_enemy_hunter')) return true
     const {tmpl,groups}=pick(options),positions=pick(groups)
     const kind=currentLevelKind(), caveIndex=kind==='surface'?-1:currentCave
     if(availableThreatSlots(kind,currentZ,caveIndex)<1)return false
@@ -4055,7 +4225,8 @@ const AdaptivePlayerTrolling = (() => {
   }
 
   function spawnLastSurvivor(options) {
-    if (!options.length || completed('last_survivor')) return false
+    if (!options.length || unavailable('last_survivor')) return false
+    if (deferThreat('last_survivor',{species:options[0].tmpl.name})) return true
     // The most slaughtered *placeable* species wins. Selection and placement
     // happen only at this scheduled checkpoint, using gameplay RNG.
     const {tmpl,groups}=options[0], positions=pick(groups), cfg=config.events.last_survivor
@@ -4140,7 +4311,7 @@ const AdaptivePlayerTrolling = (() => {
       if(d>=cfg.minSpawnDistance && d<=cfg.maxSpawnDistance &&
           (!forestOnly || (tile===cfg.initialBiome && unexploredSpawnTile(x,y))) &&
           sanctuaryDistance(x,y)>FLEE_DISTANCE &&
-          !(x>=camX && x<camX+VIEW_W && y>=camY && y<camY+VIEW_H) &&
+          !surfaceSpawnVisible(x,y) &&
           !occupied.has(keyXY(x,y)) &&
           !npcs.some(n=>n.x===x && n.y===y) &&
           !groundItemAt(x, y) &&
@@ -4165,8 +4336,9 @@ const AdaptivePlayerTrolling = (() => {
   }
 
   function spawnForestSpirit(sites) {
-    if (!sites.length || completed('forest_spirit') || currentZ!==0 ||
+    if (!sites.length || unavailable('forest_spirit') || currentZ!==0 ||
         availableThreatSlots('surface',0,-1)<1) return false
+    if (deferThreat('forest_spirit')) return true
     const tmpl=ENEMY_TEMPLATE_BY_NAME[config.events.forest_spirit.enemy],site=pick(sites)
     const enemy={name:tmpl.name,baseName:tmpl.name,adaptiveEventId:'forest_spirit',
       level:0,levelKind:'surface',caveIndex:-1,alive:true,aware:true,
@@ -4209,10 +4381,16 @@ const AdaptivePlayerTrolling = (() => {
     }
     state.forestSpiritRestTurns++
     const cfg=config.events.forest_spirit
+    if (state.harbingerPending.some(p=>p.id==='forest_spirit_return')) return
     if (state.forestSpiritRestTurns<cfg.returnSurfaceTurns ||
         (state.forestSpiritRestTurns-cfg.returnSurfaceTurns)%cfg.returnRetryInterval!==0)return
     const sites=forestSpiritSites(false)
     if (!sites.length)return
+    if (deferThreat('forest_spirit_return',{}, {once:false,budget:false,key:'forest_spirit_return:spirit'})) return
+    returnForestSpirit(enemy,sites)
+  }
+  function returnForestSpirit(enemy,sites) {
+    if (!sites.length) return false
     const site=pick(sites)
     // Exactly the old actor: HP, identity and status remain. No second
     // encounter slot, duplicate drops or restored health.
@@ -4223,6 +4401,7 @@ const AdaptivePlayerTrolling = (() => {
     occupied.add(keyXY(site.x,site.y))
     state.forestSpiritRestTurns=0
     log('A green glow rises on the horizon. The Forest Spirit has found you again.', 'bad')
+    return true
   }
 
   function takeForestSpiritTurn(enemy) {
@@ -4248,7 +4427,8 @@ const AdaptivePlayerTrolling = (() => {
 
   function spawnAdaptiveHunter(id,options) {
     if(!options.length || (id !== 'beast_hunter' && activeAdaptivePursuit()) ||
-        completed(id))return false
+        unavailable(id))return false
+    if (deferThreat(id)) return true
     const choice=id==='beast_hunter' ? pick(options) : pickWeighted(options, o=>o.tmpl.rarity)
     const base=choice.tmpl,spot=pick(choice.sites)
     const cfg=config.events[id],isReckless=id==='reckless_fighter',
@@ -4356,7 +4536,10 @@ const AdaptivePlayerTrolling = (() => {
 
   // A movement on the surface also enters new ordinary-thief regions.
   // Periodic adaptive checks work on EVERY level, not just the overworld.
-  function onPlayerMoved() {
+  function onPlayerMoved(beforeTurn=false) {
+    return withHarbingerTiming(beforeTurn,resolvePlayerMoved)
+  }
+  function resolvePlayerMoved() {
     if (!active()) return false
     const thief = currentZ === 0 && tryOrdinaryThiefEncounter()
     const checkpoint = claimActivationCheck()
@@ -4413,7 +4596,7 @@ const AdaptivePlayerTrolling = (() => {
   }
 
   function tryNeglectedCombatGear() {
-    if (!active() || completed('opposite_weapon') || completed('neglected_shield'))return false
+    if (!active() || unavailable('opposite_weapon') || unavailable('neglected_shield'))return false
     const floor=fortLevel()
     if(!floor || floor.dungeonFloor < floor.floorCount-1)return false
     const target=oppositeWeaponTarget(), shield=neglectedShieldEligible()
@@ -4477,7 +4660,7 @@ const AdaptivePlayerTrolling = (() => {
 
   // This is a persistent *floor modifier*, not a one-off encounter. Its two
   // extra archers do not consume special-threat slots or reroll on revisits.
-  function tryExplorerGalleries() {
+  function tryExplorerGalleries(reservedRoom = null) {
     if (!active() || player.godMode) return false
     const floor=fortLevel()
     if(!floor) return false
@@ -4488,7 +4671,9 @@ const AdaptivePlayerTrolling = (() => {
       .sort((a,b)=>String(a.id).localeCompare(String(b.id)))
     let changed=false
     for(const room of rooms) {
+      if (reservedRoom!==null && String(room.id)!==reservedRoom) continue
       const key=`chain:${currentZ}:${room.id}`
+      if (reservedRoom===null && state.harbingerPending.some(p=>p.key===`explorer_galleries:${key}`)) continue
       if(Object.prototype.hasOwnProperty.call(state.explorerGalleryRolls,key))continue
       const guards=enemies.filter(enemy=>enemy.alive && enemy.level===currentZ &&
         (enemy.levelKind || 'chain')==='chain' && enemy.dungeonRoomId===room.id &&
@@ -4509,7 +4694,7 @@ const AdaptivePlayerTrolling = (() => {
         room.gallery.fireTargets.some(target=>dungeonClearProjectileLine(map,p,target))))
       // A temporarily obstructed room remains unrolled until a later visit.
       if(candidates.some(side=>!side.length))continue
-      if(!chance(cfg.reinforcementChance)) {
+      if(reservedRoom===null && !chance(cfg.reinforcementChance)) {
         state.explorerGalleryRolls[key]=false
         debugEvent(`Explorer gallery ${key}: 85% reinforcement roll failed.`)
         continue
@@ -4521,8 +4706,10 @@ const AdaptivePlayerTrolling = (() => {
       const template=ENEMY_TEMPLATE_BY_NAME[captain.baseName]
       const ability=shooterAbilityForTemplate(template)
       if(!template || !ability)continue
+      if (deferThreat('explorer_galleries',{z:currentZ,room:String(room.id)},
+        {once:false,budget:false,key:`explorer_galleries:${key}`})) {changed=true;continue}
       if(captain.prefix!=='Champion') {
-        const hpFraction=captain.maxHp>0 ? captain.hp/captain.maxHp : 1
+        const hpFraction=ArtifactOmens.enemyMaxHp(captain)>0 ? captain.hp/ArtifactOmens.enemyMaxHp(captain) : 1
         if(captain.prefix && captain.prefixBase) {
           for(const [stat,value] of Object.entries(captain.prefixBase))
             if(['hp','maxHp','atk','def','spd','aggro'].includes(stat))
@@ -4532,8 +4719,8 @@ const AdaptivePlayerTrolling = (() => {
         captain.prefixBase=prefixBaseStats(captain)
         applyEnemyPrefix(captain,cfg.leaderPrefix)
         // Keep the existing wound percentage, even when replacing a prefix.
-        captain.hp=Math.max(1,Math.min(captain.maxHp,
-          Math.round(captain.maxHp*hpFraction)))
+        captain.hp=Math.max(1,Math.min(ArtifactOmens.enemyMaxHp(captain),
+          Math.round(ArtifactOmens.enemyMaxHp(captain)*hpFraction)))
         captain.name=`${cfg.leaderPrefix} ${captain.baseName}`
       }
       // One additional shooter per side, inside the actual firing cells.
@@ -4565,7 +4752,7 @@ const AdaptivePlayerTrolling = (() => {
   // Optional Merchant quest is dialogue-driven, not a random encounter. The
   // character must reach level 10 *before* visiting the dwarven fort.
   function fortQuestOption() {
-    if (!active() || completed('fort_quest')) return null
+    if (!active() || unavailable('fort_quest')) return null
     if (state.fortQuestAccepted) return (player.inventory || []).some(item =>
       item.kind === config.events.fort_quest.itemKind) ? 'turnin' : 'active'
     return !state.fortQuestVisited && player.lvl >= config.events.fort_quest.minPlayerLevel
@@ -4602,7 +4789,7 @@ const AdaptivePlayerTrolling = (() => {
   // Never hide it behind a locked door or in a disconnected chamber.
   // If no legal spot exists on arrival, retry when revisiting the same floor.
   function tryPlaceFortQuestLedger() {
-    if (!active() || !state.fortQuestAccepted || completed('fort_quest')) return false
+    if (!active() || !state.fortQuestAccepted || unavailable('fort_quest')) return false
     const cfg=config.events.fort_quest
     const floor=fortLevel()
     if (currentZ!==cfg.targetZ || floor?.dungeonFloor!==2) return false
@@ -4632,6 +4819,9 @@ const AdaptivePlayerTrolling = (() => {
   }
 
   function onFloorChanged(transition = null) {
+    return withHarbingerTiming(!!transition?.beforeTurn,()=>resolveFloorChanged(transition))
+  }
+  function resolveFloorChanged(transition) {
     if (!active()) return false
     if (currentZ <= -3 && currentLevelKind()==='chain') state.fortQuestVisited=true
     const ledger=tryPlaceFortQuestLedger()
@@ -4713,7 +4903,7 @@ const AdaptivePlayerTrolling = (() => {
         const hiddenOptions = !tried.has('hidden_leader') ? hiddenLeaderOptions() : []
         const unfinishedOptions = !tried.has('unfinished_business') ? unfinishedBusinessOptions() : []
         const spiritSites = !tried.has('forest_spirit') && currentZ===0 &&
-          !completed('forest_spirit') &&
+          !unavailable('forest_spirit') &&
           foragedTiles.size>=config.events.forest_spirit.minDistinctForagedForestTiles
           ? forestSpiritSites(true) : []
         const candidates=[]
@@ -4729,6 +4919,7 @@ const AdaptivePlayerTrolling = (() => {
         if (hiddenOptions.length) candidates.push('hidden_leader')
         if (unfinishedOptions.length) candidates.push('unfinished_business')
         if (spiritSites.length) candidates.push('forest_spirit')
+        for (let i=candidates.length-1;i>=0;i--) if (unavailable(candidates[i])) candidates.splice(i,1)
         if (!candidates.length) {
           if (!tried.size) debugEvent(`Checkpoint ${checkpoint}: no eligible placeable encounter in this habitat.`)
           break
@@ -4759,7 +4950,7 @@ const AdaptivePlayerTrolling = (() => {
     // extra roll merely because the floor has two empty slots.
     while (availableThreatSlots('chain',currentZ,-1)>0) {
       spawnSearch.threats = null
-      const prefix=!completed('fan_club') ? matchingEquippedPrefix() : null
+      const prefix=!unavailable('fan_club') ? matchingEquippedPrefix() : null
       const clubs=prefix ? fanClubSpawnSites() : []
       const eaterSites=venomEaterSites(floor)
       const oculusSites=oculusEligible() && floor.dungeonFloor >= floor.floorCount-1
@@ -4794,6 +4985,7 @@ const AdaptivePlayerTrolling = (() => {
       if (strongOptions.length) candidates.push('strong_enemy_hunter')
       if (hiddenOptions.length) candidates.push('hidden_leader')
       if (unfinishedOptions.length) candidates.push('unfinished_business')
+      for (let i=candidates.length-1;i>=0;i--) if (unavailable(candidates[i])) candidates.splice(i,1)
       if (!candidates.length) {
         debugEvent(`Checkpoint ${checkpoint}: no eligible placeable ruins encounters.`)
         break
@@ -4843,7 +5035,7 @@ const AdaptivePlayerTrolling = (() => {
     onHungryMonsterAttacked, takeHungryMonsterTurn, takeAdaptiveHunterTurn, takeBeastHunterTurn, takeForestSpiritTurn,
     shieldHunterArrowHit, shieldHunterRemaining,
     goldImpStealAmount, takeGoldImpTurn,
-    onFloorChanged, onPlayerMoved, onNewSandDig, onMineMineralExtracted, onMineWallBroken,
+    onFloorChanged, onPlayerMoved, onNewSandDig, onMineMineralExtracted, onMineWallBroken, finishHarbingerTurn,
     onPlayerTriggeredTrap, onWaterEntered, onWaterMoved, onDrowningDamage, onWaterExited,
     configure, active, reset, serialize, restore, setDebugTrolling, debugTrollingEnabled, syncTriggerFlags,
     completed, surfaceRegion, availableThreatSlots, recordThreat, dropRewardOnGround,

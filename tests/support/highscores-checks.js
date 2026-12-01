@@ -36,7 +36,8 @@ async function levelUpChecks() {
   player.lvl=1;player.xp=0;player.race='human';player.highscoresDisqualified=false
   player.equip={weapon:{kind:'weapon',name:'Fractional Sword',base:'Sword',atk:2.25,grace:3.5},armor:null,shield:null}
   player.speedPotionTurns=5;player.speedPotionBonus=4
-  player.curseDebuffs=[{stat:'atk',amt:-2,turnsLeft:5}]
+  player.omens.curseSourceSerial=1
+  player.curseDebuffs=[{stat:'atk',amt:-2,turnsLeft:5,curseSourceId:1}]
   const turn=turnCount,seed=rngState
   const amount=Math.ceil([1,2,3,4].reduce((sum,level)=>sum+xpToNext(level),0)/xpMultiplier())
   gainXp(amount)

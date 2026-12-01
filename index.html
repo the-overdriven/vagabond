@@ -467,7 +467,7 @@ more difficult:
           </div>
         </div>
         <canvas id="minimap" aria-label="Explored map: click or tap a destination to travel"></canvas>
-        <canvas id="farsightCanvas" aria-label="Farsight vision of distant terrain"></canvas>
+        <canvas id="farsightCanvas" aria-label="Magical vision of a distant place"></canvas>
         <p class="map-travel-hint" id="mapTravelHint">Click or tap a discovered tile to travel. Drag to pan.</p>
         <div class="closehint">
           <button class="slbtn" id="btnMapToInv" type="button">Inventory</button>
@@ -2404,6 +2404,7 @@ more difficult:
 <script src="src/version.js"></script>
 <script src="src/artifactWayfaring.js"></script>
 <script src="src/artifactGeomancy.js"></script>
+<script src="src/artifactOmens.js"></script>
 <script src="src/saveLoad.js"></script>
 <script src="src/supabase.js"></script>
 <script src="src/graveyard.js"></script>
@@ -2787,7 +2788,7 @@ more difficult:
   }
 
   function artifactPlayerStrikeMultiplier({ambusher = 0, invisible = false, phantom = false, flurry = false, melee = false} = {}) {
-    let multiplier = (1 + ambusher)
+    let multiplier = (1 + ambusher) * (1 + ArtifactOmens.curseweaverDamage())
     if (melee && playerHasArtifactAbility('shadow_strike')) multiplier *= invisible ? 1.5 : phantom ? 1+artifactRule('phantom_trail','shadowDamageBonus') : 1
     if (melee && flurry && playerHasArtifactAbility('flurry')) multiplier *= 1.5
     if (melee) multiplier *= 1 + artifactDuelistBonus()
@@ -2945,13 +2946,14 @@ more difficult:
         p.kind==='homecomingscroll'?'Homecoming':p.kind==='wayfaringscroll'?'Wayfaring':
         (itemDefinition(p.kind)?.name || p.kind).replace(/^Scroll of /,'')).join(' → ') || 'none'}.`
       : ''
-    return [artifactOwnerDescription(item), rescue, ability && `${ability.name}: ${ability.description}${roll}`, cairnContents, item.identified && (ArtifactWayfaring.activeItem(item) || (item.artifactSlot === 'trinket' && ARTIFACT_ABILITIES.abilities[item.abilityId]?.enabled && ARTIFACT_ABILITIES.abilities[item.abilityId]?.active && ARTIFACT_ABILITIES.domains.geomancy.includes(item.abilityId))) ? `Cooldown remaining: ${ArtifactWayfaring.cooldownRemaining(item.abilityId)} turns.` : ''].filter(Boolean).join('\n')
+    return [artifactOwnerDescription(item), rescue, ability && `${ability.name}: ${ability.description}${roll}`, cairnContents, item.identified && (ArtifactWayfaring.activeItem(item) || (item.artifactSlot === 'trinket' && ARTIFACT_ABILITIES.domains.omens.includes(item.abilityId) && ability?.cooldown) || (item.artifactSlot === 'trinket' && ARTIFACT_ABILITIES.abilities[item.abilityId]?.enabled && ARTIFACT_ABILITIES.abilities[item.abilityId]?.active && ARTIFACT_ABILITIES.domains.geomancy.includes(item.abilityId))) ? `Cooldown remaining: ${ArtifactWayfaring.cooldownRemaining(item.abilityId)} turns.` : ''].filter(Boolean).join('\n')
   }
 
   // Relocation is gameplay state, never tied to camera animation. It covers
   // voluntary moves, forced movement, teleportation, and global-Z changes.
   function markPlayerPositionChanged(voluntary = false, teleport = false) {
     ArtifactWayfaring.moved(teleport)
+    if (teleport) ArtifactOmens.resetTideSwim()
     ArtifactGeomancy.syncLodestone()
     player.lastPositionChangeTurn = turnCount
     if (!deepSwimmingWater(player.x,player.y)) ArtifactWayfaring.waterLand()
@@ -3023,7 +3025,7 @@ more difficult:
 
   // Direct strikes are the only trigger for these powers. Cleave and Soulburst
   // deliberately bypass this hook to avoid explosive proc chains and extra XP.
-  function artifactOnLandedMeleeStrike(e, beforeHp, damage) {
+  function artifactOnLandedMeleeStrike(e, beforeHp, damage, cruelPower = null) {
     if (e.hp <= 0 || !e.alive) return false
     if (playerHasArtifactAbility('binding') && !e.artifactBound) {
       e.artifactBound = true
@@ -3031,11 +3033,11 @@ more difficult:
         `The ${e.name} is unable to flee!`)
     }
     if (damage > 0 && playerHasArtifactAbility('martial_evasion') &&
-        !player.artifactMartialEvasionPending && chance(artifactRule('martial_evasion','chance')))
+        !player.artifactMartialEvasionPending && ArtifactOmens.proc('martial_evasion',ArtifactOmens.weaponProcChance('martial_evasion',cruelPower)))
       player.artifactMartialEvasionPending = true
     if (damage > 0 && playerHasArtifactAbility('executioner') && !e.artifactExecutionerUsed &&
-        beforeHp > e.maxHp * artifactRule('executioner','threshold') &&
-        e.hp <= e.maxHp * artifactRule('executioner','threshold')) {
+        beforeHp > ArtifactOmens.enemyMaxHp(e) * artifactRule('executioner','threshold') &&
+        e.hp <= ArtifactOmens.enemyMaxHp(e) * artifactRule('executioner','threshold')) {
       // A marker on the victim is immune to weapon swaps or GRACE recursion.
       e.artifactExecutionerUsed = true
       return true
@@ -3092,8 +3094,8 @@ more difficult:
 
   // Control statuses use the same combat/hazard/death paths as normal turns.
   // Absolute expiration makes off-level actors deterministic across saves.
-  function artifactControlEnemy(e, id, field) {
-    if (!playerHasArtifactAbility(id) || !chance(artifactRule(id,'chance'))) return false
+  function artifactControlEnemy(e, id, field, cruelPower = null) {
+    if (!playerHasArtifactAbility(id) || !ArtifactOmens.proc(id,ArtifactOmens.weaponProcChance(id,cruelPower),null,id!=='petrifying_strike' || !e.artifactPetrified)) return false
     if (id === 'petrifying_strike') {
       if (e.artifactPetrified) return false
       e.artifactPetrified = true
@@ -3126,20 +3128,20 @@ more difficult:
     return candidates
   }
 
-  function artifactDisarmEnemy(e) {
+  function artifactDisarmEnemy(e, cruelPower = null) {
     if (!playerHasArtifactAbility('disarm')) return false
     const candidates = artifactDisarmCandidates(e)
-    if (!candidates.length || !chance(artifactRule('disarm','chance'))) return false
+    if (!candidates.length || !ArtifactOmens.proc('disarm',ArtifactOmens.weaponProcChance('disarm',cruelPower))) return false
     const chosen = candidates.length === 1 ? candidates[0] : pick(candidates)
     const item = chosen.item || makeBowItem('Short Bow',0,e.tier || 1,true)
     // Abstract shooter bows are not stored equipment and cannot convert.
     const converted = !chosen.modeledBow && enemyGearArtifactEligible(e, item) &&
-      tryEnemyGearArtifactConversion(e, item, monsterLootStrength(enemyPermanentStats(e)), playerMf())
+      tryEnemyGearArtifactConversion(e, item, ArtifactOmens.markedLootStrength(e, monsterLootStrength(enemyPermanentStats(e))), playerMf())
     if (!chosen.modeledBow) {
       const held = e.equipment
       removeEnemyEquipmentBonuses(e)
       e.maxHp = Math.max(1,e.maxHp)
-      e.hp = Math.max(1,Math.min(e.maxHp,e.hp))
+      e.hp = Math.max(1,Math.min(ArtifactOmens.enemyMaxHp(e),e.hp))
       e.equipment = null
       e.gearBonuses = null
       if (e.stolenItemEquipped || e.stolenItem === held) e.stolenItem = null
@@ -3177,21 +3179,21 @@ more difficult:
           other.artifactFearAuraCheckedTurn === turnCount) continue
       // One seeded attempt per candidate per player turn, never per fleeing enemy.
       other.artifactFearAuraCheckedTurn = turnCount
-      if (chance(artifactRule('fear_aura','chance')) &&
-          applyEnemyFear(other,artifactRule('fear_aura','duration'),'fear_aura') &&
+      if (ArtifactOmens.proc('fear_aura',artifactRule('fear_aura','chance'),
+          ()=>applyEnemyFear(other,artifactRule('fear_aura','duration'),'fear_aura'), ENEMY_TEMPLATE_BY_NAME[other.baseName || other.name]?.family !== 'undead') &&
           enemyIsVisibleOnMainView(other)) log(`Fear spreads to the ${other.name}!`, 'good')
     }
   }
 
   function artifactExecutionersAura(victim,beforeHp) {
-    if (!playerHasArtifactAbility('executioners_aura') || beforeHp !== victim.maxHp ||
+    if (!playerHasArtifactAbility('executioners_aura') || beforeHp !== ArtifactOmens.enemyMaxHp(victim) ||
         !onCurrentLevel(victim)) return
     for (const other of enemies) {
       if (!other.alive || other.hp <= 0 || !onCurrentLevel(other) ||
           Math.max(Math.abs(other.x-victim.x),Math.abs(other.y-victim.y)) >
             artifactRule('executioners_aura','radius')) continue
-      if (chance(artifactRule('executioners_aura','chance')) &&
-          applyEnemyFear(other,artifactRule('executioners_aura','duration')) &&
+      if (ArtifactOmens.proc('executioners_aura',artifactRule('executioners_aura','chance'),
+          ()=>applyEnemyFear(other,artifactRule('executioners_aura','duration')), ENEMY_TEMPLATE_BY_NAME[other.baseName || other.name]?.family !== 'undead') &&
           enemyIsVisibleOnMainView(other)) log(`The ${other.name} recoils from the killing blow!`, 'good')
     }
   }
@@ -3230,16 +3232,17 @@ more difficult:
     return true
   }
 
-  function applyArtifactMeleeStatuses(e, damage) {
+  function applyArtifactMeleeStatuses(e, damage, cruelPower = null) {
     if (damage <= 0 || e.hp <= 0 || !e.alive) return
-    artifactControlEnemy(e,'petrifying_strike')
-    artifactControlEnemy(e,'silence','artifactSilencedUntilTurn')
-    artifactControlEnemy(e,'confusion','artifactConfusedUntilTurn')
+    artifactControlEnemy(e,'petrifying_strike',undefined,cruelPower)
+    artifactControlEnemy(e,'silence','artifactSilencedUntilTurn',cruelPower)
+    artifactControlEnemy(e,'confusion','artifactConfusedUntilTurn',cruelPower)
     // Check eligibility before consuming RNG for physical disarm.
-    artifactDisarmEnemy(e)
-    if (playerHasArtifactAbility('slow') && chance(artifactRule('slow','chance'))) applyArtifactSlow(e)
-    if (playerHasArtifactAbility('poison') && chance(artifactRule('poison','chance')))
-      applyPlayerVenomToEnemy(e)
+    artifactDisarmEnemy(e,cruelPower)
+    if (playerHasArtifactAbility('slow') && ArtifactOmens.proc('slow',ArtifactOmens.weaponProcChance('slow',cruelPower))) applyArtifactSlow(e)
+    if (playerHasArtifactAbility('poison')) ArtifactOmens.proc('poison',ArtifactOmens.weaponProcChance('poison',cruelPower),
+      ()=>applyPlayerVenomToEnemy(e), !['undead','construct'].includes(e.family) &&
+        !(AdaptivePlayerTrolling.active() && e.adaptiveEventId==='venom_eater'))
     if (playerHasArtifactAbility('sunder')) {
       const previous = e.artifactSunderStacks || 0
       e.artifactSunderStacks = Math.min(artifactRule('sunder','maxStacks'), previous + 1)
@@ -3248,19 +3251,21 @@ more difficult:
         spawnDamageNumber(e.x, e.y, 'Sunder!', '#e7b677')
       }
     }
-    if (playerHasArtifactAbility('blindness') && chance(artifactRule('blindness','chance'))) {
+    if (playerHasArtifactAbility('blindness')) ArtifactOmens.proc('blindness',ArtifactOmens.weaponProcChance('blindness',cruelPower),()=>{
       // AGGRO is lowered just once; further procs reduce ATK, never duration.
       const attackDown = e.artifactBlindAtkPenalty || 0
       const lowerAggro = !e.artifactBlindAggroPenalty && enemyAggroRange(e) > 1 && chance(.5)
       if (lowerAggro) e.artifactBlindAggroPenalty = true
       else if (attackDown < artifactRule('blindness','maxAtkPenalty') && e.atk - attackDown > 1)
         e.artifactBlindAtkPenalty = attackDown + 1
-      else return
+      else return false
       if (enemyIsVisibleOnMainView(e)) {
         log(`Your strike blinds the ${e.name}, weakening its ${lowerAggro ? 'awareness' : 'attack'}!`, 'good')
         spawnDamageNumber(e.x, e.y, 'Blinded!', '#b4abd9')
       }
-    }
+      return true
+    }, (!e.artifactBlindAggroPenalty && enemyAggroRange(e)>1) ||
+      ((e.artifactBlindAtkPenalty||0)<artifactRule('blindness','maxAtkPenalty') && e.atk-(e.artifactBlindAtkPenalty||0)>1))
   }
 
   // Forced knockback shares normal enemy tile legality and on-entry effects.
@@ -3465,42 +3470,43 @@ more difficult:
     }
   }
 
-  // Return the effective HP loss before Death Shield resolves. Sources not
-  // considered direct attacks still call this for charging pain-based powers.
-  function artifactLosePlayerHp(amount, {directHit = false, cost = false} = {}) {
-    if (!(amount > 0)) return 0
-    // Last Stand protects against environmental/periodic damage too. Direct
-    // hits already pass its reduction in artifactIncomingHit; HP costs never do.
+  // Predict HP loss without spending the temporary buffer or charging reactive powers.
+  function artifactHpLossPlan(amount, {directHit = false, cost = false} = {}) {
     const reduced = !directHit && !cost && artifactLastStandActive()
       ? Math.floor(amount * (1 - artifactRule('last_stand','damageReduction'))) : amount
-    if (!reduced) return 0
-    // Apply normal mitigation first, then consume a temporary buffer. Only
-    // damage which reaches normal HP can charge retaliation or Last Stand.
-    let remaining = reduced
-    if (!cost && artifactEquippedInSlot('armor','alchemists_vest_hp')) {
-      const available = Math.min(player.artifactAlchemistTempHp || 0, artifactAlchemistHpCap())
-      const absorbed = Math.min(available, remaining)
-      if (absorbed > 0) {
-        player.artifactAlchemistTempHp = available - absorbed
-        remaining -= absorbed
-        artifactAbilityMessage('alchemists_vest_hp',
-          `Alchemist's Vest absorbs ${absorbed} damage!`,
-          `A hidden force softens the impact!`)
-      }
+    const damage = Math.max(0, reduced)
+    const available = !cost && artifactEquippedInSlot('armor','alchemists_vest_hp')
+      ? Math.min(player.artifactAlchemistTempHp || 0, artifactAlchemistHpCap()) : 0
+    const absorbed = Math.min(available, damage)
+    return {damage, available, absorbed, remaining:damage-absorbed,
+      fatal:damage>0 && damage-absorbed>=player.hp}
+  }
+
+  // Commit once, after any pre-impact intervention. Other damage sources use
+  // the same adapter and retain their existing post-impact rescue rules.
+  function artifactLosePlayerHp(amount, options = {}) {
+    const plan = artifactHpLossPlan(amount, options)
+    if (!plan.damage) return 0
+    if (plan.absorbed > 0) {
+      player.artifactAlchemistTempHp = plan.available - plan.absorbed
+      artifactAbilityMessage('alchemists_vest_hp',
+        `Alchemist's Vest absorbs ${plan.absorbed} damage!`,
+        `A hidden force softens the impact!`)
     }
     const before = player.hp
-    player.hp = Math.max(0, player.hp - remaining)
+    player.hp = Math.max(0, player.hp - plan.remaining)
     artifactRecordHpLoss(before)
-    return Math.min(Math.max(0,before), remaining)
+    if (player.hp>0) ArtifactOmens.syncTemptingFate()
+    return Math.min(Math.max(0,before), plan.remaining)
   }
 
   // Melee and projectile attacks share mitigation. Periodic/environmental HP
   // loss bypasses these shields, but still feeds the common HP-loss hook.
-  function artifactIncomingHit(rawDamage, attacker = null) {
+  function artifactIncomingHit(rawDamage, attacker = null, fate = null, deferMitigation = false) {
     if (rawDamage <= 0) return {damage:rawDamage,evaded:false,absorbed:false}
     if (player.artifactEvasionPrepared && playerHasArtifactAbility('bulwark_evasion')) {
       player.artifactEvasionPrepared = false
-      if (chance(artifactRule('bulwark_evasion','chance'))) {
+      if (ArtifactOmens.defenseRoll(artifactRule('bulwark_evasion','chance'),fate,'bulwark_evasion','evade')) {
         log('You evade the incoming blow!', 'good')
         spawnDamageNumber(player.x,player.y,'Evaded!','#aadbe2')
         ArtifactWayfaring.onDodge()
@@ -3517,15 +3523,33 @@ more difficult:
         playerKnowsArtifactAbility('sacred_aegis') ? 'Aegis!' : 'Ward!', '#c9dfff')
       return {damage:0,evaded:false,absorbed:true}
     }
-    let damage = rawDamage
-    if (artifactLastStandActive()) damage = Math.floor(damage * (1 - artifactRule('last_stand','damageReduction')))
-    if (player.artifactRhythmGuardReady && playerHasArtifactAbility('rhythm_guard')) {
-      player.artifactRhythmGuardReady = false
-      damage = Math.floor(damage * (1 - artifactRule('rhythm_guard','damageReduction')))
-      artifactAbilityMessage('rhythm_guard', 'Rhythm Guard absorbs part of the impact!',
-        'A prepared guard absorbs part of the impact!')
+    const damage = ArtifactOmens.stealCritical(fate) ? fate.normalDamage : rawDamage
+    const lastStand = artifactLastStandActive()
+    const rhythm = player.artifactRhythmGuardReady && playerHasArtifactAbility('rhythm_guard')
+    const tide = ArtifactOmens.tideDamageReady(true)
+    // Snapshot the mitigation rules at impact, so a retried block can use
+    // the same damage roll without rerunning or spending defenses twice.
+    const beforeTide = value => {
+      if (lastStand) value = Math.floor(value * (1 - artifactRule('last_stand','damageReduction')))
+      if (rhythm) value = Math.floor(value * (1 - artifactRule('rhythm_guard','damageReduction')))
+      return value
     }
-    return {damage,evaded:false,absorbed:false}
+    const reduce = value => {
+      value = beforeTide(value)
+      return tide ? Math.round(value * (1 - artifactRule('tides_of_fate','damageReduction'))) : value
+    }
+    const commit = value => {
+      if (rhythm) {
+        player.artifactRhythmGuardReady = false
+        artifactAbilityMessage('rhythm_guard', 'Rhythm Guard absorbs part of the impact!',
+          'A prepared guard absorbs part of the impact!')
+      }
+      if (tide && beforeTide(value)>0) ArtifactOmens.spendTideDamage(true)
+    }
+    const incoming = {damage:reduce(damage),evaded:false,absorbed:false,reduce,
+      commit:(value=damage)=>commit(value)}
+    if (!deferMitigation) incoming.commit()
+    return incoming
   }
 
   function artifactOnPlayerAttack() {
@@ -3570,7 +3594,7 @@ more difficult:
     if (!playerHasArtifactAbility('shield_bash') || !player.equip.shield || !e.alive ||
         enemyImmunityActive(e) ||
         !onCurrentLevel(e) || Math.max(Math.abs(e.x-player.x),Math.abs(e.y-player.y)) !== 1 ||
-        !chance(artifactRule('shield_bash','chance'))) return false
+        !ArtifactOmens.proc('shield_bash',artifactRule('shield_bash','chance'))) return false
     const wasEnraged = enemyIsEnraged(e)
     const damage = damageRoll(playerDef() * artifactRule('shield_bash','defFraction'), enemyDef(e))
     e.hp -= damage
@@ -4009,17 +4033,18 @@ more difficult:
     const type = pick(it.curse.types)
     if (type === 'hp') {
       const amt = randInt(1, 3)
-      artifactLosePlayerHp(Math.min(Math.max(0,player.hp - 1),amt))
-      log(curseLine('hp', it, amt), 'bad')
+      const lost=artifactLosePlayerHp(Math.min(Math.max(0,player.hp - 1),amt))
+      if (lost>0) {log(curseLine('hp', it, lost), 'bad'); ArtifactOmens.curseHarm()}
       checkPlayerHealthWarning()
     } else if (type === 'gold') {
       const amt = Math.min(player.gold, randInt(1, 5))
       player.gold -= amt
-      log(curseLine('gold', it, amt), 'bad')
+      if (amt>0) {log(curseLine('gold', it, amt), 'bad'); ArtifactOmens.curseHarm()}
     } else if (type === 'atk_debuff' || type === 'def_debuff' || type === 'spd_debuff') {
       const stat = type.split('_')[0]
-      player.curseDebuffs.push({stat, amt: -randInt(1, 2), turnsLeft: randInt(3, 6)})
+      player.curseDebuffs.push({stat, amt: -randInt(1, 2), turnsLeft: randInt(3, 6), curseSourceId: ArtifactOmens.curseSource(it)})
       log(curseLine(type, it), 'bad')
+      ArtifactOmens.curseHarm()
     }
     updateHud()
   }
@@ -4279,6 +4304,7 @@ more difficult:
     godInvisible: false,
     godArtifactStockGranted: false,
     wayfaring: ArtifactWayfaring.freshState(),
+    omens: ArtifactOmens.freshState(),
     speedPotionTurns: 0,
     speedPotionBonus: 0,
     stoneSkinTurns: 0, stoneSkinBonus: 0,
@@ -4357,7 +4383,7 @@ more difficult:
       if (playerGearModifierStat(it) === 'atk') a += it.modAmt
     }
     a += artifactBonusSum('atk') + artifactBerserkerRoll() + (permanent ? 0 : curseDebuffSum('atk'))
-    if (!permanent) a += artifactSoulFedStacks() + ArtifactWayfaring.positionStats()
+    if (!permanent) a += artifactSoulFedStacks() + ArtifactWayfaring.positionStats() - ArtifactOmens.wheelWeakness() + ArtifactOmens.curseweaverStats() + ArtifactOmens.blessingBonus('atk')
     if (!permanent && !excludePotions && player.berserkTurns > 0) a += player.berserkBonus
     if (!permanent && player.mummyCurseTurns > 0) a -= 2
     if (!permanent && playerHasArtifactAbility('fear_eater')) {
@@ -4383,12 +4409,13 @@ more difficult:
       if (player.berserkTurns > 0) d -= itemDefinition('berserkPotion').effect.defPenalty
     }
     if (!permanent) {
-      d += ArtifactWayfaring.positionStats()
+      d += ArtifactWayfaring.positionStats() - ArtifactOmens.wheelWeakness() + ArtifactOmens.curseweaverStats() + ArtifactOmens.blessingBonus('def')
       // Preserve the normal equipment ability basis, including ordinary terrain.
       const tile = map?.[player.y]?.[player.x]
       const ordinary = TERRAIN_DEFENSE[tile] || 0
       d += playerArtifactDefenseBonus(d + (tile === 'hill' && playerHasArtifactAbility('highlander') ? 0 : ordinary))
       if (!ignoreTerrain) d += ArtifactWayfaring.terrainDefense(tile, d, ordinary)
+      d += ArtifactOmens.defianceBonus()
     }
     return d
   }
@@ -4628,6 +4655,7 @@ more difficult:
     amount = Math.round(amount * xpMultiplier())
     player.xp += amount
     player.totalXpEarned += Math.max(0, amount)
+    ArtifactOmens.gainXp(amount)
     if (showLog) log(`You gain ${amount} XP.`, 'good')
     const gains = {hp: 0, atk: 0, def: 0, spd: 0, grace: 0}
     let leveled = false
@@ -4720,11 +4748,11 @@ more difficult:
   // Shared monster spawn constructor. The species template supplies natural
   // abilities and behavior, while explicitly provided stats may override its
   // combat values. Both ordinary summons and Soul Eater use this path.
-  function createSummonedEnemy(template, source, spot, options = {}) {
+  function summonedEnemyDraft(template, source, spot, options = {}) {
     const strength = options.strength ?? 1
     const scale = (stat, min = 0) => Math.max(min, Math.round((template[stat] || 0) * strength))
     const maxHp = options.maxHp ?? scale('hp', 1)
-    const summoned = {
+    return {
       name: options.name || template.name, baseName: template.name, tier: template.tier,
       hp: maxHp, maxHp, atk: options.atk ?? scale('atk', 1),
       def: options.def ?? scale('def'), spd: options.spd ?? template.spd,
@@ -4737,6 +4765,10 @@ more difficult:
       summonUsed: false, summonedTurn: turnCount,
       artifactSoulGhost: options.artifactSoulGhost === true,
     }
+  }
+
+  function createSummonedEnemy(template, source, spot, options = {}) {
+    const summoned = summonedEnemyDraft(template, source, spot, options)
     addEnemy(summoned)
     alarmEnemy(summoned)
     occupied.add(keyXY(spot.x, spot.y))
@@ -4756,16 +4788,15 @@ more difficult:
         !npcs.some(n => currentZ === 0 && n.x === p.x && n.y === p.y))
   }
 
-  function artifactSoulEaterOnKill(victim) {
+  function artifactSoulEaterOnKill(victim, cruelPower = null) {
     if (!playerHasArtifactAbility('soul_eater') || !victim.humanoid ||
         victim.artifactSoulGhost || (victim.family || enemyTemplateForSavedEnemy(victim)?.family) === 'undead' ||
         (victim.baseName || victim.name) === 'Ghost' ||
         !onCurrentLevel(victim) ||
         enemies.some(e => e.alive && e.artifactSoulGhost)) return false
-    if (!chance(artifactRule('soul_eater','chance'))) return false
     const template = ENEMY_TEMPLATE_BY_NAME.Ghost
     const spots = summonAdjacentSpots(victim,template,true)
-    if (!spots.length) return false
+    if (!ArtifactOmens.proc('soul_eater',ArtifactOmens.weaponProcChance('soul_eater',cruelPower),null,spots.length>0) || !spots.length) return false
     const spot = spots[randInt(0,spots.length-1)]
     const half = (value,min=0) => Math.max(min,Math.round((Number(value) || 0)/2))
     createSummonedEnemy(template,victim,spot,{
@@ -4945,6 +4976,8 @@ more difficult:
     enemy.fearTurns = Math.max(0, Math.floor(enemy.fearTurns || 0))
     enemy.artifactFearAuraOnly = enemy.artifactFearAuraOnly === true
     enemy.artifactFearAuraCheckedTurn = Number.isInteger(enemy.artifactFearAuraCheckedTurn) ? enemy.artifactFearAuraCheckedTurn : -1
+    for (const key of ['omensRootUntil','omensCurseUntil','omensWeakenUntil'])
+      enemy[key]=Number.isSafeInteger(enemy[key])?Math.max(0,enemy[key]):0
     enemy.artifactPetrified = enemy.artifactPetrified === true
     enemy.geomancyBuriedUntil = Number.isInteger(enemy.geomancyBuriedUntil)
       ? Math.max(0,enemy.geomancyBuriedUntil) : 0
@@ -6212,7 +6245,7 @@ more difficult:
   function enemyIsFleeing(e) {
     return !e.artifactBound && e.alive !== false && e.hp > 0 && !playerHiddenFromEnemy(e) &&
       (((!!e.stolenItem || e.stolenGold > 0) && e.theftEscapeSteps < THIEF_CONFIG.maxEscapeSteps) ||
-      (e.hp < e.maxHp * 0.10 && enemyHasAbility(e, 'flee')))
+      (e.hp < ArtifactOmens.enemyMaxHp(e) * 0.10 && enemyHasAbility(e, 'flee')))
   }
 
   function enemyEscapeDestination(e) {
@@ -6333,7 +6366,7 @@ more difficult:
 
   const ENRAGE_ATTACK_MULTIPLIER = 1.25
   function enemyIsEnraged(e) {
-    return e.alive !== false && e.hp > 0 && e.hp < e.maxHp * 0.30 && enemyHasAbility(e, 'enrage')
+    return e.alive !== false && e.hp > 0 && e.hp < ArtifactOmens.enemyMaxHp(e) * 0.30 && enemyHasAbility(e, 'enrage')
   }
 
   function enemyGangPower(e) {
@@ -6351,7 +6384,7 @@ more difficult:
   }
 
   function enemyAtk(e) {
-    const baseAtk = Math.max(1, e.atk - (e.artifactBlindAtkPenalty || 0))
+    const baseAtk = Math.max(1, e.atk - (e.artifactBlindAtkPenalty || 0) - ArtifactOmens.enemyCursePenalty(e))
     return (baseAtk + enemyGangPower(e) + (inspiringChampionFor(e) ? INSPIRED_ATK : 0)) *
       (enemyIsEnraged(e) ? ENRAGE_ATTACK_MULTIPLIER : 1) *
       (enemyCarrionInstinctActive(e) ? CARRION_CONFIG.attackMultiplier : 1)
@@ -6379,11 +6412,11 @@ more difficult:
         Math.floor(Math.max(0, playerAtk()-playerDef()) /
           artifactRule('berserkers_oath','gapPerCritPoint'))) / 100
     if (meleeStrike) crit += artifactGrowingMaliceCritBonus(e) + vengefulBonus
-    return crit
+    return crit + ArtifactOmens.temptingCrit() + ArtifactOmens.blessingBonus('crit')
   }
 
   function tryEvadePlayerAttack(e) {
-    if (!enemyHasAbility(e, 'evades') || playerHiddenFromEnemy(e) || !chance(0.30)) return false
+    if (ArtifactOmens.enemyRooted(e) || !enemyHasAbility(e, 'evades') || playerHiddenFromEnemy(e) || !chance(0.30)) return false
     const fromX = e.x, fromY = e.y
     const options = []
     for (const [dx, dy] of DIRS8) {
@@ -6412,10 +6445,12 @@ more difficult:
     if (extraAttackKind === true) extraAttackKind = 'grace'
     const isExtraAttack = extraAttackKind !== null && extraAttackKind !== false
     if (ArtifactGeomancy.buried(e) || rareFleeBlocksAttack(e)) return false
+    const luck=ArtifactOmens.beginAttempt()
     artifactGrowingMaliceTarget(e)
     const vengefulBonus = artifactTakeVengefulPrecision()
     const tidefangBonus = ArtifactWayfaring.takeCritBonus('tidefang')
     const phantomOpening = ArtifactWayfaring.takeSurprise(e)
+    const veilBonus = ArtifactOmens.takeVeil(e,phantomOpening)
     if (vengefulBonus) artifactAbilityMessage('vengeful_precision',
       'Vengeful Precision drives your next melee strike!', 'Your blocked blow charges your strike!')
     if (!isExtraAttack) artifactOnPlayerAttack()
@@ -6441,6 +6476,7 @@ more difficult:
       log(`Your attack cannot harm the ${e.name} while it is immune!`, 'bad')
       artifactClearGrowingMalice()
       spawnDamageNumber(e.x, e.y, 'Immune!', '#c7a5f6')
+      ArtifactOmens.finishAttempt(luck)
       return false
     }
     // Ethereal immunity resolves before combat rolls.
@@ -6449,17 +6485,20 @@ more difficult:
       log(`Your attack passes harmlessly through the ${e.name}. Only a magical weapon can harm it.`, 'info')
       artifactClearGrowingMalice()
       spawnDamageNumber(e.x, e.y, 'Immune!', RENDER_STYLE.damage.miss)
+      ArtifactOmens.finishAttempt(luck)
       return false
     }
-    if (tryEvadePlayerAttack(e)) {artifactClearGrowingMalice(); return false}
+    if (tryEvadePlayerAttack(e)) {ArtifactOmens.missed(e,'evaded',extraAttackKind);artifactClearGrowingMalice(); ArtifactOmens.finishAttempt(luck); return false}
     const trainedMiss = Math.max(0, missChance(playerSpd(), enemySpd(e)) - oneHandedMissReduction())
-    if (chance(targetWasInvisible
+    if (ArtifactOmens.playerMiss(targetWasInvisible
       ? Math.max(MONSTER_INVISIBILITY_MISS_CHANCE, trainedMiss) : trainedMiss)) {
+      ArtifactOmens.missed(e,'ordinary',extraAttackKind)
       artifactClearGrowingMalice()
       spawnDamageNumber(e.x, e.y, 'Miss!', RENDER_STYLE.damage.miss)
       log(`You swing your ${weaponName} at the ${e.name} but miss.`, 'bad')
       updateMobileInfoPanel(e.x, e.y)
       showDesktopCombatTooltip(e)
+      ArtifactOmens.finishAttempt(luck)
       return false
     }
     const reaperAttackAtHit = playerAtk()
@@ -6467,14 +6506,14 @@ more difficult:
     const armor = equippedArmor(e.equipment)
     const glancing = armor && chance(missChance(playerSpd(), enemySpd(e)))
     let dmg = damageRoll(playerAtk() * artifactMeleeDamageMultiplier(e), twoHandedDefence(enemyDef(e)))
-    const criticalRoll = chance(playerCriticalHitChance(e,{meleeStrike:true,vengefulBonus,phantom:phantomOpening}) + tidefangBonus)
-    const critical = !glancing && criticalRoll
+    const criticalRoll = chance(ArtifactOmens.adjustChance(playerCriticalHitChance(e,{meleeStrike:true,vengefulBonus,phantom:phantomOpening}) + tidefangBonus,luck))
+    const critical = ArtifactOmens.playerCritical(!glancing,criticalRoll)
     if (critical) dmg = Math.round(dmg * 2)
     if (glancing) dmg = Math.floor(dmg / 3)
     // Each direct strike evaluates its own awareness, including GRACE follow-ups.
     // Percentage bonuses share one rounding point before the prepared flat damage.
     const strikeMultiplier = artifactPlayerStrikeMultiplier({ambusher:ambusherOpeningBonus,
-      invisible:artifactInvisibleAttack,phantom:phantomOpening,flurry:extraAttackKind==='grace',melee:true})
+      invisible:artifactInvisibleAttack,phantom:phantomOpening,flurry:extraAttackKind==='grace',melee:true}) * (1 + veilBonus)
     const beforePercent = dmg
     dmg = Math.round(dmg * strikeMultiplier)
     if (strikeMultiplier > 1 && beforePercent > 0)
@@ -6493,6 +6532,7 @@ more difficult:
     // Every landed blow (including a zero-damage glance) can release a
     // prepared charge. Only an actual miss preserves Retribution/Riposte.
     dmg = artifactMeleeHitBonuses(dmg) + bloodPactBonus
+    dmg = ArtifactOmens.tideDamage(dmg)
     const damageWithoutReaperBonus = dmg
     const reaperBonus = artifactReaperStoredFor(e)
     if (reaperBonus) {
@@ -6511,6 +6551,7 @@ more difficult:
     const pactFatal = player.hp <= 0
     const beforeHitHp = e.hp
     const effectiveDamage = Math.min(Math.max(0,e.hp),dmg)
+    const cruelPower=ArtifactOmens.cruelDestinyHit(e,player.equip.weapon,false,effectiveDamage)
     e.hp -= dmg
     artifactGrowingMaliceHit(e)
     if (effectiveDamage > 0) artifactOnDirectPlayerHit()
@@ -6520,17 +6561,17 @@ more difficult:
     if (trainedMeleeSkill) trainCombatSkill(trainedMeleeSkill, e, dmg)
     if (targetWasInvisible) revealEnemyInvisibility(e)
     absorbEnemyFatalHit(e)
-    const executeFollowUp = artifactOnLandedMeleeStrike(e, beforeHitHp, effectiveDamage)
+    const executeFollowUp = artifactOnLandedMeleeStrike(e, beforeHitHp, effectiveDamage, cruelPower)
     ArtifactGeomancy.groundingHit(e,effectiveDamage)
     ArtifactGeomancy.petrifyOnMelee(e,effectiveDamage)
     if (dmg > 0) {
       breakEnemyFear(e)
       const dread = ARTIFACT_ABILITIES.abilities.dreadful_strike
-      if (e.hp > 0 && playerHasArtifactAbility('dreadful_strike') && chance(dread.chance) &&
-          applyEnemyFear(e, dread.duration)) log(`The ${e.name} recoils in terror!`, 'good')
-      applyArtifactMeleeStatuses(e,dmg)
+      if (e.hp > 0 && playerHasArtifactAbility('dreadful_strike') && ArtifactOmens.proc('dreadful_strike',ArtifactOmens.weaponProcChance('dreadful_strike',cruelPower,dread.chance),
+          ()=>applyEnemyFear(e,dread.duration),ENEMY_TEMPLATE_BY_NAME[e.baseName || e.name]?.family !== 'undead')) log(`The ${e.name} recoils in terror!`, 'good')
+      applyArtifactMeleeStatuses(e,dmg,cruelPower)
       if (playerHasArtifactAbility('lifesteal'))
-        applyLifesteal({attacker:player,effectiveDamage,source:'player'})
+        applyLifesteal({attacker:player,effectiveDamage,source:'player',cruelPower})
     }
     if (scrollInvisibleAttack) AdaptivePlayerTrolling.onPlayerInvisibleHit(e, turnCount)
     triggerEnemyShellRetreat(e)
@@ -6562,6 +6603,7 @@ more difficult:
     } else {
       log(`${critical ? 'Critical hit! ' : ''}You strike the ${e.name} with your ${weaponName} for ${dmg}.`, 'good')
     }
+    ArtifactOmens.finishAttempt(luck)
     // The bow holds a prepared arrow, never venom on its melee striking surface.
     if (!glancing && player.equip.weapon?.venomCoated && !equippedShortBow()) {
       player.equip.weapon.venomCoated = false
@@ -6573,7 +6615,7 @@ more difficult:
     artifactCleave(e,dmg)
     if (!e.alive || e.hp <= 0) {
       if (e.alive) {
-        killEnemy(e)
+        killEnemy(e,true,undefined,0,cruelPower)
         artifactReaperOnDirectKill(e,beforeHitHp,damageWithoutReaperBonus,reaperAttackAtHit,reaperSkillAtHit)
         artifactClearGrowingMalice()
         artifactExecutionersAura(e,beforeHitHp)
@@ -6625,9 +6667,11 @@ more difficult:
     const weaponText = enemyWeapon ? ` with their ${enemyWeapon.base}` : ''
     const attackPresentation = beginEnemyAttackAnim(e)
     exposeEnemyAfterMelee(e)
-    if (ArtifactWayfaring.takeForestDodge() || chance(options?.fixedHitChance != null ? 1 - options.fixedHitChance
+    const luck=ArtifactOmens.beginAttempt()
+    const fate={patientFailed:false,critical:false,normalDamage:0,failedDefenses:[]}
+    if (ArtifactOmens.takeForesight(e) || ArtifactWayfaring.takeForestDodge() || ArtifactOmens.defenseRoll(ArtifactOmens.adjustChance(options?.fixedHitChance != null ? 1 - options.fixedHitChance
       : charge ? missChance(enemySpd(e), playerSpd()) / 2
-      : 1 - (1 - missChance(enemySpd(e), playerSpd())) * hitMultiplier)) {
+      : 1 - (1 - missChance(enemySpd(e), playerSpd())) * hitMultiplier,luck),fate,null,'dodge')) {
       spawnDamageNumber(player.x, player.y, 'Miss!', RENDER_STYLE.damage.miss, attackPresentation.delay + 100)
       log(`The ${e.name} attacks${weaponText} but misses you.`, 'good')
       ArtifactWayfaring.onDodge()
@@ -6636,22 +6680,36 @@ more difficult:
         artifactAbilityMessage('elusive', 'Elusive: a free step is ready!',
           'You spot an opening to slip away!')
       }
+      ArtifactOmens.finishAttempt(luck)
       return false
     }
     const armor = equippedArmor(player.equip.armor)
-    const glancing = armor && chance(missChance(enemySpd(e), playerSpd()))
+    let glancing = armor && ArtifactOmens.defenseRoll(missChance(enemySpd(e), playerSpd()),fate,null,'glance')
     const shieldBlockChance = !glancing && shieldingBlockChance(e)
-    const blocked = shieldBlockChance > 0 && chance(shieldBlockChance)
-    const shieldAtBlock=blocked ? player.equip.shield : null
+    let blocked = shieldBlockChance > 0 && ArtifactOmens.defenseRoll(shieldBlockChance,fate,null,'block')
     let dmg = damageRoll(enemyAtk(e) * (charge?.atkMultiplier ?? 1), playerDef(), e)
     const criticalRoll = chance(enemyCriticalHitChance(e))
-    const critical = !glancing && !blocked && criticalRoll && !playerHasArtifactAbility('gods_chosen')
-    if (critical) dmg = Math.round(dmg * 2)
+    fate.critical = !glancing && !blocked && criticalRoll && !playerHasArtifactAbility('gods_chosen')
+    fate.normalDamage=dmg
+    if (fate.critical) dmg = Math.round(dmg * 2)
     if (glancing || blocked) dmg = Math.floor(dmg / 3)
-    const incoming = artifactIncomingHit(dmg, e)
-    if (incoming.evaded) return false
-    dmg = incoming.damage
+    const incoming = artifactIncomingHit(dmg, e, fate, true)
+    if (incoming.evaded) {ArtifactOmens.finishAttempt(luck);return false}
+    const intervention = ArtifactOmens.divineIntervention(e, incoming, fate, {glancing,blocked})
+    if (intervention.cancelled) {
+      ArtifactOmens.finishAttempt(luck); updateHud()
+      return player.hp<=0 || !!deathTransition
+    }
+    if (intervention.defense) {
+      glancing = intervention.defense==='glance'; blocked = intervention.defense==='block'
+      fate.critical=false
+    }
+    const shieldAtBlock=blocked ? player.equip.shield : null
+    incoming.commit?.(intervention.rawDamage)
+    const critical=fate.critical
+    dmg = intervention.damage
     if (player.equip.shield) trainCombatSkill('shielding', e)
+    const maxHpBeforeHit = playerMaxHp()
     const effectiveDamage = artifactLosePlayerHp(dmg,{directHit:true})
     const braveryFromStronger = effectiveDamage > 0 && playerHasArtifactAbility('bulwark_bravery') && artifactStrongEnemy(e)
     if ((blocked || glancing) && playerHasArtifactAbility('riposte')) player.artifactRiposteReady = true
@@ -6698,10 +6756,12 @@ more difficult:
     } else {
       log(`${critical ? 'Critical hit! ' : ''}The ${e.name} hits you${weaponText} for ${dmg}.`, 'bad')
     }
+    ArtifactOmens.finishAttempt(luck)
     // Report the lethal hit first, then its Death Shield resolution.
     // Both occur synchronously before poison, knockback, death or a bonus hit.
+    if (!intervention.defense && !intervention.usedScroll) ArtifactOmens.defianceAfterHit(effectiveDamage,maxHpBeforeHit)
     const hitX=player.x, hitY=player.y
-    absorbPlayerFatalDamage()
+    absorbPlayerFatalDamage(e)
     checkPlayerHealthWarning()
     applyEnemyLifesteal(e, effectiveDamage)
     if(player.x!==hitX||player.y!==hitY){updateHud();return false}
@@ -6808,6 +6868,8 @@ more difficult:
       if (venomArrow) bow.venomCoated = false
       AdaptivePlayerTrolling.onCombatAttack(turnCount)
       AdaptivePlayerTrolling.onPlayerInitiatedStrongFight(e)
+      const phantomOpening=ArtifactWayfaring.takeSurprise(e)
+      const veilBonus=ArtifactOmens.takeVeil(e,phantomOpening)
       ArtifactWayfaring.playerAggression(e)
       AdaptivePlayerTrolling.onHungryMonsterAttacked(e)
       const scrollInvisibleShot = !player.godMode && player.invisibleTurns > 0
@@ -6816,7 +6878,7 @@ more difficult:
       const targetWasInvisible = enemyInvisibleActive(e)
       const wasEnraged = enemyIsEnraged(e)
       const wasFleeing = enemyIsFleeing(e)
-      const shotCriticalChance = playerCriticalHitChance(e,{phantom:ArtifactWayfaring.takeSurprise(e)}) + ArtifactWayfaring.takeCritBonus('skirmisher')
+      const shotCriticalChance = playerCriticalHitChance(e,{phantom:phantomOpening}) + ArtifactWayfaring.takeCritBonus('skirmisher')
       const ambusherOpeningBonus = artifactAmbusherDamageBonus(e)
       // Preserve rare creatures' two-sighting escape rules. Ordinary targets
       // become alerted on being shot at, even when the arrow misses.
@@ -6824,6 +6886,7 @@ more difficult:
       if (rareFleeEligible(e) && distance > RARE_FLEE.sightRange)
         rareStartFlee(e, RARE_FLEE.sightRange, true)
       const rareBlocked = rareFleeBlocksAttack(e)
+      const luck=rareBlocked?0:ArtifactOmens.beginAttempt()
       if (!rareBlocked) {
         e.aware = true
         e.forestConcealX = null; e.forestConcealY = null
@@ -6844,9 +6907,11 @@ more difficult:
         log(`Your arrow passes harmlessly through the ${e.name}!`, 'bad')
         spawnDamageNumber(e.x, e.y, 'Immune!', RENDER_STYLE.damage.miss, deathFxDelay)
       } else if (tryEvadePlayerAttack(e)) {
+        ArtifactOmens.missed(e,'evaded')
         log(`Your arrow misses the dodging ${e.name}.`, 'info')
-      } else if (chance(Math.max(0, marksmanshipMissChance(missChance(playerSpd(), enemySpd(e))) -
+      } else if (ArtifactOmens.playerMiss(Math.max(0, marksmanshipMissChance(missChance(playerSpd(), enemySpd(e))) -
           (playerHasArtifactAbility('deadeye') && playerHeldPosition() ? artifactRule('deadeye','hitBonus') : 0)))) {
+        ArtifactOmens.missed(e,'ordinary')
         log(`You shoot at the ${e.name} but miss.`, 'info')
         spawnDamageNumber(e.x, e.y, 'Miss!', RENDER_STYLE.damage.miss, deathFxDelay)
       } else {
@@ -6854,19 +6919,21 @@ more difficult:
         const armor = equippedArmor(e.equipment)
         const glancing = !!armor && chance(missChance(playerSpd(), enemySpd(e)))
         let dmg = damageRoll(bowRangedAtk(bow), enemyDef(e))
-        const critical = !glancing && chance(shotCriticalChance)
+        const critical = ArtifactOmens.playerCritical(!glancing,!glancing && chance(ArtifactOmens.adjustChance(shotCriticalChance,luck)))
         if (critical) dmg = Math.round(dmg * 2)
         if (glancing) dmg = Math.floor(dmg / 3)
         const deadeyeBonus = playerHasArtifactAbility('deadeye') && playerHeldPosition()
           ? artifactRule('deadeye','damageBonus') : 0
         const strikeMultiplier = artifactPlayerStrikeMultiplier({ambusher:ambusherOpeningBonus}) *
-          (1 + deadeyeBonus)
+          (1 + deadeyeBonus) * (1 + veilBonus)
         if (dmg > 0 && strikeMultiplier > 1)
           artifactStrikeFeedback(e,{ambusher:ambusherOpeningBonus,melee:false})
         dmg = Math.round(dmg * strikeMultiplier)
+        dmg = ArtifactOmens.tideDamage(dmg)
         const shield = AdaptivePlayerTrolling.shieldHunterArrowHit(e,dmg)
         dmg = shield.damage
         const directDamage = Math.min(Math.max(0,e.hp),dmg)
+        const cruelPower=ArtifactOmens.cruelDestinyHit(e,bow,true,directDamage)
         e.hp -= dmg
         if (directDamage > 0) artifactOnDirectPlayerHit()
         trainCombatSkill('marksmanship', e, dmg)
@@ -6891,11 +6958,12 @@ more difficult:
         if (shield.broken) spawnDamageNumber(e.x,e.y,'BREAK!', '#f2c17c', deathFxDelay)
         if (venomArrow && !glancing) applyPlayerVenomToEnemy(e)
         if (dmg > 0 && e.alive && e.hp > 0 && playerHasArtifactAbility('crippling_shot') &&
-            chance(artifactRule('crippling_shot','chance'))) applyArtifactSlow(e,'arrow')
+            ArtifactOmens.proc('crippling_shot',ArtifactOmens.weaponProcChance('crippling_shot',cruelPower))) applyArtifactSlow(e,'arrow')
         logEnemyEnrageTransition(e, wasEnraged)
         if (!wasFleeing && enemyIsFleeing(e)) log(`Wounded ${e.name} retreats!`, 'info')
-        if (e.hp <= 0) killEnemy(e, true, 'arrow', deathFxDelay)
+        if (e.hp <= 0) killEnemy(e, true, 'arrow', deathFxDelay,cruelPower)
       }
+      ArtifactOmens.finishAttempt(luck)
       if (e.alive) {
         showDesktopCombatTooltip(e)
         updateMobileInfoPanel(e.x, e.y)
@@ -6928,7 +6996,7 @@ more difficult:
     if (playerHiddenFromEnemy(e) || enemyIsPassive(e) || !shot || (!spellAttack && !enemyIsShooter(e))) return false
     // Magical projectiles require the same unobstructed shot as physical ones.
     // No ammunition is consumed for a spell; both types share all combat rolls.
-    const projectilePath = spellAttack ? clearProjectilePath(e) : (path || projectilePathBetween(e.x, e.y, player.x, player.y))
+    let projectilePath = spellAttack ? clearProjectilePath(e) : (path || projectilePathBetween(e.x, e.y, player.x, player.y))
     if (!projectilePath) return false
     if (!spellAttack && switchEnemyShooterMode(e, 'ranged')) return false
     AdaptivePlayerTrolling.onCombatAttack(turnCount)
@@ -6940,7 +7008,9 @@ more difficult:
     const diverted=ArtifactWayfaring.divert(e,shot.range || effectiveAggroRange(e),true,false)
     if(diverted){ArtifactWayfaring.attackPhantomRanged(e,diverted,projectile,animationDelay,!spellAttack);return false}
 
-    if (ArtifactWayfaring.takeForestDodge() || chance(rangedDodgeChance(e))) {
+    const luck=ArtifactOmens.beginAttempt()
+    const fate={patientFailed:false,critical:false,normalDamage:0,failedDefenses:[]}
+    if (ArtifactOmens.takeForesight(e) || ArtifactWayfaring.takeForestDodge() || ArtifactOmens.defenseRoll(ArtifactOmens.adjustChance(rangedDodgeChance(e),luck),fate,null,'dodge')) {
       // Recoil must lead the impact: beginning it after the shot arrived reads
       // as knockback from a hit rather than an intentional dodge.
       const dodgeLead = Math.min(PROJECTILE_DODGE_LEAD_MS, animationDelay * 0.45)
@@ -6950,21 +7020,35 @@ more difficult:
       spawnDamageNumber(player.x, player.y, 'Miss!', RENDER_STYLE.damage.miss, presentation.delay + animationDelay)
       log(`You dodge the ${possessive}.`, 'good')
       ArtifactWayfaring.onDodge()
+      ArtifactOmens.finishAttempt(luck)
       return false
     }
 
     const armor = equippedArmor(player.equip.armor)
-    const glancing = !!armor && chance(missChance(enemySpd(e), playerSpd()))
+    let glancing = !!armor && ArtifactOmens.defenseRoll(missChance(enemySpd(e), playerSpd()),fate,null,'glance')
     let dmg = damageRoll(shot.atk, playerDef())
     const criticalRoll = chance(enemyCriticalHitChance(e))
-    const critical = !glancing && criticalRoll && !playerHasArtifactAbility('gods_chosen')
-    if (critical) dmg = Math.round(dmg * 2)
+    fate.critical = !glancing && criticalRoll && !playerHasArtifactAbility('gods_chosen')
+    fate.normalDamage=dmg
+    if (fate.critical) dmg = Math.round(dmg * 2)
     if (glancing) dmg = Math.floor(dmg / 3)
     else dmg = Math.max(1, dmg)
-    const incoming = artifactIncomingHit(dmg, e)
-    if (incoming.evaded) return false
-    dmg = incoming.damage
-    artifactLosePlayerHp(dmg,{directHit:true})
+    const incoming = artifactIncomingHit(dmg, e, fate, true)
+    if (incoming.evaded) {ArtifactOmens.finishAttempt(luck);return false}
+    const intervention = ArtifactOmens.divineIntervention(e, incoming, fate, {glancing,ranged:true,range:shot.range || effectiveAggroRange(e)})
+    if (intervention.cancelled) {
+      const presentation = queueEnemyAttackPresentation(animationDelay, !spellAttack)
+      spawnProjectileAnim(projectilePath, projectile, animationDelay, presentation.delay)
+      ArtifactOmens.finishAttempt(luck); updateHud()
+      return player.hp<=0 || !!deathTransition
+    }
+    if (intervention.path) projectilePath=intervention.path
+    if (intervention.defense==='glance') {glancing=true;fate.critical=false}
+    incoming.commit?.(intervention.rawDamage)
+    const critical=fate.critical
+    dmg = intervention.damage
+    const maxHpBeforeHit = playerMaxHp()
+    const effectiveDamage = artifactLosePlayerHp(dmg,{directHit:true})
 
     const presentation = queueEnemyAttackPresentation(animationDelay, !spellAttack)
     spawnProjectileAnim(projectilePath, projectile, animationDelay, presentation.delay)
@@ -6978,9 +7062,11 @@ more difficult:
     } else {
       log(`${critical ? 'Critical hit! ' : ''}The ${e.name} ${shot.verb} ${shot.article} ${shot.label || projectile} at you for ${dmg} damage.`, 'bad')
     }
+    ArtifactOmens.finishAttempt(luck)
+    if (!intervention.defense && !intervention.usedScroll) ArtifactOmens.defianceAfterHit(effectiveDamage,maxHpBeforeHit)
     if (dmg > 0 && !glancing && player.hp > 0) applyEnemyPoison(e)
     // Ranged hits use the same cause-before-shield log order as melee.
-    absorbPlayerFatalDamage()
+    absorbPlayerFatalDamage(e)
     checkPlayerHealthWarning()
     updateHud()
     if (player.hp <= 0) {
@@ -7032,23 +7118,25 @@ more difficult:
     return true
   }
 
-  function killEnemy(e, playerCredit = true, cause = 'trap', deathFxDelay = 0) {
+  function killEnemy(e, playerCredit = true, cause = 'trap', deathFxDelay = 0, cruelPower = null) {
     ArtifactWayfaring.forgetEnemy(e)
     Frostwalker.forget(e)
     const visibleAtDeath = onCurrentLevel(e) && enemyIsVisibleOnMainView(e)
     const inspiredNearby = e.prefix === 'Champion' && enemies.some(other => other !== e && other.alive && other.hp > 0 && other.prefix !== 'Champion' && onCurrentLevel(other) && onCurrentLevel(e) && Math.max(Math.abs(other.x-e.x), Math.abs(other.y-e.y)) <= INSPIRED_RADIUS)
-    if (!e.alive) return
+    if (!e.alive) {ArtifactOmens.forgetEnemy(e);return}
     const permanentStats = playerCredit || enemyArtifactLootEligible(e) ? enemyPermanentStats(e) : null
+    const baseStrength = permanentStats ? monsterLootStrength(permanentStats) : 0
     const deathContext = {
-      mf: playerMf(),
-      strength: permanentStats ? monsterLootStrength(permanentStats) : 0,
+      mf: playerMf() + (playerCredit ? ArtifactOmens.temptingMf() : 0),
+      strength: ArtifactOmens.markedLootStrength(e, baseStrength),
       conversionItem: playerCredit && cause !== 'sacrifice' && enemyGearArtifactEligible(e, e.equipment)
         ? e.equipment : null
     }
+    ArtifactOmens.forgetEnemy(e)
     cancelPreparedEnemyAbility(e)
     worldKilledSpecies.add(trackSpecies(e))
     if (playerCredit) {
-      recordStrongestEnemyKill(e, permanentStats, deathContext.strength)
+      recordStrongestEnemyKill(e, permanentStats, baseStrength)
       const species = trackSpecies(e)
       player.killsBySpecies[species] = (player.killsBySpecies[species] || 0) + 1
       AdaptivePlayerTrolling.onEnemyKilled(e)
@@ -7064,6 +7152,7 @@ more difficult:
       if (cause === 'trap') log(`The ${e.name} is killed by a trap.`, 'info')
     }
     e.alive = false
+    ArtifactOmens.grimEnemyKilled(e)
     if (e.id && e.id === player.artifactMaliceTargetId) artifactClearGrowingMalice()
     artifactOnEnemyDeath(e)
     if (inspiredNearby && visibleAtDeath) {
@@ -7085,7 +7174,7 @@ more difficult:
     if (onCurrentLevel(e)) occupied.delete(keyXY(e.x, e.y))
     enemies = enemies.filter(x => x !== e)
     if (playerCredit) gainXp(xpForEnemy(e) + (e.meleeHitXpPending || 0))
-    if (playerCredit) artifactSoulEaterOnKill(e)
+    if (playerCredit) artifactSoulEaterOnKill(e,cruelPower)
     if (e.carriedDungeonKey) {
       groundItems.push({x:e.x,y:e.y,level:e.level ?? currentZ,levelKind:e.levelKind || currentLevelKind(),
         caveIndex:e.caveIndex ?? currentCave,kind:'dwarvenkey',keyId:e.carriedDungeonKey.keyId,progressionKey:true})
@@ -7154,6 +7243,8 @@ more difficult:
       player.artifactMartialEvasionPending = false
       player.artifactElusiveReady = false
       ArtifactWayfaring.clearCombat()
+      player.omens.blessings=[]
+      player.omens.defianceUntil=0
       player.artifactBoneplateExpiries = []
       player.artifactSoulFedExpiries = []
       player.artifactDancerUntilTurn = 0
@@ -7256,6 +7347,7 @@ more difficult:
   }
 
   function resetForNewCharacter() {
+    ArtifactOmens.endAction()
     AdaptivePlayerTrolling.reset()
     // The next character shares this world, but not the debug-only stock.
     merchantStock = merchantStock.filter(item => !item.godTestArtifact)
@@ -7307,6 +7399,7 @@ more difficult:
       godInvisible: false,
       godArtifactStockGranted: false,
       wayfaring: ArtifactWayfaring.freshState(player.wayfaring),
+      omens: ArtifactOmens.freshState(),
       lastPositionChangeTurn: turnCount,
       artifactBraveryCharge: false,
       groundingArmed: false,
@@ -7403,6 +7496,8 @@ more difficult:
 
   function die(killer = null, cause = 'environment', impactDelay = 0) {
     if (deathTransition) return
+    ArtifactOmens.clearGrimPact()
+    ArtifactOmens.endAction()
     setAutoForage(false)
     cancelAllPreparedEnemyAbilities()
     toggleInv(false)
@@ -7455,11 +7550,12 @@ more difficult:
     player.confusionTurns = 0; player.confusionSourceId = null
     player.weakenTurns = 0; player.slowTurns = 0
     player.deathShieldReady = false
+    player.omens.defianceUntil = 0
     player.artifactAlchemistTempHp = 0
     player.artifactAlchemistGuardDef = 0
     player.artifactAlchemistGuardUntilTurn = 0
     player.groundingArmed = false
-    player.poisonTurns = 0
+    clearPlayerMonsterStatus('poisonTurns')
     player.berryRegenTurns = 0
     player.campRestProgress = 0
     Campfires.close()
@@ -7480,7 +7576,7 @@ more difficult:
         killer.maxHp += 3
         killer.atk += 1
         killer.def += 1
-        killer.hp = Math.min(killer.maxHp, killer.hp + Math.max(1, Math.round(killer.maxHp * 0.1)))
+        killer.hp = Math.min(ArtifactOmens.enemyMaxHp(killer), killer.hp + Math.max(1, Math.round(ArtifactOmens.enemyMaxHp(killer) * 0.1)))
         log(`The ${killer.name} has tasted victory. It grows stronger.`, 'bad')
       }
     }
@@ -7683,9 +7779,10 @@ more difficult:
       return cached.hidden
     }
     if(!playerHasForestCover()&&!ArtifactWayfaring.unseenActive())return false
-    const hidden=chance(probability)
+    const hidden=ArtifactOmens.rollWithSecondChance(probability)
     ArtifactWayfaring.rememberUnseen(e,hidden)
     if(!hidden)return false
+    ArtifactOmens.concealmentSuccess()
     if(playerHasForestCover()) {
       e.forestConcealX=player.x;e.forestConcealY=player.y
       ArtifactWayfaring.forestSuccess()
@@ -7748,11 +7845,11 @@ more difficult:
   const DIRS8 = [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]
 
   function enemyTileOpen(e, x, y) {
-    return enemyCanPathThrough(e, x, y) && !occupied.has(keyXY(x, y)) && !(x === player.x && y === player.y)
+    return !ArtifactOmens.enemyRooted(e) && enemyCanPathThrough(e, x, y) && !occupied.has(keyXY(x, y)) && !(x === player.x && y === player.y)
   }
 
   function reactToInvisibleAttack(e, damage) {
-    if (e.fearTurns > 0) return // Zero-damage hits leave Fear in control of its action.
+    if (ArtifactOmens.enemyRooted(e) || e.fearTurns > 0) return // Zero-damage hits leave Fear in control of its action.
     if (enemyHasAbility(e, 'trueSight') || enemyHasAbility(e, 'blind')) return
     if (enemyIsPassive(e)) return
     const roll = rng()
@@ -7996,6 +8093,7 @@ more difficult:
   }
 
   function advanceBowEvasion(e) {
+    if (ArtifactOmens.enemyRooted(e)) return false
     if (!e.bowEvasion?.path.length) return false
     const step=e.bowEvasion.path[0]
     if (!enemyTileOpen(e,step.x,step.y) || !enemyCanTraverse(e,step.x,step.y) ||
@@ -8028,6 +8126,7 @@ more difficult:
   }
 
   function beginBowEvasion(e, kind) {
+    if (ArtifactOmens.enemyRooted(e)) return false
     if (kind !== 'loot' && (e.bowEvasionSpent || !equippedShortBow() || enemyFearlessOfBow(e))) return false
     const path=bowEvasionPath(e,kind)
     if (!path) return false
@@ -8067,6 +8166,7 @@ more difficult:
   }
 
   function retreatFromBowShot(e, allowRangeEscape = true) {
+    if (ArtifactOmens.enemyRooted(e)) return false
     const destination = rangedRetreatDestination(e, allowRangeEscape)
     if (!destination) return false
     if (enemyOpenDoorInsteadOfMove(e, destination.x, destination.y)) return true
@@ -8595,7 +8695,7 @@ more difficult:
     try {
       for (let remaining = elapsedTurns - 1; remaining >= 0; remaining--) {
         for (const e of travelers) {
-          if (e.alive && !e.sleeping && !e.wallAmbushHidden && !e.pendingAbility)
+          if (e.alive && !ArtifactOmens.enemyRooted(e,turnCount-remaining) && !e.sleeping && !e.wallAmbushHidden && !e.pendingAbility)
             enemyFarWander(e, remaining)
           yield elapsedTurns - remaining
         }
@@ -8720,7 +8820,7 @@ more difficult:
     const adjacent=new Set([currentZ-1,currentZ+1])
     for(const e of enemies) {
       const z=e.level??0
-      if(!e.alive||ArtifactGeomancy.petrified(e)||ArtifactGeomancy.buried(e)||
+      if(!e.alive||ArtifactOmens.enemyRooted(e)||ArtifactGeomancy.petrified(e)||ArtifactGeomancy.buried(e)||
           Frostwalker.stranded(e)||
           !adjacent.has(z)||e.aware||e.sleeping||e.pendingAbility||
           e.wallAmbushHidden||enemyWanderMode(e)===false||
@@ -8858,11 +8958,12 @@ more difficult:
   let surfaceDepartureTurn = null
   let consecutiveWaitTurns = 0
   const MAX_CONSECUTIVE_WAIT_TURNS = 10
-  function applyLifesteal({attacker, effectiveDamage, source}) {
-    if (!(effectiveDamage > 0) || !chance(0.30)) return 0
-    const maxHp = source === 'player' ? playerMaxHp() : attacker.maxHp
+  function applyLifesteal({attacker, effectiveDamage, source, cruelPower = null}) {
+    if (!(effectiveDamage > 0)) return 0
+    const maxHp = source === 'player' ? playerMaxHp() : ArtifactOmens.enemyMaxHp(attacker)
     const heal = Math.min(Math.max(0, maxHp - attacker.hp), Math.floor(effectiveDamage / 3))
-    if (heal <= 0) return 0
+    const rolled=source==='player'?ArtifactOmens.proc('lifesteal',ArtifactOmens.weaponProcChance('lifesteal',cruelPower,0.30),null,heal>0):chance(0.30)
+    if (!rolled || heal <= 0) return 0
     const wasEnraged = source === 'monster' && enemyIsEnraged(attacker)
     attacker.hp += heal
     if (source === 'monster') {
@@ -8897,7 +8998,7 @@ more difficult:
   }
 
   function applyPlayerVenomToEnemy(enemy) {
-    if (enemy.hp <= 0 || !enemy.alive) return
+    if (enemy.hp <= 0 || !enemy.alive) return false
     const reaction = AdaptivePlayerTrolling.onVenomAttempt(enemy)
     if (reaction?.immune) {
       log(`The ${enemy.name} absorbs your venom${reaction.healed ? ` and recovers ${reaction.healed} HP` : ''}!`, 'bad')
@@ -8905,22 +9006,28 @@ more difficult:
         reaction.healed ? `+${reaction.healed}` : 'Immune!', '#87c69a')
       updateMobileInfoPanel(enemy.x, enemy.y)
       showDesktopCombatTooltip(enemy)
-      return
+      return false
     }
     if (enemy.family === 'undead' || enemy.family === 'construct') {
       log(`The ${enemy.name} is immune to venom.`, 'info')
       if (enemyIsVisibleOnMainView(enemy)) spawnDamageNumber(enemy.x, enemy.y, 'Immune!', '#87c69a')
-      return
+      return false
     }
     const refreshed = enemy.poisonTurns > 0
-    enemy.poisonDamageRemaining = monsterPoisonBudget(enemy.maxHp)
-    enemy.poisonDamagePerTurn = monsterPoisonDamagePerTurn(enemy.maxHp)
-    enemy.poisonTurns = Math.ceil(enemy.poisonDamageRemaining / enemy.poisonDamagePerTurn)
-    enemy.poisonAppliedTurn = turnCount
+    setEnemyPoisonBudget(enemy)
     log(refreshed ? `Your venom renews the poison on the ${enemy.name}.` : `Your venom poisons the ${enemy.name}!`, 'good')
     if (enemyIsVisibleOnMainView(enemy)) spawnDamageNumber(enemy.x, enemy.y, 'Poisoned!', '#52d778')
     updateMobileInfoPanel(enemy.x, enemy.y)
     showDesktopCombatTooltip(enemy)
+    return true
+  }
+
+  function setEnemyPoisonBudget(enemy) {
+    const maxHp=ArtifactOmens.enemyMaxHp(enemy)
+    enemy.poisonDamageRemaining = monsterPoisonBudget(maxHp)
+    enemy.poisonDamagePerTurn = monsterPoisonDamagePerTurn(maxHp)
+    enemy.poisonTurns = Math.ceil(enemy.poisonDamageRemaining / enemy.poisonDamagePerTurn)
+    enemy.poisonAppliedTurn = turnCount
   }
 
   function tickEnemyPoison() {
@@ -8950,15 +9057,17 @@ more difficult:
   function applyEnemyPoison(enemy) {
     if (!enemyHasAbility(enemy, 'poison') ||
         (!playerHasArtifactAbility('plague_mail') && !chance(0.30))) return
+    if (ArtifactOmens.reflect(enemy,'poisonTurns',0)) return
     const refreshed = player.poisonTurns > 0
     player.poisonTurns = rollPoisonDuration(playerMaxHp())
+    ArtifactOmens.setEnemyPoison(true)
     log(refreshed ? `The ${enemy.name}'s venom renews your poison.`
       : `The ${enemy.name} poisons you!`, 'bad')
   }
 
   function curePlayerPoison() {
     if (!(player.poisonTurns > 0)) return
-    player.poisonTurns = 0
+    clearPlayerMonsterStatus('poisonTurns')
     log('The poison leaves your body.', 'good')
   }
 
@@ -8976,7 +9085,7 @@ more difficult:
       die(null, 'poison')
       return
     }
-    if (player.poisonTurns === 0) log('The poison wears off.', 'good')
+    if (player.poisonTurns === 0) {ArtifactOmens.setEnemyPoison(false);log('The poison wears off.', 'good')}
   }
 
   // Troll regeneration advances once per elapsed turn.
@@ -8990,7 +9099,7 @@ more difficult:
         regenEvery - Math.floor(player.lvl / race.regenLevelStep))
     }
     if (turnCount % regenEvery !== 0) return
-    healPlayer(ArtifactWayfaring.regenAmount(1))
+    ArtifactWayfaring.healRegeneration(1)
   }
 
   function tickBerryRegen() {
@@ -9041,6 +9150,15 @@ more difficult:
   }
 
   function enemyTurn(reactedEnemy = null, playerMovement = null, bowShotTarget = null, preserveWindwalker = false) {
+    const chainAction=ArtifactOmens.ensureAction()
+    try { return resolvePlayerTurn(reactedEnemy,playerMovement,bowShotTarget,preserveWindwalker) }
+    finally {
+      ArtifactOmens.finishWorldTurn()
+      ArtifactOmens.endAction(chainAction)
+    }
+  }
+
+  function resolvePlayerTurn(reactedEnemy, playerMovement, bowShotTarget, preserveWindwalker) {
     if (player.hp <= 0 || deathTransition) return
     // A pending Elusive step is available only for the player's next action.
     // Clear the previous opportunity BEFORE enemies can create a new one.
@@ -9051,6 +9169,10 @@ more difficult:
     const phases = ArtifactWayfaring.enemyPhases()
     updateAlarmedEnemies()
     turnCount++
+    ArtifactOmens.beginWorldTurn()
+    ArtifactOmens.tickWheel()
+    ArtifactOmens.tickBlessings()
+    ArtifactOmens.tickDefiance()
     ArtifactGeomancy.tick() // time belongs to world turns, not animation frames
     ArtifactWayfaring.visitDepth()
     discoverPlayerSight()
@@ -9079,6 +9201,8 @@ more difficult:
       tickEnemyAbilityCooldowns()
       discoverPlayerSight()
       ArtifactWayfaring.finishTurn()
+      AdaptivePlayerTrolling.finishHarbingerTurn()
+      ArtifactOmens.syncSigns()
     }
   }
 
@@ -9137,12 +9261,36 @@ more difficult:
     }
   }
 
+  function takeRootedEnemyTurn(e) {
+    if (enemyIsPassive(e) || e.sleeping || e.fleeingHoly ||
+        enemyInsideSanctuary(e) || playerInsideSanctuary() || playerHiddenFromEnemy(e) ||
+        ArtifactWayfaring.truce(e) || enemyShellRetreating(e) || !enemyHasSight(e)) return false
+    if (e.fearTurns>0) return takeFearTurn(e)
+    const dist=Math.max(Math.abs(e.x-player.x),Math.abs(e.y-player.y))
+    if (dist>Math.max(effectiveAggroRange(e),ATTACK_RANGE,enemyHasAbility(e,'wail')?4:0) ||
+        (dist>ATTACK_RANGE && forestConcealsPlayer(e,dist))) return false
+    if (artifactConfusedEnemyAction(e)) return false
+    if (tryEnemyConsumableHealing(e) || tryEnemyHealSelf(e) || tryEnemyGazeOrWail(e) ||
+        tryEnemySpell(e) || tryEnemyVanish(e) || tryEnemySummon(e)) return false
+    if (dist===ATTACK_RANGE) {
+      if (!e.aware) {e.aware=true;ArtifactWayfaring.exposedTo(e);alarmEnemy(e);logEnemySpotting(e)}
+      return enemyAttackPlayer(e)
+    }
+    const shot=shooterDefinition(e)
+    if (enemyIsShooter(e) && shot && dist<=(shot.range||effectiveAggroRange(e)) && shooterCanSeePlayer(e)) {
+      const path=clearProjectilePath(e)
+      if (path) return enemyRangedAttackPlayer(e,path)
+    }
+    return false
+  }
+
   function resolveEnemyPhase(reactedEnemy, bowShotTarget, trollingActive) {
     const turnMap = map
     for (const e of enemies.slice()) {
       if (map !== turnMap || player.hp <= 0 || deathTransition) return
       if (!e.alive || !onCurrentLevel(e) || e.summonedTurn === turnCount) continue
       if (ArtifactGeomancy.petrified(e) || ArtifactGeomancy.buried(e)) continue
+      ArtifactOmens.clearPhantomTarget(e)
       if (Frostwalker.enemyAction(e)) continue
       ArtifactWayfaring.stopTrucePursuit(e)
       if (e.mimicSkipTurn === turnCount) continue
@@ -9151,6 +9299,10 @@ more difficult:
       if (e.artifactPetrified) {
         e.artifactPetrified = false
         if (enemyIsVisibleOnMainView(e)) log(`The ${e.name} is unable to act!`, 'good')
+        continue
+      }
+      if (ArtifactOmens.enemyRooted(e)) {
+        if (takeRootedEnemyTurn(e)) return
         continue
       }
       if (e.mimicStationary) {
@@ -9472,6 +9624,7 @@ more difficult:
   const ITEM_ACTION_HANDLERS_BASE = {
     wayfaringPower: idx => ArtifactWayfaring.activate(idx),
     geomancyPower: (idx, direction) => ArtifactGeomancy.activate(idx, direction),
+    omensPower: idx => ArtifactOmens.activate(idx),
     potion: idx => usePotion(idx),
     speedpotion: idx => useSpeedPotion(idx),
     strangeGreenPotion: idx => useStrangeGreenPotion(idx),
@@ -9527,19 +9680,24 @@ more difficult:
         (action !== 'wayfaringPower' || ArtifactWayfaring.canActivate(idx)) &&
         (action !== 'venomGland' || (player.equip.weapon && !player.equip.weapon.venomCoated &&
           (!equippedShortBow() || player.inventory.some(entry => entry.kind === 'arrows' && entry.count > 0))))
-      if (frenzyEligible) {
-        // Must record the attempted item action before the RNG roll. The
-        // ordinary handler would otherwise record after the frenzy check.
-        ensureReplayItemIds()
-        recordReplayAction({type:'useItem',action,idx,replayId:item.replayId})
-        if (chance(0.25)) {
-          await performBerserkFrenzy()
-          return
+      let preScope
+      try {
+        if (frenzyEligible) {
+          // Must record the attempted item action before the RNG roll. The
+          // ordinary handler would otherwise record after the frenzy check.
+          ensureReplayItemIds()
+          preScope=recordReplayAction({type:'useItem',action,idx,replayId:item.replayId})
+          if (chance(0.25)) {
+            await performBerserkFrenzy()
+            return
+          }
+          if (replayRecording && !replayPlaying) skipPreRecordedItemAction = true
         }
-        if (replayRecording && !replayPlaying) skipPreRecordedItemAction = true
+        return await fn(idx, ...args)
+      } finally {
+        skipPreRecordedItemAction = false
+        if (preScope) finishRecordedReplayAction(preScope)
       }
-      try { return await fn(idx, ...args) }
-      finally { skipPreRecordedItemAction = false }
     }]))
 
   function validateItemDefinitions(definitions) {
@@ -10695,6 +10853,8 @@ more difficult:
   /* ============================== MOVEMENT ============================== */
   let mapOpen = false, invOpen = false, tradeOpen = false, bestiaryOpen = false
   let farsightViewOpen = false
+  let dreamViewOpen = false
+  function openVisionRegion() {return dreamViewOpen?ArtifactOmens.dreamRegion():ArtifactWayfaring.farsightRegion()}
   let npcMenuOpen = false, npcMenuNpc = null
   let raceOpen = true // block play input from startup through character creation
   let worldGenerating = false
@@ -11295,7 +11455,7 @@ more difficult:
   // The shared, fully resolved player tile-entry path also serves free
   // steps from artifacts. It runs hazards, swimming, pickups, tracking
   // and discovery exactly once; its caller owns whether time advances.
-  function finishPlayerStep(nx,ny, {voluntary = true, teleport = false} = {}) {
+  function finishPlayerStep(nx,ny, {voluntary = true, teleport = false, consumesTurn = true} = {}) {
     const fromPos={x:player.x,y:player.y}
     const wayfaringStep = ArtifactWayfaring.stepContext(fromPos.x,fromPos.y)
     player.miningArmedTarget = null
@@ -11393,7 +11553,7 @@ more difficult:
     }
     if (!teleport) ArtifactWayfaring.onStep(wayfaringStep)
     discoverPlayerSight()
-    AdaptivePlayerTrolling.onPlayerMoved()
+    AdaptivePlayerTrolling.onPlayerMoved(consumesTurn)
     maybeSpawnForestAmbush(nx, ny)
     consecutiveWaitTurns = 0
     hideDesktopCombatTooltip()
@@ -11717,7 +11877,7 @@ more difficult:
       else player.artifactElusiveReady = false
       clearAutoPath()
       const fromPos = {x:player.x,y:player.y}
-      const moved = finishPlayerStep(nx,ny)
+      const moved = finishPlayerStep(nx,ny,{consumesTurn:false})
       if (moved) {
         artifactAbilityMessage(freeStep,`${ARTIFACT_ABILITIES.abilities[freeStep].name} grants a free step!`, 'You slip through the opening!')
         const foraged = autoForage && autoForageAfterStep(nx, ny, fromZ)
@@ -13298,10 +13458,10 @@ more difficult:
     drawCreature(px, py, RENDER_STYLE.player.glyph, color, alpha)
   }
 
-  function drawSwimmingCreature(px, py, draw, visibleFraction = 1 / 2, fullHeight = false) {
+  function drawSwimmingCreature(px, py, draw, visibleFraction = 1 / 2, fullHeight = false, terrain = map) {
     const tileX = Math.floor((px + TILE_PX / 2) / TILE_PX + camX)
     const tileY = Math.floor((py + TILE_PX / 2) / TILE_PX + camY)
-    const tile = map[tileY]?.[tileX]
+    const tile = terrain[tileY]?.[tileX]
     if (fullHeight || (tile !== 'water' && tile !== 'river')) {
       draw()
       return
@@ -13568,6 +13728,7 @@ more difficult:
     checkPlayerHealthWarning()
     const restored = Math.max(0, Math.round(player.hp - before))
     Campfires.noteHealing(restored)
+    ArtifactOmens.syncTemptingFate()
     if (restored > 0) spawnDamageNumber(player.x, player.y, `+${restored}`, '#8ee58e')
     return restored
   }
@@ -13993,7 +14154,11 @@ more difficult:
     if (ambientTileAnimIntervalStarted) return
     ambientTileAnimIntervalStarted = true
     setInterval(() => {
-      if (!surfaceCatchupBusy) renderAmbientTerrain()
+      if (!surfaceCatchupBusy) {
+        if (ArtifactOmens.hasDirectionalSigns() && !document.hidden && !worldGenerating &&
+            !deathTransition && !animationsPending() && !cameraAnimating && !attackAnim) render(performance.now(),null,false)
+        else renderAmbientTerrain()
+      }
     }, AMBIENT_TILE_ANIM_MS)
   }
 
@@ -14050,7 +14215,7 @@ more difficult:
     }
   }
 
-  function render(now, terrainCells = null) {
+  function render(now, terrainCells = null, refreshAlarms = true) {
     if (surfaceCatchupBusy) return
     releaseUnusedMineLighting()
     if (now === undefined) updatePlayerStatuses()
@@ -14061,7 +14226,7 @@ more difficult:
     const previousFrameTime = visualFrameTime
     visualFrameTime = now ?? performance.now()
     try {
-      renderScene(visualFrameTime, terrainCells)
+      renderScene(visualFrameTime, terrainCells, null, refreshAlarms)
       if (now === undefined) syncDebtCollectorOverlay()
     } finally {
       visualFrameTime = previousFrameTime
@@ -14589,11 +14754,28 @@ more difficult:
     ctx.restore()
   }
 
-  function renderScene(now, terrainCells = null, vision = null) {
+  function drawVisionEnemies(vision,sceneMap) {
+    for (const e of (vision.dream?ArtifactOmens.dreamEnemies(vision):ArtifactWayfaring.farsightEnemies())) {
+      const px=(e.x-camX)*TILE_PX, py=(e.y-camY)*TILE_PX
+      if (USE_TILE_IMAGES) {
+        ctx.save()
+        ctx.fillStyle=enemyBackingColor(e)
+        ctx.beginPath()
+        ctx.arc(px+TILE_PX/2,py+TILE_PX/2,TILE_PX*.48,0,Math.PI*2)
+        ctx.fill()
+        ctx.restore()
+      }
+      const draw=()=>drawEnemyVisual(px,py,e,enemyInvisibleShimmer(e))
+      if (enemyHasAbility(e,'fly')) draw()
+      else drawSwimmingCreature(px,py,draw,1/2,false,sceneMap)
+    }
+  }
+
+  function renderScene(now, terrainCells = null, vision = null, refreshAlarms = true) {
     if (!map.length || worldGenerating) return
     // A remote view uses the same scene layers, but never changes local sight,
     // actor awareness, or the animation/interaction state of the main view.
-    if (!vision) updateAlarmedEnemies()
+    if (!vision && refreshAlarms) updateAlarmedEnemies()
     const undergroundVisible = vision ? new Set() : currentUndergroundFov()
     if (vision) {
       for (let y=vision.y;y<vision.y+vision.size;y++)
@@ -14601,9 +14783,11 @@ more difficult:
     } else currentSurfaceTowerFov()
     const visibleAt = vision ? (x,y)=>undergroundVisible.has(keyXY(x,y)) : undergroundTileVisible
     const pressFrame=vision ? null : ArtifactGeomancy.stonepressFrame(now)
-    const distantTowerRoof = towerShowsSummit()
+    const sceneZ=vision?.dream?vision.z:currentZ
+    const sceneMap=vision?.dream&&sceneZ===0?surfaceMap:map
+    const distantTowerRoof = !vision?.dream && towerShowsSummit()
     const mineRadialTerrain = !vision && USE_TILE_IMAGES && !!Mining.activeLevel()
-    const mountainSpringTiles = USE_TILE_IMAGES && currentZ>=0 &&
+    const mountainSpringTiles = USE_TILE_IMAGES && sceneZ>=0 &&
       resolveVisualImage(RENDER_STYLE.caveDecorations['mountain-water'])
       ? new Set(caveDecorations.filter(prop=>prop.level===0&&prop.kind==='mountain-water')
         .map(prop=>keyXY(prop.x,prop.y))) : null
@@ -14648,7 +14832,7 @@ more difficult:
     }
     camX = vision ? vision.x : targetCamX(viewPlayerX)
     camY = vision ? vision.y : targetCamY(viewPlayerY)
-    ctx.fillStyle = currentZ < 0 ? '#000' : RENDER_STYLE.canvas.background
+    ctx.fillStyle = sceneZ < 0 ? '#000' : RENDER_STYLE.canvas.background
     ctx.fillRect(0, 0, canvas.width, canvas.height)
 
     // During camera movement camX/camY are fractional. The first terrain tile
@@ -14662,22 +14846,22 @@ more difficult:
     const fracY = Math.abs(camY - baseMapY) > 0.000001
     const renderCols = VIEW_W + (fracX ? 1 : 0)
     const renderRows = VIEW_H + (fracY ? 1 : 0)
-    const mapW = map && map[0] ? map[0].length : MAP_W
-    const mapH = map ? map.length : MAP_H
+    const mapW = sceneMap?.[0]?.length || MAP_W
+    const mapH = sceneMap?.length || MAP_H
     for (let vy = 0; vy < renderRows; vy++) {
       for (let vx = 0; vx < renderCols; vx++) {
         if (terrainCells && !terrainCells.has(vy * VIEW_W + vx)) continue
         const mx = baseMapX + vx, my = baseMapY + vy
-        if (currentZ === 0 && (mx < 0 || my < 0 || mx >= mapW || my >= mapH)) {
+        if (sceneZ === 0 && (mx < 0 || my < 0 || mx >= mapW || my >= mapH)) {
           drawWorldBorder(mx, my, mapW, mapH)
           continue
         }
-        const projectedSurface = currentZ > 0 && map[my]?.[mx] === 'towervoid'
+        const projectedSurface = sceneZ > 0 && sceneMap[my]?.[mx] === 'towervoid'
         if (projectedSurface && !player.godMode && !discovered[my]?.[mx]) continue
-        const terrainSource = projectedSurface ? surfaceMap : map
+        const terrainSource = projectedSurface ? surfaceMap : sceneMap
         if (!player.godMode && !projectedSurface && undergroundVisible && !mineRadialTerrain && !undergroundVisible.has(keyXY(mx, my)) &&
           !undergroundDiscovered?.[my]?.[mx]) continue
-        const surfaceTowerCell = currentZ === 0 && towerContains(mx, my)
+        const surfaceTowerCell = sceneZ === 0 && towerContains(mx, my)
         const towerRoom = surfaceTowerCell && towerInterior(mx, my)
         const towerRoomVisible = towerRoom && (vision || surfaceTowerTileVisible(mx, my))
         if (!player.godMode && towerRoom && !distantTowerRoof && !towerRoomVisible &&
@@ -14770,7 +14954,7 @@ more difficult:
         // The outside surface is scenery from another Z, not gameplay terrain.
         // Its dimming is applied after the regular terrain pass.
         if (projectedSurface) continue
-        if (currentZ < 0 && undergroundVisible?.has(keyXY(mx, my))) {
+        if (sceneZ < 0 && undergroundVisible?.has(keyXY(mx, my))) {
           const miningLevel = Mining.activeLevel()
           if (!USE_TILE_IMAGES) {
               for (const {source, light, color} of asciiLights) {
@@ -14831,6 +15015,10 @@ more difficult:
           }
         }
       }
+    }
+    if (vision?.dream) {
+      drawVisionEnemies(vision,sceneMap)
+      return
     }
     // Ground-level wanderers are visible below the tower without becoming
     // targetable actors. Shade the outside world after drawing them, but before
@@ -14960,20 +15148,7 @@ more difficult:
       ctx.restore()
     }
     if (vision) {
-      for (const e of ArtifactWayfaring.farsightEnemies()) {
-        const px=(e.x-camX)*TILE_PX, py=(e.y-camY)*TILE_PX
-        if (USE_TILE_IMAGES) {
-          ctx.save()
-          ctx.fillStyle=enemyBackingColor(e)
-          ctx.beginPath()
-          ctx.arc(px+TILE_PX/2,py+TILE_PX/2,TILE_PX*.48,0,Math.PI*2)
-          ctx.fill()
-          ctx.restore()
-        }
-        const draw=()=>drawEnemyVisual(px,py,e,enemyInvisibleShimmer(e))
-        if (enemyHasAbility(e,'fly')) draw()
-        else drawSwimmingCreature(px,py,draw)
-      }
+      drawVisionEnemies(vision,sceneMap)
       return
     }
     drawEnemyTelegraphWarnings(undergroundVisible)
@@ -15243,6 +15418,24 @@ more difficult:
 
       if (shimmers) ctx.restore()
       if (!shimmers) drawEnemyStatusOutlines(e, vx, vy)
+      if (!shimmers && ArtifactOmens.grimTarget(e)) {
+        ctx.save()
+        ctx.font = `bold ${Math.max(12, Math.round(TILE_PX * 0.45))}px Consolas, monospace`
+        ctx.textAlign = 'center'; ctx.textBaseline = 'top'
+        ctx.fillStyle = '#e898b3'; ctx.strokeStyle = '#211829'; ctx.lineWidth = 3
+        ctx.strokeText('☠', vx + TILE_PX / 2, vy)
+        ctx.fillText('☠', vx + TILE_PX / 2, vy)
+        ctx.restore()
+      }
+      if (!shimmers && ArtifactOmens.isMarked(e)) {
+        ctx.save()
+        ctx.font = `bold ${Math.max(12, Math.round(TILE_PX * 0.45))}px Consolas, monospace`
+        ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'
+        ctx.lineWidth = 3; ctx.strokeStyle = '#211829'; ctx.fillStyle = '#e3c589'
+        ctx.strokeText('✧', vx + TILE_PX / 2, vy + TILE_PX)
+        ctx.fillText('✧', vx + TILE_PX / 2, vy + TILE_PX)
+        ctx.restore()
+      }
     }
     for (const visibleEnemy of visibleEnemies) {
       if (!enemyHasAbility(visibleEnemy.e, 'fly')) drawVisibleEnemy(visibleEnemy)
@@ -15461,6 +15654,7 @@ more difficult:
     drawSpiderWebOverlay(now, viewPlayerX, viewPlayerY)
     drawEnemyTelegraphWarnings(undergroundVisible,true)
     ArtifactGeomancy.drawEarthmawCast(now,undergroundVisible)
+    ArtifactOmens.drawSigns(now,viewPlayerX,viewPlayerY)
     if (currentZ !== 0) {
       const depthRect = depthLabelRect()
       ctx.save()
@@ -15624,7 +15818,7 @@ more difficult:
     panel.innerHTML = info.html
     panel._inspectedEnemy = info.enemy || null
     const targetWidth = info.enemy && info.enemy.maxHp > 0
-      ? Math.max(0, Math.min(100, info.enemy.hp / info.enemy.maxHp * 100)) : null
+      ? Math.max(0, Math.min(100, info.enemy.hp / ArtifactOmens.enemyMaxHp(info.enemy) * 100)) : null
     if (priorWidth !== null && targetWidth > priorWidth + 0.5 &&
         !replayPlaying && !replaySimulationMode && !replayAnimationsDisabled) {
       panel.querySelector('.hpbar')?.animate?.([
@@ -15738,7 +15932,7 @@ more difficult:
     }
     const e = enemies.find(en => onCurrentLevel(en) && en.alive && en.x === mx && en.y === my && enemyCanBeSeen(en)) || null
     if (e) {
-      const hpPct = Math.max(0, e.hp / e.maxHp * 100)
+      const hpPct = Math.max(0, e.hp / ArtifactOmens.enemyMaxHp(e) * 100)
       const aggroRange = effectiveAggroRange(e)
       const boosts = enemyPrefixBoosts(e)
       const gangPower = enemyGangPower(e)
@@ -15781,6 +15975,9 @@ more difficult:
       ${e.adaptiveEventId === 'undead_shield_hunter' ? `<div class="pfx" style="color:#c4d7e3">Shield guard · ${e.shieldGuardBroken ? 'broken, vulnerable to arrows' : `${AdaptivePlayerTrolling.shieldHunterRemaining(e)} arrow hits until broken; melee and spells bypass`}</div>` : ''}
       ${e.adaptiveEventId === 'debt_collector' && e.debtDemandState !== 'hostile' ? '<div class="pfx">Demands stolen dwarven loot</div>' : ''}
       ${e.poisonTurns > 0 ? `<div class="pfx" style="color:#52d778">Poisoned · ${e.poisonTurns} turns (−${Math.round(e.poisonDamagePerTurn)} HP/turn, ${Math.round(e.poisonDamageRemaining)} HP remaining)</div>` : ''}
+      ${ArtifactOmens.enemyRooted(e) ? `<div class="pfx">Rooted · ${e.omensRootUntil-turnCount} turns</div>` : ''}
+      ${ArtifactOmens.enemyCursePenalty(e) ? `<div class="pfx">Cursed · ${e.omensCurseUntil-turnCount} turns (−2 ATK)</div>` : ''}
+      ${(e.omensWeakenUntil || 0)>turnCount ? `<div class="pfx">Weakened · ${e.omensWeakenUntil-turnCount} turns (−10% max HP)</div>` : ''}
       ${enemySlowed(e) ? `<div class="pfx">Slowed · ${e.artifactSlowUntilTurn-turnCount} turns (SPD −10%)</div>` : ''}
       ${e.artifactSunderStacks > 0 ? `<div class="pfx">Sundered · DEF −${Math.round(e.artifactSunderStacks)}</div>` : ''}
       ${(e.artifactBlindAtkPenalty > 0 || e.artifactBlindAggroPenalty) ? `<div class="pfx">Blinded · ${Math.round(e.artifactBlindAtkPenalty || 0)} ATK lost${e.artifactBlindAggroPenalty ? ', −1 AGGRO' : ''}</div>` : ''}
@@ -15822,7 +16019,7 @@ more difficult:
       ${boostHtml}${critHtml}${gangPower > 0 ? `<div class="crit" style="color:#d9b879">gang power (+${gangPower} ATK)</div>` : ''}${enemyIsFleeing(e) ? '<div class="crit" style="color:#d9b879">Fleeing</div>' : ''}${enemyIsEnraged(e) ? '<div class="crit" style="color:#e0473f">Enraged (ATK +25%)</div>' : ''}${e.alarmed ? '<div class="crit" style="color:#e0473f">Alarmed (AGGRO +2)</div>' : ''}${equipmentHtml}
       <div class="hprow">
       <div class="hpbarwrap"><div class="hpbar" style="width:${hpPct}%"></div></div>
-      <span class="hpnum">HP ${Math.round(e.hp)} / ${Math.round(e.maxHp)}</span>
+      <span class="hpnum">HP ${Math.round(e.hp)} / ${Math.round(ArtifactOmens.enemyMaxHp(e))}</span>
       </div>
       <div class="statrow">
       <span style="color:${atkColor}">ATK ${Math.round(effectiveEnemyAtk)}</span><span class="statsep" style="color:var(--parchment-dim)"> · </span><span style="color:${defColor}">DEF ${Math.round(effectiveEnemyDef)}</span><span class="statsep" style="color:var(--parchment-dim)"> · </span><span style="color:${spdColor}">SPD ${Math.round(effectiveEnemySpeed)}</span><br class="statbreak"><span class="mobile-hit-separator" style="color:var(--parchment-dim)"> · </span>
@@ -16805,20 +17002,22 @@ more difficult:
       }
       drawDungeonShortcutMarkers(ctx, scale, ox, oy, zoom, view.key, view.seen)
       drawDeathRemainsMarkers(ctx, scale, ox, oy, zoom, view.key)
-      if (!onPlayerLevel) return
-      const vision=ArtifactWayfaring.farsightRegion()
-      if(vision) {
+      const dream=ArtifactOmens.dreamRegion()
+      const visions=[onPlayerLevel?ArtifactWayfaring.farsightRegion():null,
+        dream && (dream.z===0?view.key==='surface':onPlayerLevel)?dream:null].filter(Boolean)
+      for (const vision of visions) {
         const unit=scale*zoom
         ctx.save()
         ctx.strokeStyle='#b8a5ff';ctx.lineWidth=Math.max(1,zoom)
         ctx.strokeRect((vision.x-ox)*unit,(vision.y-oy)*unit,vision.size*unit,vision.size*unit)
         ctx.fillStyle='#ee6c73'
-        for(const e of ArtifactWayfaring.farsightEnemies()) {
+        for(const e of vision.dream?ArtifactOmens.dreamEnemies(vision):ArtifactWayfaring.farsightEnemies()) {
           const x=(e.x-ox+.5)*unit,y=(e.y-oy+.5)*unit
           ctx.beginPath();ctx.arc(x,y,Math.max(2,unit*.4),0,Math.PI*2);ctx.fill()
         }
         ctx.restore()
       }
+      if (!onPlayerLevel) return
       const px = (player.x - ox) * scale * zoom + scale * zoom / 2
       const py = (player.y - oy) * scale * zoom + scale * zoom / 2
       const pulse = 1 + Math.sin(performance.now() / 180) * 0.18
@@ -16959,7 +17158,7 @@ more difficult:
     ensureMinimapCanvasSize()
     if (mapOpen) {
       if (farsightViewOpen) {
-        const vision=ArtifactWayfaring.farsightRegion()
+        const vision=openVisionRegion()
         if (vision) renderFarsightView(vision)
         else toggleMap(false)
       } else {
@@ -16978,6 +17177,7 @@ more difficult:
 
   /* ============================== HUD / OVERLAYS ============================== */
   function updateHud() {
+    ArtifactOmens.syncSigns()
     document.getElementById('hLvl').textContent = player.lvl
     const maxHp = playerMaxHp()
     player.hp = Math.min(player.hp, maxHp)
@@ -17369,6 +17569,13 @@ more difficult:
             useBtn.textContent=remaining ? `Use (${remaining})` : 'Use'
             useBtn.disabled=remaining>0
             useBtn.onclick=()=>ITEM_ACTION_HANDLERS.wayfaringPower(idx)
+            row.appendChild(useBtn)
+          }
+          if (ArtifactOmens.activeItem(it)) {
+            const useBtn=document.createElement('button'), remaining=ArtifactWayfaring.cooldownRemaining(it.abilityId)
+            useBtn.textContent=remaining ? `Use (${remaining})` : 'Use'
+            useBtn.disabled=!ArtifactOmens.canActivate(idx)
+            useBtn.onclick=()=>ITEM_ACTION_HANDLERS.omensPower(idx)
             row.appendChild(useBtn)
           }
           if (it.artifactSlot==='trinket' && ARTIFACT_ABILITIES.domains.geomancy.includes(it.abilityId) &&
@@ -18366,7 +18573,7 @@ more difficult:
     invalidateUndergroundFov();minimapDirty=true
     if(changedFloor){
       spawnUnseenBestiaryEncounter()
-      AdaptivePlayerTrolling.onFloorChanged({fromZ:departureZ,fromKind:departureKind,fromCave:departureCave})
+      AdaptivePlayerTrolling.onFloorChanged({fromZ:departureZ,fromKind:departureKind,fromCave:departureCave,beforeTurn:true})
     }
     log(source==='cairn'?'Wayfaring carries you to the remembered place.':
       'You read the Scroll of Wayfaring. The familiar world folds around you.', 'good')
@@ -18419,6 +18626,7 @@ more difficult:
       spawnDamageNumber(player.x,player.y,'Confused!','#dba3fa')
     } else {
       player.poisonTurns=rollPoisonDuration(playerMaxHp())
+      ArtifactOmens.setEnemyPoison(false)
       log('The green potion burns! You are poisoned!', 'bad')
       spawnDamageNumber(player.x,player.y,'Poisoned!','#75c973')
     }
@@ -18613,9 +18821,10 @@ more difficult:
     toggleInv(false)
   })
   document.getElementById('btnFarsightMap').addEventListener('click', () => {
-    const vision=ArtifactWayfaring.farsightRegion()
+    const vision=openVisionRegion()
     if (!farsightViewOpen || !vision) return
     toggleMap(true)
+    if(vision.dream && vision.z===0) {mapViewKey='surface';updateMapLevelControls()}
     mapZoomIndex=MAP_ZOOMS.length-1
     mapPanX=vision.x+vision.size/2;mapPanY=vision.y+vision.size/2
     renderMinimap()
@@ -19067,11 +19276,12 @@ more difficult:
     if (next && invOpen) toggleInv(false)
     if (next && bestiaryOpen) toggleBestiary(false)
     mapOpen = next
-    farsightViewOpen=next&&visionMode
+    farsightViewOpen=next&&!!visionMode
+    dreamViewOpen=next&&visionMode==='dream'
     const overlay=document.getElementById('mapOverlay')
     overlay.classList.toggle('show',mapOpen)
     overlay.classList.toggle('farsight-view',farsightViewOpen)
-    document.getElementById('mapTitle').textContent=farsightViewOpen?'Farsight':'World Map'
+    document.getElementById('mapTitle').textContent=farsightViewOpen?(dreamViewOpen?'Dream':'Farsight'):'World Map'
     document.getElementById('btnMapClose').setAttribute('aria-label',farsightViewOpen?'Close vision':'Close map')
     document.getElementById('btnMapCloseBottom').textContent=farsightViewOpen?'Return to character':'Close'
     if (mapOpen) {
@@ -19857,8 +20067,10 @@ more difficult:
 
   /* ============================== INIT ============================== */
   async function generateNewWorld() {
+    ArtifactOmens.endAction()
     setAutoForage(false)
     player.wayfaring = ArtifactWayfaring.freshState()
+    player.omens = ArtifactOmens.freshState()
     ArtifactGeomancy.resetWorld()
     AdaptivePlayerTrolling.reset()
     // A newly generated world always begins on the surface, even when this

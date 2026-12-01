@@ -93,12 +93,12 @@ const Campfires = (() => {
       // Advance one ordinary turn, then remove exactly the accelerated ticks.
       player.berryRegenTurns = Math.max(0, before-1-amount*5 + (turnCount%5 === 0 ? 5 : 0))
       if (foodRemaining() === 0) player.berryRegenTurns = 0
-      if (amount > 0) healPlayer(ArtifactWayfaring.regenAmount(amount))
+      if (amount > 0) ArtifactWayfaring.healRegeneration(amount)
       player.campRestProgress = 0
     } else {
       if (before > 0) {
         player.berryRegenTurns--
-        if (turnCount%5 === 0) healPlayer(ArtifactWayfaring.regenAmount(consumablePower(1)))
+        if (turnCount%5 === 0) ArtifactWayfaring.healRegeneration(consumablePower(1))
       }
       if (turnContext?.action === 'rest') {
         if (++player.campRestProgress >= ArtifactWayfaring.restEvery()) {
@@ -111,7 +111,7 @@ const Campfires = (() => {
   function extraFoodPulse() {
     if(foodRemaining()<=0)return
     player.berryRegenTurns=Math.max(0,player.berryRegenTurns-5)
-    healPlayer(ArtifactWayfaring.regenAmount(consumablePower(1)))
+    ArtifactWayfaring.healRegeneration(consumablePower(1))
   }
   function beginTurn() {
     if (turnContext?.action !== 'rest') player.campRestProgress = 0
@@ -143,12 +143,12 @@ const Campfires = (() => {
     }
     if (!['light','refuel','rest','cook'].includes(action)) return false
     if ((isRest || isCook) && (!burning(fire) || unsafe())) return false
-    if (isRest && player.hp >= playerMaxHp()) return false
+    if (isRest && player.hp >= playerMaxHp() && !ArtifactOmens.canDream()) return false
     if (isCook && (!recipes[ingredient] || !count(ingredient))) return false
     if (action === 'light' && (burning(fire) || !count('flint') || !count('brushwood'))) return false
     if (action === 'refuel' && (!burning(fire) || remaining(fire) >= rule(fire).burnTurns || !count('brushwood'))) return false
     const scope = recordReplayAction({type:'camp',action,ingredient,x:fire.x,y:fire.y})
-    const initialHp = player.hp, deaths = player.deaths, x = player.x, y = player.y
+    const initialHp = player.hp, deaths = player.deaths, x = player.x, y = player.y, z = currentZ, restMap = map
     const hadFood = foodRemaining() > 0
     let visitorArrived = false
     turnContext = {action,healed:0}
@@ -173,8 +173,13 @@ const Campfires = (() => {
       const interrupted = damaged || player.x !== x || player.y !== y || !reachable(fire) ||
         !burning(fire) || !!unsafe()
       if (isRest) {
+        if (!interrupted && z === currentZ && restMap === map && ArtifactOmens.dream() &&
+            !replayPlaying && !replaySimulationMode) {
+          close() // Stop queued rest so the vision is not skipped by another turn.
+          toggleMap(true,'dream')
+        }
         if (turnContext.healed > 0) log(`You rest and recover ${turnContext.healed} HP.`, 'info')
-        else if (!interrupted && !hadFood && player.campRestProgress > 0)
+        else if (!interrupted && !hadFood && initialHp < playerMaxHp() && player.campRestProgress > 0)
           log(`You rest (${player.campRestProgress}/${ArtifactWayfaring.restEvery()} turns toward 1 HP without food).`, 'info')
         if (hadFood && foodRemaining() === 0) {
           queued = false
@@ -291,7 +296,7 @@ const Campfires = (() => {
         })
     }
     const resting = section('Rest', 'rest')
-    button(resting,'Rest · up to 8 turns',queued || !burning(selected) || !!danger || player.hp>=playerMaxHp(),()=>queue('rest',null,8),'primary')
+    button(resting,'Rest · up to 8 turns',queued || !burning(selected) || !!danger || (player.hp>=playerMaxHp() && !ArtifactOmens.canDream()),()=>queue('rest',null,8),'primary')
     button(resting,queued ? 'Stop' : 'Close',false,()=>{ if(queued){queued=false;queueToken++;renderPanel()}else close() },'quiet')
     overlay.appendChild(box)
   }

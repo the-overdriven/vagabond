@@ -1,0 +1,10 @@
+'use strict'
+const fs=require('node:fs')
+const {run,context}=require('./helpers/node-game-runtime.cjs')
+context.omensFixture=require('./saves/Tester_start.json')
+;(async()=>{
+  await run('loadContent()');run('log=()=>{};sideMini.getClientRects=()=>[]')
+  run(fs.readFileSync(require.resolve('./helpers/omens-grim-checks.js'),'utf8'))
+  await run('omensGrimChecks(omensFixture)')
+  console.log('PASS Grim Bargain: fatal-hit priority, target death, deadline, cooldown, save and replay')
+})().catch(err=>{console.error(err);process.exitCode=1})

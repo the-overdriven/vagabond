@@ -7,6 +7,17 @@ describe('Adaptive Player Trolling', () => {
     cy.get('#raceOverlay').should('not.have.class', 'show')
   })
 
+  it('reserves Harbinger threats and resolves them after three full actions across saves, replay and levels', () => {
+    cy.readFile('tests/helpers/omens-harbinger-checks.js', 'utf8').then(source => {
+      cy.readFile('tests/saves/Tester_start.json').then(save => {
+        cy.window().then({timeout:60000}, win => {
+          win.__omensHarbingerFixture=save
+          return win.eval(`${source}\n;omensHarbingerChecks(window.__omensHarbingerFixture)`)
+        })
+      })
+    })
+  })
+
   it('punishes 200 distinct foraged forest tiles with one recurring Forest Spirit', () => {
     cy.window().then(win => win.eval(`(() => {
       const check=(ok,msg)=>{if(!ok)throw Error(msg)}

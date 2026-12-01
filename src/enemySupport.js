@@ -47,11 +47,11 @@ function inspiredAllyCount(leader) {
 // though its one-use limit means it cannot proc twice even after the cooldown.
 function tryEnemyHealSelf(e) {
   if (!enemyHasAbility(e,'healSelf') || !e.alive || e.hp <= 0 || e.healSelfUsed ||
-      turnCount < e.healSelfReadyTurn || e.hp >= e.maxHp*0.5 ||
+      turnCount < e.healSelfReadyTurn || e.hp >= ArtifactOmens.enemyMaxHp(e)*0.5 ||
       enemyIsPassive(e) || e.sleeping || enemyInsideSanctuary(e) ||
       playerInsideSanctuary() || playerHiddenFromEnemy(e) || !enemyHasSight(e)) return false
   if (!chance(HEAL_SELF_CHANCE)) return false
-  const healed = Math.min(e.maxHp-e.hp, Math.max(1,Math.ceil(e.maxHp*HEAL_SELF_FRACTION)))
+  const healed = Math.min(ArtifactOmens.enemyMaxHp(e)-e.hp, Math.max(1,Math.ceil(ArtifactOmens.enemyMaxHp(e)*HEAL_SELF_FRACTION)))
   e.hp += healed
   e.healSelfUsed = true
   e.healSelfReadyTurn = turnCount + 6
@@ -69,7 +69,7 @@ function tryEnemyConsumableHealing(e) {
       playerHiddenFromEnemy(e) || !enemyHasSight(e)) return false
   const cfg = enemyTemplateForSavedEnemy(e)?.consumableHealing
   if (!cfg?.items?.length) return false
-  const hpFraction = e.hp / e.maxHp
+  const hpFraction = e.hp / ArtifactOmens.enemyMaxHp(e)
   const options = cfg.items.filter(item => hpFraction < item.belowHp &&
     Number(item.weight ?? 1) > 0)
   if (!options.length || !chance(cfg.chance ?? 0)) return false
@@ -77,12 +77,12 @@ function tryEnemyConsumableHealing(e) {
   const def = itemDefinition(selected.kind)
   if (!def?.effect) return false
   const effect = def.effect
-  let amount = effect.fullHeal ? e.maxHp-e.hp :
-    Math.max(1,Math.round(e.maxHp * (effect.maxHpFraction || 0)))
+  let amount = effect.fullHeal ? ArtifactOmens.enemyMaxHp(e)-e.hp :
+    Math.max(1,Math.round(ArtifactOmens.enemyMaxHp(e) * (effect.maxHpFraction || 0)))
   if (!effect.fullHeal && selected.kind === 'herb') amount = Math.max(20,Math.min(50,amount))
   if (!effect.fullHeal && effect.consumableBonus)
     amount = Math.max(1,Math.round(amount * (cfg.bonusMultiplier ?? 1)))
-  const healed = Math.min(e.maxHp-e.hp,amount)
+  const healed = Math.min(ArtifactOmens.enemyMaxHp(e)-e.hp,amount)
   if (healed <= 0) return false
   e.hp += healed
   e.consumableHealUsed = true

@@ -484,7 +484,7 @@ const DungeonHazards = (() => {
         }
         const boss=e.prefix==='Champion'||e.isBoss===true||e.boss===true
         const fraction=boss?cfg.bossDamageCapFraction:cfg.normalMonsterDamageCapFraction
-        const damage=Math.max(1,Math.ceil(e.maxHp*fraction))
+        const damage=Math.max(1,Math.ceil(ArtifactOmens.enemyMaxHp(e)*fraction))
         const enraged=enemyIsEnraged(e),visible=enemyIsVisibleOnMainView(e)
         e.hp-=damage;absorbEnemyFatalHit(e);triggerEnemyShellRetreat(e);logEnemyEnrageTransition(e,enraged)
         if(visible) {
@@ -519,7 +519,7 @@ const DungeonHazards = (() => {
         if (hazard.state !== 'active') continue
         // Movement/valve/door actions have already changed state and position.
         // On the chest-opening action no exposure is dealt.
-        const damageFor = actor => Math.max(1,Math.ceil(actor.maxHp * (gasConfig().damageMaxHpFraction||.08)))
+        const damageFor = actor => Math.max(1,Math.ceil(ArtifactOmens.enemyMaxHp(actor) * (gasConfig().damageMaxHpFraction||.08)))
         if (exposed(hazard,player.x,player.y)) {
           const damage=player.godMode?0:Math.max(1,Math.ceil(playerMaxHp()*(gasConfig().damageMaxHpFraction||.08)))
           artifactLosePlayerHp(damage);absorbPlayerFatalDamage();checkPlayerHealthWarning()

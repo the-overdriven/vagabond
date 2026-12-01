@@ -12,22 +12,14 @@ function cureStrangePotionDebuff() {
     return true
   }
   const candidates = []
-  for (const [key, label] of [
-    ['rootTurns', 'rooting'], ['gazeTurns', 'petrification'],
-    ['mummyCurseTurns', 'the curse'], ['confusionTurns', 'confusion'],
-    ['weakenTurns', 'weakness'], ['slowTurns', 'slowness']
-  ]) if (player[key] > 0) candidates.push({key, label})
+  for (const {key, label} of PLAYER_MONSTER_STATUS_DEFS)
+    if (key !== 'poisonTurns' && player[key] > 0) candidates.push({key, label})
   for (const [index, debuff] of player.curseDebuffs.entries())
     if (debuff.turnsLeft > 0) candidates.push({index, label:'a temporary penalty'})
   if (!candidates.length) return false
   const selected = candidates.length === 1 ? candidates[0] : pick(candidates)
   if (selected.key) {
-    player[selected.key] = 0
-    if (selected.key === 'rootTurns') {
-      player.rootSourceId = null
-      player.rootFlavor = null
-    }
-    if (selected.key === 'confusionTurns') player.confusionSourceId = null
+    clearPlayerMonsterStatus(selected.key)
   } else player.curseDebuffs.splice(selected.index, 1)
   log(`The green potion clears ${selected.label}.`, 'good')
   return true
@@ -50,10 +42,10 @@ function tickCombatPotions() {
 
 // Called at damage resolution, before death checks, poison, knockback or extra hits.
 // A shield protects one damage event, never the rest of the turn.
-function absorbPlayerFatalDamage() {
+function absorbPlayerFatalDamage(attacker = null) {
   if (player.hp > 0) return false
   if (ArtifactWayfaring.rescueCastaway()) return true
-  if (!player.deathShieldReady) return false
+  if (!player.deathShieldReady) return attacker ? ArtifactOmens.grimRescue(attacker) : false
   player.hp = 1
   player.deathShieldReady = false
   log('Your death shield shatters, leaving you barely alive!', 'good')
@@ -143,29 +135,46 @@ function chaosReachable(actor, cache) {
   return seen
 }
 
-function applyChaosScroll(effect, context = {}) {
+function chaosActors(effect, context = {}) {
   const origin = context.origin || {x: player.x, y: player.y}
-  const actors = [...(context.includePlayer===false ? [] : [player]),
+  return [...(context.includePlayer===false ? [] : [player]),
     ...enemies.filter(e => e.alive && e.hp > 0 && onCurrentLevel(e) &&
     !ArtifactGeomancy.buried(e) &&
     Math.max(Math.abs(e.x - origin.x), Math.abs(e.y - origin.y)) <= effect.radius)]
+}
+function chaosReservations() {
   // Reserve original locations as well: a stranded actor always retains its tile.
   const reserved = new Set(enemies.filter(e => e.alive && onCurrentLevel(e)).map(e => keyXY(e.x, e.y)))
   reserved.add(keyXY(player.x, player.y))
   if (currentZ === 0) for (const npc of npcs) reserved.add(keyXY(npc.x, npc.y))
+  return reserved
+}
+function chaosDestinations(actor,effect,reserved,cache) {
+  const reachable = chaosReachable(actor, cache), options = [], radius = effect.destinationRadius
+  for (let y = Math.max(0, actor.y - radius); y <= Math.min(MAP_H - 1, actor.y + radius); y++)
+    for (let x = Math.max(0, actor.x - radius); x <= Math.min(MAP_W - 1, actor.x + radius); x++) {
+      const tile = map[y]?.[x], key = keyXY(x, y)
+      if (!reachable.has(key) || reserved.has(key) || !TILE[tile]?.walk ||
+          ['water', 'river', 'lava', 'frozenriver', 'ice', 'crackingice', 'crypttrap'].includes(tile) ||
+          isLakeIce(tile) || DungeonTraps.isTrigger(tile) ||
+          isClosedDungeonDoorTile(tile) || isLockedDungeonDoorTile(tile)) continue
+      if (actor !== player && (currentZ === 0 && sanctuaryDistance(x, y) <= FLEE_DISTANCE)) continue
+      options.push({x, y})
+    }
+  return options
+}
+// Check whether the player or the attacker can actually be displaced. No RNG
+// and no changes to occupancy; the ordinary resolver still owns the cast.
+function chaosCanDisplace(attacker,effect) {
+  const reserved=chaosReservations(),cache=new Map()
+  return chaosActors(effect).some(actor=>(actor===player||actor===attacker) &&
+    chaosDestinations(actor,effect,reserved,cache).length>0)
+}
+function applyChaosScroll(effect, context = {}) {
+  const actors=chaosActors(effect,context),reserved=chaosReservations()
   const cache = new Map(), moves = []
   for (const actor of actors) {
-    const reachable = chaosReachable(actor, cache), options = [], radius = effect.destinationRadius
-    for (let y = Math.max(0, actor.y - radius); y <= Math.min(MAP_H - 1, actor.y + radius); y++)
-      for (let x = Math.max(0, actor.x - radius); x <= Math.min(MAP_W - 1, actor.x + radius); x++) {
-        const tile = map[y]?.[x], key = keyXY(x, y)
-        if (!reachable.has(key) || reserved.has(key) || !TILE[tile]?.walk ||
-            ['water', 'river', 'lava', 'frozenriver', 'ice', 'crackingice', 'crypttrap'].includes(tile) ||
-            isLakeIce(tile) || DungeonTraps.isTrigger(tile) ||
-            isClosedDungeonDoorTile(tile) || isLockedDungeonDoorTile(tile)) continue
-        if (actor !== player && (currentZ === 0 && sanctuaryDistance(x, y) <= FLEE_DISTANCE)) continue
-        options.push({x, y})
-      }
+    const options=chaosDestinations(actor,effect,reserved,cache)
     if (!options.length) continue // No RNG or relocation when boxed in.
     const destination = pick(options)
     reserved.add(keyXY(destination.x, destination.y))

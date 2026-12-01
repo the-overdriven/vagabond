@@ -212,7 +212,8 @@ describe('Status counters through save and replay', () => {
       player.berryRegenTurns = 100
       player.invisibleTurns = 20
       player.speedPotionTurns = 15
-      player.curseDebuffs = [{stat:'def',amt:-1,turnsLeft:8}]
+      player.omens.curseSourceSerial=1
+      player.curseDebuffs = [{stat:'def',amt:-1,turnsLeft:8,curseSourceId:1}]
       replayRecording = false
       replayData = null
       startReplayRecording()

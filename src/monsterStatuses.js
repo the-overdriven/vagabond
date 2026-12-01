@@ -1,19 +1,35 @@
 'use strict'
 
+const PLAYER_MONSTER_STATUS_DEFS = [
+  {key:'rootTurns',label:'rooting'}, {key:'gazeTurns',label:'petrification'},
+  {key:'mummyCurseTurns',label:'the curse'}, {key:'confusionTurns',label:'confusion'},
+  {key:'weakenTurns',label:'weakness'}, {key:'slowTurns',label:'slowness'},
+  {key:'poisonTurns',label:'poison'}
+]
+function clearPlayerMonsterStatus(key) {
+  player[key]=0
+  if (key==='rootTurns') {player.rootFlavor=null;player.rootSourceId=null}
+  if (key==='confusionTurns') player.confusionSourceId=null
+  if (key==='poisonTurns') ArtifactOmens.setEnemyPoison(false)
+}
+
 // Each status starts on the monster's action and ticks at the start of the
 // following world turns. Absolute cooldown deadlines avoid animation races.
 function applyEnemyContactStatuses(e) {
   if (!ArtifactWayfaring.rootImmune() && enemyHasAbility(e, 'root') && turnCount >= e.rootReadyTurn && chance(ROOT_CONFIG.hitChance ?? 0.25)) {
-    player.rootTurns = ROOT_CONFIG.durationTurns ?? 3
-    player.rootSourceId = e.id
-    player.rootFlavor = ENEMY_TEMPLATE_BY_NAME[e.baseName || e.name]?.rootFlavor || 'generic'
+    const duration = ROOT_CONFIG.durationTurns ?? 3
     e.rootReadyTurn = turnCount + (ROOT_CONFIG.cooldownTurns ?? 5) + 1
-    clearAutoPath()
-    const messages = ROOT_CONFIG.flavors?.[player.rootFlavor] || ROOT_CONFIG.flavors?.generic
-    log((messages?.applied || 'You are immobilized!').replace(/<enemy>/g,e.name), 'bad')
-    spawnDamageNumber(player.x, player.y, 'Rooted!', '#a4cf70')
+    if (!ArtifactOmens.reflect(e,'rootTurns',duration)) {
+      player.rootTurns = duration
+      player.rootSourceId = e.id
+      player.rootFlavor = ENEMY_TEMPLATE_BY_NAME[e.baseName || e.name]?.rootFlavor || 'generic'
+      clearAutoPath()
+      const messages = ROOT_CONFIG.flavors?.[player.rootFlavor] || ROOT_CONFIG.flavors?.generic
+      log((messages?.applied || 'You are immobilized!').replace(/<enemy>/g,e.name), 'bad')
+      spawnDamageNumber(player.x, player.y, 'Rooted!', '#a4cf70')
+    }
   }
-  if (enemyHasAbility(e, 'mummyCurse') && chance(0.25)) {
+  if (enemyHasAbility(e, 'mummyCurse') && chance(0.25) && !ArtifactOmens.reflect(e,'mummyCurseTurns',4)) {
     player.mummyCurseTurns = 4
     log(`The ${e.name} lays a curse upon you! (−2 ATK)`, 'bad')
     spawnDamageNumber(player.x, player.y, 'Cursed!', '#c7a5f6')
@@ -28,6 +44,7 @@ function tryEnemyGazeOrWail(e) {
   if (enemyHasAbility(e, 'petrifyingGaze') && distance <= 3 &&
       turnCount >= e.gazeReadyTurn && chance(0.25)) {
     e.gazeReadyTurn = turnCount + 6
+    if (ArtifactOmens.reflect(e,'gazeTurns',3)) return true
     player.gazeTurns = 3
     clearAutoPath()
     log(`The ${e.name}'s petrifying gaze stiffens your limbs! (−3 SPD, −3 GRACE)`, 'bad')
@@ -36,6 +53,7 @@ function tryEnemyGazeOrWail(e) {
   }
   if (enemyHasAbility(e, 'wail') && distance <= 4 && turnCount >= e.wailReadyTurn && chance(0.25)) {
     e.wailReadyTurn = turnCount + 8
+    if (ArtifactOmens.reflect(e,'confusionTurns',5)) return true
     player.confusionTurns = 5
     player.confusionSourceId = e.id
     clearAutoPath()

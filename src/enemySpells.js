@@ -55,7 +55,7 @@ function reachableTeleportTiles(startX,startY,maxSteps,canEnter) {
 
 function lowHpTeleportDestinations(e) {
   if (!enemyHasAbility(e, 'lowHpTeleport') || e.lowHpTeleportUsed ||
-      e.hp >= e.maxHp * LOW_HP_TELEPORT_THRESHOLD) return []
+      e.hp >= ArtifactOmens.enemyMaxHp(e) * LOW_HP_TELEPORT_THRESHOLD) return []
   const minDistance = Math.max(LOW_HP_TELEPORT_MIN_DISTANCE, effectiveAggroRange(e) + 2)
   return reachableTeleportTiles(e.x,e.y,LOW_HP_TELEPORT_SEARCH_STEPS,(x,y)=>
     enemyTileOpen(e,x,y) && !(currentZ===0 && npcs.some(n=>n.x===x && n.y===y)))
@@ -67,7 +67,7 @@ function lowHpTeleportDestinations(e) {
 // Sacrifice is neither a player kill nor a source of farmable loot/XP.
 // Quest targets and carriers of recoverable items must not disappear this way.
 function enemySacrificeTargets(e) {
-  if (!enemyHasAbility(e, 'sacrifice') || e.hp >= e.maxHp * SACRIFICE_HP_THRESHOLD) return []
+  if (!enemyHasAbility(e, 'sacrifice') || e.hp >= ArtifactOmens.enemyMaxHp(e) * SACRIFICE_HP_THRESHOLD) return []
   return enemies.filter(other => other !== e && other.alive && other.hp > 0 &&
     onCurrentLevel(other) &&
     Math.max(Math.abs(e.x-other.x), Math.abs(e.y-other.y)) <= SACRIFICE_RADIUS &&
@@ -130,6 +130,7 @@ function tryEnemySpell(e) {
   }
   if (['weaken','slow','disarm','dispel'].includes(spell) && ArtifactWayfaring.divert(e,effectiveAggroRange(e),true)) return true
   if (spell === 'weaken') {
+    if (ArtifactOmens.reflect(e,'weakenTurns',ENEMY_DEBUFF_TURNS)) return true
     const before = playerMaxHp()
     player.weakenTurns = ENEMY_DEBUFF_TURNS
     const lost = before - playerMaxHp()
@@ -138,6 +139,7 @@ function tryEnemySpell(e) {
     log(`The ${e.name} weakens you! Your maximum HP falls by ${lost} for ${ENEMY_DEBUFF_TURNS} turns.`, 'bad')
     spawnDamageNumber(player.x, player.y, 'Weakened!', '#c7a5f6')
   } else if (spell === 'slow') {
+    if (!playerHasArtifactAbility('fleetfoot') && ArtifactOmens.reflect(e,'slowTurns',ENEMY_DEBUFF_TURNS)) return true
     const before = playerSpd()
     player.slowTurns = ENEMY_DEBUFF_TURNS
     const lost = before - playerSpd()
@@ -187,7 +189,7 @@ function tryEnemySpell(e) {
     const targets = enemySacrificeTargets(e)
     if (!targets.length) return false
     const victim = pick(targets)
-    const healing = Math.min(Math.max(0,e.maxHp-e.hp),victim.hp)
+    const healing = Math.min(Math.max(0,ArtifactOmens.enemyMaxHp(e)-e.hp),victim.hp)
     // Removal, no XP or loot; preserve the normal death animation/cleanup.
     killEnemy(victim,false,'sacrifice')
     e.hp += healing

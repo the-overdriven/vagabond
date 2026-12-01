@@ -18,6 +18,7 @@ function canUseItemsWhileSwimming() {
 }
 
 function resetSwimming() {
+  ArtifactOmens.resetTideSwim()
   player.swimTurns = 0
   player.drowning = false
   player.swimPosition = null
@@ -60,7 +61,10 @@ function advanceSwimming(moved, from = null, fellThroughIce = false) {
       : 'You enter the deep water and begin swimming.', 'info')
   }
   player.swimPosition = here
-  if (moved) AdaptivePlayerTrolling.onWaterMoved()
+  if (moved) {
+    AdaptivePlayerTrolling.onWaterMoved()
+    ArtifactOmens.onSwimStep()
+  }
   if (player.godMode || raceHas('swims')) {
     player.swimTurns = 0
     player.drowning = false

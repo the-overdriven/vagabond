@@ -144,6 +144,7 @@ const Graveyard = (() => {
       'dungeon trap': 'Dungeon trap',
       'dwarven crusher': 'Dwarven crusher',
       'poison gas': 'Poison gas',
+      'grim bargain': 'Unfulfilled bargain',
       dungeon_trap: 'Dungeon trap',
       environment: 'Unknown environmental cause'
     }[String(row.cause_of_death || '').trim().toLowerCase()] || 'Unknown cause'

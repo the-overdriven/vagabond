@@ -123,7 +123,8 @@ function enemyDispelChecks() {
       player[counter]=counter==='deathShieldReady'?true:8
       if(bonus)player[bonus]=6
       player.rootTurns=2;player.weakenTurns=3;player.slowTurns=4
-      player.curseDebuffs=[{stat:'atk',amt:-1,turnsLeft:3}]
+      player.omens.curseSourceSerial=1
+      player.curseDebuffs=[{stat:'atk',amt:-1,turnsLeft:3,curseSourceId:1}]
       chance=()=>true;pick=choices=>choices[0]
       check(tryEnemySpell(e),'removes '+label)
       check(counter==='deathShieldReady'?player[counter]===false:player[counter]===0,'clears selected buff')

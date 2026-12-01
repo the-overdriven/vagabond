@@ -185,16 +185,21 @@ function generateTower() {
   return true
 }
 
+const TOWER_ENCOUNTERS = [
+  {min:1,max:3,roster:['Giant Rat','Giant Rat','Giant Bat','Giant Bat','Goblin']},
+  {min:2,max:4,roster:['Goblin','Goblin','Skeleton','Skeleton','Giant Bat','Orc']},
+  {min:3,max:5,roster:['Skeleton','Skeleton','Orc','Orc','Goblin','Ogre']},
+  {min:3,max:6,roster:['Orc','Orc','Ogre','Ogre','Skeleton','Gargoyle']}
+]
+
+function towerEncounterRoster(z) {
+  return z===4?['Gargoyle','Lich']:TOWER_ENCOUNTERS[z]?.roster||[]
+}
+
 function populateTower() {
   // Each ordinary floor rolls both its pack size and a power mix of existing
   // species. The summit deliberately keeps its Lich and two Gargoyles.
   // Weighted pools yield occasional tougher visitors without boosting stats.
-  const encounters = [
-    {min:1,max:3,roster:['Giant Rat','Giant Rat','Giant Bat','Giant Bat','Goblin']},
-    {min:2,max:4,roster:['Goblin','Goblin','Skeleton','Skeleton','Giant Bat','Orc']},
-    {min:3,max:5,roster:['Skeleton','Skeleton','Orc','Orc','Goblin','Ogre']},
-    {min:3,max:6,roster:['Orc','Orc','Ogre','Ogre','Skeleton','Gargoyle']}
-  ]
   const stoveFloor = chance(0.25) ? randInt(1, 3) : -1
   for(let z=0;z<=4;z++) {
     const terrain=z===0?surfaceMap:towerLevels[z-1].map
@@ -207,7 +212,7 @@ function populateTower() {
     }
     const take=()=>spots.splice(randInt(0,spots.length-1),1)[0]
     const roster = z===4 ? ['Gargoyle','Lich','Gargoyle'] :
-      Array.from({length:randInt(encounters[z].min,encounters[z].max)},()=>pick(encounters[z].roster))
+      Array.from({length:randInt(TOWER_ENCOUNTERS[z].min,TOWER_ENCOUNTERS[z].max)},()=>pick(towerEncounterRoster(z)))
     for(const name of roster) {
       const p=take(),tmpl=ENEMY_TEMPLATE_BY_NAME[name]
       const e={...tmpl,baseName:tmpl.name,abilities:[...tmpl.abilities],...p,level:z,
@@ -304,7 +309,7 @@ function wanderSurfaceBelowTower() {
   const blocked = new Set(npcs.map(n => keyXY(n.x, n.y)))
   for (const e of enemies) if (e.alive && (e.level ?? 0) === 0) blocked.add(keyXY(e.x, e.y))
   for (const e of enemies) {
-    if (!e.alive || ArtifactGeomancy.petrified(e) ||
+    if (!e.alive || ArtifactOmens.enemyRooted(e) || ArtifactGeomancy.petrified(e) ||
         ArtifactGeomancy.buried(e) || Frostwalker.stranded(e) ||
         (e.level ?? 0) !== 0 || (e.levelKind && e.levelKind !== 'surface') ||
         towerContains(e.x, e.y) || e.aware || e.sleeping || e.wallAmbushHidden ||
