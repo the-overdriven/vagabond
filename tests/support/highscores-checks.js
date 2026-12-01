@@ -92,39 +92,55 @@ async function modeChecks() {
   check(posts.length===1&&posts[0].record.permadeath===false,'partial normal board qualifies independently')
 }
 
-async function exclusionChecks() {
+async function* exclusionChecks() {
+  // Yield before each potentially blocking operation so the caller can log it
+  // in the CI process before continuing in the browser.
   const check=(ok,message)=>{if(!ok)throw Error(message)}
   const tick=()=>new Promise(resolve=>setTimeout(resolve,0))
+  yield 'build original save'
   const original=JSON.parse(JSON.stringify(buildSaveObject()))
   const malformed=JSON.parse(JSON.stringify(original))
   delete malformed.player.highscoresDisqualified
   let rejected=false
+  yield 'reject malformed save'
   try {loadGameFromObject(malformed,{isReplayInit:true})}
   catch(error) {rejected=error.message.includes('Highscores eligibility')}
   check(rejected,'current saves require the explicit exclusion flag')
+  yield 'enable God Mode and grant test artifacts'
   useGodModeKey()
   check(player.highscoresDisqualified===true,'god mode immediately excludes character')
+  yield 'disable God Mode'
   useGodModeKey()
   check(!player.godMode&&player.highscoresDisqualified,'turning god mode off keeps exclusion')
+  yield 'gain XP while excluded'
   gainXp(1000);await tick()
   check(window.__highscoresOnline.posts.length===0,'excluded character never submits')
+  yield 'build excluded save'
   const excluded=JSON.parse(JSON.stringify(buildSaveObject()))
+  yield 'restore excluded save in replay initialization'
   loadGameFromObject(excluded,{isReplayInit:true})
   check(player.highscoresDisqualified,'saved exclusion restores in replay initialization')
+  yield 'restore original live save'
   loadGameFromObject(original)
   check(player.highscoresDisqualified,'earlier live save reconciles browser exclusion')
+  yield 'restore original replay save'
   loadGameFromObject(original,{isReplayInit:true})
   check(!player.highscoresDisqualified,'replay initialization ignores browser ledger')
   player.characterId='highscores-replay-only'
   replayPlaying=true
   try {
-    useGodModeKey();gainXp(1000);await tick()
+    yield 'enable God Mode during replay'
+    useGodModeKey()
+    yield 'gain XP during replay'
+    gainXp(1000);await tick()
     check(player.highscoresDisqualified,'replay reproduces exclusion in game state')
     check(localStorage.getItem('vagabond_highscores_disqualified_highscores-replay-only')===null,'replay never writes exclusion ledger')
     check(window.__highscoresOnline.posts.length===0,'replay never submits')
   } finally {replayPlaying=false;replaySimulationMode=false;replayAnimationsDisabled=false}
+  yield 'restore original live snapshot'
   loadGameFromObject(original,{isReplayRestore:true})
   check(!player.highscoresDisqualified,'live snapshot restore remains exact')
+  yield 'reset character'
   resetForNewCharacter()
   check(!player.highscoresDisqualified&&player.characterId===null,'new character initializes clean eligibility')
 }
