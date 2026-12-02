@@ -11,6 +11,7 @@ describe('Disabling god mode in hazardous terrain', () => {
   it('blocks mountains and water entry, but allows an already-submerged player to swim to shore', () => {
     beginGodModeGame()
     cy.window().then(async win => {
+      cy.stub(win, 'confirm').returns(true)
       const result = await win.eval(`(async () => {
         replayAnimationsDisabled = true
         enemies = []; npcs = []; occupied = new Set()
@@ -54,6 +55,7 @@ describe('Disabling god mode in hazardous terrain', () => {
   it('allows enough waits to drown with god-mode HP after disabling it', () => {
     beginGodModeGame()
     cy.window().then(win => {
+      cy.stub(win, 'confirm').returns(true)
       const result = win.eval(`(() => {
         replayAnimationsDisabled = true
         enemies = []; npcs = []; occupied = new Set()
