@@ -1,6 +1,7 @@
 'use strict'
 
 const Graveyard = (() => {
+  const {text, number, detail, dateLabel} = OnlineRecordDetails
   const DEATH_COUNT_KEY = 'vagabond_death_count_'
   let visible = false
   let requestNumber = 0
@@ -46,9 +47,7 @@ const Graveyard = (() => {
     if (!item) return null
     // A public record must not expose an unidentified item's true name or
     // modifiers, even in its JSON payload before the Graveyard renders it.
-    if (item.kind === 'artifact' && item.identified !== true)
-      return {kind: 'artifact', name: `Unidentified ${item.noun || item.base || 'Artifact'}`, noun: item.noun || item.base || 'Artifact',
-        identified: false, stat_line: '???'}
+    if (OnlineRecordDetails.isUnidentified(item)) return OnlineRecordDetails.publicItem(item)
     const {kind, base, name, noun, count, inscription, replayId, tier, mod, modAmt, effectId, identified,
       bonuses, curse, artifactSlot, maxHpPct, twoHanded, atk, def, spd, grace,
       speedPenalty, gracePenalty, rangedAtk, rangedRange, xpBonus, abilityId, berserkerOathRoll, drifterMf, originalGearName} = item
@@ -101,6 +100,7 @@ const Graveyard = (() => {
       strongest_enemy_killed: snapshotStrongestEnemyKill(snapshot.strongest_enemy_killed),
       death_event_id, player_id,
       killed_at: new Date().toISOString(), game_version: self.VAGABOND_GAME_VERSION}
+    OnlineRecordDetails.redactRecordItems(record)
     // No await in the death path. Never retry or queue an offline death.
     OnlineSupabase.getOnlineClient().then(client => {
       if (!client || !OnlineSupabase.onlineAvailable()) return null
@@ -117,21 +117,6 @@ const Graveyard = (() => {
 
   function status(message) {
     document.getElementById('graveyardStatus').textContent = message
-  }
-
-  function detail(label, value) {
-    const line = document.createElement('div')
-    line.textContent = `${label}: ${value ?? '-'}`
-    return line
-  }
-
-  function gearLabel(item, fallback) {
-    if (!item) return fallback || '-'
-    // Also protect legacy public records that uploaded a hidden true name.
-    if (item.kind === 'artifact' && item.identified !== true)
-      return `Unidentified ${item.noun || 'Artifact'} (???)`
-    const name = item.name || fallback || '-'
-    return name + (typeof item.stat_line === 'string' && item.stat_line ? ` (${item.stat_line})` : '')
   }
 
   function deathCause(row) {
@@ -163,31 +148,14 @@ const Graveyard = (() => {
       card.className = `graveyard-record ${row.permadeath ? 'permadeath' : 'normal-death'}`
       const heading = document.createElement('summary')
       const name = document.createElement('strong')
-      const race = typeof row.race === 'string' ? row.race : '?'
-      name.textContent = `${row.character_name} the ${race.charAt(0).toUpperCase() + race.slice(1)}`
-      heading.append(name, detail('Level', row.level),
+      const race = text(row.race, '?')
+      name.textContent = `${text(row.character_name, 'Unknown')} the ${race.charAt(0).toUpperCase() + race.slice(1)}`
+      heading.append(name, detail('Level', number(row.level)),
         detail(row.killer_name ? 'Slain by' : 'Cause', deathCause(row)),
-        detail('Mode', row.permadeath ? 'Permadeath' : `Non-permadeath · Death #${row.death_number}`),
-        detail('Date', new Date(row.killed_at).toLocaleString()))
+        detail('Mode', row.permadeath ? 'Permadeath' : `Non-permadeath · Death #${number(row.death_number)}`),
+        detail('Date', dateLabel(row.killed_at)))
       card.append(heading)
-      const extras = document.createElement('div')
-      extras.className = 'graveyard-details'
-      for (const [label, value] of [
-        ['ATK', row.atk], ['DEF', row.def], ['SPD', row.spd], ['GRACE', row.grace],
-        ['Max HP', row.max_hp], ['Weapon', gearLabel(row.equipment?.weapon, row.weapon)],
-        ['Armor', gearLabel(row.equipment?.armor, row.armor)],
-        ['Shield', gearLabel(row.equipment?.shield, row.shield)],
-        ['Dropped item', gearLabel(row.dropped_item, null)],
-        ['World size', row.world_size || '-'],
-        ['World traits', Array.isArray(row.world_traits) && row.world_traits.length
-          ? row.world_traits.map(trait => trait?.name).filter(Boolean).join(', ') : 'None'],
-        ['Artifacts', Array.isArray(row.artifacts) ? row.artifacts.map(item => item?.name).join(', ') : '-'],
-        ['Gold', row.gold], ['Cumulated XP', row.cumulated_xp], ['Deaths', row.death_number],
-        ['Steps', row.steps_taken], ['Creatures slain', row.creatures_slain],
-        ['Strongest slain enemy', row.strongest_enemy_killed
-          ? `${row.strongest_enemy_killed.name} (strength ${Math.round(row.strongest_enemy_killed.strength)})` : 'None']
-      ]) extras.appendChild(detail(label, value))
-      card.append(extras)
+      card.append(OnlineRecordDetails.render(row))
       list.append(card)
     }
   }
@@ -203,7 +171,7 @@ const Graveyard = (() => {
       const client = await OnlineSupabase.getOnlineClient()
       if (!client || request !== requestNumber || !visible || !OnlineSupabase.onlineAvailable() || replayActive()) return
       let query = client.from('death_records')
-        .select('character_name,race,level,killer_name,cause_of_death,permadeath,death_number,killed_at,atk,def,spd,grace,max_hp,weapon,armor,shield,equipment,artifacts,gold,cumulated_xp,steps_taken,creatures_slain,strongest_enemy_killed,dropped_item,world_traits,world_size')
+        .select('character_name,race,level,killer_name,cause_of_death,permadeath,death_number,killed_at,atk,def,spd,grace,max_hp,weapon,armor,shield,equipment,artifacts,gold,cumulated_xp,steps_taken,creatures_slain,strongest_enemy_killed,dropped_item,world_traits,world_size,world_seed,game_version')
         .order('created_at', {ascending: false}).limit(50)
       if (filter !== 'all') query = query.eq('permadeath', filter === 'true')
       const {data, error} = await query

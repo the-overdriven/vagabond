@@ -36,7 +36,7 @@ function fixture(options = {}) {
     }}, replaying:false,
     Math:Object.assign(Object.create(Math),{random(){throw Error('no random game rules')}})
   })
-  const sources = ['supabase','graveyard','highscores'].map(name=>
+  const sources = ['supabase','onlineRecordDetails','graveyard','highscores'].map(name=>
     fs.readFileSync(path.join(root, `src/${name}.js`),'utf8')).join('\n')
   vm.runInContext(sources + '\nglobalThis.highscores = Highscores; globalThis.graveyard = Graveyard; globalThis.transport = OnlineSupabase', ctx)
   const init = () => {
@@ -140,6 +140,64 @@ test('unidentified abacus hides owner and stats from public highscore snapshots'
       assert.equal(Object.hasOwn(item,hidden),false,`hidden ${hidden} absent from highscore JSON`)
   }
   assert.equal(data.artifacts[0].name,'Abacus of Zolgrin','no mutation of live item data')
+})
+
+test('shared online details show known artifact abilities and redact unknown ones in both views', async () => {
+  const f=fixture();f.init();await flush()
+  const known={kind:'artifact',identified:true,noun:'Mirror',name:'Mirror of Grimr',abilityId:'divine_intervention'}
+  const hidden={kind:'artifact',identified:false,noun:'Mace',name:'Mace of Secret Dwarf',abilityId:'shadow_strike',bonuses:{atk:99}}
+  const statLine=()=> 'Divine Intervention'
+  const artifacts=f.ctx.graveyard.snapshotArtifacts([known,hidden],statLine)
+  assert.equal(artifacts[0].abilityId,'divine_intervention')
+  assert.equal(artifacts[0].stat_line,'Divine Intervention')
+  assert.equal(artifacts[1].name,'Unidentified Mace')
+  assert.equal(artifacts[1].stat_line,'???')
+  assert.equal(Object.hasOwn(artifacts[1],'abilityId'),false)
+  assert.equal(Object.hasOwn(artifacts[1],'bonuses'),false)
+  const data={...snapshot(),artifacts:[artifacts[0],hidden],equipment:{weapon:hidden},dropped_item:hidden}
+  f.ctx.graveyard.recordDeath(data)
+  const milestone={...data};delete milestone.dropped_item
+  f.highscores.recordLevel(character(),()=>milestone)
+  await flush()
+  assert.equal(f.calls.inserts.length,2)
+  for(const {record} of f.calls.inserts) {
+    assert.equal(record.artifacts[0].abilityId,'divine_intervention')
+    assert.equal(record.artifacts[1].stat_line,'???')
+    assert.equal(Object.hasOwn(record.artifacts[1],'abilityId'),false)
+    assert.equal(record.equipment.weapon.stat_line,'???')
+    assert.equal(Object.hasOwn(record.equipment.weapon,'abilityId'),false)
+    if (record.dropped_item) assert.equal(Object.hasOwn(record.dropped_item,'abilityId'),false)
+  }
+  f.ctx.document.createElement=()=>({children:[],textContent:'',appendChild(child){this.children.push(child)}})
+  f.ctx.publicRecord={...data,world_seed:-7395580,game_version:'v326',
+    artifacts:[...artifacts,hidden,{...hidden,identified:undefined},
+    {kind:'artifact',identified:false,name:'The Abacus of Secret Dwarf',stat_line:'DEF +99'},
+    {name:'Old relic'}]}
+  const lines=mode=>Array.from(vm.runInContext(`OnlineRecordDetails.render(publicRecord,${mode}).children`,f.ctx),child=>child.textContent)
+  const grave=lines(false),high=lines(true)
+  const expected='Artifacts: Mirror of Grimr (Divine Intervention); Unidentified Mace (???); Unidentified Mace (???); Unidentified Mace (???); Unidentified Abacus (???); Old relic'
+  for(const view of [grave,high]) {
+    assert.ok(view.includes(expected))
+    assert.ok(view.includes('Weapon: Unidentified Mace (???)'))
+    assert.ok(view.includes('World traits: None'))
+    assert.equal(view.filter(line=>line.startsWith('World seed:')).join(), 'World seed: -7395580')
+    assert.equal(view.filter(line=>line.startsWith('Game version:')).join(), 'Game version: v326')
+    assert.doesNotMatch(view.join(' '),/Secret Dwarf|99|shadow_strike/)
+  }
+  assert.ok(grave.includes('ATK: 2.25'))
+  assert.ok(high.includes('ATK: 2'))
+  assert.ok(grave.includes('Dropped item: Unidentified Mace (???)'))
+  assert.ok(!high.some(line=>line.startsWith('Dropped item:')))
+  assert.ok(high.includes('One-Handed: 0'))
+  assert.ok(!grave.some(line=>line.startsWith('One-Handed:')))
+  assert.ok(!grave.some(line=>line.startsWith('Date:')))
+  assert.ok(high.some(line=>line.startsWith('Date:')))
+  delete f.ctx.publicRecord.world_seed
+  delete f.ctx.publicRecord.game_version
+  for(const mode of [false,true]) {
+    assert.ok(lines(mode).includes('World seed: -'))
+    assert.ok(lines(mode).includes('Game version: -'))
+  }
 })
 
 test('startup failures are mode-local, unknown cutoff allows submission, no retries', async () => {

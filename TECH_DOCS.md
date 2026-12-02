@@ -12401,9 +12401,12 @@ operation.
 The desktop and mobile HUDs have a 💀 button (desktop tooltip: Graveyard) opening
 an in-game overlay with the 50 most recent deaths (`created_at DESC LIMIT 50`).
 All, Permadeath, and Non-permadeath each use a separately limited query. A
-record can be expanded for equipment/stats. Equipped gear shows the inventory
-stat line in brackets, for example `Meat Cleaver (ATK 1, GRACE 1)`; earlier
-records without the additional item stats still show their stored names. Red
+record can be expanded for equipment/stats. Both online record views share
+formatting of stats, equipment, artifacts, achievements, world details
+(including the original world seed) and the recorded game version.
+Identified gear and carried artifacts show their inventory stat line, including
+abilities, for example `Meat Cleaver (ATK 1, GRACE 1)`; earlier records without
+item stats still show their stored names. Graveyard adds the dropped item. Red
 highlights permadeath; amber highlights normal deaths. The HUD button remains
 reachable during character selection. Character selection keeps its panel below
 the desktop HUD, while narrow-window dialogs reserve the measured HUD area above
@@ -12527,7 +12530,8 @@ for service-worker imports so changes to that version file can trigger a worker
 update even without editing `sw.js`. Playtime is not recorded: there is no
 reliable persisted playtime counter. Neither full saves nor replay/RNG histories
 are uploaded. The existing service worker precaches `src/supabase.js`,
-`src/graveyard.js`, `src/version.js`, and CSS under the current versioned cache.
+`src/graveyard.js`, `src/onlineRecordDetails.js`, `src/version.js`, and CSS under
+the current versioned cache.
 The cross-origin SDK is **not** precached or required for boot, and
 `navigator.onLine === false` skips SDK loading and every SELECT/INSERT. Offline
 deaths are not queued or retried. SDK failures and network request timeouts
@@ -12651,7 +12655,9 @@ characters during a pending request cannot change its captured identity/data.
 `src/highscores.js` contains ranking, eligibility, submission and UI code in one
 file. Both online features use the configured client and timeout from
 `src/supabase.js`, which creates the client using `SUPABASE_URL` and
-`SUPABASE_PUBLISHABLE_KEY`. Graveyard's item snapshot serializers remain shared.
+`SUPABASE_PUBLISHABLE_KEY`. Both share character and item snapshot construction,
+public item redaction and detail rendering. Graveyard records live combat stats;
+Highscores uses permanent ranking stats and includes its milestone-only fields.
 Highscores reads through `client.rpc('highscores_top_ten', {p_permadeath})` and
 sends milestones through `client.from('highscore_records').insert(record)`.
 Offline actions skip network work; failed submissions are neither queued nor

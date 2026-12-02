@@ -10,27 +10,6 @@ const Highscores = (() => {
     return Number.isFinite(sum) ? sum : null
   }
 
-  // The live item applies its real bonuses, but public snapshots must never
-  // expose an unidentified artifact's owner or hidden rolled properties.
-  function unidentifiedName(item) {
-    if (typeof item.noun === 'string' && item.noun.trim()) return `Unidentified ${item.noun.trim()}`
-    const name = typeof item.name === 'string' ? item.name.trim() : ''
-    // Stored highscore snapshots may retain the display name without noun.
-    // Strip the owner from the game's non-cursed naming form before display.
-    const owned = /^(?:The )?(.+?) of .+$/.exec(name.replace(/^Unidentified /i, ''))
-    if (owned) return `Unidentified ${owned[1]}`
-    if (/^Unidentified \S/i.test(name)) return name
-    return 'Unidentified artifact'
-  }
-
-  function publicItem(item) {
-    if (!item || item.kind !== 'artifact' || item.identified !== false) return item
-    return {kind:'artifact', identified:false,
-      ...(typeof item.noun === 'string' ? {noun:item.noun} : {}),
-      name:unidentifiedName(item),
-      stat_line:'???'}
-  }
-
   function compare(a, b) {
     if (a.level !== b.level) return b.level - a.level
     if (a.strength !== b.strength) return b.strength - a.strength
@@ -162,9 +141,7 @@ const Highscores = (() => {
       record.player_id = OnlineSupabase.onlinePlayerId()
       record.game_version = self.VAGABOND_GAME_VERSION
       record.strongest_enemy_killed = Graveyard.snapshotStrongestEnemyKill(record.strongest_enemy_killed)
-      if (record.equipment && typeof record.equipment === 'object')
-        for (const slot of ['weapon','armor','shield']) record.equipment[slot] = publicItem(record.equipment[slot])
-      if (Array.isArray(record.artifacts)) record.artifacts = record.artifacts.map(publicItem)
+      OnlineRecordDetails.redactRecordItems(record)
       // Ranking score and server identity/timestamps are never client insert fields.
       delete record.strength; delete record.id; delete record.created_at
       inFlight.add(key)
@@ -188,29 +165,8 @@ const Highscores = (() => {
     }
   }
 
-  function text(value, fallback = '-') {
-    return typeof value === 'string' ? value : fallback
-  }
-
-  function number(value) {
-    return Number.isFinite(value) ? String(Math.round(value)) : '-'
-  }
-
-  function detail(label, value) {
-    const line = document.createElement('div')
-    line.textContent = `${label}: ${value}`
-    return line
-  }
-
-  function gearLabel(item, fallback) {
-    if (item?.kind === 'artifact' && item.identified === false)
-      return unidentifiedName(item) + ' (???)'
-    const name = text(item?.name, text(fallback))
-    const stats = text(item?.stat_line, '')
-    return name + (stats ? ` (${stats})` : '')
-  }
-
   function renderRows(rows) {
+    const {text, number, detail} = OnlineRecordDetails
     const list = document.getElementById('highscoresList')
     list.replaceChildren()
     document.getElementById('highscoresStatus').textContent = rows.length ? '' : 'No highscores yet.'
@@ -229,37 +185,7 @@ const Highscores = (() => {
         name.append(skull)
       }
       heading.append(name, detail('Level', number(row.level)), detail('Strength', number(row.strength)))
-      const extras = document.createElement('div')
-      extras.className = 'graveyard-details'
-      const date = new Date(row.created_at)
-      for (const [label, value] of [
-        ['ATK', number(row.atk)], ['DEF', number(row.def)],
-        ['SPD', number(row.spd)], ['GRACE', number(row.grace)],
-        ['Max HP', number(row.max_hp)], ['MF', number(row.mf)],
-        ['One-Handed', number(row.combat_skills?.oneHanded)],
-        ['Two-Handed', number(row.combat_skills?.twoHanded)],
-        ['Shielding', number(row.combat_skills?.shielding)],
-        ['Marksmanship', number(row.combat_skills?.marksmanship)],
-        ['Swimming', number(row.combat_skills?.swimming)],
-        ['Mining', number(row.combat_skills?.mining)],
-        ['Life Potions', number(row.life_potions)],
-        ['Weapon', gearLabel(row.equipment?.weapon, row.weapon)],
-        ['Armor', gearLabel(row.equipment?.armor, row.armor)],
-        ['Shield', gearLabel(row.equipment?.shield, row.shield)],
-        ['Artifacts', Array.isArray(row.artifacts) && row.artifacts.length
-          ? row.artifacts.map(item => gearLabel(item, null)).join('; ') : 'None'],
-        ['Gold', number(row.gold)], ['Cumulated XP', number(row.cumulated_xp)],
-        ['Deaths', number(row.death_number)], ['Steps', number(row.steps_taken)],
-        ['Creatures slain', number(row.creatures_slain)],
-        ['Strongest slain enemy', row.strongest_enemy_killed
-          ? `${text(row.strongest_enemy_killed.name, 'Unknown')} (strength ${number(row.strongest_enemy_killed.strength)})` : 'None'],
-        ['World seed', number(row.world_seed)], ['World size', text(row.world_size)],
-        ['World traits', Array.isArray(row.world_traits) && row.world_traits.length
-          ? row.world_traits.map(trait => text(trait?.name, '')).filter(Boolean).join(', ') || 'None' : 'None'],
-        ['Game version', text(row.game_version)],
-        ['Date', Number.isFinite(date.valueOf()) ? date.toLocaleString() : '-']
-      ]) extras.append(detail(label, value))
-      card.append(heading, extras)
+      card.append(heading, OnlineRecordDetails.render(row, true))
       list.append(card)
     })
   }

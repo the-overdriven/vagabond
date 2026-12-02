@@ -2407,6 +2407,7 @@ more difficult:
 <script src="src/artifactOmens.js"></script>
 <script src="src/saveLoad.js"></script>
 <script src="src/supabase.js"></script>
+<script src="src/onlineRecordDetails.js"></script>
 <script src="src/graveyard.js"></script>
 <script src="src/highscores.js"></script>
 <script src="src/consumables.js"></script>
@@ -4679,27 +4680,34 @@ more difficult:
     }
   }
 
-  function highscoreSnapshot() {
+  // Common public character fields; death uses live stats, ranking permanent stats.
+  function onlineCharacterSnapshot() {
     return {
       character_id: player.characterId, character_name: player.name,
       race: player.race, permadeath: player.permadeath, level: player.lvl,
-      ...playerPermanentStats(), max_hp: playerMaxHp(), mf: playerMf(),
+      max_hp: playerMaxHp(),
       cumulated_xp: player.totalXpEarned, gold: player.gold, death_number: player.deaths,
       steps_taken: player.steps, creatures_slain: player.kills,
-      combat_skills: {...player.combatSkills, swimming:player.swimming, mining:player.mining},
-      life_potions: player.inventory.filter(item => item.kind === 'potion')
-        .reduce((sum, item) => sum + (Number.isSafeInteger(item.count) ? item.count : 1), 0),
       weapon: player.equip.weapon?.base || null,
       armor: player.equip.armor?.base || null,
       shield: player.equip.shield?.base || null,
       equipment: Graveyard.snapshotEquipment(player.equip, itemStatLine),
       artifacts: Graveyard.snapshotArtifacts(player.inventory, itemStatLine),
-      strongest_enemy_killed: player.strongestEnemyKilled,
+      strongest_enemy_killed: player.strongestEnemyKilled ? structuredClone(player.strongestEnemyKilled) : null,
       world_seed: WORLD_SEED,
       world_size: Object.entries(BASE_MAP_CONFIG.world.sizePresets)
         .find(([, side]) => side === unrotatedWorldWidth && side === unrotatedWorldHeight)?.[0] || null,
       world_traits: activeWorldTraits.map(trait => ({name:trait.name,
         effects:trait.effects.map(effect => ({param:effect.param,type:effect.type,value:effect.value}))}))
+    }
+  }
+
+  function highscoreSnapshot() {
+    return {
+      ...onlineCharacterSnapshot(), ...playerPermanentStats(), mf: playerMf(),
+      combat_skills: {...player.combatSkills, swimming:player.swimming, mining:player.mining},
+      life_potions: player.inventory.filter(item => item.kind === 'potion')
+        .reduce((sum, item) => sum + (Number.isSafeInteger(item.count) ? item.count : 1), 0)
     }
   }
 
@@ -7506,36 +7514,15 @@ more difficult:
     Graveyard.reconcileDeathCount(player, WORLD_SEED, true)
     AdaptivePlayerTrolling.onPlayerDied(killer)
     const deathRecord = {
-      character_id: player.characterId,
-      character_name: player.name,
-      race: player.race,
-      permadeath: player.permadeath,
-      level: player.lvl,
-      cumulated_xp: player.totalXpEarned,
-      death_number: player.deaths,
+      ...onlineCharacterSnapshot(),
       killer_name: killer?.name || null,
       killer_prefix: killer?.prefix || null,
       cause_of_death: killer ? 'enemy' : cause,
-      max_hp: playerMaxHp(),
       atk: playerAtk(),
       def: playerDef(),
       spd: playerSpd(),
       grace: playerGrace(),
-      gold: player.gold,
-      weapon: player.equip.weapon?.base || null,
-      armor: player.equip.armor?.base || null,
-      shield: player.equip.shield?.base || null,
-      equipment: Graveyard.snapshotEquipment(player.equip, itemStatLine),
-      artifacts: Graveyard.snapshotArtifacts(player.inventory, itemStatLine),
-      steps_taken: player.steps,
-      creatures_slain: player.kills,
-      strongest_enemy_killed: player.strongestEnemyKilled ? structuredClone(player.strongestEnemyKilled) : null,
       turn_count: turnCount,
-      world_seed: WORLD_SEED,
-      world_size: Object.entries(BASE_MAP_CONFIG.world.sizePresets)
-        .find(([, side]) => side === unrotatedWorldWidth && side === unrotatedWorldHeight)?.[0] || null,
-      world_traits: activeWorldTraits.map(trait => ({name: trait.name,
-        effects: trait.effects.map(effect => ({param: effect.param, type: effect.type, value: effect.value}))})),
       last_position: {x: player.x, y: player.y, z: currentZ, level_kind: currentLevelKind(),
         biome: map[player.y]?.[player.x] || null}
     }

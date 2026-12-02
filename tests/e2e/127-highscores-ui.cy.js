@@ -71,14 +71,14 @@ describe('Highscores trophy and records UI',()=>{
       stat_line:'ATK +17, DEF +22',bonuses:{atk:17,def:22}}
     const withoutNoun={...secret}
     delete withoutNoun.noun
-    rows.false[0].artifacts=[secret,withoutNoun,
+    rows.false[0].artifacts=[{kind:'artifact',identified:true,name:'Mace of Thol',stat_line:'ATK 4, GRACE 2, Shadow Strike'},secret,withoutNoun,
       {kind:'artifact',identified:false,name:'Unidentified Tea Strainer',stat_line:'DEF +22'}]
     rows.false[0].equipment.weapon=secret
     visit({rows})
     cy.get('#btnHighscores').click()
     cy.get('#highscoresList > details:first-child summary').click()
     cy.get('#highscoresList > details:first-child .graveyard-details')
-      .should('contain.text','Artifacts: Unidentified Abacus (???); Unidentified Abacus (???); Unidentified Tea Strainer (???)')
+      .should('contain.text','Artifacts: Mace of Thol (ATK 4, GRACE 2, Shadow Strike); Unidentified Abacus (???); Unidentified Abacus (???); Unidentified Tea Strainer (???)')
       .and('not.contain.text','Unidentified artifact')
       .and('contain.text','???')
       .and('not.contain.text','Secret Dwarf')

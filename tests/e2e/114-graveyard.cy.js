@@ -118,9 +118,10 @@ describe('Graveyard', () => {
     beginNewGame('E2E Tester')
     const rows = []
     const queries = []
-    let expectedVersion
+    let expectedVersion, expectedSeed
     cy.window().then(win => {
       expectedVersion = win.VAGABOND_GAME_VERSION
+      expectedSeed = win.eval('WORLD_SEED')
       expect(expectedVersion).to.match(/^v\d+$/)
       win.__VAGABOND_TEST_GRAVEYARD__ = true
       const remoteRow = {
@@ -131,12 +132,16 @@ describe('Graveyard', () => {
       }
       win.supabase = {createClient: () => ({from: () => ({
         insert: record => { rows.push(record); return Promise.resolve({error: null}) },
-        select: () => ({
-          order() { return this },
+        select: columns => ({
+          order() {
+            queries.push(columns.split(','))
+            return this
+          },
           limit(n) { queries.push(n); return this },
           eq(mode, value) { queries.push([mode, value]); return this },
           then(resolve) {
-            resolve({data: [{...remoteRow, equipment: {
+            resolve({data: [{...remoteRow, world_seed: rows[0].world_seed,
+              game_version: rows[0].game_version, artifacts: rows[0].artifacts, equipment: {
               ...remoteRow.equipment, weapon: rows[0].equipment.weapon,
               shield: rows[0].equipment.shield
             }}], error: null})
@@ -146,29 +151,48 @@ describe('Graveyard', () => {
       win.eval(`player.equip.weapon = {kind:'weapon', name:'Meat Cleaver', base:'Meat Cleaver', atk:1, grace:1, tier:1}
         player.equip.armor = {kind:'armor', name:'Sturdy Mail', base:'Mail', def:3, mod:'def', modAmt:2}
         player.equip.shield = {kind:'shield', name:'Buckler', base:'Buckler', def:1, mod:'spd', modAmt:2}
+        player.inventory.push(
+          {kind:'artifact',artifactSlot:'weapon',name:'Mace of Thol',noun:'Mace',base:'Mace',
+            identified:true,atk:4,grace:2,abilityId:'shadow_strike'},
+          {kind:'artifact',artifactSlot:'weapon',name:'Mace of Secret Dwarf',noun:'Mace',base:'Mace',
+            identified:false,atk:99,grace:2,abilityId:'flurry'})
         die({name:'Minotaur', prefix:'Champion', alive:false})`)
     })
     cy.wrap(rows).should(records => {
       expect(records).to.have.length(1)
       expect(records[0]).to.include({permadeath: false, death_number: 1, max_hp: 50,
-        killer_name: 'Minotaur', killer_prefix: 'Champion', game_version: expectedVersion})
+        killer_name: 'Minotaur', killer_prefix: 'Champion', game_version: expectedVersion,
+        world_seed: expectedSeed})
       expect(records[0].character_id).to.be.a('string').and.not.be.empty
       expect(records[0].death_event_id).to.match(/^[0-9a-f-]{36}$/)
       expect(records[0].equipment.weapon).to.include({atk: 1, grace: 1, stat_line: 'ATK 1, GRACE 1'})
       expect(records[0].equipment.armor).to.include({def: 3, modAmt: 2, stat_line: 'DEF 3+2'})
       expect(records[0].equipment.shield).to.include({def: 1, modAmt: 2, stat_line: 'DEF 1, SPD +2'})
+      expect(records[0].artifacts[0]).to.include({abilityId:'shadow_strike',identified:true})
+      expect(records[0].artifacts[0].stat_line).to.include('Shadow Strike')
+      expect(records[0].artifacts[1]).to.deep.equal({kind:'artifact',identified:false,noun:'Mace',name:'Unidentified Mace',stat_line:'???'})
     })
     cy.get('#btnGraveyard').click()
     cy.get('#graveyardList').should('contain.text', '<img src=x onerror=alert(1)>')
     cy.get('#graveyardList .graveyard-record').first().click()
     cy.get('#graveyardList').should('contain.text', 'Weapon: Meat Cleaver (ATK 1, GRACE 1)')
+    cy.get('#graveyardList').should($list => {
+      expect($list.text()).to.include(`World seed: ${expectedSeed}`)
+      expect($list.text()).to.include(`Game version: ${expectedVersion}`)
+    })
     cy.get('#graveyardList').should('contain.text', 'Shield: Buckler (DEF 1, SPD +2)')
     cy.get('#graveyardList').should('contain.text', 'Armor: <svg onload=alert(1)> (DEF 2)')
+    cy.get('#graveyardList').should('contain.text', 'Mace of Thol (ATK 4, GRACE 2, Shadow Strike)')
+      .and('contain.text', 'Unidentified Mace (???)')
+      .and('not.contain.text', 'Secret Dwarf')
+      .and('not.contain.text', 'Flurry')
     cy.get('#graveyardList img, #graveyardList script, #graveyardList svg').should('not.exist')
     cy.get('#graveyardFilters [data-mode="true"]').click()
     cy.wrap(queries).should(q => {
       expect(q).to.include(50)
       expect(q).to.deep.include(['permadeath', true])
+      expect(q.some(columns => Array.isArray(columns) &&
+        columns.includes('world_seed') && columns.includes('game_version'))).to.equal(true)
     })
   })
 
