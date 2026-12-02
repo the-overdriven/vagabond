@@ -813,6 +813,14 @@ function rotateGeneratedWorld(quarterTurns) {
   minimapDirty = true
 }
 
+// Keep rejected layout reasons available to CI without changing gameplay or RNG.
+function reportWorldGenerationRejection(message) {
+  console.warn(message)
+  if (window.Cypress) window.dispatchEvent(new CustomEvent('vagabond:world-generation-rejection', {
+    detail: {message}
+  }))
+}
+
 function generateMap() {
   if (!CAVE_SILHOUETTES.length || CAVE_SILHOUETTES[0].id !== CaveSilhouettes.idForSeed(WORLD_SEED))
     throw new Error('Prepare the world silhouette before generating its map')
@@ -825,7 +833,7 @@ function generateMap() {
       if (attempt === worldAttempts) {
         throw new Error(`Could not place a Temple-reachable Big Bell in ${worldAttempts} world attempts.`)
       }
-      console.warn(`Discarding world ${attempt}: the Big Bell cannot be reached from the Temple.`)
+      reportWorldGenerationRejection(`Discarding world ${attempt}: the Big Bell cannot be reached from the Temple.`)
       continue
     }
     if (!isTempleConnectedToEdge()) {
@@ -841,7 +849,7 @@ function generateMap() {
         surfaceMap = map.map(row => row.slice())
         break
       }
-      console.warn(`Discarding world ${attempt}: the Temple has no walkable route to a map edge. Generating a new world.`)
+      reportWorldGenerationRejection(`Discarding world ${attempt}: the Temple has no walkable route to a map edge. Generating a new world.`)
       continue
     }
     surfaceMap = map.map(row => row.slice())
@@ -859,7 +867,7 @@ function generateMap() {
     if (attempt === worldAttempts) {
       throw new Error(`World generation failed cave/fort or Big Bell reachability validation in ${worldAttempts} attempts.`)
     }
-    console.warn(`Discarding world ${attempt}: invalid cave/fort placement or inaccessible Big Bell. Generating a new world.`)
+    reportWorldGenerationRejection(`Discarding world ${attempt}: invalid cave/fort placement or inaccessible Big Bell. Generating a new world.`)
   }
   placeTreasureMapSpot()
   // Validate mandatory walking routes while lakes are still impassable.
@@ -7367,7 +7375,7 @@ function spawnDwarvenRuinsChests() {
         kind:pick(libraryCfg.kinds),dungeonRoomId:room.id,libraryScroll:true})
     }
   }
-  spawnDwarvenFortLifePotions()
+  return spawnDwarvenFortLifePotions()
 }
 
 function spawnDwarvenFortLifePotions() {
@@ -7396,13 +7404,16 @@ function spawnDwarvenFortLifePotions() {
       spots.push({x,y})
     }
     const count=randInt(range[0],range[1])
-    if(spots.length<count) throw new Error(`No safe positions for ${count} Dwarven Fort Life Potions at ${z}`)
+    // A valid supply position is mandatory, but a rejected populated layout
+    // is recoverable. Let the caller's existing world retry discard it.
+    if(spots.length<count) return `No safe positions for ${count} Dwarven Fort Life Potions at ${z} (found ${spots.length})`
     for(let n=0;n<count;n++) {
       const index=randInt(0,spots.length-1),p=spots.splice(index,1)[0]
       groundItems.push({x:p.x,y:p.y,level:z,levelKind:'chain',caveIndex:-1,
         kind:'potion',fortSupply:true})
     }
   }
+  return null
 }
 
 

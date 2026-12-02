@@ -19974,6 +19974,7 @@ more difficult:
     worldGenerating = true
     document.getElementById('btnBegin').disabled = true
     setLoading(reusingWorldAfterPermadeath ? 'Starting journey...' : 'Generating world...')
+    let generatedWorld = false
     try {
       await paintLoading()
       player.name = name
@@ -20009,6 +20010,7 @@ more difficult:
         if (document.getElementById('cursedWorldToggle').checked) chooseWorldTraits(selectedWorldSize)
         else applyWorldTraits([], selectedWorldSize)
         await generateNewWorld()
+        generatedWorld = true
       }
       worldGenerating = false
       player.hp = playerMaxHp()
@@ -20032,6 +20034,8 @@ more difficult:
       setLoading(null)
     } catch (err) {
       console.error(err)
+      // Generation itself reports its exception; also capture later startup errors.
+      if (generatedWorld) reportWorldGenerationFailure(err)
       // Keep input blocked over any partially generated world. Reload starts clean.
       setLoading('World generation failed. Please reload to try again.')
     }
@@ -20055,7 +20059,27 @@ more difficult:
   })
 
   /* ============================== INIT ============================== */
+  function reportWorldGenerationFailure(error) {
+    if (window.Cypress) window.dispatchEvent(new CustomEvent('vagabond:world-generation-failure', {
+      detail: {message: String(error?.message ?? error), stack: String(error?.stack ?? '')}
+    }))
+  }
+
   async function generateNewWorld() {
+    // Test-only notification precedes all generation work, including failures.
+    if (window.Cypress) window.dispatchEvent(new CustomEvent('vagabond:world-generation', {
+      detail: {seed: WORLD_SEED, width: unrotatedWorldWidth, height: unrotatedWorldHeight,
+        traits: activeWorldTraits.map(trait => trait.name)}
+    }))
+    try {
+      return await generateNewWorldContent()
+    } catch (error) {
+      reportWorldGenerationFailure(error)
+      throw error
+    }
+  }
+
+  async function generateNewWorldContent() {
     ArtifactOmens.endAction()
     setAutoForage(false)
     player.wayfaring = ArtifactWayfaring.freshState()
@@ -20074,11 +20098,6 @@ more difficult:
     surfaceMap = null
     undergroundDiscovered = undergroundDiscoveredL1
     invalidateUndergroundFov()
-    // Test-only notification precedes all generation work, including failures.
-    if (window.Cypress) window.dispatchEvent(new CustomEvent('vagabond:world-generation', {
-      detail: {seed: WORLD_SEED, width: unrotatedWorldWidth, height: unrotatedWorldHeight,
-        traits: activeWorldTraits.map(trait => trait.name)}
-    }))
     await CaveSilhouettes.prepare(WORLD_SEED)
     inspectedDungeonLocks = new Set()
     miningSurfaceProgress = {}
@@ -20127,14 +20146,18 @@ more difficult:
       spawnCaveScenarios()
       spawnDwarvenRuinsEncounters()
       spawnDwarvenMinesEncounters()
-      spawnDwarvenRuinsChests()
+      const supplyIssue = spawnDwarvenRuinsChests()
 
       acceptedValidation = validateDwarvenRuinsStratum()
+      if (supplyIssue) {
+        acceptedValidation = { ...acceptedValidation, ok: false,
+          issues: [...acceptedValidation.issues, supplyIssue] }
+      }
       if (!acceptedValidation.ok) {
         if (populationAttempt === populationAttempts) {
           throw new Error(`Dwarven Ruins post-population validation failed after ${populationAttempts} attempts: ${acceptedValidation.issues.join('; ')}`)
         }
-        console.warn(`Discarding populated world ${populationAttempt}/${populationAttempts}: ${acceptedValidation.issues.join('; ')}`)
+        reportWorldGenerationRejection(`Discarding populated world ${populationAttempt}/${populationAttempts}: ${acceptedValidation.issues.join('; ')}`)
         continue
       }
 
@@ -20158,7 +20181,7 @@ more difficult:
       surfaceMap = map
       if (!generateTower()) {
         if (populationAttempt === populationAttempts) throw new Error('Could not generate a reachable tower site.')
-        console.warn('Discarding world: no reachable tower site.')
+        reportWorldGenerationRejection('Discarding world: no reachable tower site.')
         continue
       }
       populateTower()

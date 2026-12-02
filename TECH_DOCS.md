@@ -8433,8 +8433,10 @@ floor** contains **1–2 loose Life Potions**, selected from reachable, safe,
 unoccupied marble outside the Ruins stair halls. Both arriving and departing
 stair rooms remain empty transit spaces, including during supply placement. The
 count is configured under `dwarvenRuins.loot.lifePotionsPerFortFloor`; the
-separate Dwarven Mines are not included. These supplies are ordinary ground
-items, not refillable containers.
+separate Dwarven Mines are not included. If a populated floor has too few
+safe supply positions, the world is rejected through the existing population
+validation and retry process, rather than accepting unsafe or missing supplies.
+These supplies are ordinary ground items, not refillable containers.
 
 Each ordinary **Library** room in the Ruins has a **30%** chance to contain one
 loose rare scroll on its floor, chosen with equal weight from Fear, Chaos,
@@ -12309,14 +12311,16 @@ and active trait names before each call to `generateNewWorld()`, including
 calls that fail before a map is produced. The global support file shows each
 seed in the Cypress Command Log and prints `[worldgen]` JSON lines to the
 terminal/GitHub Actions job log after each test, including failed tests. Each
-line identifies the spec, test and result. Multiple generation calls retain
-separate entries, so tests that change the seed report the seed actually used.
-The notification is test-only, consumes no RNG and adds no save/replay fields.
+line identifies the spec, test and result, including layout rejection reasons
+and the final exception message and stack when generation fails. Multiple
+calls retain separate entries, so tests that change the seed report the seed
+actually used. The notifications are test-only, consume no RNG and add no
+save/replay fields.
 These diagnostics do not pin seeds or retry failed generation.
 
 The forced post-population retry scenario uses a fixed compact silhouette and
-world size, isolating validation retries from portrait rasterization. Cave
-ecosystem/reward assertions exclude the Tower labyrinth; mine encounter-budget
+world size, isolating missing safe supply positions from portrait rasterization.
+Cave ecosystem/reward assertions exclude the Tower labyrinth; mine encounter-budget
 assertions distinguish ordinary corridors from separately populated hidden
 nests.
 

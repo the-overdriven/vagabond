@@ -6,15 +6,26 @@ beforeEach(() => {
 })
 
 Cypress.on('window:before:load', win => {
+  let currentGeneration = null
   win.addEventListener('vagabond:world-generation', event => {
     const {seed, width, height, traits} = event.detail
     const generation = {seed, width, height, traits: [...traits]}
     generations.push(generation)
+    currentGeneration = generation
     Cypress.log({
       name: 'worldgen seed',
       message: String(seed),
       consoleProps: () => generation,
     })
+  })
+  win.addEventListener('vagabond:world-generation-rejection', event => {
+    if (!generations.includes(currentGeneration)) return
+    currentGeneration.rejections ||= []
+    currentGeneration.rejections.push(event.detail.message)
+  })
+  win.addEventListener('vagabond:world-generation-failure', event => {
+    if (!generations.includes(currentGeneration)) return
+    currentGeneration.error = {message: event.detail.message, stack: event.detail.stack}
   })
 })
 

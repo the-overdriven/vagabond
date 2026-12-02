@@ -367,13 +367,15 @@ describe('Persistent Dwarven Ruins stratum', () => {
     })()`))
   })
 
-  it('rejects a failed populated Ruins attempt and validates the replacement world', () => {
+  it('retries when mandatory Fort supplies have no safe position and validates the replacement world', () => {
     cy.window().then(win => win.eval(`(async () => {
       const check = (ok, msg) => { if (!ok) throw new Error(msg) }
+      applyWorldTraits([],'XS')
       const cfg = WORLD_GEN_CONFIG.dungeons.dwarvenRuins
       const oldRange = cfg.levelCountRange.slice()
       const oldRetries = cfg.validation.postPopulationWorldRetries
-      const originalValidator = validateDwarvenRuinsStratum
+      const originalSupplies = spawnDwarvenFortLifePotions
+      const originalReachable = DungeonTraps.safeReachable
       const originalPrepare = CaveSilhouettes.prepare
       // Keep this validator-retry scenario independent of portrait rasterization.
       CaveSilhouettes.prepare = async seed => {
@@ -385,10 +387,17 @@ describe('Persistent Dwarven Ruins stratum', () => {
       let calls = 0
       cfg.levelCountRange = [3,3]
       cfg.validation.postPopulationWorldRetries = 3
-      validateDwarvenRuinsStratum = () => {
+      let firstIssue = null
+      spawnDwarvenFortLifePotions = () => {
         calls++
-        if (calls === 1) return {ok:false,issues:['forced post-population retry']}
-        return originalValidator()
+        if (calls !== 1) return originalSupplies()
+        // Force the actual supply placement function to find no valid tile.
+        // Do not stub the post-population validator or the retry itself.
+        DungeonTraps.safeReachable = () => new Set()
+        try {
+          firstIssue = originalSupplies()
+          return firstIssue
+        } finally { DungeonTraps.safeReachable = originalReachable }
       }
       try {
         replayRecording = false
@@ -396,18 +405,34 @@ describe('Persistent Dwarven Ruins stratum', () => {
         currentZ = 0
         currentCave = -1
         map = surfaceMap
-        applyWorldTraits([],'XS')
         WORLD_SEED = 771239
         rngState = WORLD_SEED
         await generateNewWorld()
-        check(calls >= 2, 'production world generation invokes the validator again after a rejected populated attempt')
-        const final = originalValidator()
+        check(firstIssue?.includes('No safe positions'), 'actual supply placement reports the impossible floor')
+        check(calls >= 2, 'production world generation retries a populated world missing supplies')
+        const final = validateDwarvenRuinsStratum()
         check(final.ok, 'replacement world passes the real final validator: ' + final.issues.join('; '))
+        const [minimum,maximum] = cfg.loot.lifePotionsPerFortFloor
+        const floors = [{level:deepLevels[1],z:-3,entry:dwarvenRuin},
+          ...dungeonPackageLevels('dwarvenRuins').map(({level,z})=>({level,z,entry:level.caves[0].entrances[0]}))]
+        for (const {level,z,entry} of floors) {
+          const supplies = groundItems.filter(g=>g.level===z && g.fortSupply)
+          const reachable = DungeonTraps.safeReachable(level.map,entry,new Set((level.traps || []).map(t=>keyXY(t.trigger.x,t.trigger.y))))
+          check(supplies.length>=minimum && supplies.length<=maximum, 'required supplies on floor '+z)
+          check(supplies.every(g=>g.kind==='potion' && level.map[g.y]?.[g.x]==='marble' &&
+            reachable.has(keyXY(g.x,g.y)) && DungeonTraps.safeSpawn(g.x,g.y,z) &&
+            Math.max(Math.abs(g.x-entry.x),Math.abs(g.y-entry.y))>=5 &&
+            !(level.rooms || []).some(r=>r.stairRoom && g.x>r.x && g.x<r.x+r.w-1 && g.y>r.y && g.y<r.y+r.h-1) &&
+            !enemies.some(e=>e.alive && e.level===z && e.x===g.x && e.y===g.y) &&
+            !groundItems.some(other=>other!==g && other.level===z && other.x===g.x && other.y===g.y)),
+            'supplies stay safe, accessible and outside transit halls on floor '+z)
+        }
         const ids = enemies.map(enemy => enemy.id).filter(Boolean)
         check(new Set(ids).size === ids.length, 'accepted retry has unique stable enemy IDs')
       } finally {
         CaveSilhouettes.prepare = originalPrepare
-        validateDwarvenRuinsStratum = originalValidator
+        spawnDwarvenFortLifePotions = originalSupplies
+        DungeonTraps.safeReachable = originalReachable
         cfg.levelCountRange = oldRange
         cfg.validation.postPopulationWorldRetries = oldRetries
       }
