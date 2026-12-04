@@ -240,7 +240,7 @@ describe('Status counters through save and replay', () => {
 
 
 describe('Catalog food through save and replay', () => {
-  it('preserves stacked Wyrdling food duration, unique items, and depleted scroll stock', () => {
+  it('preserves stacked Wyrdling food duration, unique items, and depleted merchant stock', () => {
     beginDeterministicReplayGame('Catalog Replay Tester', 'XS')
     cy.window().then(win => win.eval(`
       player.race = 'wyrdling'
@@ -249,24 +249,49 @@ describe('Catalog food through save and replay', () => {
       addBerries(); addFishermanFish()
       addInventoryItem('oddTombstone', {inscription: 'A unique inscription', tombName: 'Test', tombBirth: 600, tombDeath: 650})
       merchantStock.find(it => it.kind === 'scrollOfInvisibility').count = 0
+      player.gold = 10000
       replayRecording = false; replayData = null; startReplayRecording()
       useBerries(player.inventory.findIndex(it => it.kind === 'berries'))
       useFish(player.inventory.findIndex(it => it.kind === 'fish'))
+      const gear = merchantStock.filter(it => it.merchantMagicLowTier ||
+        (it.kind === 'weapon' && ['Two-handed Sword', 'Short Bow'].includes(it.base)) ||
+        (['shield', 'armor'].includes(it.kind) && it.tier === 1))
+      if (gear.length !== 5) throw new Error('Missing initial merchant gear')
+      for (const it of gear) buyItem(it)
+      if (gear.some(it => merchantStock.includes(it))) throw new Error('Purchased gear still stocked')
     `))
-    let expected
+    let expected, expectedStock, expectedGold
     cy.window().then(win => {
       expect(win.eval('player.berryRegenTurns')).to.equal(248)
-      expect(win.eval('replayData.actions.map(a => a.action)')).to.deep.equal(['berries', 'fish'])
+      expect(win.eval('replayData.actions.slice(0,2).map(a => a.action)')).to.deep.equal(['berries', 'fish'])
+      expect(win.eval("replayData.actions.slice(2).map(a => a.type)")).to.deep.equal(Array(5).fill('buy'))
       expected = win.eval('JSON.stringify({inventory: player.inventory, regen: player.berryRegenTurns, turns: turnCount})')
+      expectedStock = win.eval('JSON.stringify(merchantStock)')
+      expectedGold = win.eval('player.gold')
     })
     saveToDiskAndReload('catalog-food')
     cy.window().then(win => {
       expect(win.eval('JSON.stringify({inventory: player.inventory, regen: player.berryRegenTurns, turns: turnCount})')).to.equal(expected)
+      expect(win.eval('JSON.stringify(merchantStock)'), 'stock after save load').to.equal(expectedStock)
+      expect(win.eval('player.gold')).to.equal(expectedGold)
       expect(win.eval("merchantStock.find(it => it.kind === 'scrollOfInvisibility').count")).to.equal(0)
+      win.eval(`
+        window.restoreAfterCatalogReplay = restoreLiveAfterReplay
+        restoreLiveAfterReplay = () => {
+          window.reconstructedCatalogStock = JSON.stringify(merchantStock)
+          window.reconstructedCatalogGold = player.gold
+          restoreLiveAfterReplay = window.restoreAfterCatalogReplay
+          restoreLiveAfterReplay()
+        }
+      `)
     })
     playReplayAndAssertClean()
     cy.window().then(win => {
+      expect(win.reconstructedCatalogStock, 'stock reconstructed by replay').to.equal(expectedStock)
+      expect(win.reconstructedCatalogGold).to.equal(expectedGold)
       expect(win.eval('JSON.stringify({inventory: player.inventory, regen: player.berryRegenTurns, turns: turnCount})')).to.equal(expected)
+      expect(win.eval('JSON.stringify(merchantStock)'), 'stock after restoring live state').to.equal(expectedStock)
+      expect(win.eval('player.gold')).to.equal(expectedGold)
       expect(win.eval("merchantStock.find(it => it.kind === 'scrollOfInvisibility').count")).to.equal(0)
     })
   })

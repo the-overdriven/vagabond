@@ -1141,17 +1141,12 @@ function loadGameFromObject(data, opts = {}) {
   player.permadeath = !!player.permadeath
   tombstonesRemaining = Number.isFinite(data.tombstonesRemaining) ? Math.max(0, data.tombstonesRemaining | 0) : TOMBSTONE_INSCRIPTIONS.length
   tombstoneOrder = (Array.isArray(data.tombstoneOrder) && data.tombstoneOrder.length === TOMBSTONE_INSCRIPTIONS.length) ? data.tombstoneOrder.slice() : TOMBSTONE_INSCRIPTIONS.map((_, i) => i)
+  // The saved assortment is authoritative, including depleted or empty stock.
+  // Only new-world generation initializes stock; loading must not roll gear.
   merchantStock = Array.isArray(data.merchantStock) ? data.merchantStock : []
   herbalistGiftGiven = !!data.herbalistGiftGiven
   merchantFortHintGiven = data.merchantFortHintGiven === true
   worldKilledSpecies = new Set(data.worldKilledSpecies)
-  // Replay's initialState is a snapshot of an already-current-version live
-  // game - it never needs backfilling, and doing so here would call rng()
-  // outside the recorded action stream (replayPlaying/replayRecording are
-  // still false at this point), silently diverging merchant stock from
-  // what the recorded buy/sell actions expect. Only genuine save-file
-  // loads (pre-this-field saves) need this.
-  if (!isReplayInit) ensureMerchantStock()
   enemies = (data.enemies || []).map(e => {
     if (!['omensRootUntil','omensCurseUntil','omensWeakenUntil'].every(key=>Number.isSafeInteger(e[key])&&e[key]>=0))
       throw new Error('Invalid reflected enemy status deadlines')
@@ -1381,8 +1376,8 @@ function loadGameFromObject(data, opts = {}) {
       item.level = -3
       item.levelKind = 'chain'
     } else if (!item.levelKind && item.level === -2) item.levelKind = 'crypt2'
-    // Same rng()-outside-the-action-stream hazard as ensureMerchantStock
-    // above - skip this backfill for replay restores.
+    // Skip description backfills during replay initialization so these
+    // random choices cannot consume RNG outside the recorded action stream.
     if (!isReplayInit) {
       if (!item.description && item.kind === 'campfire') item.description = pick(CAMPFIRE_INSPECTIONS)
       if (!item.description && item.kind === 'skeleton') item.description = pick(SKELETON_INSPECTIONS)

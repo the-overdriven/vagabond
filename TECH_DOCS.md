@@ -10211,9 +10211,15 @@ and ordinary pickup cannot exceed five carried; excess dropped bundles stay on
 the ground. Flint can also be found while completing boulders (2.5%), ordinary
 sand digging (0.5%) and opening chests (0.5%).
 
-Configured fixed stock includes a **Two-handed Sword for 600g**. Initial
-scroll quantities and prices are listed below. Scrolls are finite: an exhausted
-stack remains in saved stock with count zero and is hidden from trade.
+Configured fixed stock includes a **Two-handed Sword for 600g**. The initial
+assortment also includes a random enchanted low-tier weapon, a tier-1 shield
+and a tier-1 armor. All ordinary equipment is finite stock. Purchases remove
+individual pieces; normal save loads, replay initialization and restoration of
+live state after playback preserve the saved assortment without generating or
+rewriting gear or consuming merchant RNG. A new world initializes stock;
+Merchant Expansion and player sales may add items during play.
+Initial scroll quantities and prices are listed below. Scrolls are finite: an
+exhausted stack remains in saved stock with count zero and is hidden from trade.
 Restoration does not replenish it. Selling a scroll back adds exactly one; an
 empty stack cannot be purchased.
 
@@ -10385,9 +10391,9 @@ configuration. The guaranteed Two-handed Sword therefore inherits the
 canonical tier-4 definition (11 ATK, 2 GRACE, two-handed), while
 `merchant_stock.json` supplies only its fixed 600g purchase price. If a
 configured weapon name cannot be resolved, the item is skipped and a warning
-is written to the console. `ensureMerchantStock()` also reapplies the canonical
-weapon fields to a matching item already present in saved merchant stock, which
-repairs older saves containing the obsolete ATK-5 copy.
+is written to the console. `ensureMerchantStock()` is called only during new
+world generation, before the starting replay snapshot; saved stock is restored
+as recorded, including the attributes and prices of buyback items.
 
 The important distinction is:
 
