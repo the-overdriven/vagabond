@@ -397,6 +397,7 @@ more difficult:
           <span id="raceError"></span>
           <div class="race-footer-actions">
             <a class="music-credits-link" href="https://github.com/the-overdriven/vagabond/blob/HEAD/CREDITS.md" target="_blank" rel="noopener">Music credits</a>
+            <button class="slbtn" id="btnCrashReport" type="button" hidden>Download crash report</button>
             <span class="inline-actions race-start-actions">
               <button class="slbtn" id="btnRaceRecover" type="button" hidden title="Load the latest manual save stored on this device">Load local save</button>
               <button class="slbtn" id="btnBegin" type="button">Begin your journey</button>
@@ -2366,7 +2367,8 @@ more difficult:
   function isWalkableForPlayer(x, y) {
     if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) return false
     if (!map[y]) return false // world not generated yet
-    if (groundItems.some(g => g.kind === 'dwarvenstove' && g.x === x && g.y === y && onCurrentLevel(g))) return false
+    if (pathingStoveTiles ? pathingStoveTiles.has(keyXY(x, y)) :
+      groundItems.some(g => g.kind === 'dwarvenstove' && g.x === x && g.y === y && onCurrentLevel(g))) return false
     if (currentZ > 0 && map[y][x] === 'towervoid') return false
     if (['towerentrancesealed','mazegatesealed'].includes(map[y][x])) return false
     if (player.godMode) return true
@@ -11143,6 +11145,11 @@ more difficult:
     const angle = Math.atan2(dy, dx) + Math.PI / 2
     const scale = RENDER_STYLE?.overlays?.pathFootstepScale ?? 0.56
     const cached = scaledVisualCanvas(image, scale)
+    if (!cached) {
+      ctx.fillStyle = RENDER_STYLE?.overlays?.path || 'rgba(255,224,138,0.28)'
+      ctx.fillRect(cx - tilePx * 0.18, cy - tilePx * 0.18, tilePx * 0.36, tilePx * 0.36)
+      return
+    }
     const size = cached.width
     ctx.save()
     ctx.translate(cx, cy)
@@ -11150,6 +11157,12 @@ more difficult:
     ctx.globalAlpha = RENDER_STYLE?.overlays?.pathFootstepAlpha ?? 0.88
     ctx.drawImage(cached, -size / 2, -size / 2)
     ctx.restore()
+  }
+
+  function pathOverlayTileVisible(px, py) {
+    // Leave a tile of padding for rotated footprint art and the counter.
+    return px >= -2 * TILE_PX && py >= -2 * TILE_PX &&
+      px <= canvas.width + TILE_PX && py <= canvas.height + TILE_PX
   }
 
   function drawPlannedPathOverlay() {
@@ -11164,6 +11177,12 @@ more difficult:
       }
       const pvx = Math.round((step.x - camX) * TILE_PX)
       const pvy = Math.round((step.y - camY) * TILE_PX)
+      // Skip canvas work for offscreen footprints, but keep the previous
+      // step for the direction of the next visible marker.
+      if (!pathOverlayTileVisible(pvx, pvy)) {
+        prevStep = step
+        continue
+      }
       const nextStep = previewPath[i + 1] || null
       const dirX = nextStep ? nextStep.x - step.x : step.x - prevStep.x
       const dirY = nextStep ? nextStep.y - step.y : step.y - prevStep.y
@@ -11176,6 +11195,7 @@ more difficult:
     if (currentZ < 0 && !undergroundDiscovered?.[last.y]?.[last.x]) return
     const lx = Math.round((last.x - camX) * TILE_PX)
     const ly = Math.round((last.y - camY) * TILE_PX)
+    if (!pathOverlayTileVisible(lx, ly)) return
     ctx.save()
     ctx.fillStyle = RENDER_STYLE.overlays.pathCounterBackground
     ctx.beginPath()
@@ -11192,6 +11212,8 @@ more difficult:
   function flushPendingMove() {
     if (surfaceCatchupBusy) return
     if (onlineRecordsBlockActions()) return
+    // Do not consume a route step while tryMove would only buffer it again.
+    if (!replayAnimationsDisabled && (cameraAnimating || attackAnim || chargeAnimationPending() || enemyAttackPresentationPending())) return
     if (autoPathTargetEnemy) refreshAutoChasePath()
     if (autoPath && autoPath.length) {
       // Water endurance may have changed since the route was planned (for
@@ -11265,23 +11287,37 @@ more difficult:
 
   function findPlayerPath(targetX, targetY, discoveredOnly = false) {
     if (targetX < 0 || targetY < 0 || targetX >= MAP_W || targetY >= MAP_H) return null
+    return withPathingStoves(() => findPlayerPathWithStoves(targetX, targetY, discoveredOnly))
+  }
+
+  function findPlayerPathWithStoves(targetX, targetY, discoveredOnly) {
     const knownTiles = currentZ === 0 ? discovered : undergroundDiscovered
     if (!player.godMode && (discoveredOnly || currentZ < 0) && !knownTiles?.[targetY]?.[targetX]) return null
-    // The same tile is examined from up to eight neighbours. Memoize terrain
-    // checks within this synchronous search, never across game turns.
-    const traversableCache = new Map()
-    const canTraverse = (x, y) => {
-      const key = keyXY(x, y)
-      if (!traversableCache.has(key))
-        traversableCache.set(key, playerPathCanTraverse(x, y))
-      return traversableCache.get(key)
-    }
-    if (!canTraverse(targetX, targetY)) return null
+    if (!playerPathCanTraverse(targetX, targetY)) return null
     if (targetX === player.x && targetY === player.y) return []
     const frost = Frostwalker.has()
     const unlimitedSwim = !frost && (player.godMode || raceHas('swims'))
     const swimLimit = frost ? artifactRule('frostwalker','meltAfter')-1 : Math.max(0, player.swimming || 0) + ArtifactWayfaring.ruleWaterDuration()
     const inCrossing = (x,y) => deepSwimmingWater(x,y) || (frost && (map[y]?.[x]==='river'||!!Frostwalker.at(x,y)))
+    // Cache tile classification, occupancy and crossing checks once per search.
+    // Keep the original BFS queue order and water-run dominance rules.
+    // Sparse numeric keys avoid allocating a world-sized buffer for short taps.
+    const targetId = targetY * MAP_W + targetX
+    const npcTiles = new Set(npcs.map(n => keyXY(n.x, n.y)))
+    const tileKinds = new Map()
+    tileKinds.set(targetId, inCrossing(targetX, targetY) ? 2 : 1)
+    const knownOnly = !player.godMode && (discoveredOnly || currentZ < 0)
+    const tileKind = (x, y, id) => {
+      const cached = tileKinds.get(id)
+      if (cached !== undefined) return cached
+      let kind = 0
+      if ((!knownOnly || knownTiles?.[y]?.[x]) && playerPathCanTraverse(x, y)) {
+        const key = keyXY(x, y)
+        if (!occupied.has(key) && !npcTiles.has(key)) kind = inCrossing(x, y) ? 2 : 1
+      }
+      tileKinds.set(id, kind)
+      return kind
+    }
     const startInWater = inCrossing(player.x, player.y)
     const initialRun = startInWater && !unlimitedSwim ? (frost ? Frostwalker.crossingAge() : ArtifactWayfaring.ruleWaterDuration()-ArtifactWayfaring.waterRemaining()+(player.swimTurns || 0)) : 0
     // Breadth-first search still finds the shortest safe route. Water tiles
@@ -11306,20 +11342,17 @@ more difficult:
       for (const [dx, dy] of DIRS8) {
         const nx = cur.x + dx, ny = cur.y + dy
         if (nx < 0 || ny < 0 || nx >= MAP_W || ny >= MAP_H) continue
-        if (!player.godMode && (discoveredOnly || currentZ < 0) && !knownTiles?.[ny]?.[nx]) continue
-        if (!canTraverse(nx, ny)) continue
-        const nk = keyXY(nx, ny)
-        if ((nx !== targetX || ny !== targetY) && occupied.has(nk)) continue
-        if ((nx !== targetX || ny !== targetY) && npcs.some(n => n.x === nx && n.y === ny)) continue
-        const inWater = inCrossing(nx, ny)
+        const tileId = ny * MAP_W + nx
+        if (dryVisited.has(tileId)) continue
+        const kind = tileKind(nx, ny, tileId)
+        if (!kind) continue
+        const inWater = kind === 2
         const nextRun = inWater && !unlimitedSwim ? cur.waterRun + 1 : 0
         if (inWater && !unlimitedSwim && nextRun > swimLimit) continue
-        const tileId = ny * MAP_W + nx
         if (inWater) {
           if (bestWaterRun.has(tileId) && bestWaterRun.get(tileId) <= nextRun) continue
           bestWaterRun.set(tileId, nextRun)
         } else {
-          if (dryVisited.has(tileId)) continue
           dryVisited.add(tileId)
         }
         queue.push({x: nx, y: ny, waterRun: nextRun, parent: head})
@@ -12429,9 +12462,11 @@ more difficult:
     document.documentElement.style.setProperty('--game-width', `${canvas.width}px`)
     document.documentElement.style.setProperty('--game-height', `${canvas.height}px`)
     if (tileSizeChanged) {
-      // Both caches contain canvases already rasterized at the old tile size.
+      // These caches contain canvases already rasterized at the old tile size.
       scaledVisualCache = new WeakMap()
       outlinedVisualCache = new WeakMap()
+      clearSurfaceBlendCache(surfaceGroundBlendCache)
+      clearSurfaceBlendCache(surfaceShoreBlendCache)
       prepareAnimatedVisuals()
       lastMousePx = lastMousePy = null
       hoveredEnemy = null
@@ -12647,7 +12682,8 @@ more difficult:
     const cached = document.createElement('canvas')
     cached.width = size
     cached.height = size
-    const cctx = cached.getContext('2d')
+    const cctx = optionalCanvasContext(cached, 'scaled sprite')
+    if (!cctx) { byScale.set(key, null); return null }
     cctx.imageSmoothingEnabled = false
     if (filter) cctx.filter = filter
     const maxDimension = Math.max(image.naturalWidth || image.width, image.naturalHeight || image.height)
@@ -12676,6 +12712,7 @@ more difficult:
     const a = alpha === undefined ? 1 : alpha
     const scale = visual.scale ?? 1
     const cached = scaledVisualCanvas(image, scale, visual.filter || '', visual.fit === 'contain')
+    if (!cached) return false
     // The terminal Crusher frame reuses the actual dwarven wall texture:
     // roughly 44% masonry from each side with a narrow dark seam between.
     // This is cosmetic; collision and damage already resolved on the turn.
@@ -12730,13 +12767,15 @@ more difficult:
     if (byScale.has(key)) return byScale.get(key)
 
     const scaled = scaledVisualCanvas(image, scale)
+    if (!scaled) { byScale.set(key, null); return null }
     const size = scaled.width
     const pad = 1
 
     const shadow = document.createElement('canvas')
     shadow.width = size
     shadow.height = size
-    const sctx = shadow.getContext('2d')
+    const sctx = optionalCanvasContext(shadow, 'sprite shadow')
+    if (!sctx) { byScale.set(key, null); return null }
     sctx.imageSmoothingEnabled = false
     sctx.drawImage(scaled, 0, 0)
     sctx.globalCompositeOperation = 'source-in'
@@ -12746,11 +12785,13 @@ more difficult:
     const composed = document.createElement('canvas')
     composed.width = size + pad * 2
     composed.height = size + pad * 2
-    const cctx = composed.getContext('2d')
+    const cctx = optionalCanvasContext(composed, 'outlined sprite')
+    if (!cctx) { shadow.width = shadow.height = 0; byScale.set(key, null); return null }
     cctx.imageSmoothingEnabled = false
     const offsets = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]
     for (const [dx, dy] of offsets) cctx.drawImage(shadow, pad + dx, pad + dy)
     cctx.drawImage(scaled, pad, pad)
+    shadow.width = shadow.height = 0
 
     byScale.set(key, composed)
     return composed
@@ -12765,6 +12806,7 @@ more difficult:
     const x = px + (TILE_PX - size) / 2
     const y = py + (TILE_PX - size) / 2
     const composed = outlinedVisualCanvas(image, scale)
+    if (!composed) return drawImageVisual(px, py, visual, alpha)
 
     if (a === 1) {
       ctx.drawImage(composed, x - 1, y - 1)
@@ -12925,6 +12967,43 @@ more difficult:
   }
 
   const surfaceGroundBlendCache = new Map()
+
+  // All entries in these caches use the current tile dimensions. Bound both
+  // the number of canvases and their nominal RGBA backing-store size; keep
+  // recently used tiles instead of dropping an entire cache during a chase.
+  function surfaceBlendCacheLimit() {
+    const bytes = (IS_COARSE_POINTER ? 4 : 16) * 1024 * 1024
+    return Math.max(1, Math.min(IS_COARSE_POINTER ? 128 : 512,
+      Math.floor(bytes / (TILE_PX * TILE_PX * 4))))
+  }
+
+  function getSurfaceBlend(cache, key) {
+    const cached = cache.get(key)
+    if (cached) {
+      cache.delete(key)
+      cache.set(key, cached)
+    }
+    return cached
+  }
+
+  function releaseSurfaceBlend(canvas) {
+    canvas.width = canvas.height = 0
+  }
+
+  function clearSurfaceBlendCache(cache) {
+    for (const canvas of cache.values()) releaseSurfaceBlend(canvas)
+    cache.clear()
+  }
+
+  function rememberSurfaceBlend(cache, key, canvas) {
+    const limit = surfaceBlendCacheLimit()
+    while (cache.size >= limit) {
+      const oldest = cache.keys().next().value
+      releaseSurfaceBlend(cache.get(oldest))
+      cache.delete(oldest)
+    }
+    cache.set(key, canvas)
+  }
   // Pixel sampling is rare compared with normal drawing. Read through a
   // dedicated CPU-backed canvas, never the main (GPU-friendly) game context.
   // Cache by source canvas so the same grass/sand/snow texture is not read
@@ -12932,16 +13011,15 @@ more difficult:
   const terrainPixelCache = new WeakMap()
   let terrainReadbackCanvas = null
   function terrainPixels(source) {
+    if (!source) return null
     const cached = terrainPixelCache.get(source)
     if (cached) return cached
     const size = source.width
-    if (!terrainReadbackCanvas) {
-      terrainReadbackCanvas = document.createElement('canvas')
-      terrainReadbackCanvas.getContext('2d', {willReadFrequently:true})
-    }
+    if (!terrainReadbackCanvas) terrainReadbackCanvas = document.createElement('canvas')
     terrainReadbackCanvas.width = size
     terrainReadbackCanvas.height = source.height
-    const readback = terrainReadbackCanvas.getContext('2d', {willReadFrequently:true})
+    const readback = optionalCanvasContext(terrainReadbackCanvas, 'terrain readback', {willReadFrequently:true})
+    if (!readback) return null
     readback.imageSmoothingEnabled = false
     readback.drawImage(source, 0, 0)
     const pixels = readback.getImageData(0, 0, size, source.height).data
@@ -12966,16 +13044,20 @@ more difficult:
 
   function surfaceGroundBlendCanvas(biomes) {
     const size=TILE_PX, key=size+'|'+biomes.join(',')
-    let canvas=surfaceGroundBlendCache.get(key)
+    let canvas=getSurfaceBlend(surfaceGroundBlendCache, key)
     if (!canvas) {
       const names=['grass','sand','snow'], textures=[]
       for (const name of names) {
         const image=resolveVisualImage(RENDER_STYLE.terrainTiles[name])
         if (!image) return null
-        textures.push(terrainPixels(scaledVisualCanvas(image,1)))
+        const texture=terrainPixels(scaledVisualCanvas(image,1))
+        if (!texture) return null
+        textures.push(texture)
       }
       canvas=document.createElement('canvas');canvas.width=canvas.height=size
-      const cctx=canvas.getContext('2d'), pixels=cctx.createImageData(size,size)
+      const cctx=optionalCanvasContext(canvas, 'ground blend')
+      if (!cctx) return null
+      const pixels=cctx.createImageData(size,size)
       // Shared cell-center weights give both sides of every boundary the same
       // contour. Sharpening retains distinct ground textures with a soft edge.
       for (let y=0;y<size;y++) for (let x=0;x<size;x++) {
@@ -12992,9 +13074,7 @@ more difficult:
         pixels.data[i+3]=255
       }
       cctx.putImageData(pixels,0,0)
-      // Bound cosmetic cache growth on large worlds and repeated zoom changes.
-      if(surfaceGroundBlendCache.size>=512)surfaceGroundBlendCache.clear()
-      surfaceGroundBlendCache.set(key,canvas)
+      rememberSurfaceBlend(surfaceGroundBlendCache, key, canvas)
     }
     return canvas
   }
@@ -13039,23 +13119,24 @@ more difficult:
     const size = TILE_PX, biomes = iceEdge ? visual.iceEdge : visual.shoreBlend
     const {shoreX, shoreY} = visual
     const key = [size, shoreX, shoreY, visual.riverBank, iceEdge, !!visual.enclosedBank, ...biomes].join(',')
-    let canvas = surfaceShoreBlendCache.get(key)
+    let canvas = getSurfaceBlend(surfaceShoreBlendCache, key)
     if (!canvas) {
       const ice = iceEdge && resolveVisualImage(RENDER_STYLE.terrainTiles.ice)
       const ground = iceEdge ? (ice && scaledVisualCanvas(ice, 1)) : surfaceGroundBlendCanvas(biomes)
-      if (!ground) return false
+      const groundPixels = terrainPixels(ground)
+      if (!groundPixels) return false
       canvas = document.createElement('canvas')
       canvas.width = canvas.height = size
-      const cctx = canvas.getContext('2d')
+      const cctx = optionalCanvasContext(canvas, 'shore blend')
+      if (!cctx) return false
       const pixels = cctx.createImageData(size,size)
-      pixels.data.set(terrainPixels(ground))
+      pixels.data.set(groundPixels)
       for (let y=0; y<size; y++) for (let x=0; x<size; x++) {
         pixels.data[(y*size+x)*4+3] *= shorelineAlpha(biomes,shoreX,shoreY,
           (x+0.5)/size,(y+0.5)/size,size,visual.riverBank,visual.enclosedBank)
       }
       cctx.putImageData(pixels,0,0)
-      if (surfaceShoreBlendCache.size >= 512) surfaceShoreBlendCache.clear()
-      surfaceShoreBlendCache.set(key,canvas)
+      rememberSurfaceBlend(surfaceShoreBlendCache, key, canvas)
     }
     ctx.drawImage(canvas,px,py)
     return true
@@ -13128,13 +13209,15 @@ more difficult:
 
   function drawRiverLink(px,py,x,y,ax,ay,dx,image) {
     const size=TILE_PX
+    const cached=scaledVisualCanvas(image,1)
+    if (!cached) return
     ctx.save()
     ctx.translate(px,py)
     ctx.beginPath(); ctx.rect(0,0,size,size); ctx.clip()
     ctx.translate((ax-x)*size,(ay-y)*size)
     ctx.scale(size,size)
     ctx.clip(riverLinkPath(ax,ay,dx),'nonzero')
-    ctx.drawImage(scaledVisualCanvas(image,1),x-ax,y-ay,1,1)
+    ctx.drawImage(cached,x-ax,y-ay,1,1)
     ctx.restore()
   }
 
@@ -13825,7 +13908,7 @@ more difficult:
 
   function chargeAnimationPending() {
     return !replayAnimationsDisabled && !replaySimulationMode &&
-      enemies.some(e => e.alive && e.chargeAnim && onCurrentLevel(e))
+      enemies.some(e => e.alive && e.chargeAnim && onCurrentLevel(e) && !ArtifactGeomancy.buried(e))
   }
 
   // All rolls and deaths resolve during enemyTurn(). Only their presentation is
@@ -13897,7 +13980,9 @@ more difficult:
   function enemyAnimsPending() {
     for (const e of enemies) {
       if (!onCurrentLevel(e)) continue
-      if (!e.alive) {
+      // Buried enemies are skipped by the renderer, so it cannot retire
+      // their animation flags. Treat their presentation like dead actors.
+      if (!e.alive || ArtifactGeomancy.buried(e)) {
         e.animStart = undefined
         e.attackStart = undefined
         e.attackVisualQueue = undefined
@@ -13921,30 +14006,34 @@ more difficult:
   function runAnimationLoop() {
     if (animLoopFrame !== null) return
     const step = (now) => {
-      if (surfaceCatchupBusy) { animLoopFrame = requestAnimationFrame(step); return }
-      render(now)
-      if (cameraAnimating && !moveAnim && !chargeAnimationPending() && !enemyAttackPresentationPending()) {
-        // Keep the input lock through a charge following the player's own step.
-        // Only presentation waits; the monster's turn was resolved immediately.
-        if (pendingMoveTask === null) pendingMoveTask = setTimeout(() => {
-          pendingMoveTask = null
-          if (!cameraAnimating || moveAnim || chargeAnimationPending() || enemyAttackPresentationPending()) return
-          cameraAnimating = false
-          flushPendingMove()
-        }, 0)
-      } else if (!cameraAnimating && !attackAnim && !chargeAnimationPending() && !enemyAttackPresentationPending() &&
-          (pendingMove || (autoPath && autoPath.length))) {
-        if (pendingMoveTask === null) pendingMoveTask = setTimeout(() => {
-          pendingMoveTask = null
-          if (!cameraAnimating && !attackAnim && !chargeAnimationPending() && !enemyAttackPresentationPending()) flushPendingMove()
-        }, 0)
-      }
-      if (animationsPending()) {
-        animLoopFrame = requestAnimationFrame(step)
-      } else {
-        animLoopFrame = null
-        updatePlayerStatuses()
-        if (lastMousePx !== null) updateTooltip()
+      try {
+        if (surfaceCatchupBusy) { animLoopFrame = requestAnimationFrame(step); return }
+        render(now)
+        if (cameraAnimating && !moveAnim && !chargeAnimationPending() && !enemyAttackPresentationPending()) {
+          // Keep the input lock through a charge following the player's own step.
+          // Only presentation waits; the monster's turn was resolved immediately.
+          if (pendingMoveTask === null) pendingMoveTask = setTimeout(() => {
+            pendingMoveTask = null
+            if (!cameraAnimating || moveAnim || chargeAnimationPending() || enemyAttackPresentationPending()) return
+            cameraAnimating = false
+            flushPendingMove()
+          }, 0)
+        } else if (!cameraAnimating && !attackAnim && !chargeAnimationPending() && !enemyAttackPresentationPending() &&
+            (pendingMove || (autoPath && autoPath.length))) {
+          if (pendingMoveTask === null) pendingMoveTask = setTimeout(() => {
+            pendingMoveTask = null
+            if (!cameraAnimating && !attackAnim && !chargeAnimationPending() && !enemyAttackPresentationPending()) flushPendingMove()
+          }, 0)
+        }
+        if (animationsPending()) {
+          animLoopFrame = requestAnimationFrame(step)
+        } else {
+          animLoopFrame = null
+          updatePlayerStatuses()
+          if (lastMousePx !== null) updateTooltip()
+        }
+      } catch (error) {
+        recoverAnimationFailure('animation frame', error)
       }
     }
     animLoopFrame = requestAnimationFrame(step)
@@ -13985,6 +14074,22 @@ more difficult:
 
   function stopAttackAnimation() {
     attackAnim = null
+    if (attackAnimResolve) attackAnimResolve(false)
+  }
+
+  // Only transient presentation is discarded. Never rerun or unlock a
+  // partially resolved gameplay action in response to a rendering failure.
+  function recoverAnimationFailure(source, error) {
+    recordCrashDiagnostic(source, error)
+    if (animLoopFrame !== null) cancelAnimationFrame(animLoopFrame)
+    animLoopFrame = null
+    stopCameraAnimation()
+    clearAutoPath()
+    pendingMove = null
+    hoveredAutoPath = null
+    clearEnemyAnims()
+    stopAttackAnimation()
+    snapCameraToPlayer()
   }
 
   function stopDeathTransition() {
@@ -13996,20 +14101,16 @@ more difficult:
   // normal animated replay path and background-tab throttling.
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) return
-    if (attackAnim) {
-      attackAnim = null
-      if (attackAnimResolve) {
-        const resolve = attackAnimResolve
-        attackAnimResolve = null
-        resolve()
-      }
-    }
-    if (cameraAnimating || moveAnim) {
+    stopAttackAnimation()
+    const hadCamera = cameraAnimating || moveAnim
+    if (hadCamera) {
       stopCameraAnimation()
       snapCameraToPlayer()
-      render()
     }
     clearEnemyAnims()
+    if (hadCamera) {
+      try { render() } catch (error) { recoverAnimationFailure('background render', error) }
+    }
   })
 
   function startDeathRotationAnimation() {
@@ -14022,17 +14123,9 @@ more difficult:
   }
 
   function animateAttackLunge(fromX, fromY, targetX, targetY) {
-    if (replayAnimationsDisabled) {
-      attackAnim = null
-      if (attackAnimResolve) {
-        const resolve = attackAnimResolve
-        attackAnimResolve = null
-        resolve()
-      }
-      return Promise.resolve()
-    }
     stopAttackAnimation()
-    attackAnim = {
+    if (replayAnimationsDisabled || document.hidden) return Promise.resolve()
+    const animation = attackAnim = {
       fromX: fromX,
       fromY: fromY,
       targetX: targetX,
@@ -14040,26 +14133,44 @@ more difficult:
       start: performance.now(),
       duration: ENEMY_MELEE_ANIM_MS
     }
-    render()
     return new Promise(resolve => {
-      attackAnimResolve = resolve
-      const step = (now) => {
-        render(now)
-        if (!attackAnim) {
-          if (attackAnimResolve === resolve) attackAnimResolve = null
-          resolve()
-          return
-        }
-        if (now - attackAnim.start >= attackAnim.duration) {
-          attackAnim = null
-          if (attackAnimResolve === resolve) attackAnimResolve = null
-          render()
-          resolve()
-          return
-        }
-        requestAnimationFrame(step)
+      let frame = null, deadline = null, settled = false
+      const finish = (redraw = false) => {
+        if (settled) return
+        settled = true
+        if (frame !== null) cancelAnimationFrame(frame)
+        if (deadline !== null) clearTimeout(deadline)
+        if (attackAnim === animation) attackAnim = null
+        if (attackAnimResolve === finish) attackAnimResolve = null
+        try {
+          if (redraw) render()
+        } catch (error) {
+          recoverAnimationFailure('attack final render', error)
+        } finally { resolve() }
       }
-      requestAnimationFrame(step)
+      attackAnimResolve = finish
+      const step = (now) => {
+        if (settled) return
+        if (attackAnim !== animation) { finish(); return }
+        try {
+          if (now - animation.start >= animation.duration) { finish(true); return }
+          render(now)
+          frame = requestAnimationFrame(step)
+        } catch (error) {
+          try { recoverAnimationFailure('attack animation frame', error) }
+          finally { finish() }
+        }
+      }
+      try {
+        // A missing frame must not strand the combat promise. This timeout
+        // only completes the cosmetic lunge; the attack is still resolved once.
+        deadline = setTimeout(() => finish(true), animation.duration + 250)
+        render()
+        frame = requestAnimationFrame(step)
+      } catch (error) {
+        try { recoverAnimationFailure('attack initial render', error) }
+        finally { finish() }
+      }
     })
   }
 
@@ -14656,8 +14767,9 @@ more difficult:
         const scale = visual.scale ?? 1
         const size = TILE_PX * scale
         const composed = outlinedVisualCanvas(image, scale)
-        crystalCtx.drawImage(composed, x + (TILE_PX - size) / 2 - 1,
+        if (composed) crystalCtx.drawImage(composed, x + (TILE_PX - size) / 2 - 1,
           y + (TILE_PX - size) / 2 - 1)
+        else crystalCtx.drawImage(image, x + (TILE_PX - size) / 2, y + (TILE_PX - size) / 2, size, size)
       }
     }
     crystalCtx.restore()
@@ -15499,8 +15611,8 @@ more difficult:
       ctx.translate((x - camX + 0.5) * TILE_PX, (y - camY + 0.5) * TILE_PX)
       if (Number.isFinite(projectileAngle)) ctx.rotate(projectileAngle)
       const projectileImage = resolveVisualImage(visual)
-      if (projectileImage) {
-        const cached = scaledVisualCanvas(projectileImage, visual.scale ?? 1, visual.filter || '')
+      const cached = projectileImage && scaledVisualCanvas(projectileImage, visual.scale ?? 1, visual.filter || '')
+      if (cached) {
         const size = cached.width
         ctx.drawImage(cached, -size / 2, -size / 2)
       } else {
@@ -20306,7 +20418,83 @@ more difficult:
       .catch(err => console.warn(err))
   }
 
+  // Local-only diagnostics, separate from saves and replay. Bound both the
+  // report size and repeated writes when a renderer fails every frame.
+  const CRASH_REPORT_KEY = 'vagabond-crash-report'
+  let crashReports = []
+  const recentCrashSignatures = new Map()
+  try {
+    const stored = JSON.parse(localStorage.getItem(CRASH_REPORT_KEY) || '[]')
+    if (Array.isArray(stored)) crashReports = stored.slice(-5)
+  } catch { /* Storage can be unavailable or full. */ }
+
+  function updateCrashReportButton() {
+    document.getElementById('btnCrashReport').hidden = !crashReports.length
+  }
+
+  function recordCrashDiagnostic(source, error) {
+    try {
+      const message = String(error?.message ?? error).slice(0, 500)
+      const stack = String(error?.stack || '').slice(0, 4000)
+      const signature = source + '|' + message
+      const now = Date.now()
+      if (now - (recentCrashSignatures.get(signature) ?? -Infinity) < 30000) return
+      if (recentCrashSignatures.size >= 32) recentCrashSignatures.delete(recentCrashSignatures.keys().next().value)
+      recentCrashSignatures.set(signature, now)
+      const report = {
+        timestamp: new Date().toISOString(), version: self.VAGABOND_GAME_VERSION,
+        source, message, stack, userAgent: navigator.userAgent,
+        worldSeed: WORLD_SEED, turn: turnCount,
+        position: {x: player.x, y: player.y, z: currentZ},
+        state: {cameraAnimating, moveAnim: !!moveAnim, attackAnim: !!attackAnim,
+          animationFrame: animLoopFrame !== null, pendingMove: !!pendingMove,
+          autoPathLength: autoPath?.length || 0, chasing: !!autoPathTargetEnemy,
+          chargePending: chargeAnimationPending(), enemyPresentation: enemyAttackPresentationPending(),
+          rush: !!player.wayfaring?.rush, surfaceCatchupBusy, worldGenerating,
+          loading: !document.getElementById('loadingOverlay').hidden,
+          invOpen, mapOpen, replayPlaying, tileMode: USE_TILE_IMAGES,
+          tileSize: TILE_PX, canvasWidth: canvas.width, canvasHeight: canvas.height}
+      }
+      crashReports = [...crashReports.slice(-4), report]
+      try { localStorage.setItem(CRASH_REPORT_KEY, JSON.stringify(crashReports)) } catch { /* Keep in memory. */ }
+      updateCrashReportButton()
+      console.error('[Vagabond] ' + source, error)
+    } catch { /* Diagnostics must never obstruct gameplay or recovery. */ }
+  }
+
+  function optionalCanvasContext(layer, source, options) {
+    try {
+      const context = layer.getContext('2d', options)
+      if (context) return context
+      recordCrashDiagnostic(source, new Error('Canvas 2D context unavailable'))
+    } catch (error) { recordCrashDiagnostic(source, error) }
+    layer.width = layer.height = 0
+    return null
+  }
+
+  window.addEventListener('error', event => recordCrashDiagnostic('uncaught error', event.error || event.message))
+  window.addEventListener('unhandledrejection', event => recordCrashDiagnostic('unhandled rejection', event.reason))
+  document.getElementById('game').addEventListener('contextlost', () => {
+    recoverAnimationFailure('game canvas', new Error('Canvas context lost'))
+  })
+  document.getElementById('game').addEventListener('contextrestored', () => {
+    try {
+      ctx.imageSmoothingEnabled = false
+      ctx.font = (TILE_PX - 4) + "px Consolas, 'Courier New', monospace"
+      ctx.textBaseline = 'top'
+      ctx.textAlign = 'center'
+      scaledVisualCache = new WeakMap()
+      outlinedVisualCache = new WeakMap()
+      render()
+    } catch (error) { recoverAnimationFailure('canvas restoration', error) }
+  })
+  document.getElementById('btnCrashReport').addEventListener('click', () => {
+    requestSaveDownload(JSON.stringify(crashReports, null, 2), 'vagabond-crash-report.json')
+  })
+  updateCrashReportButton()
+
   loadContent().then(() => init()).catch(err => {
+    recordCrashDiagnostic('startup', err)
     console.error(err)
     setLoading('Loading failed. Please reload to try again.')
     alert('Failed to load game content: ' + (err?.message || err) + '\n\nIf this is a file:// page, run the game through a local web server so the content JSON files can be loaded.')

@@ -854,7 +854,26 @@ manual movement, and interruptions. It uses deterministic breadth-first
 pathfinding and does not add saved or replay state. Automatic walking uses a
 **100 ms** player movement pan instead of the manual **140 ms** pan (+40%
 animation speed). Turn resolution, combat reactions and replay actions are
-unchanged.
+unchanged. Buffered moves and planned route steps wait until the current
+presentation releases its input lock. A failed animation cancels automatic
+travel and releases presentation-only locks; it never replays a completed
+turn or skips combat resolution. An attack lunge also has a cosmetic completion
+deadline so a missing animation frame cannot strand the attack.
+
+Rendering can fall back to simpler tile or glyph visuals when optional canvas
+buffers are unavailable. The game keeps up to five recent error reports locally
+on the device, separately from saves and replay. Reports include the game
+version, world seed, turn, player coordinates, presentation/input state and
+error details. When reports exist, character selection offers a crash report
+download. Diagnostics do not send data to a server and cannot capture a browser
+process that is terminated or a main thread that never resumes.
+
+Path searches reuse traversal and occupancy checks only within the current
+synchronous search, preserving route order, swimming limits and floor-specific
+blockers. Offscreen path markers are not drawn. Terrain blend caches retain
+recently used tiles with lower memory budgets on touch devices and discard
+old-size buffers when zoom changes; these optimizations do not change turns,
+visibility or terrain geometry.
 
 Surface boulders are never eligible destinations or intermediate steps for
 automatic travel, whether the player has a Pickaxe or is using God Mode.

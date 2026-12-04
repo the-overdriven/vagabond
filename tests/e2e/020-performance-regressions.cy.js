@@ -167,6 +167,61 @@ describe('Turn and idle rendering performance regressions', () => {
     })
   })
 
+  it('indexes player route blockers only for the current search and preserves destinations', () => {
+    cy.window().then(win => {
+      expect(win.eval(`(() => {
+        const saved={map,groundItems,occupied,npcs,currentZ,x:player.x,y:player.y,god:player.godMode}
+        try {
+          currentZ=0;player.x=30;player.y=30;player.godMode=false
+          map=Array.from({length:MAP_H},()=>Array(MAP_W).fill('mountain'))
+          for(let x=30;x<=34;x++)map[30][x]='grass'
+          map[29][31]='grass'
+          const stove={kind:'dwarvenstove',x:31,y:30,level:0}
+          groundItems=[...Array.from({length:500},(_,i)=>({kind:'skeleton',x:i%MAP_W,y:5,level:0})),stove]
+          occupied=new Set();npcs=[]
+          const before=rngState
+          const first=findPlayerPath(34,30)
+          if(first?.length!==4 || first[0].x!==31 || first[0].y!==29 || pathingStoveTiles!==null)return false
+          stove.level=-1
+          // Other floors must not contribute blockers. A live NPC must.
+          npcs=[{x:31,y:29}]
+          const second=findPlayerPath(34,30)
+          if(second?.length!==4 || second[0].y!==30)return false
+          occupied.add(keyXY(31,30))
+          if(findPlayerPath(34,30)!==null)return false
+          occupied.clear();occupied.add(keyXY(34,30))
+          if(findPlayerPath(34,30)?.length!==4)return false
+          stove.level=0
+          if(findPlayerPath(34,30)!==null || isWalkableForPlayer(31,30))return false
+          return pathingStoveTiles===null && rngState===before
+        } finally {
+          ({map,groundItems,occupied,npcs,currentZ}=saved)
+          player.x=saved.x;player.y=saved.y;player.godMode=saved.god
+        }
+      })()`)).to.equal(true)
+    })
+  })
+
+  it('keeps recent terrain blends and releases evicted canvas backing stores', () => {
+    cy.window().then(win => {
+      expect(win.eval(`(() => {
+        const cache=new Map(), limit=surfaceBlendCacheLimit()
+        const make=()=>{const c=document.createElement('canvas');c.width=c.height=2;return c}
+        try {
+          const hot=make(), oldest=make()
+          rememberSurfaceBlend(cache,'hot',hot)
+          rememberSurfaceBlend(cache,'oldest',oldest)
+          for(let i=2;i<limit;i++)rememberSurfaceBlend(cache,i,make())
+          if(getSurfaceBlend(cache,'hot')!==hot)return false
+          rememberSurfaceBlend(cache,'new',make())
+          if(cache.size!==limit || !cache.has('hot') || cache.has('oldest') || oldest.width!==0 || hot.width!==2)return false
+          clearSurfaceBlendCache(cache)
+          return cache.size===0 && hot.width===0
+        } finally {clearSurfaceBlendCache(cache)}
+      })()`)).to.equal(true)
+    })
+  })
+
   it('reuses light lists only inside a frame and skips status rebuilds on animation frames', () => {
     cy.window().then(win => {
       expect(win.eval(`(() => {

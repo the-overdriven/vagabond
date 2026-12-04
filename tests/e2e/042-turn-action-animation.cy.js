@@ -106,4 +106,69 @@ describe('Stationary turn animation handoff', () => {
       }
     })()`))
   })
+
+  it('recovers from rendering failures and keeps blocked route steps intact', () => {
+    beginNewGame('Animation Recovery Tester')
+    cy.window().then(win => win.eval(`(async () => {
+      const check=(ok,msg)=>{if(!ok)throw Error(msg)}
+      const old={render, requestAnimationFrame, cancelAnimationFrame, chargeAnimationPending,
+        enemyAttackPresentationPending, tryMove}
+      const frames=new Map();let id=0,moves=0
+      const originalEnemies=enemies
+      try {
+        if(animLoopFrame!==null)cancelAnimationFrame(animLoopFrame)
+        animLoopFrame=null;stopCameraAnimation();stopAttackAnimation()
+        clearEnemyAnims();clearAutoPath();pendingMove=null
+        requestAnimationFrame=fn=>{frames.set(++id,fn);return id}
+        cancelAnimationFrame=handle=>frames.delete(handle)
+        const buried={alive:true,hp:10,x:player.x+1,y:player.y,level:currentZ,levelKind:currentLevelKind(),
+          geomancyBuriedUntil:turnCount+2,animStart:performance.now(),chargeAnim:{start:performance.now(),duration:100}}
+        enemies=[buried]
+        check(!chargeAnimationPending(),'buried charge cannot lock input')
+        check(!enemyAnimsPending() && !buried.chargeAnim && buried.animStart===undefined,'buried presentation cannot keep the scheduler running')
+        enemies=originalEnemies
+        chargeAnimationPending=()=>false;enemyAttackPresentationPending=()=>false
+        tryMove=()=>{moves++}
+        autoPath=[{x:player.x+1,y:player.y}]
+        cameraAnimating=true
+        flushPendingMove()
+        check(autoPath.length===1 && moves===0,'locked route step must not be consumed')
+        render=()=>{throw Error('test frame failure')}
+        runAnimationLoop()
+        const failedFrame=animLoopFrame
+        const callback=frames.get(failedFrame);frames.delete(failedFrame)
+        callback(performance.now())
+        check(animLoopFrame===null && !cameraAnimating && !autoPath && !pendingMove,'failed frame releases presentation and cancels route')
+        check(crashReports.at(-1)?.message==='test frame failure','failure captured')
+        check(JSON.parse(localStorage.getItem(CRASH_REPORT_KEY)).at(-1)?.message==='test frame failure','report persisted')
+        render=()=>{}
+        runAnimationLoop()
+        check(animLoopFrame!==null,'scheduler restarts after failure')
+        cancelAnimationFrame(animLoopFrame);animLoopFrame=null
+        render=()=>{throw Error('test attack failure')}
+        await animateAttackLunge(player.x,player.y,player.x+1,player.y)
+        check(!attackAnim && !attackAnimResolve,'initial render failure settles attack')
+        render=()=>{}
+        const attack=animateAttackLunge(player.x,player.y,player.x+1,player.y)
+        const handle=[...frames.keys()].at(-1)
+        render=()=>{throw Error('test attack frame failure')}
+        frames.get(handle)(performance.now())
+        await attack
+        check(!attackAnim && !attackAnimResolve,'frame render failure settles attack')
+        render=()=>{}
+        await animateAttackLunge(player.x,player.y,player.x+1,player.y)
+        check(!attackAnim && !attackAnimResolve,'missing frame settles attack at deadline')
+        const failedLayer={width:32,height:32,getContext:()=>null}
+        check(optionalCanvasContext(failedLayer,'test canvas')===null && failedLayer.width===0 && failedLayer.height===0,'failed optional canvas is released')
+      } finally {
+        stopAttackAnimation();stopCameraAnimation();clearAutoPath();pendingMove=null
+        render=old.render;requestAnimationFrame=old.requestAnimationFrame
+        cancelAnimationFrame=old.cancelAnimationFrame;tryMove=old.tryMove
+        enemies=originalEnemies
+        chargeAnimationPending=old.chargeAnimationPending
+        enemyAttackPresentationPending=old.enemyAttackPresentationPending
+        localStorage.removeItem(CRASH_REPORT_KEY)
+      }
+    })()`))
+  })
 })
