@@ -115,7 +115,7 @@ describe('Gear bases on procedural artifacts', () => {
       player.weakenTurns=0;player.stoneSkinTurns=0;player.berserkTurns=0;player.curseDebuffs=[]
       player.slowTurns=0;player.speedPotionTurns=0;player.gazeTurns=0
       replayAnimationsDisabled=true;replayRecording=false
-      const wanted=['wayfaring','geomancy','omens'].flatMap(domain=>ARTIFACT_ABILITIES.domains[domain].filter(id=>ARTIFACT_ABILITIES.abilities[id].enabled))
+      const wanted=['wayfaring','geomancy','omens','spirits'].flatMap(domain=>ARTIFACT_ABILITIES.domains[domain].filter(id=>ARTIFACT_ABILITIES.abilities[id].enabled))
       check(['petrify','sounding_stone','grounding'].every(id=>wanted.includes(id)),
         'completed Geomancy status, listening and suppression powers are rollable')
       check(artifactDomains({kind:'artifact',artifactSlot:'trinket',noun:'Flint'}).includes('wayfaring') &&
@@ -966,7 +966,14 @@ describe('Gear bases on procedural artifacts', () => {
       player.equip={weapon:{kind:'weapon',base:'Dagger',twoHanded:false,atk:2,grace:5},
         armor:{kind:'artifact',artifactSlot:'armor',base:'Tunic',def:0,identified:true,
           abilityId:'duelist'},shield:null}
-      verify(artifactDuelistBonus()===.20,'Duelist damage does not scale with skill')
+      verify(artifactDuelistBonus()===.60,'Duelist damage does not scale with skill')
+      const duelMultiplier=artifactPlayerStrikeMultiplier({melee:true})
+      player.equip.armor.abilityId=null
+      verify(Math.abs(duelMultiplier/artifactPlayerStrikeMultiplier({melee:true})-1.6)<1e-9,'Duelist melee multiplier')
+      player.equip.armor.abilityId='duelist'
+      player.combatSkills.oneHanded=100
+      verify(artifactDuelistBonus()===.75,'Duelist maximum proficiency bonus')
+      player.combatSkills.oneHanded=80
       player.equip.shield={kind:'shield',base:'Buckler',def:1}
       verify(artifactDuelistBonus()===0,'Equipping shield must cancel Duelist')
       player.equip.shield=null

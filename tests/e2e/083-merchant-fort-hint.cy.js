@@ -237,7 +237,7 @@ describe('One-time Merchant Dwarven Fort hint', () => {
         activeWorldTraits=[{name:'test curse',effects:[]}]
         AdaptivePlayerTrolling.reset()
         const at=(id,dx,dy,wander='home',level=0)=>({id,name:'Rat',baseName:'Rat',
-          alive:true,hp:1,level,wander,abilities:[],groundingLostAbilities:[],omensRootUntil:0,omensCurseUntil:0,omensWeakenUntil:0,
+          alive:true,hp:1,level,wander,abilities:[],groundingLostAbilities:[],omensRootUntil:0,omensCurseUntil:0,omensWeakenUntil:0,spiritsWeakenUntil:0,
           x:spawnPoint.x+dx,y:spawnPoint.y+dy})
         const first=at('clear-1',10,0), second=at('clear-2',20,0)
         const distant=at('clear-distant',120,120), far=at('clear-far',15,0,'far')

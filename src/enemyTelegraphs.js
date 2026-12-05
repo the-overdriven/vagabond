@@ -292,7 +292,7 @@ function revealEnemyWallAmbush(e, byBump=false) {
 }
 
 function ruptureMarkedTiles() {
-  const marked = new Set()
+  const marked = new Set(ArtifactSpirits.ruptureTiles().map(t=>keyXY(t.x,t.y)))
   for (const enemy of enemies) {
     if (!enemy.alive || !onCurrentLevel(enemy) || enemy.pendingAbility?.type !== 'rupture') continue
     for (const tile of enemy.pendingAbility.tiles) marked.add(keyXY(tile.x,tile.y))
@@ -304,14 +304,14 @@ function ruptureLegalFloor(x, y) {
   return TILE[map[y]?.[x]]?.walk === true
 }
 
-function ruptureCandidateTiles() {
+function ruptureCandidateTiles(center=player) {
   const candidates = []
   for (const [dx,dy] of DIRS8) {
-    const x = player.x + dx, y = player.y + dy
+    const x = center.x + dx, y = center.y + dy
     if (!ruptureLegalFloor(x,y)) continue
     // Diagonals may not propagate through a solid wall corner.
-    if (dx && dy && !ruptureLegalFloor(player.x+dx,player.y) &&
-        !ruptureLegalFloor(player.x,player.y+dy)) continue
+    if (dx && dy && !ruptureLegalFloor(center.x+dx,center.y) &&
+        !ruptureLegalFloor(center.x,center.y+dy)) continue
     candidates.push({x,y})
   }
   return candidates
@@ -386,37 +386,46 @@ function shakeRuptureScreen() {
 function resolveEnemyRupture(e, pending) {
   const cfg=enemyTelegraphConfig('rupture')
   if (!cfg) return false
+  return resolveRuptureDamage(pending.tiles,enemyAtk(e)*cfg.damageMultiplier,e)
+}
+
+function resolveRuptureDamage(tiles,attack,source=null) {
+  const cfg=enemyTelegraphConfig('rupture')
   shakeRuptureScreen()
-  // Rupture is environmental damage from this Duiwel, not a player attack.
+  // Snapshot all victims; no attack rolls or weapon procs.
   // Snapshot the targets because killing one removes it from the enemies array.
-  const marked=new Set(pending.tiles.map(tile=>keyXY(tile.x,tile.y)))
+  const marked=new Set(tiles.map(tile=>keyXY(tile.x,tile.y)))
   for (const target of enemies.slice()) {
-    if (target===e || !target.alive || !onCurrentLevel(target) ||
+    if (target===source || !target.alive || target.hp<=0 || !onCurrentLevel(target) ||
         enemyHasAbility(target,'fly') || enemyHasAbility(target,'ethereal') ||
         !marked.has(keyXY(target.x,target.y)) || enemyImmunityActive(target)) continue
-    const damage=damageRoll(enemyAtk(e)*cfg.damageMultiplier,enemyDef(target))
-    target.hp-=damage
-    spawnDamageNumber(target.x,target.y,damage,RENDER_STYLE.damage.enemyHit)
+    const damage=damageRoll(attack,enemyDef(target))
+    damageEnemyHp(target,damage,{playerCredit:!source})
+    if (!source && damage>0) {ArtifactWayfaring.playerAggression(target);breakEnemyFear(target);alarmEnemy(target)}
+    if (source || ArtifactSpirits.knownEndpoint(target)) spawnDamageNumber(target.x,target.y,damage,RENDER_STYLE.damage.enemyHit)
     absorbEnemyFatalHit(target)
     triggerEnemyShellRetreat(target)
     if (target.hp<=0) {
       if (enemyIsVisibleOnMainView(target)) log(`The ${target.name} is killed by the eruption.`, 'info')
-      killEnemy(target,false,'rupture')
+      killEnemy(target,!source,source?'rupture':'player_rupture')
     }
   }
-  const struck=pending.tiles.some(tile=>tile.x===player.x && tile.y===player.y)
+  // A linked fatal loss is settled by the enclosing action, not by a
+  // second self-hit from the same eruption.
+  if (ArtifactSpirits.linkDeathPending() || deathTransition || player.hp<=0) return true
+  const struck=tiles.some(tile=>tile.x===player.x && tile.y===player.y)
   if (!struck) {
-    if (enemyIsVisibleOnMainView(e))log(cfg.missMessage.replace(/<enemy>/g,e.name),'good')
+    if (source && enemyIsVisibleOnMainView(source))log(cfg.missMessage.replace(/<enemy>/g,source.name),'good')
     return false
   }
-  const damage=damageRoll(enemyAtk(e)*cfg.damageMultiplier,playerDef())
+  const damage=damageRoll(attack,playerDef())
   artifactLosePlayerHp(damage)
   spawnDamageNumber(player.x,player.y,damage,RENDER_STYLE.damage.playerHit)
-  log(cfg.hitMessage.replace(/<enemy>/g,e.name).replace(/<damage>/g,String(damage)),'bad')
+  log(source?cfg.hitMessage.replace(/<enemy>/g,source.name).replace(/<damage>/g,String(damage)):`Your eruption hits you for ${damage}!`,'bad')
   absorbPlayerFatalDamage()
   checkPlayerHealthWarning()
   updateHud()
-  if (player.hp<=0) { die(e); return true }
+  if (player.hp<=0) { if(source) die(source);else die(null,'rupture'); return true }
   return false
 }
 
@@ -467,6 +476,13 @@ function drawRuptureCracks(px,py) {
 
 function drawEnemyTelegraphWarnings(undergroundVisible, foreground=false) {
   const warned=new Set()
+  if (!foreground) for (const tile of ArtifactSpirits.ruptureTiles()) {
+    const key=keyXY(tile.x,tile.y)
+    if (!undergroundTileVisible(tile.x,tile.y) || (undergroundVisible && !undergroundVisible.has(key))) continue
+    const px=Math.round((tile.x-camX)*TILE_PX),py=Math.round((tile.y-camY)*TILE_PX)
+    if (px < -TILE_PX || py < -TILE_PX || px > canvas.width || py > canvas.height) continue
+    ctx.save();drawRuptureCracks(px,py);ctx.restore();warned.add(key)
+  }
   for (const e of enemies) {
     if (!e.alive || !onCurrentLevel(e) || !e.pendingAbility) continue
     const type=e.pendingAbility.type

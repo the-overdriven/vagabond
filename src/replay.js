@@ -99,7 +99,7 @@ let replayRngCallers = []
        path (movement/combat/loot/etc.) reproduces the exact same run. */
 // v2 records non-turn NPC service interactions (e.g. opening the Herbalist)
 // because they mutate talkFreezeTurns and therefore affect future RNG consumption.
-const REPLAY_VERSION = 29
+const REPLAY_VERSION = 36
 const REPLAY_ACTION_DELAY_MS = 99
 // const REPLAY_ACTION_DELAY_MS = 169
 
@@ -181,6 +181,7 @@ const gameplayActionScopes = new WeakMap()
 // handler. Async movement/wait close explicitly in finally (see index.html).
 function finishRecordedReplayAction(expectedAction, finishGameplay=true) {
   if (finishGameplay && expectedAction && gameplayActionScopes.has(expectedAction)) {
+    ArtifactSpirits.flushLinkDeath()
     ArtifactOmens.endAction(gameplayActionScopes.get(expectedAction))
     gameplayActionScopes.delete(expectedAction)
   }
@@ -360,7 +361,8 @@ async function resolveReplayAction(action) {
       break
     case 'castFireball': {
       const idx = player.inventory.findIndex(item => item.replayId === action.replayId && item.kind === 'scrollOfFireball')
-      if (idx < 0 || !await castFireball(idx, action.x, action.y))
+      const sacrifice=action.sacrificeReplayId ? player.inventory.find(i=>i.replayId===action.sacrificeReplayId) : null
+      if (idx < 0 || (action.sacrificeReplayId && !sacrifice) || !await castFireball(idx, action.x, action.y,sacrifice))
         return replayDesync('Replay desynchronized: invalid fireball cast.')
       break
     }
@@ -479,10 +481,10 @@ async function resolveReplayAction(action) {
       // otherwise use the recorded id, then a deterministic fallback that does
       // not steal an artifact reserved by a later identification action.
       let idx = -1
-      if (action.action==='wayfaringPower' || action.action==='geomancyPower' || action.action==='omensPower') {
+      if (action.action==='wayfaringPower' || action.action==='geomancyPower' || action.action==='omensPower' || action.action==='spiritsPower') {
         idx=player.inventory.findIndex(item=>item?.replayId===action.replayId && item.identified &&
           (action.action==='geomancyPower' ? item.artifactSlot==='trinket' &&
-            ARTIFACT_ABILITIES.domains.geomancy.includes(item.abilityId) : action.action==='omensPower' ? ArtifactOmens.activeItem(item) : ArtifactWayfaring.activeItem(item)))
+            ARTIFACT_ABILITIES.domains.geomancy.includes(item.abilityId) : action.action==='omensPower' ? ArtifactOmens.activeItem(item) : action.action==='spiritsPower' ? ArtifactSpirits.activeItem(item) : ArtifactWayfaring.activeItem(item)))
       } else if (action.action === 'identifyArtifact') {
         if (Number.isInteger(action.idx)) {
           const indexedItem = player.inventory[action.idx]
@@ -522,7 +524,8 @@ async function resolveReplayAction(action) {
       const fn = action.action === 'identifyArtifact' ? identifyArtifact
         : Object.hasOwn(ITEM_ACTION_HANDLERS, action.action) ? ITEM_ACTION_HANDLERS[action.action] : null
       if (!fn) return replayDesync(`Replay desynchronized: unknown item action ${action.action}.`)
-      await fn(idx, action.action==='geomancyPower' ? action.direction : undefined)
+      const result=await fn(idx, action.action==='geomancyPower' ? action.direction : action.action==='spiritsPower' ? action.option : undefined)
+      if (action.action==='spiritsPower' && !result) return replayDesync('Replay desynchronized: invalid Spirits activation.')
       break
     }
     default:

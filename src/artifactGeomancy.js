@@ -135,11 +135,11 @@ const ArtifactGeomancy = (() => {
     const playerDamage=hitsPlayer?randInt(p.minDamage,p.maxDamage):0
     let hurt=0
     for(const {enemy:e,damage} of affected) {
-      if (enemyImmunityActive(e)) continue
+      if (!e.alive || e.hp<=0 || enemyImmunityActive(e)) continue
       const amount=Math.floor(damage*rule('aftershock','damageFraction'))
       if(amount<=0)continue
       const actual=Math.min(e.hp,amount)
-      e.hp-=amount;hurt+=actual>0?1:0
+      damageEnemyHp(e,amount,{playerCredit:true});hurt+=actual>0?1:0
       if (onLevel) {
         revealEnemyInvisibility(e);breakEnemyFear(e);wakeSleepingEnemy(e)
         alarmEnemy(e);alarmEnemiesNearHit(e)
@@ -150,7 +150,7 @@ const ArtifactGeomancy = (() => {
     if(hitsPlayer){
       const amount=Math.floor(playerDamage*rule('aftershock','damageFraction'))
       if(amount>0){
-        artifactLosePlayerHp(amount)
+        artifactLosePlayerHp(amount,{playerCredit:true})
         spawnDamageNumber(player.x,player.y,amount,RENDER_STYLE.damage.playerHit||'#ff6655',impactDelay)
         absorbPlayerFatalDamage()
       }
@@ -328,7 +328,7 @@ const ArtifactGeomancy = (() => {
       }
       const damage=randInt(minDamage,maxDamage)
       if (!enemyImmunityActive(e)) {
-        e.hp-=damage
+        damageEnemyHp(e,damage,{playerCredit:true})
         absorbEnemyFatalHit(e)
         if (seen) spawnDamageNumber(e.x,e.y,damage,RENDER_STYLE.damage.enemyHit,quakeLeadMs)
         if (e.hp<=0) {
@@ -373,8 +373,7 @@ const ArtifactGeomancy = (() => {
         (weapon.rangedRange || 0)>0 || equippedShortBow() ||
         !playerHasArtifactAbility('petrify') || petrified(e) ||
         !ArtifactOmens.proc('petrify',rule('petrify','chance'))) return false
-    e.geomancyPetrifiedUntil=turnCount+rule('petrify','duration')+1
-    cancelPreparedEnemyAbility(e)
+    applyEnemyImmobilization(e,'petrify',rule('petrify','duration'))
     if (enemyIsVisibleOnMainView(e)) {
       artifactAbilityMessage('petrify',
         `Petrify turns the ${e.name} to stone!`,
@@ -589,7 +588,7 @@ const ArtifactGeomancy = (() => {
   function boulderDamage(victim,damage,source,impactDelay=0) {
     if (!victim.alive || victim.hp<=0 || !onCurrentLevel(victim) || enemyImmunityActive(victim)) return false
     ArtifactWayfaring.playerAggression(victim)
-    victim.hp-=damage
+    damageEnemyHp(victim,damage,{playerCredit:true})
     absorbEnemyFatalHit(victim)
     groundingHit(victim,damage,impactDelay)
     if (enemyIsVisibleOnMainView(victim))

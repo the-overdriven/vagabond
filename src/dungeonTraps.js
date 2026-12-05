@@ -235,7 +235,7 @@ const DungeonTraps = (() => {
       checkPlayerHealthWarning()
       // Fatal outcomes resolve after triggerTrap logs the damage.
     } else {
-      target.hp -= damage
+      damageEnemyHp(target,damage)
       if (damage > 0) breakEnemyFear(target)
       absorbEnemyFatalHit(target)
       triggerEnemyShellRetreat(target)

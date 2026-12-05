@@ -194,6 +194,7 @@ function buildSaveObject() {
       godArtifactStockGranted: player.godArtifactStockGranted === true,
       wayfaring: structuredClone(player.wayfaring),
       omens: structuredClone(player.omens),
+      spirits: structuredClone(player.spirits),
       godInvisible: player.godMode ? player.godInvisible !== false : false,
       lastPositionChangeTurn: player.lastPositionChangeTurn,
       artifactBraveryCharge: player.artifactBraveryCharge === true,
@@ -293,6 +294,7 @@ function buildSaveObject() {
       omensRootUntil: e.omensRootUntil,
       omensCurseUntil: e.omensCurseUntil,
       omensWeakenUntil: e.omensWeakenUntil,
+      spiritsWeakenUntil: e.spiritsWeakenUntil,
       artifactSlowUntilTurn: e.artifactSlowUntilTurn,
       artifactSunderStacks: e.artifactSunderStacks,
       artifactBlindAtkPenalty: e.artifactBlindAtkPenalty,
@@ -312,6 +314,8 @@ function buildSaveObject() {
       artifactFearAuraOnly: e.artifactFearAuraOnly === true,
       artifactFearAuraCheckedTurn: e.artifactFearAuraCheckedTurn ?? -1,
       artifactSoulGhost: e.artifactSoulGhost === true,
+      soulVesselGhost: e.soulVesselGhost === true,
+      soulVesselId: e.soulVesselId ?? null,
       meleeHitXpGranted: e.meleeHitXpGranted,
       meleeHitXpPending: e.meleeHitXpPending,
       combatSkillXp: e.combatSkillXp ? {...e.combatSkillXp} : null,
@@ -569,6 +573,7 @@ function saveGame() {
 
 function loadGameFromObject(data, opts = {}) {
   ArtifactOmens.endAction()
+  ArtifactSpirits.clearLinkDeath()
   setAutoForage(false)
   clearLevelUpPopup()
   closeNpcMenu()
@@ -583,6 +588,7 @@ function loadGameFromObject(data, opts = {}) {
   }
   ArtifactWayfaring.validate(data.player?.wayfaring)
   ArtifactOmens.validate(data.player?.omens,data.mapWidth,data.mapHeight)
+  ArtifactSpirits.validate(data.player?.spirits,data.player?.inventory,data.player.omens,data)
   if (!Array.isArray(data.player.curseDebuffs) || data.player.curseDebuffs.some(d=>
       !Number.isSafeInteger(d.curseSourceId) || d.curseSourceId<=0 || d.curseSourceId>data.player.omens.curseSourceSerial))
     throw new Error('Invalid saved artifact curse provenance')
@@ -999,6 +1005,7 @@ function loadGameFromObject(data, opts = {}) {
   Object.assign(player, data.player)
   player.wayfaring = structuredClone(data.player.wayfaring)
   player.omens = structuredClone(data.player.omens)
+  player.spirits = structuredClone(data.player.spirits)
   Frostwalker.restore()
   ArtifactGeomancy.resetDerivedState()
   ArtifactGeomancy.syncLodestone(true)
@@ -1148,7 +1155,7 @@ function loadGameFromObject(data, opts = {}) {
   merchantFortHintGiven = data.merchantFortHintGiven === true
   worldKilledSpecies = new Set(data.worldKilledSpecies)
   enemies = (data.enemies || []).map(e => {
-    if (!['omensRootUntil','omensCurseUntil','omensWeakenUntil'].every(key=>Number.isSafeInteger(e[key])&&e[key]>=0))
+    if (!['omensRootUntil','omensCurseUntil','omensWeakenUntil','spiritsWeakenUntil'].every(key=>Number.isSafeInteger(e[key])&&e[key]>=0))
       throw new Error('Invalid reflected enemy status deadlines')
     const tmpl = enemyTemplateForSavedEnemy(e)
     let level = e.level || 0
@@ -1202,6 +1209,7 @@ function loadGameFromObject(data, opts = {}) {
       omensRootUntil: e.omensRootUntil,
       omensCurseUntil: e.omensCurseUntil,
       omensWeakenUntil: e.omensWeakenUntil,
+      spiritsWeakenUntil: e.spiritsWeakenUntil,
       artifactSlowUntilTurn: e.artifactSlowUntilTurn,
       artifactSunderStacks: e.artifactSunderStacks,
       artifactBlindAtkPenalty: e.artifactBlindAtkPenalty,
@@ -1221,6 +1229,8 @@ function loadGameFromObject(data, opts = {}) {
       artifactFearAuraOnly: e.artifactFearAuraOnly === true,
       artifactFearAuraCheckedTurn: e.artifactFearAuraCheckedTurn ?? -1,
       artifactSoulGhost: e.artifactSoulGhost === true,
+      soulVesselGhost: e.soulVesselGhost === true,
+      soulVesselId: e.soulVesselId ?? null,
       meleeHitXpGranted: Number.isInteger(e.meleeHitXpGranted) ? Math.max(0, e.meleeHitXpGranted) : 0,
       meleeHitXpPending: Number.isInteger(e.meleeHitXpPending) && Number.isInteger(e.meleeHitXpGranted)
         ? Math.max(0, Math.min(e.meleeHitXpPending, e.meleeHitXpGranted)) : 0,

@@ -43,14 +43,17 @@ function tickCombatPotions() {
 // Called at damage resolution, before death checks, poison, knockback or extra hits.
 // A shield protects one damage event, never the rest of the turn.
 function absorbPlayerFatalDamage(attacker = null) {
-  if (player.hp > 0) return false
-  if (ArtifactWayfaring.rescueCastaway()) return true
-  if (!player.deathShieldReady) return attacker ? ArtifactOmens.grimRescue(attacker) : false
-  player.hp = 1
-  player.deathShieldReady = false
-  log('Your death shield shatters, leaving you barely alive!', 'good')
-  spawnDamageNumber(player.x, player.y, 'Shield breaks!', '#a9d5ff')
-  return true
+  if (ArtifactSpirits.linkDeathPending()) return false
+  try {
+    if (player.hp > 0) return false
+    if (ArtifactWayfaring.rescueCastaway()) return true
+    if (!player.deathShieldReady) return attacker ? ArtifactOmens.grimRescue(attacker) : false
+    player.hp = 1
+    player.deathShieldReady = false
+    log('Your death shield shatters, leaving you barely alive!', 'good')
+    spawnDamageNumber(player.x, player.y, 'Shield breaks!', '#a9d5ff')
+    return true
+  } finally { ArtifactSpirits.resolveFatalPlayerLoss() }
 }
 
 function breakEnemyFear(enemy) {
@@ -82,9 +85,13 @@ function takeFearTurn(enemy) {
   return player.hp <= 0 || !!deathTransition
 }
 
+function enemyCanReceivePlayerFear(enemy) {
+  return !!enemy?.alive && enemy.hp > 0 && (ArtifactSpirits.hasExorcism() ||
+    (enemy.family || ENEMY_TEMPLATE_BY_NAME[enemy.baseName || enemy.name]?.family) !== 'undead')
+}
+
 function applyEnemyFear(enemy, duration) {
-  if (!enemy?.alive || enemy.hp <= 0 ||
-      ENEMY_TEMPLATE_BY_NAME[enemy.baseName || enemy.name]?.family === 'undead') return false
+  if (!enemyCanReceivePlayerFear(enemy)) return false
   enemy.fearTurns = Math.max(enemy.fearTurns || 0, duration)
   wakeSleepingEnemy(enemy)
   enemy.attackStart = undefined

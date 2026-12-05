@@ -18,7 +18,7 @@ describe('Vampire lifesteal and underground guarantee', () => {
       const check = (ok, message) => {if (!ok) throw new Error(message)}
       const previousChance = chance
       let rolls = 0
-      const vampire = {name:'Vampire',abilities:['lifesteal'],hp:40,maxHp:100,x:player.x,y:player.y}
+      const vampire = {name:'Vampire',abilities:['lifesteal'],alive:true,hp:40,maxHp:100,x:player.x,y:player.y}
       try {
         chance = p => {check(p === 0.30, 'proc chance'); rolls++; return true}
         applyEnemyLifesteal(vampire, 30)
@@ -30,7 +30,8 @@ describe('Vampire lifesteal and underground guarantee', () => {
         const before = rolls
         applyEnemyLifesteal(vampire, 0)
         applyEnemyLifesteal({abilities:[]}, 30)
-        check(rolls === before, 'no RNG for zero damage or non-lifesteal enemies')
+        applyEnemyLifesteal({...vampire,alive:false}, 30)
+        check(rolls === before, 'no RNG for zero damage, dead enemies or non-lifesteal enemies')
         vampire.hp = 99
         applyEnemyLifesteal(vampire, 30)
         check(vampire.hp === 100, 'maximum HP cap')
@@ -46,7 +47,7 @@ describe('Vampire lifesteal and underground guarantee', () => {
     cy.window().then(win => win.eval(`(() => {
       const previous = {chance, damageRoll, missChance, die, hp:player.hp, poisonTurns:player.poisonTurns,
         spawnPoint:{x:spawnPoint.x,y:spawnPoint.y}}
-      const vampire = {name:'Vampire',abilities:['lifesteal'],hp:40,maxHp:100,atk:30,def:0,spd:3,
+      const vampire = {name:'Vampire',abilities:['lifesteal'],alive:true,hp:40,maxHp:100,atk:30,def:0,spd:3,
         aggro:4,alive:true,x:player.x+1,y:player.y,level:0,humanoid:false}
       let deathHealing = null
       try {

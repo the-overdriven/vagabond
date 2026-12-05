@@ -71,6 +71,7 @@ const ArtifactWayfaring = (() => {
   }
   function inventoryChanged(item) {
     ArtifactOmens.inventoryChanged()
+    ArtifactSpirits.inventoryChanged(item)
     if (item?.abilityId === 'one_with_the_wild') reconcileTruce()
     if (item?.abilityId === 'forestwalker' && !has('forestwalker')) clearForestwalk()
     if (item?.abilityId === 'unseen' && !has('unseen')) clearUnseen()
@@ -198,7 +199,7 @@ const ArtifactWayfaring = (() => {
   }
   function damage() { state().enduranceSteps=0; state().ordinaryStep=false }
   function ordinaryStep() { state().ordinaryStep=has('endurance') }
-  function finishTurn() {
+  function finishTurn(preserveEndurance=false) {
     const s=state()
     Frostwalker.reconcileCrossing()
     waterTurn()
@@ -206,11 +207,11 @@ const ArtifactWayfaring = (() => {
       if(++s.enduranceSteps>=rule('endurance','steps')) {
         s.enduranceSteps=0
         healPlayer(Math.max(1,Math.floor(playerMaxHp()*rule('endurance','healFraction'))))
-        if(raceDef()?.regenEvery) healRegeneration(1)
+        if(raceDef()?.regenEvery) healRegeneration(ArtifactSpirits.racialMultiplier())
         Campfires.extraFoodPulse()
         artifactAbilityMessage('endurance','Endurance restores your strength.','A strange power restores your strength.')
       }
-    } else s.enduranceSteps=0
+    } else if (!preserveEndurance || !has('endurance')) s.enduranceSteps=0
     s.ordinaryStep=false
     s.lavaPaid=false
     s.discoveredPrevious=s.discoveredPending>0
@@ -300,7 +301,7 @@ const ArtifactWayfaring = (() => {
   function lavaWalk() { return lavaImmune() || has('emberwalker') }
   function lavaAt(x,y) { return map[y]?.[x]==='lava' }
   function environmentDamage(id,fraction,cause) {
-    const damage=artifactLosePlayerHp(Math.max(1,Math.round(playerMaxHp()*fraction)))
+    const damage=artifactLosePlayerHp(Math.max(1,Math.round(playerMaxHp()*fraction)),{curse:id==='ashen_wanderer'})
     if(damage){
       log(id==='emberwalker'?`The lava burns you for ${damage} HP.`:`Swimming burns you for ${damage} HP.`,'bad')
       spawnDamageNumber(player.x,player.y,damage,RENDER_STYLE.damage.playerHit)
@@ -469,6 +470,7 @@ const ArtifactWayfaring = (() => {
       (t.aggro??e.aggro??0)>0&&!e.adaptiveEventId&&!t.adaptiveOnly&&!t.ultraRare&&!AdaptivePlayerTrolling.forestBeastAgitated(e)
   }
   function playerAggression(e) {
+    ArtifactSpirits.commandPlayerAggression(e)
     fighting()
     if(!has('one_with_the_wild')||!beast(e)||!(forestTile(player.x,player.y)||forestTile(e.x,e.y))||cooldownRemaining('one_with_the_wild'))return
     startCooldown('one_with_the_wild')

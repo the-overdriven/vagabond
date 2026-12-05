@@ -146,6 +146,10 @@ const ArtifactOmens = (() => {
       if (debuff.turnsLeft<=0 || debuff.amt>=0 || activeSources.has(debuff.curseSourceId)) continue
       residual.add(debuff.curseSourceId)
     }
+    const debtSource=ArtifactSpirits.residualDebtSource()
+    if (debtSource!==null && !activeSources.has(debtSource)) residual.add(debtSource)
+    const linkSource=ArtifactSpirits.residualLinkSource()
+    if (linkSource!==null && !activeSources.has(linkSource)) residual.add(linkSource)
     count+=residual.size
     for (const {key} of PLAYER_MONSTER_STATUS_DEFS)
       if (player[key]>0 && (key!=='slowTurns' || !has('fleetfoot'))) count++
@@ -163,8 +167,12 @@ const ArtifactOmens = (() => {
   }
   function enemyRooted(e, atTurn=turnCount) {return (e.omensRootUntil||0)>atTurn}
   function enemyCursePenalty(e) {return (e.omensCurseUntil||0)>turnCount?2:0}
+  function enemyWeakenFraction(e) {
+    return Math.max((e.omensWeakenUntil||0)>turnCount?.10:0,
+      (e.spiritsWeakenUntil||0)>turnCount?artifactRule('soul_vessel','soulPowerDefinitions').weaken.fraction:0)
+  }
   function enemyMaxHp(e) {
-    return (e.omensWeakenUntil||0)>turnCount?Math.max(1,e.maxHp-Math.max(1,Math.ceil(e.maxHp*.10))):e.maxHp
+    return Math.max(1,e.maxHp-Math.ceil(e.maxHp*enemyWeakenFraction(e)))
   }
   function reflect(e, key, duration) {
     const id='cursed_reflection', odds=reflectionChance()
@@ -172,8 +180,8 @@ const ArtifactOmens = (() => {
     const until=turnCount+duration+1
     const extend=field=>{e[field]=Math.max(e[field]||0,until)}
     switch(key) {
-      case 'rootTurns': extend('omensRootUntil');cancelPreparedEnemyAbility(e);break
-      case 'gazeTurns': extend('geomancyPetrifiedUntil');cancelPreparedEnemyAbility(e);break
+      case 'rootTurns': applyEnemyImmobilization(e,'root',duration);break
+      case 'gazeTurns': applyEnemyImmobilization(e,'petrify',duration);break
       case 'mummyCurseTurns': extend('omensCurseUntil');break
       case 'confusionTurns': extend('artifactConfusedUntilTurn');break
       case 'weakenTurns': extend('omensWeakenUntil');e.hp=Math.min(e.hp,enemyMaxHp(e));break
@@ -273,7 +281,7 @@ const ArtifactOmens = (() => {
         if (kind==='scrollOfInvisibility' && (playerIsInvisible() || enemyHasAbility(attacker,'trueSight') || enemyHasAbility(attacker,'blind'))) continue
         if (kind==='scrollOfFear' && (attacker.tier<1 || attacker.tier>effect.maxTier ||
             Math.max(Math.abs(attacker.x-player.x),Math.abs(attacker.y-player.y))>effect.radius ||
-            ENEMY_TEMPLATE_BY_NAME[attacker.baseName||attacker.name]?.family==='undead' ||
+            !enemyCanReceivePlayerFear(attacker) ||
             (!enemyEscapeDestination(attacker) && !(ranged && Math.max(Math.abs(attacker.x-player.x),Math.abs(attacker.y-player.y))>ATTACK_RANGE)))) continue
         if (kind==='scrollOfChaos' && !chaosCanDisplace(attacker,effect)) continue
         candidates.push({type:'scroll',kind})
@@ -813,5 +821,5 @@ const ArtifactOmens = (() => {
     artifactAbilityMessage('prophetic_dreams','Prophetic Dreams: you glimpse a distant place.','A vivid dream reveals a distant place.')
     return true
   }
-  return {beginAction,ensureAction,endAction,pendingChainAction,proc,freshState,validate,beginWorldTurn,finishWorldTurn,divineIntervention,grimRescue,grimTarget,grimRemaining,grimEnemyKilled,clearGrimPact,defianceAfterHit,defianceBonus,tickDefiance,reflectionChance,reflect,enemyRooted,enemyCursePenalty,enemyMaxHp,curseHarm,blessingBonus,tickBlessings,curseSource,curseweaverStacks,curseweaverStats,curseweaverDamage,wheelWeakness,tickWheel,wheelOutcomes,inventoryChanged,isMarked,markedLootStrength,resetTideSwim,onSwimStep,tideDamageReady,spendTideDamage,tideDamage,gainXp,setEnemyPoison,patientFailure,defenseRoll,playerMiss,stealCritical,playerCritical,temptingTier,temptingMf,temptingCrit,syncTemptingFate,activeItem,canActivate,activate,luckStatus,beginAttempt,finishAttempt,adjustChance,forgetEnemy,rollWithSecondChance,missed,takeForesight,cruelDestinyHit,weaponProcChance,concealmentSuccess,veilBonus,takeVeil,visible,pursuing,markPhantomTarget,clearPhantomTarget,signs,syncSigns,drawSigns,hasDirectionalSigns,canDream,dream,dreamRegion,dreamEnemies}
+  return {beginAction,ensureAction,endAction,pendingChainAction,proc,freshState,validate,beginWorldTurn,finishWorldTurn,divineIntervention,grimRescue,grimTarget,grimRemaining,grimEnemyKilled,clearGrimPact,defianceAfterHit,defianceBonus,tickDefiance,reflectionChance,reflect,enemyRooted,enemyCursePenalty,enemyMaxHp,enemyWeakenFraction,curseHarm,blessingBonus,tickBlessings,curseSource,curseweaverStacks,curseweaverStats,curseweaverDamage,wheelWeakness,tickWheel,wheelOutcomes,inventoryChanged,isMarked,markedLootStrength,resetTideSwim,onSwimStep,tideDamageReady,spendTideDamage,tideDamage,gainXp,prophecyTargets,setEnemyPoison,patientFailure,defenseRoll,playerMiss,stealCritical,playerCritical,temptingTier,temptingMf,temptingCrit,syncTemptingFate,activeItem,canActivate,activate,luckStatus,beginAttempt,finishAttempt,adjustChance,forgetEnemy,rollWithSecondChance,missed,takeForesight,cruelDestinyHit,weaponProcChance,concealmentSuccess,veilBonus,takeVeil,visible,pursuing,markPhantomTarget,clearPhantomTarget,signs,syncSigns,drawSigns,hasDirectionalSigns,canDream,dream,dreamRegion,dreamEnemies}
 })()

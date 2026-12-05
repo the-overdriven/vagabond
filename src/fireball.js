@@ -123,17 +123,18 @@ function fireballControls() {
   return bar
 }
 
-function beginFireballTargeting(idx) {
+function beginFireballTargeting(idx,sacrifice=null) {
   const item = player.inventory[idx]
   if (item?.kind !== 'scrollOfFireball' || !canUseItemsWhileSwimming() || deathTransition ||
       enemyAttackPresentationPending() || onlineRecordsBlockActions()) return false
+  if (sacrifice && !ArtifactSpirits.canPaySacrifice(sacrifice,item,{aiming:true})) return false
   if (playerInsideSanctuary()) {
     log('You cannot cast fireball from sacred ground. Step beyond its protection.', 'info')
     return false
   }
   toggleInv(false)
   clearAutoPath(); clearHoveredAutoPath(); bowAimTarget = null
-  fireballAim = {item, x:player.x, y:player.y, confirmed:false}
+  fireballAim = {item, sacrifice, x:player.x, y:player.y, confirmed:false}
   fireballControls().style.display = window.matchMedia('(pointer: coarse)').matches ? 'block' : 'none'
   setFireballTarget(player.x, player.y)
   return true
@@ -160,18 +161,19 @@ function cancelFireballTargeting() {
 
 async function castAimedFireball() {
   if (!fireballAim) return false
-  const {item, x, y} = fireballAim
-  return castFireball(player.inventory.indexOf(item), x, y)
+  const {item, sacrifice, x, y} = fireballAim
+  return castFireball(player.inventory.indexOf(item), x, y,sacrifice)
 }
 
-async function castFireball(idx, x, y) {
+async function castFireball(idx, x, y,sacrifice=null) {
   const item = player.inventory[idx]
   if (item?.kind !== 'scrollOfFireball' || mapOpen || invOpen || tradeOpen || npcMenuOpen || raceOpen ||
       onlineRecordsBlockActions() || !canUseItemsWhileSwimming() || player.hp <= 0 ||
       deathTransition || playerInsideSanctuary() || !validFireballTarget(x, y) ||
       (!replayAnimationsDisabled && (cameraAnimating || attackAnim || enemyAttackPresentationPending()))) return false
+  if (sacrifice && !ArtifactSpirits.canPaySacrifice(sacrifice,item,{x,y})) return false
   ensureReplayItemIds()
-  const scope = recordReplayAction({type:'castFireball', idx, replayId:item.replayId, x, y})
+  const scope = recordReplayAction({type:'castFireball', idx, replayId:item.replayId, x, y,...(sacrifice?{sacrificeReplayId:sacrifice.replayId}:{})})
   try {
     cancelFireballTargeting()
     clearAutoPath(); consecutiveWaitTurns = 0
@@ -179,15 +181,19 @@ async function castFireball(idx, x, y) {
       await performBerserkFrenzy()
       return true
     }
-    item.count = (item.count || 1) - 1
-    if (item.count <= 0) player.inventory.splice(idx, 1)
+    if (sacrifice) ArtifactSpirits.paySacrifice(item.kind)
+    else {
+      item.count = (item.count || 1) - 1
+      if (item.count <= 0) player.inventory.splice(idx, 1)
+    }
     AdaptivePlayerTrolling.onScrollUsed('scrollOfFireball')
     ArtifactWayfaring.fighting()
     AdaptivePlayerTrolling.onCombatAttack(turnCount)
-    const result=resolveScrollEffect({kind:'scrollOfFireball'},{source:'read',x,y})
+    const result=resolveScrollEffect({kind:'scrollOfFireball'},{source:'read',x,y,paymentMode:sacrifice?'hp':'scroll'})
     if(!result.executed)throw Error('Validated Fireball failed to resolve')
+    if (sacrifice && !result.fatal) ArtifactOmens.curseHarm()
     if (result.fatal) {player.hp=0;die(null,'fireball')}
-    else consumeItemTurn()
+    else consumeItemTurn(null,!!sacrifice)
     updateHud();render();runAnimationLoop()
     return true
   } finally {finishRecordedReplayAction(scope)}
@@ -225,6 +231,7 @@ function resolveFireballEffect({x,y,source='read',origin={x:player.x,y:player.y}
     }
     log(read?'You cast a fireball!':'Runic fire erupts!', 'info')
     for (const {enemy:e, damage} of hits) {
+      if (!e.alive || e.hp<=0) continue
       ArtifactWayfaring.playerAggression(e)
       AdaptivePlayerTrolling.onHungryMonsterAttacked(e)
       // Spell immunity and one-use death protection still work; armor does not.
@@ -234,7 +241,7 @@ function resolveFireballEffect({x,y,source='read',origin={x:player.x,y:player.y}
       }
       const wasEnraged = enemyIsEnraged(e)
       const damaged = Math.min(Math.max(0,e.hp),damage)
-      e.hp -= damage
+      damageEnemyHp(e,damage,{playerCredit:true})
       if (read && damaged > 0) groundingHits.push({enemy:e,damage:damaged})
       if (scrollInvisibleCast) AdaptivePlayerTrolling.onPlayerInvisibleHit(e, turnCount)
       revealEnemyInvisibility(e); breakEnemyFear(e); wakeSleepingEnemy(e)
@@ -256,7 +263,7 @@ function resolveFireballEffect({x,y,source='read',origin={x:player.x,y:player.y}
     // be survived merely by leveling up from one of its kills.
     let actualSelfHpLoss = 0
     if (selfHit) {
-      actualSelfHpLoss = artifactLosePlayerHp(selfDamage)
+      actualSelfHpLoss = artifactLosePlayerHp(selfDamage,{playerCredit:true})
       spawnDamageNumber(player.x, player.y, selfDamage, RENDER_STYLE.damage.playerHit || '#ff6655', impactDelay)
       log(`Your fireball burns you for ${selfDamage} damage!`, 'bad')
       absorbPlayerFatalDamage()

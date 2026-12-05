@@ -116,7 +116,8 @@
     ],
     "Idol": [
       "geomancy",
-      "omens"
+      "omens",
+      "spirits"
     ],
     "Crozier": [
       "geomancy"
@@ -137,7 +138,8 @@
       "omens"
     ],
     "Skull": [
-      "omens"
+      "omens",
+      "spirits"
     ],
     "Mirror": [
       "omens"
@@ -152,46 +154,61 @@
       "omens"
     ],
     "Effigy": [
-      "omens"
+      "omens",
+      "spirits"
     ],
     "Relic": [
-      "omens"
+      "omens",
+      "spirits"
     ],
     "Talisman": [
       "omens"
     ],
     "Fetish": [
-      "omens"
+      "omens",
+      "spirits"
     ],
     "Icon": [
-      "omens"
+      "omens",
+      "spirits"
     ],
     "Locket": [
-      "omens"
+      "omens",
+      "spirits"
     ],
     "Reliquary": [
-      "omens"
+      "omens",
+      "spirits"
     ],
     "Bone": [
-      "omens"
+      "omens",
+      "spirits"
     ],
     "Hourglass": [
-      "omens"
+      "omens",
+      "spirits"
     ],
     "Tooth": [
-      "omens"
+      "omens",
+      "spirits"
     ],
     "Veil": [
-      "omens"
+      "omens",
+      "spirits"
     ],
     "Censer": [
-      "omens"
+      "omens",
+      "spirits"
     ],
     "Emblem": [
       "omens"
     ],
     "Urn": [
-      "omens"
+      "omens",
+      "spirits"
+    ],
+    "Lantern": [
+      "spirits"
     ]
   },
   "domains": {
@@ -350,6 +367,16 @@
       "defiance",
       "grim_bargain",
       "divine_intervention"
+    ],
+    "spirits": [
+      "soul_vessel",
+      "command",
+      "exorcism",
+      "ancestral_spirit",
+      "soul_link",
+      "last_rites",
+      "time_shift",
+      "soul_sacrifice"
     ]
   },
   "abilities": {
@@ -1076,9 +1103,9 @@
     },
     "duelist": {
       "name": "Duelist",
-      "description": "With a one-handed melee weapon and no shield, deal +0.25% melee damage per point of One-Handed skill.",
+      "description": "With a one-handed melee weapon and no shield, deal +0.75% melee damage per point of One-Handed proficiency (up to +75%).",
       "enabled": true,
-      "damagePerSkillPoint": 0.0025,
+      "damagePerSkillPoint": 0.0075,
       "priceBonus": 350
     },
     "weaponmaster": {
@@ -1530,6 +1557,102 @@
       "damagePerStack": 0.05,
       "enabled": true,
       "priceBonus": 500
+    },
+    "soul_vessel": {
+      "name": "Soul Vessel",
+      "description": "Imprison the souls of certain slain creatures. Bound souls may break free.",
+      "enabled": true,
+      "escapeMin": 100,
+      "escapeMax": 300,
+      "soulPowers": ["charge", "venom", "root", "petrifying_gaze", "healing", "web_pull", "invisibility", "jump", "knockback", "rupture", "weaken"],
+      "soulPowerDefinitions": {
+        "venom": {"name": "Venom", "cooldown": 150, "range": 5},
+        "root": {"name": "Root", "cooldown": 150, "range": 5, "duration": 6},
+        "petrifying_gaze": {"name": "Petrifying Gaze", "cooldown": 300, "range": 5, "duration": 10},
+        "healing": {"name": "Healing", "cooldown": 400, "healFraction": 0.25},
+        "invisibility": {"name": "Invisibility", "cooldown": 250, "duration": 20},
+        "knockback": {"name": "Knockback", "passive": true},
+        "charge": {"name": "Charge", "cooldown": 150, "range": 6, "minRange": 3, "atkPerTile": 0.25},
+        "web_pull": {"name": "Web Pull", "cooldown": 150, "range": 6, "minRange": 2, "duration": 3},
+        "jump": {"name": "Jump", "cooldown": 100, "range": 6, "minRange": 2, "tileTarget": true},
+        "rupture": {"name": "Rupture", "cooldown": 300, "range": 4, "tileTarget": true, "extraTiles": 2, "damageMultiplier": 2.5},
+        "weaken": {"name": "Weaken", "cooldown": 200, "range": 5, "duration": 20, "fraction": 0.25}
+      },
+      "priceBonus": 600,
+      "intrinsicCurse": true,
+      "active": true
+    },
+    "command": {
+      "name": "Command",
+      "description": "Temporarily control a random visible hostile creature below tier 4. It attacks other visible enemies or waits peacefully if alone. Attacking it breaks your control.",
+      "enabled": true,
+      "priceBonus": 350,
+      "active": true,
+      "cooldown": 300,
+      "duration": 20,
+      "maxEnemyTier": 3
+    },
+    "exorcism": {
+      "name": "Exorcism",
+      "description": "Your attacks can harm ethereal creatures, and your fear effects can affect the undead.",
+      "enabled": true,
+      "priceBonus": 300
+    },
+    "ancestral_spirit": {
+      "name": "Ancestral Spirit",
+      "description": "Strengthens your racial gifts. Merlings gain protection and regeneration while swimming.",
+      "enabled": true,
+      "priceBonus": 500,
+      "racialMultiplier": 2,
+      "swimDefense": 3,
+      "swimRegenEvery": 3
+    },
+    "soul_link": {
+      "name": "Soul Link",
+      "description": "Bind two random visible enemies, sharing half of the HP lost by either. The curse may bind you instead.",
+      "enabled": true,
+      "cooldown": 500,
+      "duration": 30,
+      "curseChance": 0.2,
+      "damageFraction": 0.5,
+      "priceBonus": 450,
+      "intrinsicCurse": true,
+      "active": true
+    },
+    "last_rites": {
+      "name": "Last Rites",
+      "description": "Perform a ritual over ordinary unsearched remains instead of looting them, gaining a blessing until death, another ritual or loss of the last trinket with this power.",
+      "enabled": true,
+      "priceBonus": 500,
+      "active": true,
+      "statFraction": 0.2,
+      "regenEvery": 2
+    },
+    "time_shift": {
+      "name": "Time Shift",
+      "description": "Stop enemy actions for five turn-consuming actions. Repay ten extra enemy phases while threatened before using this power again.",
+      "enabled": true,
+      "cooldown": 500,
+      "stoppedActions": 5,
+      "debtPhases": 10,
+      "priceBonus": 550,
+      "intrinsicCurse": true,
+      "active": true
+    },
+    "soul_sacrifice": {
+      "name": "Soul Sacrifice",
+      "description": "Pay a portion of your maximum HP to cast a compatible scroll without consuming it.",
+      "enabled": true,
+      "hpCosts": {
+        "scrollOfChaos": 0.5,
+        "scrollOfFear": 0.55,
+        "scrollOfInvisibility": 0.6,
+        "scrollOfFireball": 0.7,
+        "scrollOfDeathShield": 0.8
+      },
+      "priceBonus": 600,
+      "intrinsicCurse": true,
+      "active": true
     }
   },
   "pricing": {

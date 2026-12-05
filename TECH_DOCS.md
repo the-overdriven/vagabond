@@ -462,6 +462,8 @@ level-based GRACE gains occur at levels 5, 10, 15, 20, etc.
 Racial scaling is `3 + floor(level / 5)` in the race's specialty stat. It stacks
 with ordinary level gains. Death can create XP debt but does not lower level,
 so it does not remove racial milestones. New characters restart at +3.
+Ancestral Spirit artifact ability doubles the racial component, including these 
+milestones, without doubling ordinary level gains or equipment bonuses.
 
 Monster kill XP uses permanent combat stats and an additive bonus for each
 distinct monster ability, configured in `content/monster_xp_weights.json`.
@@ -4461,8 +4463,10 @@ confusion for five turns. Reflected Slow and Weaken last five turns, reducing
 SPD or maximum HP by 10% (rounded penalty up, minimum one). Weaken clamps
 current HP and healing to its effective maximum without changing permanent
 HP, loot strength or XP; expiry does not heal. Reapplications refresh rather
-than stack. Deadlines are saved and replayed; effects do not depend on
-animation timing.
+than stack. Reflected Weaken and the stronger Soul Vessel Weaken have
+independent deadlines. Only the strongest currently active reduction
+applies, so the weaker effect can resume when the stronger expires.
+Deadlines are saved and replayed; effects do not depend on animation timing.
 
 The Banshee's Wail may trigger at four tiles even though its ordinary AGGRO
 is three. When a player tries to attack an adjacent monster, confusion does
@@ -4632,13 +4636,14 @@ aggro range even if a wall or bookshelf interrupts sight; ghosts do not acquire
 unseen targets through solid walls.
 
 An equipped artifact weapon or a weapon with a modifier prefix (`weapon.mod`)
-can damage an ethereal creature. Any weapon modifier qualifies, including
+can damage an ethereal creature, as can mundane or unarmed attacks while
+carrying artifact with Exorcism ability. Any weapon modifier qualifies, including
 non-damage modifiers; ordinary weapon tier, name, and unprefixed ATK alone do
-not. Unarmed and mundane attacks consume their normal player action but deal no
-damage, use no combat RNG, and show an immunity marker with an explanatory
-message. They do not trigger an extra strike or an invisible-attack reaction.
-Magical attacks use normal combat rules, including evasion, misses, armor,
-critical hits, and timing.
+not. Without Exorcism, unarmed and mundane attacks consume their normal 
+player action but deal no damage, use no combat RNG, and show an immunity 
+marker with an explanatory message. They do not trigger an extra strike 
+or an invisible-attack reaction. Magical attacks use normal combat rules, 
+including evasion, misses, armor, critical hits, and timing.
 
 An adjacent Ghost remains attackable even while standing inside a wall: player
 movement checks for a creature target before checking destination walkability.
@@ -8017,6 +8022,309 @@ Cooldown is stored in the shared ability cooldown map and survives loss of
 the trinket. Messages and popups report the real result and consumed scroll
 without naming unidentified artifact powers.
 
+### Spirits — ancestral gifts, burial rites, soul bonds and temporal magic
+
+Spirits shares Skull, Bone, Tooth, Urn, Reliquary, Censer, Effigy, Idol,
+Fetish, Icon, Relic, Locket, Veil and Hourglass with Omens. Idol also
+belongs to Geomancy. Lantern belongs to Spirits only. The generator draws
+uniformly from the union of enabled eligible powers, with no separate
+domain roll. Unidentified carried trinkets grant passive effects; copies
+of the same passive power do not stack. Active powers require identification.
+
+**Exorcism (300g).** The player's Fear sources can affect undead, including
+Scroll of Fear, Dreadful Strike, Fear Aura, Executioner's Aura and automatic
+scroll effects. All ordinary range, tier, chance and duration rules remain.
+Mundane melee, unarmed and bow attacks can damage ethereal creatures;
+other immunities and the ethereal movement rules are unchanged.
+
+**Ancestral Spirit (500g).** Doubles only the scalable bonus of the player's
+own race, not total stats or the full consumable multiplier.
+
+| Race | Enhanced racial gift |
+|---|---|
+| Human | +40% XP |
+| Orc / Dwarf / Catling | `2 × (3 + floor(level / 5))` ATK / DEF / SPD respectively |
+| Leprechaun | +10 MF |
+| Elf | +4 GRACE; ordinary weapon affinity and forest-ambush protection unchanged |
+| Halfling | −2 enemy AGGRO, +40 percentage points forest concealment |
+| Wyrdling | Consumable multiplier 1.50 instead of 1.25 |
+| Troll | 2 HP per racial regeneration pulse, including Endurance's bonus pulse; ordinary intervals unchanged |
+| Merling | Unlimited swimming; +3 DEF and a 1 HP regeneration pulse every third world turn while actually swimming |
+
+Nomad's Curse modifies racial regeneration through its usual rules.
+Merling's additional DEF is contextual and excluded from permanent stats;
+walking on water, ice or shallow rivers does not count as swimming.
+
+**Last Rites (500g).** Instead of searching an ordinary unlooted skeletal
+or dwarven remain, an identified trinket can consume it in a one-turn
+ritual. It produces no normal loot, even if the remains would have been
+empty. Quest, key, map, event and player-death remains are protected.
+Eligibility checks never generate hypothetical loot or use RNG, and failures
+report only generic unavailability. Consumed remains use their normal
+`looted` state.
+
+The ritual randomly replaces the player's current blessing with one of:
+
+| Blessing | Effect |
+|---|---|
+| Strength | `floor(0.20 × permanent ATK)` additional ATK |
+| Protection | `floor(0.20 × permanent DEF)` additional DEF |
+| Regeneration | 1 HP every second world turn, independent of racial, food and curse-modified regeneration |
+
+The stat basis excludes the blessing itself and temporary or contextual
+modifiers. Blessings are displayed in the HUD, persist through save/load,
+and do not affect permanent highscores. Death or losing the last carried
+Last Rites permanently clears the blessing. Losing only one of several
+copies does not. Reacquiring a trinket does not restore an expired blessing.
+
+Command, Exorcism, Ancestral Spirit and Last Rites use standard artifact pricing
+and random curses. Soul Vessel, Soul Link, Time Shift and Soul Sacrifice
+have intrinsic curses instead of a random periodic curse.
+
+**Soul Vessel (600g).** Each vessel has an independent, persistent identity
+and one of three states: empty, contained or escaped. A player-credited kill
+of a living, non-summoned species with a configured soul power fills the
+first empty carried vessel, even before identification. It preserves the
+victim's ordinary XP and loot and takes precedence over Soul Eater; ordinary
+Soul Link kills qualify, but Command kills (including their linked damage)
+do not. The soul retains the original species and combat-stat snapshot,
+not the victim's gear, prefix or abilities. Identified vessels show their
+contents; unidentified feedback does not reveal the power or species.
+
+| Soul power | Eligible species |
+|---|---|
+| Charge | Boar, Minotaur, NULK |
+| Venom | Scorpion, Wyvern, Manticore, Alacran, Xibal |
+| Root | Dreadling, Sifulian, Akravis |
+| Petrifying Gaze | Gorgon |
+| Healing | Nymph |
+| Web Pull | Giant Spider, Amplyg |
+| Invisibility | Myrka, Skerva, Kveld, Tulla |
+| Jump | Giant Toad, Naledi |
+| Knockback | Ogre, Cyclops, Cave Troll |
+| Rupture | Duiwel |
+| Weaken | Wyrdhag |
+
+Every capture or recovery rolls an independent 100–300 world-turn escape
+interval. Only turns while carried count, including Time Shift; sale, theft,
+dropping or death remains pause the timer. When due, the soul materializes
+as a hostile Ghost on a safe free neighboring floor tile on the current Z,
+using Soul Eater's half-stat rounding and ordinary Ghost abilities. Temple
+sanctuary or lack of a safe tile delays the attempt without rerolling the
+interval. The vessel cannot capture another soul while its ghost exists.
+Multiple vessels may have simultaneous escapees; Soul Eater's one-ghost
+limit does not apply. Successful escape qualifies for Blessing in Disguise.
+The intrinsic curse is counted by Curseweaver while carried.
+
+The death of an escapee, from any source, returns its original soul to the
+matching vessel wherever it exists (inventory, Merchant, ground, remains,
+or stolen goods). The original snapshot is retained, preventing repeated
+halving. Escapees give no kill XP, hit XP, combat training, ordinary loot,
+Soul Fed, kill counters, or kill-triggered artifact bonuses. They are not
+eligible Old Hunter or Temple-clearance targets; an existing Grim Bargain
+against an escapee can still be fulfilled by its death. Identified
+vessels may release their contained soul or sever their bond to an escaped
+ghost at the cost of one ordinary turn. Severing leaves a rewardless ghost
+in the world, but frees the vessel to capture another soul. The old ghost
+cannot return to it. Removing a vessel from the world also prevents recovery.
+Soul Vessel participates in ordinary artifact generation. The one-time
+God Mode assortment includes an empty vessel and one identified filled
+specimen for each power, with template stats and a fixed 300-turn initial
+escape interval (no RNG). Each active power consumes one ordinary turn.
+Cooldowns belong to the character and the power, not the vessel; they
+continue after release, escape, recovery, item transfer and level changes.
+Invalid or cancelled target selection spends neither a turn nor RNG.
+Targeted powers require visible hostile enemies or legal visible tiles on
+the current global Z (and the correct legacy Crypt map), outside the
+player's sanctuary. Enemy targets inside sanctuary are ineligible.
+
+| Soul power | Cooldown (world turns) | Effect |
+|---|---:|---|
+| Venom | 150 | Standard player venom budget, immunity and refresh rules |
+| Root | 150 | Immobilize for 6 turns; stationary attacks remain possible |
+| Petrifying Gaze | 300 | Existing invulnerable stone status for 10 turns |
+| Healing | 400 | Heal ceil(25% max HP), remove one random eligible enemy debuff |
+| Invisibility | 250 | Add 20 turns to ordinary invisibility before the action tick |
+| Knockback | None | Passive; standard critical melee knockback, also unidentified |
+| Charge | 150 | Rush along a clear line 3–6 tiles; single boosted melee strike and knockback |
+| Web Pull | 150 | Pull an enemy along a clear line 2–6 tiles; single ordinary melee strike and 3 turns of Root |
+| Jump | 100 | Leap 2–6 tiles along a straight path onto a legal free tile, without an attack |
+| Rupture | 300 | Mark a visible floor within 4 tiles and up to two legal adjacent tiles; delayed eruption |
+| Weaken | 200 | Reduce effective maximum HP by 25% for 20 turns, within 5 tiles |
+
+Charge and Web Pull use horizontal, vertical or exact diagonal lines.
+Charge uses one ordinary melee strike with half the usual miss/evasion
+chance and ATK multiplier `1 + 0.25 × (distance − 1)` (1.50–2.25).
+A damaging strike knocks the surviving target back once, including any
+applicable Highlander extension. Web Pull moves the enemy towards the
+player before its strike and Root. Neither action adds weapon-speed or
+Executioner follow-up strikes. Ordinary weapon procs and defenses still
+apply. Forced movement traverses legal tiles in order, updating occupancy
+and triggering on-entry hazards; movement stops if a hazard displaces or
+kills an actor. Root blocks Charge and Jump, not forced enemy movement.
+Jump can cross creatures and the low obstacles permitted by monster Jump,
+not walls, gates or closed doors; it triggers hazards at its landing tile.
+Neither movement power grants Longstrider steps or changes Z. No movement
+power can use a vertical connection as a shortcut.
+
+Rupture displays the same cracks as monster Rupture in both render modes.
+After the next spent action (before enemy phases), the marked floor tiles
+erupt even during Time Shift. Each grounded, non-ethereal victim takes
+`damageRoll(2.5 × current player ATK, victim DEF)`, including the player
+if still on a marked tile. Ordinary damage immunity and fatal protection
+apply. Enemy kills give player credit; linked damage transfers normally,
+without weapon procs. Level changes and player death cancel pending
+Rupture without refunding cooldown. The marked coordinates and due world
+turn are persistent, independently of the source vessel and presentation.
+Weaken clamps HP to the temporary effective maximum, calculated as
+`max(1, permanent max HP − ceil(permanent max HP × strongest active reduction))`.
+It neither modifies permanent stats nor heals on expiry; its deadline is
+independent of the 10% reduction from Cursed Reflection.
+
+Root and Petrify share their existing deadlines with reflected statuses;
+applying them cannot shorten an existing effect. Healing uses the ordinary
+HP cap and Destiny's Chosen debuff eligibility, even at full HP, without
+consumable bonuses or temporary HP. Knockback does not stack with weapon
+Knockback and is lost when the soul escapes or the vessel leaves inventory.
+Item state, identity and ghost provenance are validated and preserved in
+current saves and replay snapshots; animation does not control escape timing,
+movement, damage or the delayed eruption.
+
+**Command (350g, cooldown 300 world turns).** One ordinary turn randomly
+binds a visible hostile creature of tier 1–3 for 20 turns. Ghosts, including
+Soul Eater ghosts and Soul Vessel escapees, follow the same tier rule.
+Invisible creatures and creatures in the sanctuary are not eligible. Without
+an eligible creature the action consumes neither time, RNG nor cooldown.
+A lone creature can be controlled. The commanded creature pursues a random
+other visible hostile creature of any tier on the same global level, using
+ordinary movement, collision, invisibility and ranged combat rules. If no
+route exists it retries on later phases. If the target dies, leaves the level
+or enters the sanctuary, the command persists: the controlled creature
+acquires a new eligible target on its next enemy phase, or waits without
+attacking the player until one becomes available. Loss of visibility alone
+does not cancel an existing pursuit. Retargeting does not renew the duration.
+After engagement the target can retaliate during its own phase or continue
+normal AI. Other creatures retain their normal targets. Ordinary combat stats,
+misses, critical hits, immunities and fatal shields apply; the commanded
+creature can be harmed by ordinary monster attacks despite Ethereal. Monster
+combat does not execute player-specific weapon procs or special attacks.
+A credited kill awards normal XP, loot and quest progress, but cannot summon
+a Soul Eater ghost or capture a soul (including a kill propagated by Soul
+Link). Soul Vessel escapees retain their rewardless recovery rules. Direct
+player aggression (even a missed attack) or player-owned nonperiodic damage
+breaks the command; existing poison, indirect Soul Link damage and monster
+attacks do not. Death of the controlled creature, a player level change or
+expiry also clears control; loss of the trinket does not. The HUD shows the
+remaining duration and whether the creature is waiting or pursuing; only
+visible actors receive colored outlines. A targetless command persists in
+saves and replay without an engaged target.
+
+**Soul Link (450g, cooldown 500 world turns).** One ordinary turn creates
+one bidirectional bond between two randomly selected visible hostile enemies
+(80%), or between the player and one such enemy (20%, intrinsic curse).
+Both results require at least two eligible enemies on the current global
+level; invisible enemies are excluded, even during their initial shimmer.
+Invalid activation spends no turn, cooldown or RNG. The bond lasts through
+the activation and thirty following world turns, regardless of later range,
+visibility or loss of the source trinket. It ends on either endpoint's death,
+level separation or the player's level change. The cooldown is shared across
+copies and is not reset when a bond ends.
+
+Each qualifying instance of ordinary HP loss transfers
+`ceil(actual HP lost × 0.5)` to the other endpoint. The loss is capped at
+remaining HP, excluding protection which prevented that loss, including HP
+retained by a fatal-hit rescue. A five-HP enemy struck for eighty transfers
+three damage, or two if its Death Shield leaves it at one HP. The transfer
+bypasses DEF and Ethereal immunity, but respects Petrify, temporary damage
+immunity, Death Shield and applicable HP protection. It is not a new
+attack: no independent critical, dodge, weapon proc, Lifesteal, Cleave,
+Soulburst or further Soul Link transfer is rolled. Primary melee, projectiles,
+spells, poison, traps and environmental damage share this HP-loss rule.
+Voluntary HP costs, periodic curse penalties and max-HP clamping do not
+transfer. Separate hits from the same area attack transfer independently
+while both endpoints survive. Death-causing loss transfers before the
+bond is removed; linked deaths inherit the original source's player kill
+credit, ordinary rewards and general on-kill powers, not direct-hit procs.
+Fatal linked player damage resolves at the gameplay boundary and cannot be
+undone by ordinary healing. No transfer crosses a global Z-level boundary
+(including the separate legacy crypt map).
+
+Curseweaver counts a carried source and its cursed bond once. A surviving
+cursed bond from a lost source still counts until it ends. Only the first
+actual HP damage to the player from each cursed bond qualifies for Blessing
+in Disguise; creating a cursed bond or absorbing damage does not. Cursed
+Reflection cannot reflect this self-inflicted curse. The HUD shows the
+remaining time and whether the player is linked. A blue spectral line is
+shown only when both endpoints and the intervening tiles are visible; blue
+damage popups identify transfers without repeating a message for each hit.
+Hidden linked deaths do not display the hidden creature's name or normal
+remote loot announcements. Ordinary linked-kill drops remain on the
+creature's tile, so indirect kills cannot change the player's equipment
+in the middle of an attack.
+
+**Time Shift (550g, cooldown 500 world turns).** Activation is free.
+The next five turn-consuming player actions suppress enemy phases and
+immediate active enemy reactions, including movement-based evasion and
+invisible-attack retaliation. Passive defensive rolls and resistances
+remain. Free actions do not spend a stopped action. World turns still
+advance poison, regeneration, cooldowns, status timers, hazards and
+artifact curses. Longstrider continues tracking ordinary steps and keeps
+at most one pending skip; phase modifiers are not rolled or consumed
+while time is stopped.
+
+After the fifth stopped action the player owes ten extra enemy phases.
+Each subsequent consumed turn can repay one phase if a living hostile,
+alarmed enemy on the current level is within its effective AGGRO range
+and the player is outside the sanctuary. The extra phase is appended to
+ordinary modified phases; debt decreases only when the extra phase is
+actually granted, and the threat must still qualify at that point.
+The debt is not paid by an empty corridor or a free action. Both the
+stopped actions and debt survive loss of the source and level changes;
+death clears both but not the cooldown. Reactivation requires no debt,
+no stopped actions and an expired cooldown. The HUD displays the active
+counter. During stopped actions only, the world is monochrome while the
+player remains in color. A single saturation blend on the already drawn
+scene preserves luminance; the player is drawn afterward at the usual
+layer, with cached monochrome foreground sprites and neutral crystal light
+preserving normal canopy occlusion, swimming and lighting. Only foreground
+sprites need grayscale copies of their existing tile-sized rasters, created
+once per cached size. No per-frame pixel readback or full-screen filter is
+used. Combat feedback drawn above the scene remains legible. The effect
+is independent of world turns and RNG, absent during Temporal Debt and
+remote vision views, and does not change discovery or FOV.
+
+Curseweaver counts a carried source and its own debt only once; remaining
+debt from a lost source counts independently until repaid. Each actually
+granted debt phase qualifies for Blessing in Disguise. Cursed Reflection
+cannot reflect the debt.
+
+**Soul Sacrifice (600g, no cooldown).** Select a carried compatible
+scroll from an identified trinket to cast it without consuming the scroll.
+The price is `ceil(current max HP × fraction)` in ordinary HP; current HP
+must strictly exceed the cost. The inventory shows costs and disables
+unavailable choices. Fireball uses the ordinary targeting controls and
+charges only after a legal target is confirmed.
+
+| Scroll | HP cost |
+|---|---:|
+| Chaos | 50% |
+| Fear | 55% |
+| Invisibility | 60% |
+| Fireball | 70% |
+| Death Shield | 80% |
+
+The spell uses its ordinary restrictions, effects, modifiers and one-turn
+cost, including Wyrdling, Exorcism and applicable Geomancy abilities.
+An already prepared Death Shield cannot be purchased again. Cancellation
+and invalid actions spend neither HP nor a turn nor gameplay RNG. The
+payment is not damage: temporary HP, mitigation, fatal-hit rescues and
+reactive damage powers cannot absorb or exploit it. Endurance retains its
+existing streak without adding a step, unless actual damage interrupts it.
+Low-HP-dependent effects still update. A successful offering qualifies for
+Blessing in Disguise and counts as a scroll cast for adaptive events.
+Automatic or prepared scroll casts retain their ordinary payment rules;
+the ability cannot cast Identification, Homecoming or Wayfaring.
+
 ### Enabled powers
 
 | Power | Domain | Rule |
@@ -8029,7 +8337,7 @@ without naming unidentified artifact powers.
 | Alchemist's Vest — Vitality | armors | Excess nominal healing from Life Potions, Healing Herbs, edible Mushrooms, and edible unidentified Mushrooms becomes **temporary HP** up to **floor(50% × effective maximum HP)**. This separate buffer absorbs damage after normal mitigation but before normal HP; it does not stack, expire with turns, or cover explicit HP costs. |
 | Berserker's Oath | armors | On generation, roll **1–3** with equal probability: **−rolled DEF, +rolled ATK** while equipped. Gain **+1 critical-chance percentage point per 2 whole points** by which effective ATK exceeds effective DEF, capped at **+15 points**. The critical bonus applies to melee and bows; the ATK modifier does not change the bow's fixed ranged ATK. |
 | Dancer | armors | After a voluntary successful move, gain **floor(20% of pre-conditional DEF)** for the following enemy response. Taking another voluntary step refreshes this defense; attacking, waiting, or using an item instead causes it to expire before that action's enemy response. Forced movement and teleportation do not activate it; voluntary stair/lift traversal does. |
-| Duelist | armors | While equipped with a **one-handed melee weapon and no shield**, direct melee damage gains **0.25% for each One-Handed proficiency point** (**+25%** at skill 100). Bows and unarmed strikes excluded. Changing weapon or equipping a shield removes the bonus immediately. |
+| Duelist | armors | While equipped with a **one-handed melee weapon and no shield**, direct melee damage gains **0.75% for each One-Handed proficiency point** (**+75%** at skill 100). Bows and unarmed strikes excluded. Changing weapon or equipping a shield removes the bonus immediately. |
 | Veteran — Experience | armors, martial | **Melee weapon:** +5% direct melee damage per 10 percentage points of effective XP bonus, scaling continuously. **Armor:** +1 DEF per **15 complete XP-bonus percentage points**. Uses all existing racial/equipment XP multipliers. Bows and shields excluded. |
 | Veteran — Level | armors, martial | **Melee weapon:** +1% direct melee damage per character level. **Armor:** +2 DEF per **5 complete character levels**. Bows and shields excluded. |
 | Weaponmaster | armors | With a one-handed or two-handed melee weapon equipped, add **floor(min(One-Handed, Two-Handed) / 20) GRACE**, up to **+5** at both skills 100. The normal weapon affinity, gear penalties and GRACE follow-up rules still apply; bows and unarmed combat are excluded from the GRACE bonus. Equipping, swapping or removing any weapon costs no turn while this armor power is active. |
@@ -8062,7 +8370,7 @@ without naming unidentified artifact powers.
 | Cleave | martial | A landed direct melee strike also strikes enemies adjacent to **both** the player and primary target for **60% of that strike's damage**, reduced by each secondary enemy's own DEF. Secondary strikes cannot trigger other weapon on-hit powers or further Cleave. |
 | Confusion | martial | Each damaging melee hit has a **20%** chance to cause **3 player turns** of confusion. Each enemy action has a **50%** normal / **25%** random legal move / **25%** attack a random adjacent monster split. With no target, the final case wastes the action. |
 | Disarm | martial | Each damaging melee hit has a **10%** chance to knock an enemy's actual equipped **weapon or shield** to a legal nearby tile (or beneath the enemy). A modeled archer bow may also be disarmed. If a shield and modeled bow both exist, one is chosen uniformly. Each item is dropped at most once, loses its stat bonuses or ability to shoot as applicable, and cannot drop again on death. Eligible stored equipment may convert into an unidentified artifact using the pre-Disarm strength and the same once-per-enemy attempt as death (§44). Modeled bows do not convert. |
-| Dreadful Strike | martial | A damaging melee hit has a **20%** chance to cause **Fear for 5 player turns**. A repeat application refreshes its duration; undead are immune, as with Scroll of Fear. |
+| Dreadful Strike | martial | A damaging melee hit has a **20%** chance to cause **Fear for 5 player turns**. A repeat application refreshes its duration; undead are immune unless the player carries Exorcism, as with Scroll of Fear. |
 | Enrage | martial | Below **30% HP**, melee ATK is multiplied by **1.25** before the normal mitigation roll, matching monsters' Enrage rule. |
 | Evasion (martial) | martial | After a damaging melee strike leaves its target alive, **30%** chance to make **one random legal adjacent step** when the current attack action finishes, regardless of the number of strikes. Respect rooted and terrain hazards; entering a tile applies normal entry rules. |
 | Executioner | martial | A direct melee strike that brings a living foe from **above 20% to 20% or less maximum HP** grants one immediate additional attack. Triggers **once per enemy** across weapon swaps, and its extra strike is not a GRACE/Flurry strike. |
@@ -9089,15 +9397,15 @@ an inspection action that describes its rules without consuming it.
 
 | Item | Effect | Duration | Base value / sell value |
 |---|---|---|---|
-| Scroll of Fear | Tier 1–3 monsters within 5 tiles flee, except undead | 10 turns | 80g / 40g |
+| Scroll of Fear | Tier 1–3 monsters within 5 tiles flee; undead require Exorcism | 10 turns | 80g / 40g |
 | Scroll of Death Shield | One fatal damage event leaves the player at 1 HP | Until spent | 200g / 100g |
 | Scroll of Chaos | Relocates the player and monsters within 8 tiles | Immediate | 120g / 60g |
 | Scroll of Fireball | 21-tile, wall-clipped blast; 10–50 damage per creature, including the player | Immediate | 250g / 125g |
 | Potion of Stone Skin | `+6 + floor(DEF / 6)` DEF; −3 GRACE | 15 turns | 60g / 30g |
 | Potion of Berserk | `+4 + floor(ATK / 6)` ATK; −3 DEF; −2 GRACE | 15 turns | 60g / 30g |
 
-Fear excludes undead regardless of tier; constructs and other non-humanoid
-species remain eligible. A disguised Mimic within Fear radius reveals before
+Fear excludes undead regardless of tier unless Exorcism is carried; constructs
+and other non-humanoid species remain eligible. A disguised Mimic within Fear radius reveals before
 target selection, so its tier-3 construct is frightened by the same cast (unless
 protected by an existing immunity). Radii use Chebyshev distance
 (eight-direction tile distance) on the current map and level. Wyrdling extends

@@ -13,6 +13,16 @@ function clearPlayerMonsterStatus(key) {
   if (key==='poisonTurns') ArtifactOmens.setEnemyPoison(false)
 }
 
+// Shared absolute deadlines for player-inflicted immobilization. The activation
+// turn is followed by the full configured number of affected world turns.
+function applyEnemyImmobilization(enemy, type, duration) {
+  const field = type==='root' ? 'omensRootUntil' : type==='petrify' ? 'geomancyPetrifiedUntil' : null
+  if (!field || !enemy.alive || enemy.hp<=0) return false
+  enemy[field]=Math.max(enemy[field]||0,turnCount+duration+1)
+  cancelPreparedEnemyAbility(enemy)
+  return true
+}
+
 // Each status starts on the monster's action and ticks at the start of the
 // following world turns. Absolute cooldown deadlines avoid animation races.
 function applyEnemyContactStatuses(e) {

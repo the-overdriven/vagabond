@@ -1967,13 +1967,23 @@ test('Batch 2: Duelist requires an empty shield slot; Weaponmaster rewards both 
       player.equip.armor={kind:'artifact',artifactSlot:'armor',base:'Tunic',def:0,
         abilityId:'duelist'}
     })()`)
-    assert.equal(run('artifactDuelistBonus()'),.20)
-    assert.equal(run('artifactPlayerStrikeMultiplier({melee:true})'),1.2)
+    assert.equal(run('artifactDuelistBonus()'),.60)
+    assert.equal(run('artifactPlayerStrikeMultiplier({melee:true})'),1.6)
+    assert.equal(run('artifactPlayerStrikeMultiplier({melee:false})'),1)
+    for (const [skill,bonus] of [[0,0],[20,.15],[50,.375],[100,.75]]) {
+      run(`player.combatSkills.oneHanded=${skill}`)
+      assert.equal(run('artifactDuelistBonus()'),bonus)
+    }
+    run('player.combatSkills.oneHanded=80')
     run("player.equip.shield={kind:'shield',base:'Buckler',def:1}")
     assert.equal(run('artifactDuelistBonus()'),0)
     run('player.equip.shield=null;player.equip.weapon.twoHanded=true')
     assert.equal(run('artifactDuelistBonus()'),0)
-    run('player.equip.weapon.twoHanded=false;player.equip.armor.abilityId=null')
+    run("player.equip.weapon.base='Short Bow';player.equip.weapon.rangedAtk=5;player.equip.weapon.twoHanded=false")
+    assert.equal(run('artifactDuelistBonus()'),0)
+    run('player.equip.weapon=null')
+    assert.equal(run('artifactDuelistBonus()'),0)
+    run("player.equip.weapon={kind:'weapon',base:'Dagger',twoHanded:false,atk:2,grace:5};player.equip.armor.abilityId=null")
     const before=run('playerGraceBonus()')
     run("player.equip.armor.abilityId='weaponmaster'")
     assert.equal(run('playerGraceBonus()'),before+2)

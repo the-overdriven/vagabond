@@ -4,6 +4,16 @@
 function activePlayerStatuses() {
   if (player.hp <= 0) return []
   const statuses = []
+  const time=ArtifactSpirits.timeShift()
+  if(time.remainingActions) statuses.push({id:'spirits-time-shift',icon:'⌛',label:'Time Shift',tone:'up',counter:`${time.remainingActions} actions`,detail:'Enemy actions are stopped; world turns continue.'})
+  if(time.remainingDebt) statuses.push({id:'spirits-temporal-debt',icon:'⌛',label:'Temporal Debt',tone:'down',counter:`${time.remainingDebt} phases`,detail:'Extra enemy phases while threatened, even without the trinket.'})
+  const link=ArtifactSpirits.link()
+  if(ArtifactSpirits.validLink()) statuses.push({id:'spirits-soul-link',icon:'⛓',label:'Soul Link',tone:link.ids.includes('player')?'down':'up',counter:`${ArtifactSpirits.linkRemaining()}t`,detail:link.ids.includes('player')?'Your soul is bound to an enemy.':'Two enemy souls share HP loss.'})
+  if(ArtifactSpirits.validCommand()) statuses.push({id:'spirits-command',icon:'\u2727',label:'Command',tone:'up',counter:`${ArtifactSpirits.commandRemaining()}t`,detail:ArtifactSpirits.command().targetId===null?'A creature is under your control, awaiting a target.':'A creature is pursuing another enemy.'})
+  const rite = ArtifactSpirits.blessing()
+  if (rite) statuses.push({id:'spirits-last-rites',icon:'✧',label:playerKnowsArtifactAbility('last_rites')?'Last Rites':'Blessing',tone:'up',
+    counter:rite==='regen'?'Regeneration':`+${ArtifactSpirits.lastRitesBonus(rite)} ${rite.toUpperCase()}`,
+    detail:playerKnowsArtifactAbility('last_rites')?'Blessing lasts until death, another ritual or loss of the last Last Rites trinket.':'A spiritual blessing remains active.'})
   const veil=ArtifactOmens.veilBonus()
   if (veil>0) {
     const known=playerKnowsArtifactAbility('fortunes_veil')

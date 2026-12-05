@@ -24,7 +24,7 @@ function spiderWebSource() {
     : null
 }
 
-function drawSpiderWebOverlay(now, px, py) {
+function drawSpiderWebOverlay(now, px, py, monochrome = false) {
   if (now < spiderWebOverlayStart || !spiderWebSource()) return
   const visual = RENDER_STYLE.projectiles?.web
   const vx = (px - camX + 0.5) * TILE_PX
@@ -35,10 +35,12 @@ function drawSpiderWebOverlay(now, px, py) {
   if (webImage) {
     // Do not use projectile scale (0.65): this is a large restraining web.
     const size = TILE_PX * SPIDER_WEB_OVERLAY_SCALE
-    ctx.drawImage(webImage, -size / 2, -size / 2, size, size)
+    const scaled = monochrome ? scaledVisualCanvas(webImage, SPIDER_WEB_OVERLAY_SCALE) : null
+    ctx.drawImage(scaled ? monochromeSprite(scaled) : webImage, -size / 2, -size / 2, size, size)
   } else {
     ctx.font = `bold ${Math.round(TILE_PX * 1.25)}px Consolas, monospace`
-    ctx.fillStyle = visual?.color || '#dedbd1'
+    const color = visual?.color || '#dedbd1'
+    ctx.fillStyle = monochrome ? monochromeColor(color) : color
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     ctx.fillText('%', 0, 0)
   }

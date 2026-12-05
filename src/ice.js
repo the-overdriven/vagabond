@@ -282,7 +282,7 @@ const Frostwalker = (() => {
       if(enemyImmunityActive(e))continue
       if(escapeStep(e))continue
       const damage=Math.max(1,Math.round(ArtifactOmens.enemyMaxHp(e)*rule('drowningFraction')))
-      e.hp-=damage;absorbEnemyFatalHit(e)
+      damageEnemyHp(e,damage);absorbEnemyFatalHit(e)
       if(enemyIsVisibleOnMainView(e)){log(`The ${e.name} is drowning!`,'info');spawnDamageNumber(e.x,e.y,damage,RENDER_STYLE.damage.enemyHit)}
       if(e.hp<=0)killEnemy(e,false,'drowning')
     }

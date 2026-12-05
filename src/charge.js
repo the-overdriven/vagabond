@@ -7,18 +7,21 @@ const CHARGE_LINE_TILES = new Set(['grass', 'cavefloor', 'cavefloor2', 'marble']
 const PULL_LINE_TILES = new Set([...CHARGE_LINE_TILES, 'sand'])
 
 function enemyChargeLine(e, charge = enemyHasAbility(e, 'charge')) {
-  const dx = player.x - e.x, dy = player.y - e.y
-  const distance = Math.max(Math.abs(dx), Math.abs(dy))
-  if (distance < (charge ? 3 : 2) || distance > effectiveAggroRange(e) ||
-      (dx !== 0 && dy !== 0 && Math.abs(dx) !== Math.abs(dy))) return null
-  const sx = Math.sign(dx), sy = Math.sign(dy)
   const cornerOpen = (x, y) => isWalkable(x, y) && !grasslandTrees.has(keyXY(x, y))
   const clear = (x, y) => (charge ? CHARGE_LINE_TILES : PULL_LINE_TILES).has(map[y]?.[x]) &&
     !enemySanctuaryTileForbidden(e, x, y) && cornerOpen(x, y) &&
     !enemies.some(other => other !== e && other.alive && onCurrentLevel(other) && other.x === x && other.y === y) &&
     !(currentZ === 0 && npcs.some(n => n.x === x && n.y === y))
+  return straightRushLine(e,player,charge ? 3 : 2,effectiveAggroRange(e),clear,cornerOpen)
+}
+
+function straightRushLine(from,to,min,max,clear,cornerOpen) {
+  const dx=to.x-from.x,dy=to.y-from.y
+  const distance=Math.max(Math.abs(dx),Math.abs(dy))
+  if (distance<min || distance>max || (dx && dy && Math.abs(dx)!==Math.abs(dy))) return null
+  const sx=Math.sign(dx),sy=Math.sign(dy)
   for (let i = 0; i <= distance; i++) {
-    const x = e.x + sx * i, y = e.y + sy * i
+    const x = from.x + sx * i, y = from.y + sy * i
     if (!clear(x, y)) return null
     if (i > 0 && sx && sy && (!cornerOpen(x - sx, y) || !cornerOpen(x, y - sy))) return null
   }

@@ -23,10 +23,11 @@ describe('God Mode artifact identification',()=>{
               expected.add((slot==='weapon'?(base.rangedAtk?'bow':'melee'):slot)+':'+id)
         const effect=ARTIFACT_EFFECTS.reduce((first,next)=>next.tier<first.tier?next:first)
         for(const noun of eligibleArtifactTrinketNouns(effect.tier))
-          for(const id of artifactAbilityPool({kind:'artifact',artifactSlot:'trinket',noun,tier:effect.tier})) expected.add('trinket:'+id)
-        const keys=testStock().map(i=>(i.artifactSlot==='weapon'?(i.rangedAtk?'bow':'melee'):i.artifactSlot)+':'+i.abilityId)
+          for(const id of artifactAbilityPool({kind:'artifact',artifactSlot:'trinket',noun,tier:effect.tier},true)) expected.add('trinket:'+id)
+        for (const t of ArtifactSpirits.testSoulTemplates()) expected.add('trinket:soul_vessel:'+t.soulPower)
+        const keys=testStock().map(i=>(i.artifactSlot==='weapon'?(i.rangedAtk?'bow':'melee'):i.artifactSlot)+':'+i.abilityId+(i.soulVessel?.state==='contained'?':'+i.soulVessel.soul.powerId:''))
         check(keys.length===expected.size&&new Set(keys).size===keys.length&&keys.every(k=>expected.has(k)),
-          'one representative per category and power')
+          'one representative per category and power plus filled test vessels')
         check(new Set(testStock().map(i=>i.name)).size===keys.length,'test specimen names are distinguishable')
         check(testStock().every(i=>i.identified&&!i.curse&&Object.keys(i.bonuses).length===0),
           'test powers visible and isolated from random bonuses and ordinary curses')

@@ -16,15 +16,18 @@ const {run,context} = require('./helpers/node-game-runtime.cjs')
   const expected = run(`[...new Set([['weapon',WEAPONS],['shield',SHIELDS],['armor',ARMORS]].flatMap(([slot,catalog])=>
     catalog.flatMap(base=>artifactAbilityPool({...base,kind:'artifact',artifactSlot:slot,base:base.name})
       .map(id=>(slot==='weapon'?(base.rangedAtk?'bow':'melee'):slot)+':'+id))).concat(
-    eligibleArtifactTrinketNouns(3).flatMap(noun=>artifactAbilityPool({kind:'artifact',artifactSlot:'trinket',noun,tier:3}).map(id=>'trinket:'+id))))]`)
+    eligibleArtifactTrinketNouns(3).flatMap(noun=>artifactAbilityPool({kind:'artifact',artifactSlot:'trinket',noun,tier:3},true).map(id=>'trinket:'+id))))]`)
+  const vesselIndex=expected.indexOf('trinket:soul_vessel')
+  expected.splice(vesselIndex+1,0,...Array.from(run('ArtifactSpirits.testSoulTemplates().map(t=>t.soulPower)'),id=>'trinket:soul_vessel:'+id))
   const category = i=>i.artifactSlot==='weapon'?(i.rangedAtk?'bow':'melee'):i.artifactSlot
+  const stockKey=i=>category(i)+':'+i.abilityId+(i.soulVessel?.state==='contained'?':'+i.soulVessel.soul.powerId:'')
   assert.equal(fullStock.length,expected.length)
   assert.equal(new Set(fullStock.map(i=>i.replayId)).size,expected.length)
   assert.equal(new Set(fullStock.map(i=>i.name)).size,expected.length,'identically named power variants remain distinguishable')
-  assert.deepEqual(fullStock.map(i=>category(i)+':'+i.abilityId),Array.from(expected))
+  assert.deepEqual(fullStock.map(stockKey),Array.from(expected))
   assert.ok(fullStock.every(i=>run(`artifactAbilityPool(${JSON.stringify(i)}).includes(${JSON.stringify(i.abilityId)})`)))
   assert.ok(fullStock.every(i=>i.identified&&!i.curse&&!Object.keys(i.bonuses).length))
-  const purchase = fullStock[0].replayId
+  const purchase = fullStock.find(i=>i.soulVessel?.state==='contained').replayId
   run(`buyItem(merchantStock.find(i=>i.replayId===${JSON.stringify(purchase)}));
     useGodModeTravel(-1);useGodModeTravel(-1);useGodModeTravel(1)`)
   assert.equal(stock().length,expected.length-1)

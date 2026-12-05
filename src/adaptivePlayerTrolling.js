@@ -1199,7 +1199,7 @@ const AdaptivePlayerTrolling = (() => {
     const targets = new Set(state.templeClearanceTargets)
     const radius = config.events.merchant_expansion.templeClearanceRadius
     for (const e of enemies) {
-      if (!e.alive || (e.level ?? 0) !== 0 || e.wander === 'far' || !e.id) continue
+      if (!e.alive || e.soulVesselGhost || (e.level ?? 0) !== 0 || e.wander === 'far' || !e.id) continue
       const dx = e.x - spawnPoint.x, dy = e.y - spawnPoint.y
       if (dx * dx + dy * dy <= radius * radius && !targets.has(e.id)) {
         state.templeClearanceTargets.push(e.id)

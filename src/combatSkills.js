@@ -90,7 +90,7 @@ function combatTrainingMinTier() {
 }
 
 function trainCombatSkill(key, e, damage = 1) {
-  if (!Object.hasOwn(COMBAT_SKILL_NAMES, key) || !e?.alive || damage <= 0 ||
+  if (!Object.hasOwn(COMBAT_SKILL_NAMES, key) || !e?.alive || e.soulVesselGhost || damage <= 0 ||
       player.godMode || combatSkillValue(key) >= COMBAT_SKILL_MAX) return false
   const tier = Number(e.tier) || 1
   const minimumTier = combatTrainingMinTier()
