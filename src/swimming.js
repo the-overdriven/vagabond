@@ -11,7 +11,7 @@ function isActuallySwimming(x = player.x, y = player.y) {
 
 function canUseItemsWhileSwimming() {
   // The same input gate covers item actions during ordered monster attacks.
-  if (enemyAttackPresentationPending()) return false
+  if (ArtifactProfanum.prone(player) || enemyAttackPresentationPending()) return false
   if (!isActuallySwimming() || raceHas('swims')) return true
   log('You cannot use items while swimming.', 'info')
   return false

@@ -88,6 +88,20 @@ describe('Ranged shooter monster variants', () => {
       } finally { rng = original }
 
       resetRangedArena()
+      const inv=player.inventory, originalTurn=enemyTurn, originalNpc=npcTurn
+      try {
+        const archer=makeShooter('Skeleton',3,{shotsRemaining:7})
+        const thrower=makeShooter('Goblin',4,{shotsRemaining:4})
+        player.inventory=[makeArtifactTrinket('Spoon',ARTIFACT_EFFECTS[0],0,'leaky_quiver')]
+        enemyTurn=()=>{turnCount++};npcTurn=()=>{}
+        rangedAssert(ArtifactProfanum.activate(0),'Leaky Quiver activates against visible shooters')
+        rangedAssert(archer.shotsRemaining===0&&thrower.shotsRemaining===0&&archer.shooterMode==='melee',
+          'arrows and small stones exhausted, melee ready')
+        rangedAssert(groundItems.length===1&&groundItems[0].item?.count===7&&groundItems[0].item?.kind==='arrows',
+          'exact arrow ammo drops, no stone items')
+        rangedAssert(!ArtifactProfanum.activate(0),'shared cooldown prevents repeat')
+      } finally {enemyTurn=originalTurn;npcTurn=originalNpc;player.inventory=inv}
+      resetRangedArena()
       const shooter = makeShooter('Skeleton', 3, {id:'persist-shooter',shotsRemaining:7,shooterMode:'melee'})
       const save = JSON.parse(JSON.stringify(buildSaveObject()))
       rangedAssert(save.version === self.VAGABOND_SAVE_VERSION, 'save version')
@@ -182,6 +196,21 @@ describe('Ranged shooter monster variants', () => {
         resetRangedArena(); e=makeShooter('Skeleton',3)
         before=player.hp; useRolls([0.99,0.5,0]); enemyRangedAttackPlayer(e,clearProjectilePath(e))
         rangedAssert(before-player.hp === 10, 'critical doubles fixed arrow damage')
+
+        resetRangedArena(); e=makeShooter('Skeleton',3,{shotsRemaining:2})
+        const oldInventory=player.inventory
+        player.inventory=[{kind:'artifact',artifactSlot:'trinket',noun:'Spoon',abilityId:'arrow_catcher',identified:false},
+          {kind:'artifact',artifactSlot:'trinket',noun:'Crown',abilityId:'arrow_catcher',identified:false}]
+        useRolls([0,0.24]); enemyRangedAttackPlayer(e,clearProjectilePath(e))
+        rangedAssert(e.shotsRemaining===1 && player.inventory.find(i=>i.kind==='arrows')?.count===1,
+          'an unidentified Arrow Catcher recovers one spent arrow, even with duplicate copies')
+        useRolls([0,0.25]); enemyRangedAttackPlayer(e,clearProjectilePath(e))
+        rangedAssert(e.shotsRemaining===0 && player.inventory.find(i=>i.kind==='arrows')?.count===1,
+          '25 percent boundary and no repeated recovery')
+        resetRangedArena(); e=makeShooter('Goblin',3)
+        useRolls([0,0]); enemyRangedAttackPlayer(e,clearProjectilePath(e))
+        rangedAssert(player.inventory.find(i=>i.kind==='arrows')?.count===1,'stones are not arrows')
+        player.inventory=oldInventory
 
         resetRangedArena(); e=makeShooter('Skeleton',3,{shotsRemaining:2})
         before=player.hp; useRolls([0]); enemyRangedAttackPlayer(e,clearProjectilePath(e))

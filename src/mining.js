@@ -700,24 +700,29 @@ const Mining = (() => {
     return 'strike'
   }
 
-  function sound(x, y, deposit) {
-    const cfg = config().sound
-    const radiusSq = cfg.radius * cfg.radius
+  function emitNoise(x,y,{radius,size=1,steps,source,hearing,investigationChance}) {
+    const farX=x+size-1, farY=y+size-1
     for (const e of enemies) {
       if (!e.alive || !onCurrentLevel(e) || enemyIsPassive(e)) continue
-      const distanceSq = (e.x - x) ** 2 + (e.y - y) ** 2
-      if (distanceSq > radiusSq) continue
-      const d = Math.sqrt(distanceSq)
-      let hearing = Math.max(cfg.minimumHearingChance, cfg.maximumHearingChance * (1 - d / cfg.radius) ** 2)
-      if (enemyHasAbility(e, 'blind')) hearing *= cfg.blindMultiplier
-      if (deposit?.mineral && config().minerals[deposit.mineral].tier === 'rare') hearing *= cfg.rareMineralLoudness
-      if (!chance(Math.min(cfg.maximumHearingChance, hearing))) continue
+      const dx=Math.max(0,x-e.x,e.x-farX), dy=Math.max(0,y-e.y,e.y-farY)
+      const distanceSq=dx*dx+dy*dy
+      if (distanceSq>radius*radius || (hearing && !chance(hearing(e,Math.sqrt(distanceSq))))) continue
       alarmEnemy(e)
-      if (chance(cfg.investigationChance)) {
-        e.miningInvestigation = {x, y, steps: randInt(...cfg.investigationSteps), sourceZ: currentZ,
-          announced: false}
-      }
+      if (investigationChance !== undefined && !chance(investigationChance)) continue
+      e.miningInvestigation={x,y,steps:randInt(...steps),sourceZ:currentZ,announced:false,
+        ...(source ? {source} : {}), ...(size>1 ? {size,sourceLevelKind:currentLevelKind()} : {})}
     }
+  }
+
+  function sound(x, y, deposit) {
+    const cfg = config().sound
+    emitNoise(x,y,{radius:cfg.radius,steps:cfg.investigationSteps,investigationChance:cfg.investigationChance,
+      hearing(e,d) {
+        let chanceToHear=Math.max(cfg.minimumHearingChance,cfg.maximumHearingChance*(1-d/cfg.radius)**2)
+        if (enemyHasAbility(e,'blind')) chanceToHear*=cfg.blindMultiplier
+        if (deposit?.mineral && config().minerals[deposit.mineral].tier==='rare') chanceToHear*=cfg.rareMineralLoudness
+        return Math.min(cfg.maximumHearingChance,chanceToHear)
+      }})
     if (currentZ < 0 && turnCount - miningLastEchoTurn >= cfg.ambientMessageCooldown && chance(cfg.ambientMessageChance)) {
       miningLastEchoTurn = turnCount
       log('Your blows echo through the shafts. Hopefully nothing heard.', 'info')
@@ -726,9 +731,14 @@ const Mining = (() => {
 
   function investigate(e) {
     const job = e.miningInvestigation
-    if (!job || job.steps <= 0 || job.sourceZ !== currentZ) return false
-    const target = {x: job.x, y: job.y}
-    if (adjacent(e, target)) {e.miningInvestigation = null; return false}
+    if (!job || job.steps <= 0 || job.sourceZ !== currentZ ||
+        (job.sourceLevelKind && job.sourceLevelKind !== currentLevelKind())) return false
+    // A point-source investigation ends next to the obstacle. An area
+    // investigation uses whichever cell of the square is reachable first.
+    const reached = job.size===2
+      ? (x,y)=>x>=job.x && x<=job.x+1 && y>=job.y && y<=job.y+1
+      : (x,y)=>Math.max(Math.abs(x-job.x),Math.abs(y-job.y))<=1
+    if (reached(e.x,e.y)) {e.miningInvestigation = null; return false}
     // Local BFS uses the ordinary traversability and occupancy rules. This
     // provides one legal step, not a teleport or an offscreen instant move.
     const queue = [{x: e.x, y: e.y, first: null}]
@@ -743,20 +753,24 @@ const Mining = (() => {
           !enemyTileOpen(e, nx, ny)) continue
         seen.add(k)
         const first = cell.first || {x: nx, y: ny}
-        if (Math.max(Math.abs(nx - target.x), Math.abs(ny - target.y)) <= 1) {step = first; break}
+        if (reached(nx,ny)) {step = first; break}
         queue.push({x: nx, y: ny, first})
       }
     }
     if (!step) {e.miningInvestigation = null; return false}
     const fromX = e.x, fromY = e.y
-    if (enemyOpenDoorInsteadOfMove(e, step.x, step.y)) {job.steps--; return true}
+    if (enemyOpenDoorInsteadOfMove(e, step.x, step.y)) {
+      if (job.source !== 'false_alarm') job.steps--
+      return true
+    }
     occupied.delete(key(fromX, fromY))
     e.x = step.x; e.y = step.y
     occupied.add(key(e.x, e.y))
     finishEnemyMove(e, fromX, fromY)
     job.steps--
     if (!job.announced && enemyIsVisibleOnMainView(e)) {
-      log(`The ${e.name} approaches, drawn by ${job.source === 'fire' ? 'your fire' : 'your mining'}!`, 'bad')
+      const sound = job.source==='false_alarm' ? 'the false alarm' : job.source==='fire' ? 'your fire' : 'your mining'
+      log(`The ${e.name} approaches, drawn by ${sound}!`, 'bad')
       job.announced = true
     }
     if (!job.steps) e.miningInvestigation = null
@@ -875,7 +889,7 @@ const Mining = (() => {
     return visibleSet
   }
 
-  return {validateConfig, generate, spawnNests, find, blocksPathAt, excavatedAt, clue, canTarget, strike, investigate, lightVisible, lightInfo, lightSources, lightCanReach, torchFaceVisible, isMineralKind, activeLevel, visible,
+  return {validateConfig, generate, spawnNests, find, blocksPathAt, excavatedAt, clue, canTarget, strike, emitNoise, investigate, lightVisible, lightInfo, lightSources, lightCanReach, torchFaceVisible, isMineralKind, activeLevel, visible,
     config}
 })()
 

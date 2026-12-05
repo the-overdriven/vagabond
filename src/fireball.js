@@ -132,17 +132,39 @@ function beginFireballTargeting(idx,sacrifice=null) {
     log('You cannot cast fireball from sacred ground. Step beyond its protection.', 'info')
     return false
   }
+  return beginWorldTargeting({item,sacrifice})
+}
+
+function beginProfanumTargeting(item) {
+  if (onlineRecordsBlockActions() || enemyAttackPresentationPending()) return false
+  return beginWorldTargeting({item,profanum:item.abilityId,anchor:null})
+}
+
+function beginWorldTargeting(aim) {
   toggleInv(false)
   clearAutoPath(); clearHoveredAutoPath(); bowAimTarget = null
-  fireballAim = {item, sacrifice, x:player.x, y:player.y, confirmed:false}
+  fireballAim = {...aim,x:player.x,y:player.y,confirmed:false}
   fireballControls().style.display = window.matchMedia('(pointer: coarse)').matches ? 'block' : 'none'
-  setFireballTarget(player.x, player.y)
+  setFireballTarget(player.x,player.y)
   return true
 }
 
 function setFireballTarget(x, y) {
   if (!fireballAim) return
   fireballAim.x = x; fireballAim.y = y; fireballAim.confirmed = false
+  const cast = document.getElementById('fireballCast')
+  const hint = document.getElementById('fireballHint')
+  if (fireballAim.profanum) {
+    const {profanum,anchor} = fireballAim
+    cast.disabled = !ArtifactProfanum.targetCells(profanum,x,y,anchor).length
+    cast.textContent = profanum==='tripwire' && !anchor ? 'Choose support' : 'Use'
+    hint.textContent = profanum==='false_alarm' ? 'Choose a visible 2×2 area.'
+      : profanum==='grease' ? 'Choose where to spread the grease.'
+      : anchor ? 'Choose the second support.' : 'Choose the first support.'
+    render()
+    return
+  }
+  cast.textContent = 'Cast'
   const valid = validFireballTarget(x, y)
   const selfHit = valid && fireballBlastTiles(x, y).some(p => p.x === player.x && p.y === player.y)
   document.getElementById('fireballCast').disabled = !valid
@@ -161,7 +183,16 @@ function cancelFireballTargeting() {
 
 async function castAimedFireball() {
   if (!fireballAim) return false
-  const {item, sacrifice, x, y} = fireballAim
+  const {item, sacrifice, x, y, profanum, anchor} = fireballAim
+  if (profanum) {
+    if (!ArtifactProfanum.targetCells(profanum,x,y,anchor).length) return false
+    if (profanum==='tripwire' && !anchor) {
+      fireballAim.anchor = {x,y}
+      setFireballTarget(x,y)
+      return true
+    }
+    return ArtifactProfanum.activate(player.inventory.indexOf(item),{x,y,anchor})
+  }
   return castFireball(player.inventory.indexOf(item), x, y,sacrifice)
 }
 
@@ -432,7 +463,20 @@ function drawFireballPresentation(now) {
   aftershockShakeAnims=aftershockShakeAnims.filter(a=>a.start>now && a.mapKey===currentMapViewKey())
   if (ready.length) shakeRuptureScreen()
   ctx.save()
-  if (fireballAim) {
+  if (fireballAim?.profanum) {
+    const {profanum,x,y,anchor} = fireballAim
+    const cells = ArtifactProfanum.targetCells(profanum,x,y,anchor)
+    ctx.fillStyle = 'rgba(255,184,94,.26)'
+    for (const p of cells) if (undergroundTileVisible(p.x,p.y))
+      ctx.fillRect((p.x-camX)*TILE_PX,(p.y-camY)*TILE_PX,TILE_PX,TILE_PX)
+    ctx.strokeStyle = cells.length ? '#ffe9b2' : '#ff5555'
+    ctx.lineWidth = 2
+    ctx.strokeRect((x-camX)*TILE_PX+2,(y-camY)*TILE_PX+2,TILE_PX-4,TILE_PX-4)
+    if (anchor) {
+      ctx.strokeStyle = '#ffd48a'
+      ctx.strokeRect((anchor.x-camX)*TILE_PX+2,(anchor.y-camY)*TILE_PX+2,TILE_PX-4,TILE_PX-4)
+    }
+  } else if (fireballAim) {
     for(let y=player.y-6;y<=player.y+6;y++) for(let x=player.x-6;x<=player.x+6;x++) {
       if(!validFireballTarget(x,y))continue
       ctx.fillStyle='rgba(255,160,60,0.07)'

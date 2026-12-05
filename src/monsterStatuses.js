@@ -47,7 +47,7 @@ function applyEnemyContactStatuses(e) {
 }
 
 function tryEnemyGazeOrWail(e) {
-  if (!e.alive || enemyIsPassive(e) || e.summonedTurn === turnCount ||
+  if (ArtifactProfanum.cannotAct(e) || !e.alive || enemyIsPassive(e) || e.summonedTurn === turnCount ||
       playerHiddenFromEnemy(e) || playerInsideSanctuary() || enemyInsideSanctuary(e) ||
       !enemyHasSight(e)) return false
   const distance = Math.max(Math.abs(e.x - player.x), Math.abs(e.y - player.y))
@@ -109,10 +109,16 @@ function tickMonsterStatuses() {
   }
 }
 
+function playerMovementConfused() {
+  return player.confusionTurns>0 || Waterskins.unsteady()
+}
+
 function confusionDirection(dx, dy) {
   // Confusion applies only to walking, not deliberate melee attacks.
-  if (player.confusionTurns <= 0 || player.rootTurns > 0 || enemies.some(e => e.alive && onCurrentLevel(e) &&
-      e.x === player.x + dx && e.y === player.y + dy) || !chance(0.40)) return {dx, dy}
+  const natural=player.confusionTurns>0
+  if (!playerMovementConfused() || player.rootTurns > 0 || enemies.some(e => e.alive && onCurrentLevel(e) &&
+      e.x === player.x + dx && e.y === player.y + dy) ||
+      !chance(natural?0.40:itemDefinition('waterskin').effect.drunkRedirectChance)) return {dx, dy}
   const choices = DIRS8.filter(([sx, sy]) => {
     if (sx === dx && sy === dy) return false
     const x = player.x + sx, y = player.y + sy
@@ -125,8 +131,8 @@ function confusionDirection(dx, dy) {
   const [nextDx,nextDy] = pick(choices)
   // The planned route is no longer valid after an involuntary side-step.
   clearAutoPath()
-  log('You stumble in confusion!', 'bad')
-  spawnDamageNumber(player.x, player.y, 'Confused!', '#dba3fa')
+  log(natural?'You stumble in confusion!':'You stumble drunkenly!', 'bad')
+  spawnDamageNumber(player.x, player.y, natural?'Confused!':'Drunk!', '#dba3fa')
   return {dx:nextDx,dy:nextDy}
 }
 
@@ -144,8 +150,10 @@ async function performBerserkFrenzy() {
   consecutiveWaitTurns = 0
   log(`Berserk rage overwhelms you! You lash out at the ${target.name}!`, 'bad')
   spawnDamageNumber(player.x, player.y, 'Frenzy!', '#f48a55')
+  ArtifactProfanum.endPlayingDead()
+  ArtifactProfanum.endDisguise()
   const invisibleAttack = playerHiddenFromEnemy(target), targetHp = target.hp
-  const hit = await playerAttackEnemy(target)
+  const hit = await playerAttackEnemy(target,null,{forced:true})
   if (invisibleAttack && target.alive && hit) reactToInvisibleAttack(target,Math.max(0,targetHp-target.hp))
   enemyTurn(invisibleAttack && hit ? target : null)
   npcTurn()

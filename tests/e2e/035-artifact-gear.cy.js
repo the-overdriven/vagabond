@@ -15,6 +15,83 @@ function loadedGame() {
 describe('Gear bases on procedural artifacts', () => {
   beforeEach(loadedGame)
 
+  it('commits Tripwire only after two valid supports are confirmed', () => {
+    cy.window().then(win => win.eval(`(async () => {
+      currentZ=0;map=surfaceMap;player.x=40;player.y=40;spawnPoint={x:100,y:100};
+      player.hp=playerMaxHp();replayAnimationsDisabled=true;replayRecording=false;
+      enemies=[];occupied=new Set();npcs=[];groundItems=[];
+      player.wayfaring=ArtifactWayfaring.freshState();
+      for(let y=39;y<=44;y++)for(let x=38;x<=43;x++) {
+        map[y][x]='grass';discovered[y][x]=true;grasslandTrees.delete(keyXY(x,y))
+      }
+      map[42][38]='boulder';map[42][43]='boulder';
+      player.inventory=[makeArtifactTrinket('Spoon',ARTIFACT_EFFECTS[0],0,'tripwire'),
+        {...makeArtifactTrinket('Spoon',ARTIFACT_EFFECTS[0],0,'mischief'),identified:false}];
+      player.wayfaring.cooldowns.false_alarm=turnCount+85;
+      const before=turnCount;
+      if(!await ITEM_ACTION_HANDLERS.profanumPower(0)) throw Error('starts inventory targeting');
+      setFireballTarget(38,42);
+      if(!await castAimedFireball() || turnCount!==before ||
+          ArtifactWayfaring.cooldownRemaining('false_alarm')!==85) throw Error('first support is a free preview');
+      setFireballTarget(43,43);
+      if(await castAimedFireball() || turnCount!==before) throw Error('invalid support spends nothing');
+      setFireballTarget(43,42);
+      if(!await castAimedFireball() || turnCount!==before+1 ||
+          ArtifactWayfaring.cooldownRemaining('false_alarm')!==64 ||
+          ArtifactWayfaring.cooldownRemaining('tripwire')!==99) throw Error('second support commits one action and Mischief');
+      const wire=ArtifactProfanum.snapshot();
+      if(wire?.z!==0 || wire.supports[1].x!==43 || fireballAim) throw Error('wire is saved on current floor');
+    })()`))
+  })
+
+  it('aims Grease and restores a fallen player after saving', () => {
+    cy.window().then(win => win.eval(`(async () => {
+      currentZ=0;map=surfaceMap;player.x=40;player.y=40;spawnPoint={x:100,y:100};
+      player.hp=playerMaxHp();replayAnimationsDisabled=true;replayRecording=false;
+      enemies=[];occupied=new Set();npcs=[];groundItems=[];
+      player.wayfaring=ArtifactWayfaring.freshState();
+      for(let y=36;y<=46;y++)for(let x=36;x<=48;x++){
+        map[y][x]='grass';discovered[y][x]=true;grasslandTrees.delete(keyXY(x,y))
+      }
+      player.inventory=[makeArtifactTrinket('Spoon',ARTIFACT_EFFECTS[0],0,'grease')];
+      if(!await ITEM_ACTION_HANDLERS.profanumPower(0)) throw Error('Grease opens targeting');
+      setFireballTarget(42,40);
+      if(!await castAimedFireball()) throw Error('Grease placed');
+      if(ArtifactProfanum.greaseSnapshot()?.cells.length!==21) throw Error('Grease uses Fireball geometry');
+      const originalRng=rng;
+      try {
+        rng=()=>0;
+        if(!finishPlayerStep(41,40)||player.profanumProneActions!==2) throw Error('slips on entry');
+      } finally {rng=originalRng}
+      loadGameFromObject(structuredClone(buildSaveObject()),{isReplayInit:true});
+      if(player.profanumProneActions!==2||!ArtifactProfanum.greaseSnapshot()) throw Error('restores area and prone state');
+      invOpen=false;raceOpen=false;mapOpen=false;cameraAnimating=false;
+      await skipTurn();await skipTurn();
+      if(player.profanumProneActions!==0) throw Error('stands up after two actions');
+    })()`))
+  })
+
+  it('selects a known Impersonation form without revealing unseen species', () => {
+    cy.window().then(win => win.eval(`(() => {
+      currentZ=0;map=surfaceMap;player.x=40;player.y=40;spawnPoint={x:120,y:120};
+      player.hp=playerMaxHp();replayAnimationsDisabled=true;replayRecording=false;
+      enemies=[];occupied=new Set();npcs=[];groundItems=[];
+      player.wayfaring=ArtifactWayfaring.freshState();ArtifactProfanum.resetPersona();
+      player.killsBySpecies={Goblin:1,'Giant Rat':3};player.godMode=false;player.invisibleTurns=0;
+      player.inventory=[makeArtifactTrinket('Spoon',ARTIFACT_EFFECTS[0],0,'impersonation')];
+      toggleInv(true);setInvTab('artifact');
+    })()`))
+    cy.get('#invOverlay').contains('button','Use').click()
+    cy.get('#invOverlay select[aria-label="Choose a known humanoid"] option').should('have.length',1)
+      .and('have.text','Goblin')
+    cy.get('#invOverlay').contains('button','Assume guise').click()
+    cy.window().then(win => {
+      expect(win.eval('ArtifactProfanum.formName()')).to.equal('Goblin')
+      expect(win.eval('player.profanumDisguise.until-turnCount-1')).to.equal(24)
+      expect(win.eval('playerIsInvisible()')).to.equal(false)
+    })
+  })
+
   it('keeps ground item prefixes and artifact identities concealed until collection', () => {
     // Item icons are decoded in the background after the loading overlay closes.
     // Retry the readiness check without injecting an image or retrying state mutations.
@@ -115,7 +192,7 @@ describe('Gear bases on procedural artifacts', () => {
       player.weakenTurns=0;player.stoneSkinTurns=0;player.berserkTurns=0;player.curseDebuffs=[]
       player.slowTurns=0;player.speedPotionTurns=0;player.gazeTurns=0
       replayAnimationsDisabled=true;replayRecording=false
-      const wanted=['wayfaring','geomancy','omens','spirits'].flatMap(domain=>ARTIFACT_ABILITIES.domains[domain].filter(id=>ARTIFACT_ABILITIES.abilities[id].enabled))
+      const wanted=['wayfaring','geomancy','omens','spirits','profanum'].flatMap(domain=>ARTIFACT_ABILITIES.domains[domain].filter(id=>ARTIFACT_ABILITIES.abilities[id].enabled))
       check(['petrify','sounding_stone','grounding'].every(id=>wanted.includes(id)),
         'completed Geomancy status, listening and suppression powers are rollable')
       check(artifactDomains({kind:'artifact',artifactSlot:'trinket',noun:'Flint'}).includes('wayfaring') &&
@@ -127,6 +204,14 @@ describe('Gear bases on procedural artifacts', () => {
         check(eligibleArtifactTrinketNouns(item.tier).includes(item.noun)&&wanted.includes(item.abilityId), 'eligible loot')
         check(!item.identified&&!Object.keys(item.bonuses).length&&item.maxHpPct===0,'power-only trinket')
       }
+      const profanum = artifactAbilityPool({kind:'artifact',artifactSlot:'trinket',noun:'Spoon',tier:5})
+      check(profanum.length===15 && profanum.includes('unbuckle') && profanum.includes('juggler') &&
+        profanum.includes('mischief'), 'all Profanum powers are rollable at tier 5')
+      const profanumNouns=Object.keys(ARTIFACT_ABILITIES.baseDomains).filter(noun=>
+        ARTIFACT_ABILITIES.baseDomains[noun].includes('profanum'))
+      check(profanumNouns.length===40 && profanumNouns.every(noun=>[1,2,3,4,5].every(tier=>
+        artifactAbilityPool({kind:'artifact',artifactSlot:'trinket',noun,tier}).length===15)),
+        'all 40 bases admit all 15 powers at every tier')
       const pilgrimText=artifactInspectionText(sample('pilgrim'))
       const trailblazerText=artifactInspectionText(sample('trailblazer'))
       check(pilgrimText.includes('700 newly discovered tiles') && pilgrimText.includes('10% of your maximum HP') &&

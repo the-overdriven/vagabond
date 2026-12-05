@@ -1528,10 +1528,17 @@
       "image": "img/tiles/mine-support.png",
       "scale": 1
     },
+    "workshop": {
+      "image": "img/tiles/workshop.png",
+      "scale": 1,
+      "glyph": "⌑",
+      "color": "#c6a279"
+    },
     "alcohol-barrel": {
       "image": "img/tiles/alcohol-barrel.png",
       "scale": 1,
-      "tileOnly": true
+      "glyph": "◉",
+      "color": "#b88a55"
     },
     "banana-peel": {
       "image": "img/tiles/banana-peel.png",

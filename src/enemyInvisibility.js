@@ -30,7 +30,7 @@ function enemyCanBeSeen(e) {
 function tryEnemyVanish(e, target = player) {
   if (!enemyHasAbility(e, 'invisibility') || !e.alive || e.hp <= 0 ||
       enemyInvisibleActive(e) || turnCount < e.invisibilityReadyTurn ||
-      enemyIsPassive(e) || e.sleeping || enemyInsideSanctuary(e) ||
+      enemyIsPassive(e) || ArtifactProfanum.sleeping(e) || enemyInsideSanctuary(e) ||
       (target===player ? playerInsideSanctuary() || playerHiddenFromEnemy(e) : enemyInsideSanctuary(target)) || !enemyHasSight(e,target)) return false
   if (!chance(MONSTER_INVISIBILITY_CHANCE)) return false
   // Activation consumes this action; three future enemy turns remain invisible.

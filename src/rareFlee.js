@@ -36,7 +36,7 @@ function rareFleeSaveState(e) {
 function rareFleePlayerHidden(e, hidden = playerHiddenFromEnemy(e)) {
   const firstEncounter = (e.rareSightings || 0) === 0 ||
     (e.rareSightings === 1 && e.rareFleeTurns > 0)
-  return playerInsideSanctuary() || (hidden && !firstEncounter)
+  return playerInsideSanctuary() || ArtifactProfanum.hidesFrom(e) || (hidden && !firstEncounter)
 }
 
 function rareStartledBonus(e, ordinarySpeed = Math.max(1, e.spd + enemyTileEffects(e).speed)) {
@@ -52,7 +52,7 @@ function rareFleePace(e) {
 }
 
 function rareStartFlee(e, dist, attacked = false) {
-  if (rareFleePlayerHidden(e) || dist > RARE_FLEE.sightRange || e.rareFleeTurns > 0 || e.aware ||
+  if (ArtifactProfanum.cannotAct(e) || rareFleePlayerHidden(e) || dist > RARE_FLEE.sightRange || e.rareFleeTurns > 0 || e.aware ||
       (e.rareSightings || 0) >= RARE_FLEE.sightings || e.rareArmed === false || !rareFleeEligible(e)) return false
   if (!attacked && forestConcealsPlayer(e, dist)) return false
   e.rareSightings = (e.rareSightings || 0) + 1
@@ -86,7 +86,7 @@ function rareCatch(e) {
 // sighting. During later sightings it can interrupt flight as usual, without
 // spending a turn or advancing flight based on animation timing.
 function rareFleeBlocksAttack(e) {
-  if (ArtifactSpirits.blocksEnemyActions() || ArtifactOmens.enemyRooted(e) || !rareFleeEligible(e)) return false
+  if (ArtifactSpirits.blocksEnemyActions() || ArtifactProfanum.cannotAct(e) || ArtifactOmens.enemyRooted(e) || !rareFleeEligible(e)) return false
   if (rareFleePlayerHidden(e)) {
     e.rareFleeTurns = 0
     e.rareFleeAcc = 0

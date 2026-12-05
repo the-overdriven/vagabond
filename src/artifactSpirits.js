@@ -268,7 +268,7 @@ const ArtifactSpirits = (() => {
     // A commanded creature never falls through to player-targeted AI, even if
     // it has no route or is temporarily disabled. The victim may fall back.
     if (enemyInsideSanctuary(e) || enemyInsideSanctuary(foe) || ArtifactWayfaring.truce(e) ||
-        enemyShellRetreating(e) || e.sleeping || e.wallAmbushHidden || e.wallAmbushNoActionTurn===turnCount || enemyIsPassive(e) ||
+        enemyShellRetreating(e) || ArtifactProfanum.sleeping(e) || e.wallAmbushHidden || e.wallAmbushNoActionTurn===turnCount || enemyIsPassive(e) ||
         ArtifactGeomancy.buried(foe) || foe.pendingAbility?.type==='burrow') return controlling
     if (e.fearTurns>0) {if (controlling) takeFearTurn(e);return controlling}
     if (!controlling && e.pendingAbility) return false
@@ -305,7 +305,7 @@ const ArtifactSpirits = (() => {
   const vessel = item => item?.kind==='artifact' && item.artifactSlot==='trinket' && item.abilityId==='soul_vessel'
   function vesselItems(inventory, stock, ground, actors) {
     return [...new Set([...(inventory||[]), ...(stock||[]), ...(ground||[]).flatMap(g=>[g,g.item,g.gear]),
-      ...(actors||[]).flatMap(e=>[e.stolenItem,e.equipment])].filter(vessel))]
+      ...(actors||[]).flatMap(e=>[e.stolenItem,...(e.stolenExtraItems||[]),e.equipment])].filter(vessel))]
   }
   function allVessels() { return vesselItems(player.inventory,merchantStock,groundItems,enemies) }
   function emptyVessel(id) { return {vesselId:id,state:'empty',soul:null,escapeTurnsRemaining:0,escapedEnemyId:null} }
@@ -457,6 +457,7 @@ const ArtifactSpirits = (() => {
         if(player.hp<=0||deathTransition||currentZ!==z||currentLevelKind()!==kind||player.x!==nx||player.y!==ny) return
         alarmGalleryShootersAt(nx,ny)
         Mimics.revealAdjacent()
+        if(ArtifactProfanum.prone(player)) break
         if(player.hp<=0||deathTransition||currentZ!==z||currentLevelKind()!==kind||player.x!==nx||player.y!==ny) return
       }
       if(player.x!==x||player.y!==y) animateCameraToPlayer({x,y},{kind:'charge',duration:line.distance*CHARGE_STEP_MS})
@@ -471,7 +472,7 @@ const ArtifactSpirits = (() => {
       }
       if(target.x!==fromX||target.y!==fromY) beginEnemyMoveAnim(target,fromX,fromY)
     }
-    if(target.alive && target.hp>0 && onCurrentLevel(target) && dist(player,target)===1 && player.hp>0 && !deathTransition) {
+    if(!ArtifactProfanum.prone(player) && target.alive && target.hp>0 && onCurrentLevel(target) && dist(player,target)===1 && player.hp>0 && !deathTransition) {
       await playerAttackEnemy(target,null,id==='charge'?{single:true,atkMultiplier:1+def.atkPerTile*(line.distance-1),dodgeMultiplier:.5,knockback:true}:{single:true})
       if(id==='web_pull' && target.alive && target.hp>0 && onCurrentLevel(target) && !enemyImmunityActive(target)) applyEnemyImmobilization(target,'root',def.duration)
     }

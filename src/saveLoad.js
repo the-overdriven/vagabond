@@ -94,6 +94,8 @@ function buildSaveObject() {
     miningSurfaceProgress: {...miningSurfaceProgress},
     miningLastEchoTurn,
     geomancyWorld: ArtifactGeomancy.serialize(),
+    tripwire: ArtifactProfanum.snapshot(),
+    grease: ArtifactProfanum.greaseSnapshot(),
     rngState: rngState,
     nextEnemyId,
     inspectedDungeonLocks: [...inspectedDungeonLocks],
@@ -174,6 +176,9 @@ function buildSaveObject() {
     mausoleumQuarterTurns: mausoleumQuarterTurns,
     mausoleumDiscovered: isMausoleumDiscovered,
     player: {
+      profanumProneActions: player.profanumProneActions || 0,
+      profanumPlayingDeadUntil: player.profanumPlayingDeadUntil,
+      profanumDisguise: player.profanumDisguise ? structuredClone(player.profanumDisguise) : null,
       x: player.x, y: player.y,
       name: player.name, race: player.race,
       characterId: player.characterId,
@@ -230,10 +235,12 @@ function buildSaveObject() {
       rootTurns: player.rootTurns, rootFlavor: player.rootFlavor, rootSourceId: player.rootSourceId,
       gazeTurns: player.gazeTurns, mummyCurseTurns: player.mummyCurseTurns,
       confusionTurns: player.confusionTurns, confusionSourceId: player.confusionSourceId,
+      drunkTurns: player.drunkTurns, drunkMode: player.drunkMode,
       weakenTurns: player.weakenTurns, slowTurns: player.slowTurns,
       deathShieldReady: player.deathShieldReady,
       berryRegenTurns: player.berryRegenTurns,
       campRestProgress: player.campRestProgress,
+      crafting: player.crafting ? structuredClone(player.crafting) : null,
       poisonTurns: player.poisonTurns,
       lowHpWarningActive: player.lowHpWarningActive,
       swimming: player.swimming,
@@ -333,6 +340,9 @@ function buildSaveObject() {
       theftUsed: e.theftUsed === true,
       theftEscapeSteps: e.theftEscapeSteps,
       stolenItem: e.stolenItem ? structuredClone(e.stolenItem) : null,
+      stolenExtraItems: structuredClone(e.stolenExtraItems || []),
+      profanumSleepUntil: e.profanumSleepUntil || 0,
+      profanumBaitId: e.profanumBaitId ?? null,
       stolenGold: Number.isInteger(e.stolenGold) ? Math.max(0,e.stolenGold) : 0,
       carriedDungeonKey: e.carriedDungeonKey ? structuredClone(e.carriedDungeonKey) : null,
       summonUsed: e.summonUsed === true,
@@ -397,6 +407,7 @@ function buildSaveObject() {
       encounterFamily: e.encounterFamily || null,
       dungeonRoomId: e.dungeonRoomId || null,
       dungeonVaultId: e.dungeonVaultId || null,
+      profanumProneActions: e.profanumProneActions || 0,
       miningInvestigation: e.miningInvestigation ? structuredClone(e.miningInvestigation) : null,
       mimicStationary: e.mimicStationary === true,
       mimicSkipTurn: Number.isInteger(e.mimicSkipTurn) ? e.mimicSkipTurn : 0,
@@ -578,6 +589,7 @@ function loadGameFromObject(data, opts = {}) {
   clearLevelUpPopup()
   closeNpcMenu()
   Campfires.close()
+  Crafting.close(true)
   clearAutoPath()
   const isReplayInit = !!opts.isReplayInit
   if (!data || typeof data !== 'object' || (!Array.isArray(data.map) && typeof data.map !== 'string')) {
@@ -596,9 +608,19 @@ function loadGameFromObject(data, opts = {}) {
   // Stone lifetime, underlays, and mining progress affect future movement.
   // Reject missing fields rather than silently accepting an incompatible save.
   ArtifactGeomancy.restore(data.geomancyWorld)
+  ArtifactProfanum.restore(data.tripwire,data.mapWidth,data.mapHeight)
+  ArtifactProfanum.restoreGrease(data.grease,data.mapWidth,data.mapHeight)
+  ArtifactProfanum.validatePersona(data.player)
+  Crafting.validateSaved(data)
+  Waterskins.validateSaved(data)
   if (!Array.isArray(data.enemies) || data.enemies.some(e=>
       !Number.isInteger(e.geomancyBuriedUntil) || e.geomancyBuriedUntil<0))
     throw Error('Invalid saved Earthmaw monster state')
+  for (const e of data.enemies) ArtifactProfanum.validateEnemyState(e)
+  if ([data.player,...data.enemies].some(e => e.profanumProneActions !== undefined &&
+      (!Number.isInteger(e.profanumProneActions) || e.profanumProneActions < 0 ||
+        e.profanumProneActions > artifactRule('tripwire','proneActions'))))
+    throw new Error('Invalid saved Profanum knockdown')
   if (typeof data.player?.highscoresDisqualified !== 'boolean') {
     throw new Error('Save data is missing Highscores eligibility.')
   }
@@ -1135,10 +1157,14 @@ function loadGameFromObject(data, opts = {}) {
   player.stoneSkinBonus = data.player.stoneSkinBonus
   player.berserkTurns = data.player.berserkTurns
   player.berserkBonus = data.player.berserkBonus
+  player.profanumProneActions = data.player.profanumProneActions || 0
+  player.profanumPlayingDeadUntil = data.player.profanumPlayingDeadUntil
+  player.profanumDisguise = structuredClone(data.player.profanumDisguise)
   player.deathShieldReady = data.player.deathShieldReady
   player.speedPotionBonus = data.player.speedPotionBonus
   player.poisonTurns = Math.max(0, Math.floor(player.poisonTurns))
   player.campRestProgress = data.player.campRestProgress
+  player.crafting = structuredClone(data.player.crafting)
   player.berryRegenTurns = Number.isFinite(player.berryRegenTurns) ? Math.max(0, player.berryRegenTurns | 0) : 0
   player.curseDebuffs = Array.isArray(player.curseDebuffs) ? player.curseDebuffs : []
   player.weakenTurns = data.player.weakenTurns
@@ -1245,6 +1271,9 @@ function loadGameFromObject(data, opts = {}) {
       theftUsed: e.theftUsed === true,
       theftEscapeSteps: e.theftEscapeSteps,
       stolenItem: e.stolenItem ? structuredClone(e.stolenItem) : null,
+      stolenExtraItems: structuredClone(e.stolenExtraItems || []),
+      profanumSleepUntil: e.profanumSleepUntil || 0,
+      profanumBaitId: e.profanumBaitId ?? null,
       stolenGold: Number.isInteger(e.stolenGold) ? Math.max(0,e.stolenGold) : 0,
       carriedDungeonKey: e.carriedDungeonKey ? structuredClone(e.carriedDungeonKey) : null,
       summonUsed: e.summonUsed === true,
@@ -1307,6 +1336,7 @@ function loadGameFromObject(data, opts = {}) {
       encounterFamily: typeof e.encounterFamily === 'string' ? e.encounterFamily : null,
       dungeonRoomId: typeof e.dungeonRoomId === 'string' ? e.dungeonRoomId : null,
       dungeonVaultId: typeof e.dungeonVaultId === 'string' ? e.dungeonVaultId : null,
+      profanumProneActions: e.profanumProneActions || 0,
       miningInvestigation: e.miningInvestigation ? structuredClone(e.miningInvestigation) : null,
       mimicStationary: e.mimicStationary === true,
       mimicSkipTurn: Number.isInteger(e.mimicSkipTurn) ? e.mimicSkipTurn : 0,
@@ -1445,6 +1475,7 @@ function loadGameFromObject(data, opts = {}) {
   stopAttackAnimation()
   clearEnemyAnims()
   projectileAnims = []
+  ArtifactProfanum.refreshTripwire()
   cancelFireballTargeting()
   fireballAnims = []
   stopDeathTransition()

@@ -350,9 +350,11 @@ const ArtifactWayfaring = (() => {
     const skill=raceHas('swims')?100:player.swimming
     const fraction=Math.min(rule('castaway','maxHealFraction'),Math.floor(skill/rule('castaway','skillPerHeal'))*rule('castaway','healFractionPerStep'))
     clearAutoPath();pendingMove=null;clearSpiderWeb();player.miningArmedTarget=null
+    const fromX=player.x,fromY=player.y
     player.x=shore.x;player.y=shore.y
     resetSwimming();waterLand();markPlayerPositionChanged()
     player.hp=Math.min(playerMaxHp(),1+Math.floor(playerMaxHp()*fraction))
+    ArtifactProfanum.playerEntered(fromX,fromY)
     stopCameraAnimation();snapCameraToPlayer();invalidateUndergroundFov();minimapDirty=true
     artifactAbilityMessage('castaway','Castaway saves you! You wash up on the shore.','A strange power carries you to safety!')
     discoverPlayerSight()
@@ -470,6 +472,7 @@ const ArtifactWayfaring = (() => {
       (t.aggro??e.aggro??0)>0&&!e.adaptiveEventId&&!t.adaptiveOnly&&!t.ultraRare&&!AdaptivePlayerTrolling.forestBeastAgitated(e)
   }
   function playerAggression(e) {
+    ArtifactProfanum.clearBait(e)
     ArtifactSpirits.commandPlayerAggression(e)
     fighting()
     if(!has('one_with_the_wild')||!beast(e)||!(forestTile(player.x,player.y)||forestTile(e.x,e.y))||cooldownRemaining('one_with_the_wild'))return
@@ -668,7 +671,7 @@ const ArtifactWayfaring = (() => {
       const iceCollapsed=r.iceChecked && !isLakeIce(map[player.y]?.[player.x])
       stopCameraAnimation();snapCameraToPlayer()
       if(!state().rush || player.hp<=0||deathTransition){state().rush=null;return true}
-      if(!moved||displaced||trapped||iceCollapsed||player.rootTurns>0||r.steps>=rule('rush','maxSteps')) finishRush(false)
+      if(!moved||displaced||trapped||iceCollapsed||ArtifactProfanum.prone(player)||player.rootTurns>0||r.steps>=rule('rush','maxSteps')) finishRush(false)
       else {updateHud();render()}
       return true
     } finally {finishRecordedReplayAction(scope)}

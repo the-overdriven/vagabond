@@ -12,7 +12,7 @@
 importScripts('./src/version.js');
 const CACHE_PREFIX = 'vagabond-';
 // Independent from the displayed game version; increment for cache refreshes.
-const CACHE_REVISION = 86;
+const CACHE_REVISION = 94;
 const CACHE_VERSION = `${CACHE_PREFIX}${self.VAGABOND_GAME_VERSION}-cache-${CACHE_REVISION}`;
 const PRECACHE = CACHE_VERSION + '-precache';
 const RUNTIME = CACHE_VERSION + '-runtime';
@@ -53,6 +53,7 @@ const PRECACHE_URLS = [
   './src/swimming.js',
   './src/ice.js',
   './img/tiles/ice.png',
+  './img/tiles/grease.png',
   './img/tiles/cracking-ice-overlay.svg',
   './img/tiles/terrain-corner-grass.png',
   './img/tiles/terrain-corner-sand.png',
@@ -85,6 +86,7 @@ const PRECACHE_URLS = [
   './src/artifactGeomancy.js',
   './src/artifactOmens.js',
   './src/artifactSpirits.js',
+  './src/artifactProfanum.js',
   './img/tiles/boulder-underground-1.png',
   './img/tiles/boulder-underground-2.png',
   './img/tiles/boulder-underground-3.png',
@@ -95,6 +97,15 @@ const PRECACHE_URLS = [
   './src/highscores.js',
   './src/consumables.js',
   './src/camping.js',
+  './src/crafting.js',
+  './src/waterskins.js',
+  './content/crafting.json',
+  './img/tiles/workshop.png',
+  './img/tiles/alcohol-barrel.png',
+  './img/icons/waspWax.svg',
+  './img/icons/waterskin.svg',
+  './img/icons/waterskinWater.svg',
+  './img/icons/waterskinAle.svg',
   './src/adaptivePlayerTrolling.js',
   './img/tiles/npc-uninvited-guest.png',
   './img/tiles/guardian-of-the-deep.png',

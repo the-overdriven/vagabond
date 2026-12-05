@@ -109,7 +109,7 @@ function rollEnemySurvivalSpell(eligible) {
 
 function tryEnemySpell(e) {
   if (Frostwalker.stranded(e) || ArtifactWayfaring.truce(e) || !e.alive || e.hp <= 0 || !onCurrentLevel(e) || enemyIsPassive(e) ||
-      e.summonedTurn === turnCount || e.fearTurns > 0 || e.sleeping ||
+      e.summonedTurn === turnCount || e.fearTurns > 0 || ArtifactProfanum.sleeping(e) ||
       player.hp <= 0 || playerHiddenFromEnemy(e) || playerInsideSanctuary() ||
       enemyInsideSanctuary(e) || !enemyHasSight(e)) return false
   const distance = Math.max(Math.abs(e.x - player.x), Math.abs(e.y - player.y))

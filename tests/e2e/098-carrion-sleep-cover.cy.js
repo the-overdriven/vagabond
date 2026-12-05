@@ -135,4 +135,29 @@ describe('Carrion instinct, sleeping Wyverns and forest cover', () => {
       for(let i=0;i<n*2;i++){eq(n-1,i,n,i);eq(i,n-1,i,n)}
     })()`))
   })
+  it('keeps Profanum Sleep separate from natural sleep and grounds flying targets', () => {
+    cy.window().then(win=>win.eval(`(() => {
+      spawnPoint={x:120,y:120}
+      const e=makeEnemy('Vulture',{x:43,y:50,tier:2})
+      const wyvern=makeEnemy('Wyvern',{x:44,y:50,tier:3,sleeping:true})
+      player.inventory=[makeArtifactTrinket('Spoon',ARTIFACT_EFFECTS.find(v=>v.tier===3),0,'sleep')]
+      player.wayfaring=ArtifactWayfaring.freshState()
+      const originalTurn=enemyTurn
+      try {
+        enemyTurn=()=>{turnCount++}
+        check(ArtifactProfanum.activate(0),'sleep activated')
+        check(ArtifactProfanum.asleep(e)&&!enemyHasAbility(e,'fly'),'spell grounds flyer')
+        check(wyvern.sleeping&&!ArtifactProfanum.asleep(wyvern),'natural state preserved')
+        for(const tiles of [false,true]){
+          USE_TILE_IMAGES=tiles;render()
+          check(tileInspectInfo(e.x,e.y).html.includes('Sleeping · grounded'),'inspect indicates spell sleep')
+        }
+        alarmEnemy(e);damageEnemyHp(e,0)
+        check(ArtifactProfanum.asleep(e),'ordinary alarm and zero damage do not wake')
+        damageEnemyHp(e,1)
+        check(!ArtifactProfanum.asleep(e)&&enemyHasAbility(e,'fly'),'effective damage restores flight')
+      } finally {enemyTurn=originalTurn}
+    })()`))
+  })
+
 })

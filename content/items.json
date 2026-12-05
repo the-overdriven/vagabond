@@ -165,6 +165,33 @@
     "description": "A preserved reptile skin, useful to traders and collectors.",
     "baseValue": 8
   },
+  "waspWax": {
+    "name": "Wasp Wax",
+    "category": "other",
+    "stackable": true,
+    "icon": "img/icons/waspWax.svg",
+    "sellValue": 10,
+    "actions": [],
+    "description": "A lump of wax suitable for sealing leather vessels.",
+    "baseValue": 20
+  },
+  "waterskin": {
+    "name": "Waterskin",
+    "description": "A reusable leather vessel that holds three portions of one liquid.",
+    "category": "supplies",
+    "stackable": false,
+    "icon": "img/icons/waterskin.svg",
+    "sellValue": 50,
+    "baseValue": 500,
+    "actions": [
+      {"label": "Fill water", "handler": "fillWaterskin"},
+      {"label": "Fill ale", "handler": "fillWaterskinAle"},
+      {"label": "Drink", "handler": "drinkWaterskin"},
+      {"label": "Empty", "handler": "emptyWaterskin"}
+    ],
+    "effect": {"capacity": 3, "durationTurns": 100, "consumableBonus": true,
+      "barrelPortions": 5, "aleDurationTurns": 25, "drunkRedirectChance": 0.4}
+  },
   "chitin": {
     "name": "Chitin",
     "category": "other",

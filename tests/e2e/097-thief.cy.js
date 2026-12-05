@@ -380,4 +380,27 @@ describe('One-time monster theft', () => {
     })()`))
   })
 
+  it('retains old stolen loot through a second Kleptomania escape', () => {
+    cy.window().then(win => win.eval(`(() => {
+      const e=makeThief('Goblin',{x:43,y:40,tier:2,humanoid:true})
+      e.stolenItem=createItem('meat');e.theftEscapeSteps=40;e.theftUsed=true
+      const trick=makeArtifactTrinket('Spoon',ARTIFACT_EFFECTS.find(v=>v.tier===3),0,'kleptomania')
+      player.inventory=[trick,createItem('berries',{count:3})];player.wayfaring=ArtifactWayfaring.freshState()
+      const originalRng=rng,originalTurn=enemyTurn
+      try {
+        rng=()=>.9999;enemyTurn=()=>{turnCount++}
+        theftCheck(ArtifactProfanum.activate(0),'lure can target a finished thief')
+        theftCheck(player.inventory[1].count===2,'exactly one berry dropped')
+        const bait=ArtifactProfanum.baitFor(e)
+        theftCheck(bait?.x===40&&bait?.y===40,'bait is at exact player tile')
+        player.x=39
+        for(let i=0;i<4&&e.profanumBaitId;i++)ArtifactProfanum.baitTurn(e)
+        theftCheck(e.stolenItem.kind==='meat'&&e.stolenExtraItems[0]?.kind==='berries','both items retained')
+        theftCheck(e.theftEscapeSteps===0,'new escape starts at pickup')
+        killEnemy(e)
+        theftCheck(groundItems.filter(g=>g.kind==='stolenloot').length===2,'both loot entries recoverable')
+      } finally {rng=originalRng;enemyTurn=originalTurn}
+    })()`))
+  })
+
 })

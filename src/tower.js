@@ -288,7 +288,10 @@ function travelTowerStairs() {
     if(!free)return true // Fully packed floor: never overlap creatures.
     occupant.x=free.x;occupant.y=free.y
     if(isNpc) {occupant.animFromX=from.x;occupant.animFromY=from.y;occupant.animStart=performance.now()}
-    else beginEnemyMoveAnim(occupant,from.x,from.y)
+    else {
+      ArtifactProfanum.enemyEntered(occupant,from.x,from.y)
+      beginEnemyMoveAnim(occupant,from.x,from.y)
+    }
   }
   currentZ=destination;markPlayerPositionChanged();currentCave=-1;map=terrain
   undergroundDiscovered=destination===0?undergroundDiscoveredL1:towerLevels[destination-1].discovered
@@ -312,10 +315,10 @@ function wanderSurfaceBelowTower() {
     if (!e.alive || ArtifactOmens.enemyRooted(e) || ArtifactGeomancy.petrified(e) ||
         ArtifactGeomancy.buried(e) || Frostwalker.stranded(e) ||
         (e.level ?? 0) !== 0 || (e.levelKind && e.levelKind !== 'surface') ||
-        towerContains(e.x, e.y) || e.aware || e.sleeping || e.wallAmbushHidden ||
+        towerContains(e.x, e.y) || e.aware || e.profanumBaitId || ArtifactProfanum.sleeping(e) || e.wallAmbushHidden ||
         e.pendingAbility || enemyWanderMode(e) === false || enemyWanderMode(e) === 'far' ||
         Math.max(Math.abs(e.x - player.x), Math.abs(e.y - player.y)) > ENEMY_WANDER_ACTIVE_RADIUS) continue
-    if (!chance(ENEMY_WANDER_CHANCE)) continue
+    if (ArtifactProfanum.skipProneAction(e) || !chance(ENEMY_WANDER_CHANCE)) continue
     const mode = enemyWanderMode(e)
     const anchored = (mode === 'homeReanchored' || mode === 'homeReturn') && ENEMY_WANDER_LEASH
     const homeX = e.homeX ?? e.x, homeY = e.homeY ?? e.y
@@ -345,6 +348,7 @@ function wanderSurfaceBelowTower() {
     if (mode === 'homeReanchored' && anchored && fromHome > radius) {
       e.homeX = fromX; e.homeY = fromY
     }
+    ArtifactProfanum.enemyEntered(e,fromX,fromY)
     beginEnemyMoveAnim(e, fromX, fromY) // presentation only; outcome already resolved
   }
 }

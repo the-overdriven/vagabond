@@ -126,7 +126,7 @@ function enemyBurrowShoveTiles(e) {
 
 function enemyTelegraphCommonEligible(e, type, options={}) {
   return !!enemyTelegraphConfig(type) && enemyHasAbility(e,type) && e.alive && e.hp>0 &&
-    !e.pendingAbility && !enemyAbilityCooldown(e,type) && !e.sleeping &&
+    !e.pendingAbility && !enemyAbilityCooldown(e,type) && !ArtifactProfanum.sleeping(e) &&
     !enemyIsPassive(e) && !playerInsideSanctuary() && !enemyInsideSanctuary(e) &&
     (options.ignorePlayerVisibility || !playerHiddenFromEnemy(e))
 }
@@ -335,7 +335,7 @@ function ruptureHasHypotheticalEscape(newTiles) {
 function tryPrepareEnemyRupture(e) {
   const cfg=enemyTelegraphConfig('rupture')
   if (!cfg || !enemyHasAbility(e,'rupture') || e.pendingAbility || enemyAbilityCooldown(e,'rupture') ||
-      !e.alive || e.hp<=0 || enemyIsPassive(e) || e.sleeping ||
+      !e.alive || e.hp<=0 || enemyIsPassive(e) || ArtifactProfanum.sleeping(e) ||
       playerHiddenFromEnemy(e) || playerInsideSanctuary() || enemyInsideSanctuary(e)) return false
   const distance=Math.max(Math.abs(e.x-player.x),Math.abs(e.y-player.y))
   if (distance>cfg.range || !(enemyHasSight(e) || e.aware || e.alarmed)) return false

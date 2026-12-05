@@ -14,12 +14,14 @@ function cureStrangePotionDebuff() {
   const candidates = []
   for (const {key, label} of PLAYER_MONSTER_STATUS_DEFS)
     if (key !== 'poisonTurns' && player[key] > 0) candidates.push({key, label})
+  if (Waterskins.drunk()) candidates.push({key:'drunkTurns',label:'drunkenness'})
   for (const [index, debuff] of player.curseDebuffs.entries())
     if (debuff.turnsLeft > 0) candidates.push({index, label:'a temporary penalty'})
   if (!candidates.length) return false
   const selected = candidates.length === 1 ? candidates[0] : pick(candidates)
   if (selected.key) {
-    clearPlayerMonsterStatus(selected.key)
+    if (selected.key==='drunkTurns') Waterskins.clearDrunk()
+    else clearPlayerMonsterStatus(selected.key)
   } else player.curseDebuffs.splice(selected.index, 1)
   log(`The green potion clears ${selected.label}.`, 'good')
   return true
@@ -66,6 +68,7 @@ function breakEnemyFear(enemy) {
 // Fear does not use the wounded-flee ability's visibility check, hesitation or
 // theft counters. It also suppresses ranged shots, summons, charge and pull.
 function takeFearTurn(enemy) {
+  if (ArtifactProfanum.cannotAct(enemy)) return false
   const destination = enemyEscapeDestination(enemy)
   if (!destination) {
     if (!playerHiddenFromEnemy(enemy) && !enemyIsPassive(enemy) &&
@@ -203,8 +206,13 @@ function applyChaosScroll(effect, context = {}) {
   }
   // A completed Chaos swap is one atomic occupancy update. Traps may only
   // fire once the destinations are fully reserved for all participants.
-  for (const move of moves) if (move.actor !== player && move.actor.alive)
-    ArtifactGeomancy.onEnemyEntered(move.actor,move.fromX,move.fromY)
+  for (const {actor,fromX,fromY} of moves) {
+    if (actor===player) ArtifactProfanum.playerEntered(fromX,fromY)
+    else if (actor.alive) {
+      ArtifactProfanum.enemyEntered(actor,fromX,fromY)
+      ArtifactGeomancy.onEnemyEntered(actor,fromX,fromY)
+    }
+  }
   // A rune which scrambles only enemies cannot interrupt swimming, camera,
   // player auto-path, or pickup checks. Ordinary reads still update the view.
   if (moves.some(m=>m.actor===player && (m.fromX!==m.x || m.fromY!==m.y))) {
@@ -236,6 +244,7 @@ function resolveScrollEffect(payload, context = {}) {
   const validation=validateScrollEffect(payload,context)
   if (!validation.valid) return {executed:false,blocked:true,reason:validation.reason}
   const kind=payload.kind,effect=itemDefinition(kind).effect
+  if (['read','cairn'].includes(context.source) && ['scrollOfFear','scrollOfChaos','scrollOfFireball'].includes(kind)) ArtifactProfanum.endDisguise()
   if (kind==='scrollOfFear') applyFearScroll(effect,context)
   else if (kind==='scrollOfChaos') applyChaosScroll(effect,context)
   else if (kind==='scrollOfDeathShield') {

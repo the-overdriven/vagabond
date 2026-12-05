@@ -205,6 +205,12 @@ describe('Abandoned campfire cooking and recovery', () => {
     campFixture()
     cy.window().then(win => win.eval(`(() => {
       Campfires.close()
+      const fire=groundItems.find(g=>g.kind==='campfire')
+      fire.burnUntil=turnCount+100
+      player.inventory.push({...makeArtifactTrinket('Spoon',ARTIFACT_EFFECTS[0],0,'feast'),identified:false})
+      if(Campfires.foodRecovery('roastedMeat')!==24)throw Error('unidentified Feast increases total recovery by half')
+      fire.burnUntil=turnCount
+      if(Campfires.foodRecovery('roastedMeat')!==16)throw Error('cold fireplace grants no Feast bonus')
       player.berryRegenTurns=290
       const before=Campfires.count('meat')
       player.inventory.push(createItem('roastedMeat',{count:2}))

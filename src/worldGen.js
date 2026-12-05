@@ -8515,6 +8515,54 @@ function mountainSpringOutlet(grid, spring) {
   return candidates[0]?.outlet ?? null
 }
 
+// The workshop occupies an existing safe floor tile, not a new map or
+// blocking obstacle. The same candidate rule preflights populated geometry
+// and selects the final (rotated) location in the deterministic scenery pass.
+function workshopSites(layer,z) {
+  const fort=layer.kind==='dwarvenFort'
+  const descriptor=fort?layer.caves?.[dwarvenRuin?.caveIndex]:layer.caves?.[0]
+  const start=descriptor?.entrances?.[0]
+  if (!start) return []
+  const cm=layer.map
+  const fortMask=fort?layer.caveMaps?.[dwarvenRuin.caveIndex]:null
+  const blocked=new Set()
+  const taken=new Set([...groundItems,...enemies.filter(e=>e.alive),...caveSpoor,...npcs]
+    .filter(e=>(e.level??0)===z).map(e=>keyXY(e.x,e.y)))
+  for (const g of groundItems) if (g.level===z && g.kind==='dwarvenstove') blocked.add(keyXY(g.x,g.y))
+  for (const trap of layer.traps||[]) {
+    if (trap.trigger) blocked.add(keyXY(trap.trigger.x,trap.trigger.y))
+    if (trap.emitter) taken.add(keyXY(trap.emitter.x,trap.emitter.y))
+  }
+  // Avoid active hazard rooms instead of placing an interactive object among
+  // gas vents or a crusher's moving tiles. Nothing modifies the terrain.
+  const excluded=(layer.rooms||[]).filter(r=>r.stairRoom || r.landmark || r.gallery ||
+    r.gasChamber || r.crusherReserved || r.vaultType || r.archetype==='Prison' ||
+    (layer.hazards||[]).some(h=>h.roomId===r.id))
+  const inside=(r,x,y)=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h
+  const entrances=(layer.caves||[]).flatMap(c=>c.entrances||[])
+  const reachable=DungeonTraps.safeReachable(cm,start,blocked)
+  const clearance=Crafting.clearance()
+  const tiles=[]
+  const rooms=fort?[]:(layer.rooms||[]).filter(r=>!excluded.includes(r))
+  const isSafe=(x,y)=>cm[y]?.[x]==='marble' && (!fortMask || fortMask[y]?.[x]==='marble') &&
+    reachable.has(keyXY(x,y)) && !taken.has(keyXY(x,y)) && !blocked.has(keyXY(x,y)) &&
+    !entrances.some(e=>Math.max(Math.abs(e.x-x),Math.abs(e.y-y))<=clearance) &&
+    !excluded.some(r=>inside(r,x,y))
+  for (let y=1;y<MAP_H-1;y++) for (let x=1;x<MAP_W-1;x++) {
+    if (!isSafe(x,y) || ![[0,-1],[0,1],[-1,0],[1,0]].some(([dx,dy])=>isSafe(x+dx,y+dy))) continue
+    const room=rooms.find(r=>inside(r,x,y))
+    const kitchen=fort && descriptor.kitchenRoom && inside(descriptor.kitchenRoom,x,y)
+    const rank=room?.archetype==='Workshop'?0:room?1:kitchen?3:2
+    tiles.push({x,y,rank})
+  }
+  return tiles
+}
+
+function validateWorkshopCandidates() {
+  return deepLevels.every((layer,i)=>!['dwarvenFort','dwarvenRuins'].includes(layer?.kind) ||
+    workshopSites(layer,chainZForDepth(i+2)).length>0)
+}
+
 // Keep natural and abandoned-world props on the existing saved decoration layer.
 function spawnNaturalDecorations(roll) {
   const cfg = WORLD_GEN_CONFIG.worldDecorations
@@ -8525,7 +8573,8 @@ function spawnNaturalDecorations(roll) {
     const id = `${level}:${keyXY(site.x,site.y)}`
     if (used.has(id) || occupied.has(id)) return false
     caveDecorations.push({x:site.x,y:site.y,kind,level,
-      levelKind:level===0?'surface':'chain',caveIndex})
+      levelKind:level===0?'surface':'chain',caveIndex,
+      ...(kind==='alcohol-barrel'?{alePortions:Waterskins.barrelCapacity()}:{})})
     used.add(id)
     return true
   }
@@ -8705,6 +8754,10 @@ function spawnNaturalDecorations(roll) {
       scatter(level,'wall-mushrooms',walls,cfg.mineWallMushroomsPerFloor,82+i*5,4)
       continue
     }
+    const sites=workshopSites(layer,level).sort((a,b)=>a.rank-b.rank ||
+      roll(a.x,a.y,level+199)-roll(b.x,b.y,level+199) || a.y-b.y || a.x-b.x)
+    if (!sites.some(site=>add(level,'workshop',site,layer.kind==='dwarvenFort'?dwarvenRuin.caveIndex:-1)))
+      throw Error('No safe workshop site on dwarven floor '+level)
     const barrels=scatter(level,'alcohol-barrel',floors,cfg.dwarfBarrelsPerFloor,80+i*5,5)
     const reliefs=scatter(level,'dwarven-wall-relief',walls,cfg.dwarfReliefsPerFloor,81+i*5,5)
     if (layer.kind === 'dwarvenFort') {

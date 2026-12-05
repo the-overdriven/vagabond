@@ -20,9 +20,9 @@ const Campfires = (() => {
   const remaining = fire => Math.max(0, (fire?.burnUntil || 0) - turnCount)
   const burning = fire => remaining(fire) > 0
   const rate = () => Math.max(2, Math.ceil(playerMaxHp() * 0.03))
-  function foodRecovery(kind) {
+  function foodRecovery(kind, announce = false) {
     const base = itemDefinition(kind)?.effect?.cookedRecovery
-    return base === undefined ? 0 : consumablePower(base + Math.floor(playerMaxHp() * 0.04))
+    return base === undefined ? 0 : ArtifactProfanum.feastRecovery(kind, consumablePower(base + Math.floor(playerMaxHp() * 0.04)), announce)
   }
   // The existing timer heals on global multiples of five. Count those exact
   // remaining ticks, including partial progress, rather than rounding duration.
@@ -63,17 +63,9 @@ const Campfires = (() => {
   }
   function igniteNoise(fire) {
     const radius = rule(fire).noiseRadius
-    for (const e of enemies) {
-      if (!e.alive || !onCurrentLevel(e) || enemyIsPassive(e)) continue
-      const distance = Math.hypot(e.x-fire.x,e.y-fire.y)
-      if (distance > radius) continue
-      const hearing = Math.min(0.95, Math.max(0.1, 0.95*(1-distance/radius)**2) *
-        (enemyHasAbility(e,'blind') ? 1.5 : 1))
-      if (!chance(hearing)) continue
-      alarmEnemy(e)
-      e.miningInvestigation = {x:fire.x,y:fire.y,steps:randInt(2,6),sourceZ:currentZ,
-        announced:false,source:'fire'}
-    }
+    Mining.emitNoise(fire.x,fire.y,{radius,steps:[2,6],source:'fire',
+      hearing:(e,d)=>Math.min(0.95,Math.max(0.1,0.95*(1-d/radius)**2)*
+        (enemyHasAbility(e,'blind') ? 1.5 : 1))})
   }
   function unsafe() {
     if (player.hp <= 0 || deathTransition) return 'You cannot continue camping.'
@@ -125,7 +117,7 @@ const Campfires = (() => {
     if (player.berryRegenTurns >= FOOD_REGEN_SOFT_CAP) { log('You are full.', 'info'); return false }
     ensureReplayItemIds()
     recordReplayAction({type:'useItem',action:'cookedFood',idx:index,replayId:item.replayId})
-    const amount = foodRecovery(item.kind), name = item.name
+    const amount = foodRecovery(item.kind, true), name = item.name
     consume(item.kind)
     player.berryRegenTurns += amount*5
     log(`You eat ${name}. Food will restore up to ${amount} HP.`, 'good')
@@ -329,5 +321,5 @@ const Campfires = (() => {
     return true
   }
   return {isFire,count,remaining,burning,nearby,warm,litAt,gather,findFlint,rate,foodRecovery,foodRemaining,
-    tickFood, extraFoodPulse,beginTurn,noteHealing,eat,perform,open,close,keydown,draw,FUEL_LIMIT}
+    tickFood, extraFoodPulse,beginTurn,noteHealing,eat,perform,open,close,keydown,draw,unsafe,FUEL_LIMIT}
 })()

@@ -4,6 +4,13 @@
 function activePlayerStatuses() {
   if (player.hp <= 0) return []
   const statuses = []
+  if (ArtifactProfanum.prone(player)) statuses.push({id:'profanum-prone',icon:'↷',label:'Prone',tone:'down',
+    counter:`${player.profanumProneActions} actions`,detail:'Move or wait to recover your footing.'})
+  if (ArtifactProfanum.playingDead()) statuses.push({id:'profanum-playing-dead',icon:'\u21b7',label:'Playing Dead',tone:'up',
+    counter:`${player.profanumPlayingDeadUntil-turnCount-1}t`,detail:'Wait to remain still. Another action or damage ends the trick; you cannot dodge.'})
+  const disguise=ArtifactProfanum.disguise()
+  if (disguise) statuses.push({id:'profanum-disguise',icon:'\u25c8',label:disguise.power==='impersonation'?'Impersonation':'Chameleon',tone:'up',
+    counter:`${disguise.until-turnCount-1}t`,detail:`Disguised as ${ArtifactProfanum.formName(disguise)}. Attacking ends the disguise.`})
   const time=ArtifactSpirits.timeShift()
   if(time.remainingActions) statuses.push({id:'spirits-time-shift',icon:'⌛',label:'Time Shift',tone:'up',counter:`${time.remainingActions} actions`,detail:'Enemy actions are stopped; world turns continue.'})
   if(time.remainingDebt) statuses.push({id:'spirits-temporal-debt',icon:'⌛',label:'Temporal Debt',tone:'down',counter:`${time.remainingDebt} phases`,detail:'Extra enemy phases while threatened, even without the trinket.'})
@@ -150,6 +157,8 @@ function activePlayerStatuses() {
     ['weaken', '↓', 'Weakened', player.weakenTurns, 'Maximum HP reduced by 10%.'],
     ['slow', '↓', 'Slowed', playerHasArtifactAbility('fleetfoot') ? 0 : player.slowTurns, 'SPD reduced by 10%.']
   ]) if (counter > 0) statuses.push({id,icon,label,counter:`${counter}t`,detail:`${detail} ${turns(counter)} remaining.`})
+  if (Waterskins.drunk()) statuses.push({id:'drunk',icon:'♧',label:'Drunk',counter:`${player.drunkTurns}t`,
+    detail:`${Waterskins.courageous()?'+2 ATK; −15 percentage points melee and ranged accuracy.':'40% chance to redirect a walking attempt.'} ${turns(player.drunkTurns)} remaining.`})
   if (player.poisonTurns > 0) {
     statuses.push({id: 'poison', icon: '☠', label: 'Poisoned', counter: `${player.poisonTurns}t`,
       detail: `Poison: ${turns(player.poisonTurns)} remaining. Lose 1 HP each turn. A Healing Herb or Life Potion cures it.`})

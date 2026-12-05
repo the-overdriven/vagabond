@@ -7,7 +7,7 @@ function element(id = '') {
   return {id, style: {setProperty(){}}, dataset: {}, value: id === 'worldSizeSelect' ? 'XS' : '', checked: false,
     classList: {add(){},remove(){},toggle(){},contains(){return false}},
     getContext: () => canvasContext, getBoundingClientRect: () => ({left:0,top:0,width:800,height:600}),
-    addEventListener(){}, appendChild(){}, remove(){}, setAttribute(){}, removeAttribute(){},
+    addEventListener(){}, appendChild(){}, replaceChildren(){}, remove(){}, setAttribute(){}, removeAttribute(){},
     querySelector: () => element(), querySelectorAll: () => [], focus(){}, click(){},
     width:800,height:600,clientWidth:800,clientHeight:600,innerHTML:'',textContent:''}
 }

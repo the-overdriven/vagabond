@@ -2260,6 +2260,13 @@ for stove rules. Stoves block ordinary player and monster movement (ethereal
 traversal retains its existing exception) and are operated from an adjacent
 accessible tile rather than by standing on them.
 
+The Fort and each Ruins floor also contain exactly one **Dwarven Workshop**.
+Prefer a safe tile in a Workshop-archetype room, otherwise use other accessible
+parts of that dwarven structure. Placement avoids stair halls, special hazard
+rooms, trap mechanisms, reserved landings and existing objects. A free
+adjacent approach is guaranteed. Workshops are nonblocking world props on their
+actual Z-level, never separate maps. No Workshop is generated in the Mines.
+
 Each floor then selects **1–2 major vaults** from ten procedural concepts:
 fortified barracks, trapped armory, treasury, library archive, prison block,
 flooded cistern, collapsed hall, sealed tomb, forge killzone and barricaded
@@ -3680,8 +3687,9 @@ open floor and two carved reliefs on the walls**. Abandoned Mines have neither
 barrels nor dwarven wall reliefs; their decorations are instead wooden passage
 supports and occasional wall mushrooms on cave walls beside walkable passages.
 Mushrooms do not appear on mineral-bearing walls, leaving embedded crystals and
-mining clues unobscured. All of these new props are tile-image-only and do not
-change wall blocking, walking, visibility or loot. They are drawn below
+mining clues unobscured. These props do not change wall blocking, walking
+or visibility. Alcohol barrels and Workshops are interactive and have
+ASCII glyphs; purely decorative props remain tile-image-only. Props are drawn below
 creatures and items.
 
 Placement uses a stable hash of world seed, depth and coordinates, without
@@ -4482,8 +4490,12 @@ immediately removes its confusion, but killing a different Banshee does not.
 Root likewise ends immediately when its actual source monster dies, with the
 normal release message and no additional struggle turn; killing another monster
 does not free the player. Wails from a different caster refresh the timer and
-replace the source. Normal expiration also clears the source. Statuses survive
-save/load and replay; all application, struggle, misstep, expiration, and
+replace the source. Drunkenness can use the same movement redirection,
+but has its own timer and does not end when a Banshee dies. When both
+apply, natural Confusion takes precedence: a single 40% roll is made.
+Berserk frenzy retains its prior precedence over either movement effect.
+Normal expiration also clears the source. Statuses survive save/load and
+replay; all application, struggle, misstep, expiration, and
 caster-death events have combat logs, with floating text on their most important
 effects. Active effects are visible on the player status strip. Both the
 player's counters and the monsters' absolute ready-turn deadlines are persisted
@@ -4877,8 +4889,9 @@ step counts toward the escape limit. This works against any player weapon.
 
 On the 40th escape step, the thief anchors its home at the stopping tile and
 resumes normal wandering, aggro, and combat behavior from the following turn.
-The stolen item remains on the thief and the theft escape never restarts;
-ordinary low-HP fleeing can still apply to monsters with `flee`. Sacred-ground
+The stolen item remains on the thief. Its ordinary Thief ability cannot
+steal again, but Profanum Kleptomania can start a new escape with additional
+loot. Ordinary low-HP fleeing can still apply to monsters with `flee`. Sacred-ground
 protection still prevents new thefts.
 
 Only humanoid thieves with an empty equipment slot immediately equip eligible
@@ -4890,8 +4903,8 @@ equipment slot; existing gear is never replaced by theft. Consumables and
 artifacts are carried without equipping. Normal enemy equipment rules apply,
 including weapon ATK/GRACE, armor or shield DEF, and their usual speed penalty.
 Bonuses apply once, so a cornered humanoid thief can fight with stolen gear.
-Death returns the item through the bag only, without an additional equipment
-drop. Replacing equipped stolen gear later through the existing permadeath loot
+Death returns every stolen item through the bag only, without duplicating
+equipped loot. Each recovered entry retains its original properties. Replacing equipped stolen gear later through the existing permadeath loot
 rules leaves the stolen item recoverable in its bag.
 
 A red bag marks the carrier on the map in tiles and ASCII mode and in desktop
@@ -5314,8 +5327,8 @@ within 20 tiles gives a 1% spontaneous wake chance. Successfully spotting the
 player in their reduced range wakes them immediately; invisibility, line of
 sight and forest concealment still apply. A landed hit or nearby combat alarm
 also wakes them. Waking restores flight and makes them Alarmed; they never
-return to sleep. Save schema **32** introduced the sleeping boolean,
-including replay initial states; loading never rerolls it.
+return to sleep. Natural sleeping state persists through save and replay;
+loading never rerolls it. Profanum Sleep does not replace this state.
 
 ---
 
@@ -7339,6 +7352,7 @@ The domain catalog lives in `content/artifact_abilities.json`:
 | Feather, Girdle, Tippet, Scarf, Anklet, Flint, Sextant, Shoehorn, Adze, Amphora, Jug, Rope, Bridle, Saddle | `wayfaring` |
 | Tome, Orb, Grimoire, Rune, Hexagram, Circlet, Sealstone, Diadem, Bangle, Flint, Muddler, Bonefolder, Scriber, Cauldron, Stone, Chisel, Gong, Seal, Idol, Crozier, Grindstone, Mallet, Trowel | `geomancy` |
 | Amulet, Ring, Skull, Mirror, Mask, Token, Chalice, Effigy, Relic, Talisman, Fetish, Icon, Locket, Reliquary, Bone, Hourglass, Tooth, Veil, Censer, Emblem, Urn, Orb, Rune, Hexagram, Idol | `omens` |
+| Spoon, Crown, Horn, Crest, Trumpet, Flute, Harp, Bagpipe, Goblet, Pipe, Haircomb, Cup, Hairpin, Badge, Abacus, Theodolite, Colander, Bowl, Platter, Tongs, Teapot, Sifter, Nutcracker, Keg, Tea Strainer, Gouge, Awl, Creaser, Whip, Collar, Gag, Handcuffs, Shackle, Chain, Hood, Yoke, Knot, Nightgown, Hairbow, Whisk | `profanum` |
 
 Specific item bases can add more domains. The eligible pool is the **union of
 all enabled, unique ability IDs** in the item's domains: every power in that
@@ -7389,7 +7403,7 @@ identification-dependent prices apply to gear and trinkets.
 | Drifter | Each instance permanently rolls +8–15 MF at creation; copies stack. Carrying any Drifter blocks Scroll of Homecoming without consuming the scroll, a turn or RNG. | 450g |
 | Troglodyte | `n = clamp(-4 - Z, -8, 8)`; ATK and DEF change by `n`, maximum HP by `5 × n` percent (additive with other artifact HP percentages). Current HP is capped on reductions, never increased by changing depth or carrying/removing this power. | 400g |
 | Pilgrim | Temple healing cap becomes `min(max HP, 100 + floor(0.1 × max HP))`, subject to the usual XP requirement and Exile restriction. Every 700 personally discovered tiles grant 10% max HP (rounded down, minimum 1) and `30 × level` base XP. | 450g |
-| Trailblazer | Every five newly discovered tiles reduce all active cooldowns of Wayfaring artifacts by one turn; one additional shared reduction roll uses the sum of XP bonus percentages (capped at 100%). No running cooldown means no reduction or RNG roll. Existing gear cooldowns are unaffected. | 350g |
+| Trailblazer | Every five newly discovered tiles reduce all active cooldowns of Wayfaring artifacts by one turn; one additional shared reduction roll uses the sum of XP bonus percentages (capped at 100%). No running cooldown means no reduction or RNG roll. Existing gear cooldowns are unaffected. | 100g |
 | Expedition | First actual visit to a previously unvisited global underground Z grants 25% max HP (rounded down, minimum 1) and 100 base XP. Even visits without this trinket mark the depth visited; skipped floors do not count. The legacy Crypt and shared map at the same Z share this reward. | 300g |
 | Prospector | First entry to each mine floor while carrying the power grants +25 effective Mining, capped at 100, for 100 world turns. A new qualifying floor refreshes the bonus, not its magnitude. The bonus affects detection, mining strikes and strain; training always uses the permanent skill. Removing the artifact suspends the bonus without resetting its expiry. | 250g |
 | Firekeeper | Rest without food restores 1 HP every two consecutive rest turns instead of four. Food-based rest retains its ordinary rate. | 150g |
@@ -7539,10 +7553,10 @@ Resonance becomes eligible alongside its first usable active Geomancy power.
 
 | Power | Effect while carried | Price bonus |
 |---|---|---:|
-| Burst Bending | **Passive.** Changes a targeted Fireball blast to a cross: epicenter plus four cardinal arms, each up to **4 tiles** long (**17 tiles** on open ground). Each arm ends at its first opaque obstruction. Preview, damage, Mimic revelation and visuals use the same shape. | 350g |
-| Aftershock | **Passive.** A damaging targeted area spell leaves cracks in its exact affected tiles. After **one intervening world turn**, each current occupant, including the player, takes **floor(0.5 × a fresh damage roll)**. The spell's original victims need not remain. Shockwaves never trigger further shocks or Grounding. | 500g |
+| Burst Bending | **Passive.** Changes a targeted Fireball blast to a cross: epicenter plus four cardinal arms, each up to **4 tiles** long (**17 tiles** on open ground). Each arm ends at its first opaque obstruction. Preview, damage, Mimic revelation and visuals use the same shape. | 150g |
+| Aftershock | **Passive.** A damaging targeted area spell leaves cracks in its exact affected tiles. After **one intervening world turn**, each current occupant, including the player, takes **floor(0.5 × a fresh damage roll)**. The spell's original victims need not remain. Shockwaves never trigger further shocks or Grounding. | 200g |
 | Lodestone | Signals when an actual unexcavated treasure lies within Chebyshev distance **3** on the same Z and map. Eligible sources are placed buried gear/artifacts and the buried treasure-map casket; hypothetical rewards from random sand digging do not count. No direction or exact tile is revealed. The signal changes only when proximity changes, not on every frame. | 200g |
-| Resonance | After an active Geomancy power successfully starts its cooldown, reduce the remaining cooldown of **each other** Geomancy power by `20 + floor(effective DEF / 2)` world turns, down to zero. Its own new cooldown stays intact. The reduction occurs once per successful activation, regardless of duplicate trinkets. | 400g |
+| Resonance | After an active Geomancy power successfully starts its cooldown, reduce the remaining cooldown of **each other** Geomancy power by `20 + floor(effective DEF / 2)` world turns, down to zero. Its own new cooldown stays intact. The reduction occurs once per successful activation, regardless of duplicate trinkets. | 100g |
 | Stonemaker | **Active.** Raises one temporary boulder in a random eligible adjacent tile for **5 turns**; no target selection. If no safe tile exists, activation fails without a turn or cooldown. | 325g |
 | Stone Circle | **Active.** Places temporary boulders for **6 turns** around the player, retaining exactly one explicitly chosen passable adjacent exit. Existing walls and boulders may form part of the ring. If any required placement is occupied or unsafe, the direction is not available. | 375g |
 | Stonepress | **Active.** Choose a direction containing an adjacent boulder. Drive it up to **4 cells** along that direction. A direct collision inflicts **10–20 damage**; a victim trapped against an obstacle takes another **20–30 damage**. Each creature takes the direct impact damage at most once per activation. The boulder stays in the last legal cell. | 400g |
@@ -7725,6 +7739,123 @@ animation never determine expiration or consume game RNG. Each global chain
 level and its matching cave masks share the same terrain mutation; legacy
 Crypt 2 remains a separate map exception. Stone colors and popup presentation
 do not affect gameplay determinism.
+
+### Profanum — mundane tricks
+
+Profanum belongs to 40 trinket bases. Each can roll any of the 15 powers
+without an additional domain roll. Profanum trinkets grant no independent
+base stat bonuses. Passive powers work while carried, including
+before identification, and duplicate copies do not stack.
+
+| Power | Effect while carried | Price bonus |
+|---|---|---:|
+| Arrow Catcher | After successfully dodging or evading an ordinary enemy arrow, roll a 25% chance to recover one arrow in the backpack. The shooter still spends its ammunition. Stones, spells, glancing hits, absorption and shots diverted to a phantom do not qualify. | 200g |
+| Feast | Berries, Fresh Fish and cooked meals consumed within reach of a burning campfire or Dwarven stove grant 50% more total food recovery. Existing racial rules and regeneration speed still apply. | 150g |
+| Drunken Courage | Drinking dwarven ale while carrying the trinket grants +2 effective ATK and reduces melee and ranged hit chance by 15 percentage points, instead of alcohol-induced movement redirection. The latest drink determines the mode for the whole remaining duration. | 100g |
+| Leaky Quiver | **Active.** All visible arrow and small-stone shooters within Chebyshev distance 5 and direct line of sight lose their remaining ammunition. Arrows fall beneath each shooter; small stones are lost. Large boulders and magical projectiles are unaffected. Cooldown: 300 turns. | 300g |
+| Tripwire | **Active.** Join two visible solid supports with a straight or 45° span across 1–4 empty walkable tiles. The first grounded, corporeal enemy to enter the span trips and loses its next two action opportunities. Cooldown: 100 turns. | 100g |
+| False Alarm | **Active.** Place a sound in a visible 2×2 area within Fireball targeting range. All non-passive enemies within 15 Euclidean tiles of its nearest cell hear it. Cooldown: 100 turns. | 100g |
+| Playing Dead | **Active.** Lie still for up to 20 world turns. Creatures with far or home-reanchored wandering abandon pursuit unless undead, constructs or True Sight. Cannot dodge while playing dead. Cooldown: 300 turns. | 300g |
+| Impersonation | **Active.** Choose a previously slain humanoid species from the Bestiary and assume its ordinary appearance for 25 turns. Unalerted members of the same species ignore the player until they recognize the disguise within one tile. Cooldown: 300 turns. | 300g |
+| Chameleon | **Active.** Assume the appearance of a random distinct base item type from the backpack for 25 turns. Unalerted beasts and humanoids overlook the player unless the item type occurs in their base species loot table or they recognize the disguise within two tiles. Cooldown: 300 turns. | 350g |
+| Grease | **Active.** Cover dry walkable tiles in the wall-clipped Fireball footprint for 50 world turns. A susceptible actor entering the area has a 33% chance to fall. Cooldown: 200 turns. | 250g |
+| Sleep | **Active.** Put susceptible tier 1–3 enemies within Chebyshev distance 5 to sleep for 20 world turns (25 for Wyrdlings), even outside sight. Cooldown: 300 turns. | 300g |
+| Kleptomania | **Active.** Lure a random visible tier 1–4 humanoid within Fireball range with one random eligible backpack item dropped beneath the player. Cooldown: 300 turns. | 200g |
+| Unbuckle | **Active.** One random visible tier 1–4 humanoid within Chebyshev distance 5 drops its worn armor, losing the armor's stat modifiers. The armor lands on the enemy’s exact world tile. The usual disarm artifact-conversion rules apply. Cooldown: 400 turns. | 300g |
+| Mischief | Each successful activation of an active Profanum power reduces every other running active Profanum cooldown by 20 turns, to a minimum of zero. | 75g |
+| Juggler | With a melee weapon and a compatible spare, gain +1 GRACE. Each initiated melee attack cycles to the next compatible weapon, adding 10 percentage points of hit chance and 10% direct damage. | 300g |
+
+Each active power has its own character-wide cooldown, shared by all
+copies. Losing the item does not reset its deadline. Mischief applies once
+per confirmed activation while carried, even if Kleptomania drops its
+source as bait. It affects other active Profanum powers, including those
+whose items are no longer carried, but not the triggering power or other
+domains. It does not trigger on failed activations, passive effects, or
+later trap triggers, and announces itself only if it shortens a deadline.
+
+A single Tripwire can exist across all floors. It stays armed until triggered,
+replaced, or a support is removed or moved. It also triggers on forced entry.
+Flying and ethereal enemies pass over it, and players can cross safely.
+Tripped enemies stay on their tile. Immediate reactions are blocked, and the
+counter advances only when the enemy would receive an action opportunity.
+The wire and remaining knockdown actions persist in the world save.
+
+False Alarm assigns one investigation per listener. The existing noise AI
+looks for a reachable cell in the square and spends up to 2–6 movement turns
+following the sound. Walls block travel and allow sound to pass. Direct
+pursuit and combat take precedence over investigation. The sound identifies
+a location independently of the player's position.
+
+The standard Grease footprint is 5×5 without the four corners. Burst Bending
+changes it to the same cardinal cross as Fireball. Only one Grease area can
+exist across the world, and another successful cast replaces the old area.
+Placement deals no damage. Entry rolls once per tile entered, including
+forced movement. Casting under a creature or standing still causes no roll.
+Undead, ethereal, airborne and already prone creatures are immune.
+
+Grease uses the same two-action knockdown as Tripwire. A prone player
+cannot dodge, and movement or Wait spends a recovery turn in place.
+Falling clears queued movement and auto-path, so the player chooses a new
+step after standing. Grease and remaining recovery actions survive saves
+and replay, including when the area is on a different Z level.
+
+Sleep is separate from natural Wyvern sleep. Undead, constructs and ethereal
+enemies are immune. Casting does not require a visible target or reveal
+unseen creatures, including Mimics. The activation counts toward the duration
+even without victims. Affected enemies are grounded and marked `zzz`; they
+cannot take turns or perform immediate reactions. Effective HP damage or a
+nearby combat alarm wakes them before expiry; ordinary detection, a miss or
+a zero-damage hit on the sleeping enemy does not. Waking restores their flight
+ability if applicable. Sleep deadlines persist across Z-levels and saves.
+
+Kleptomania requires an empty legal drop tile. The target cannot already be
+following bait or escaping with stolen loot. Eligible unequipped backpack
+entries have equal selection probability; one unit is dropped, preserving
+its properties. The lure stays on its original tile and overrides ordinary
+pursuit. The humanoid follows legal paths, can attack the player if physically
+blocking the bait, and waits through temporary congestion. Disconnected
+terrain, player aggression, death or removal of the bait cancel the lure.
+Once acquired, the item becomes stolen loot and triggers a new 40-step Thief
+escape; any prior stolen items are retained. The lure and loot are persistent,
+and pursuit is suspended while the player is elsewhere.
+
+Playing Dead stops susceptible enemies' pursuit without clearing Alarmed.
+They resume normal wandering, while immune enemies can attack the prone
+player. Waiting advances ordinary world turns, including hazards and food
+regeneration, and is allowed beyond the normal consecutive-wait limit for
+the duration. Another gameplay action, movement or actual HP loss ends the
+pose immediately. The first turn is the activation turn.
+
+Impersonation and Chameleon use one shared disguise; the newest replaces
+the previous one. Appearance does not change race, stats, collision, sight
+range or the player's position. Chameleon's random choice is uniform over
+distinct base types, not stack counts; artifact powers and item modifiers
+do not distinguish types, and its appearance is independent of later
+inventory changes. Only species-specific configured loot is considered,
+not worn equipment, rare artifacts or general loot drops.
+
+Neither disguise fools aware, Alarmed or True Sight enemies. Recognition
+requires direct sight on the same floor within the relevant Chebyshev
+distance. It is remembered by that enemy for the rest of the activation,
+not shared with all monsters. Invisibility and forest concealment continue
+to follow their own rules. A player attack, even on a miss, or an offensive
+active power ends the disguise. Tripwire, Grease, False Alarm, and ordinary
+movement, including floor transitions, preserve it. The timers, chosen form
+and recognized enemies survive saving and replay; losing the trinket does
+not by itself cancel an ongoing effect.
+
+Juggler cycles through compatible backpack weapons in order, puts the old
+weapon at the end of that cycle, and leaves unrelated slots in place. Shields
+exclude two-handed weapons from the cycle. The switch occurs even on a miss
+or an immune target. It spends no extra turn. Follow-up strikes keep the
+current weapon and use their ordinary hit and damage rules.
+
+Leaky Quiver requires an identified trinket and at least one eligible shooter
+outside sanctuary. Empty, hidden or obstructed targets do not qualify.
+A successful activation costs one turn and shares its cooldown across copies.
+Loss of ammunition immediately returns a shooter to melee behavior. The
+assigned shooter role remains, so its normal independent bow-drop roll still
+applies at death; the spilled arrows cannot drop a second time.
 
 ### Omens — signs and prophetic visions
 
@@ -8719,6 +8850,7 @@ These are alternative drops, not extra meat:
 | Material | Species and drop chance | Sell value per item |
 | --- | --- | ---: |
 | Shed Skin | Snake **50%** | 4g |
+| Wasp Wax | Wasp **50%** (×1) | 10g |
 | Chitin | Scarab **40%**, Giant Bug **50%**, Bellroach **65%** (×1); Tholosum **75%** (×2) | 5g |
 | Blighted Root | Witherpod **50%**, Dreadling **45%** | 6g |
 | Venom Gland | Cobra **55%**, Scorpion **60%**, Xibal **60%** | 10g |
@@ -8732,8 +8864,9 @@ collected separately when the creature is killed from a distance.
 
 Materials are stackable and may be sold or dropped. Venom Glands can also be
 consumed to prepare a poisoned weapon or arrow (see the Poison rules in §20);
-the other materials have no crafting or consumption effects. The six materials
-have dedicated inventory artwork; the existing Amethyst item retains its current
+Shed Skin and Wasp Wax are crafting ingredients for Waterskins. Other trade
+materials have no crafting or consumption effects. Materials have dedicated
+inventory artwork; the existing Amethyst item retains its current
 mineral appearance and interactions. Fungus continues to drop **1–3 Mushrooms**
 with certainty through its separate mushroom rule. Material drop configuration
 lives in `content/enemy_templates.json`, while item properties live in
@@ -9639,6 +9772,77 @@ Effect durations are configured per item in `content/items.json`.
 Resting beside a lit fireplace accelerates this same food effect
 without creating a second healing stream; see Cooking and fireplace resting.
 
+## Workshop crafting and Waterskins
+
+Use **F** (Forage on touch) while on or beside a reachable Dwarven Workshop.
+The contextual panel lists recipes, required ingredients, available amounts
+and work progress.
+
+| Recipe | Ingredients | Work turns |
+| --- | --- | ---: |
+| Waterskin | 1 Shed Skin + 1 Wasp Wax | 5 |
+
+Each step advances one ordinary world turn. Ingredients are consumed and
+the result granted only after the final uninterrupted step. Damage, danger,
+displacement, missing ingredients, other actions or cancellation stop the
+work without consuming materials. Crafting grants no XP; the backpack
+continues to have no slot limit. Recipe definitions live in
+`content/crafting.json`. Progress and station identity survive a saved game;
+each executed work turn and explicit cancellation are replayable decisions.
+
+A Waterskin is reusable and nonstackable, holding up to **3 portions**.
+The Merchant starts with one empty Waterskin for **500g**; it sells for
+**50g** regardless of contents. Purchased stock is not regenerated when
+reopening the shop. Wasp Wax is worth 10g; Shed Skin retains its normal value.
+
+Use a Waterskin in the inventory to fill it from a liquid river on the
+current tile or a reachable adjacent tile. One turn fills to capacity,
+including partial refills of the same liquid. Lakes, lava and frozen rivers
+are not sources. The usual swimming restrictions apply; standing in a
+shallow river does not prevent the action. Emptying takes one turn and
+discards all remaining portions. Incompatible liquids cannot be mixed.
+Invalid actions spend no turn or RNG. Instances retain their own contents
+and identity through trade, dropping, recovery, save/load and replay.
+
+Drinking one portion of water takes one turn and grants the same food
+regeneration as Berries: **100 turns** of recovery (20 HP before modifiers).
+Wyrdlings receive 125 turns; Trolls consume the portion without regeneration.
+The 300-turn fullness threshold is checked before drinking. A portion at
+299 remaining turns is allowed, but drinking at 300 is blocked. Feast
+does not increase water's recovery. The shared regeneration timer is
+accelerated by resting at a lit fireplace as with other food.
+
+### Dwarven ale and drunkenness
+
+Every existing alcohol barrel in the Dwarven Fort and Ruins starts with
+**5 portions** of ale. Use Fill ale in the inventory while standing on
+or beside a reachable barrel. One turn fills as much of the available
+capacity as its remaining stock allows. With several legal barrels,
+the closest nonempty barrel is chosen, with ties resolved by row then
+column. Inspecting a barrel shows the remaining portions. Its supply
+does not regenerate when changing floors or loading a save. A filled
+Waterskin is displayed as Dwarven Ale with its distinct icon.
+
+Drinking one portion gives **25 world turns** of Drunk, including the
+drinking turn. Additional portions extend the same timer rather than
+stacking effects. Ale provides neither food recovery nor fullness and
+is consumed regardless of racial food-recovery modifiers.
+
+| Mode at last drink | Effect |
+| --- | --- |
+| Ordinary Drunk | 40% chance of redirecting a walking attempt to another legal adjacent tile. |
+| Drunken Courage | +2 effective ATK, −15 percentage points melee and ranged hit chance; no alcohol-induced movement redirection. |
+
+The bonus does not modify permanent ATK, GRACE, SPD, or the bow's intrinsic
+RANGED ATK. The hit penalty combines with ordinary hit modifiers before
+clamping; evasion, glancing, critical hits and Omens still resolve as
+usual. Drinking another portion selects the mode of the entire remaining
+duration; gaining or losing the trinket alone does not change it. Natural
+Confusion remains independent. Temple blessings and the Strange Green
+Potion's temporary-debuff removal can clear Drunk; enemy-debuff-only
+powers do not treat it as a monster curse. Death and expiry clear both
+timer and mode. The Drunk status badge shows the current consequences.
+
 ## Cooking and fireplace resting
 
 Abandoned campfires and permanent **Dwarven Stoves** are reusable cooking and
@@ -9671,6 +9875,13 @@ Each portion takes one real turn and transforms one ingredient:
 | Fresh Fish | Cooked Fish | `24 + floor(0.04 × max HP)` |
 
 Total recovery is calculated **when eaten**, using current effective maximum HP.
+Feast increases the total by 50% if a burning fireplace is reachable when the
+food is eaten. Apply the multiplier after the existing racial calculation,
+rounding to the nearest recovery unit (HP for prepared food, duration turns
+for berries and Fresh Fish). The added recovery remains in the shared timer
+after leaving the fire or losing the trinket. Trolls still get no regeneration
+from berries or Fresh Fish, but can benefit from Feast on cooked meals.
+Immediate-healing mushrooms, Healing Herbs, potions and beverages are excluded.
 Wyrdlings receive `round(total × 1.25)` recovery; that bonus applies once. At 50
 maximum HP the three foods provide 10, 14 and 26 HP; at 200 maximum HP these
 become 16, 20 and 32 HP. Eating takes one turn and adds five regeneration turns
@@ -9679,8 +9890,8 @@ five global turns**. Multiple foods extend the effect rather than stacking its
 rate. Eating is blocked once **300 or more food-regeneration turns** remain; the
 player sees “You are full.” One serving started below the cap can cross it, but
 no further servings can stack until the counter drops below 300. This also
-limits berries and Fresh Fish (subject to their existing Troll regeneration
-exemption). The timer continues at full HP, and ordinary ticks at full HP are
+limits berries, Fresh Fish and water (subject to their existing Troll
+regeneration exemption). The timer continues at full HP, and ordinary ticks at full HP are
 lost. Cooked-food recovery works for Trolls; their natural regeneration remains
 independent. Roasted Meat sells for the same 2g as raw Meat; baked potatoes and
 cooked fish cannot be sold. Cooking grants no XP or proficiency.
@@ -11672,6 +11883,7 @@ not spend a turn.
 | Petrifying Gaze | Remaining turns: −3 SPD / −3 GRACE. |
 | Mummy Curse | Remaining turns: −2 ATK. |
 | Confusion | Remaining turns: 40% redirected walk attempts, ending early when its Banshee dies. |
+| Drunk | Remaining turns and the current mode: unsteady walking, or +2 ATK and −15 percentage points hit chance. |
 | Drowning | Condition only, no countdown. Active while consecutive deep-water time exceeds the learned safe limit; each movement/wait costs 5% max HP, minimum 1. |
 
 Instant healing and permanent racial traits do not create timed badges. The UI
@@ -11956,8 +12168,6 @@ being disconnected lore.
 
 Do not infer a general system from a specific implemented mechanic:
 
-- general crafting (the Herbalist brews potions; there is no general crafting
-  system)
 - unrestricted tunneling (Mining excavates only generated weak mine walls,
   mineral deposits and overworld boulders; ordinary cave and Fort walls remain
   solid)
@@ -12019,7 +12229,6 @@ Ideas not implemented as general systems or named locations include:
 
 - blacksmith
 - player-applied enchantment
-- general crafting
 
 ### Exploration
 
@@ -13898,7 +14107,8 @@ it up manually. The potion has no identification action and its description
 does not reveal its effect. Drinking consumes one normal turn. If poisoned,
 the player is cured of poison. Otherwise one active temporary debuff is
 selected uniformly: rooting, petrification, mummy curse, confusion, weakness,
-slowness or an individual temporary artifact stat penalty. Terrain hazards
+slowness, drunkenness or an individual temporary artifact stat penalty.
+Terrain hazards
 and intrinsic artifact curses are not removed. With no eligible debuff,
 the potion has a **50% chance of five-turn Confusion** and a **50% chance
 of Poison** with its ordinary HP-based duration. Existing status expiry,

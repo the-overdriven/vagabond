@@ -99,7 +99,7 @@ let replayRngCallers = []
        path (movement/combat/loot/etc.) reproduces the exact same run. */
 // v2 records non-turn NPC service interactions (e.g. opening the Herbalist)
 // because they mutate talkFreezeTurns and therefore affect future RNG consumption.
-const REPLAY_VERSION = 36
+const REPLAY_VERSION = 37
 const REPLAY_ACTION_DELAY_MS = 99
 // const REPLAY_ACTION_DELAY_MS = 169
 
@@ -202,6 +202,8 @@ function recordReplayAction(action) {
     skipPreRecordedItemAction = false
     return
   }
+  ArtifactProfanum.onAction(action)
+  Crafting.onAction(action)
   // Scope starts even when replay recording is disabled or playback is active.
   const gameplayScope=ArtifactOmens.beginAction()
   if (!replayRecording || replayPlaying) {
@@ -384,6 +386,15 @@ async function resolveReplayAction(action) {
     case 'forage':
       lootSkeletonOrForage()
       break
+    case 'craft': {
+      const station=caveDecorations.find(p=>Crafting.isWorkshop(p) && onCurrentLevel(p) &&
+        p.x===action.x && p.y===action.y && p.level===action.z && p.levelKind===action.levelKind)
+      if (!Crafting.perform(station,action.recipe)) return replayDesync('Replay desynchronized: invalid crafting action.')
+      break
+    }
+    case 'craftCancel':
+      if (!Crafting.cancel()) return replayDesync('Replay desynchronized: no crafting progress to cancel.')
+      break
     case 'camp': {
       const fire = groundItems.find(g => Campfires.isFire(g) && onCurrentLevel(g) && g.x === action.x && g.y === action.y)
       if (!Campfires.perform(fire,action.action,action.ingredient)) return replayDesync('Replay desynchronized: invalid camp action.')
@@ -402,6 +413,8 @@ async function resolveReplayAction(action) {
       }
       break
     case 'debtCollector': {
+      ArtifactProfanum.onAction(action)
+  Crafting.onAction(action)
       if (!AdaptivePlayerTrolling.resolveDebtCollector(action.choice,action.enemyId,false))
         return replayDesync('Replay desynchronized: invalid Debt Collector choice.')
       break
@@ -413,6 +426,8 @@ async function resolveReplayAction(action) {
       break
     }
     case 'openTrade': {
+      ArtifactProfanum.onAction(action)
+  Crafting.onAction(action)
       const npc = npcs.find(n => n.name === action.npc)
       if (!npc) return replayDesync(`Replay desynchronized: could not find service NPC ${action.npc || ''}.`)
       // Mirror only the gameplay state changed by clicking the NPC. Do not
@@ -450,6 +465,8 @@ async function resolveReplayAction(action) {
       else if (action.action === 'makeAllPotions') makeHerbalistPotion(true)
       break
     case 'dig':
+      ArtifactProfanum.onAction(action)
+  Crafting.onAction(action)
       tryDig({recordReplay: false})
       break
     case 'openCasket': {
@@ -481,10 +498,12 @@ async function resolveReplayAction(action) {
       // otherwise use the recorded id, then a deterministic fallback that does
       // not steal an artifact reserved by a later identification action.
       let idx = -1
-      if (action.action==='wayfaringPower' || action.action==='geomancyPower' || action.action==='omensPower' || action.action==='spiritsPower') {
+      if (action.action==='wayfaringPower' || action.action==='geomancyPower' || action.action==='omensPower' || action.action==='spiritsPower' || action.action==='profanumPower') {
         idx=player.inventory.findIndex(item=>item?.replayId===action.replayId && item.identified &&
           (action.action==='geomancyPower' ? item.artifactSlot==='trinket' &&
-            ARTIFACT_ABILITIES.domains.geomancy.includes(item.abilityId) : action.action==='omensPower' ? ArtifactOmens.activeItem(item) : action.action==='spiritsPower' ? ArtifactSpirits.activeItem(item) : ArtifactWayfaring.activeItem(item)))
+            ARTIFACT_ABILITIES.domains.geomancy.includes(item.abilityId) : action.action==='omensPower' ? ArtifactOmens.activeItem(item) : action.action==='spiritsPower' ? ArtifactSpirits.activeItem(item) : action.action==='profanumPower' ? ArtifactProfanum.activeItem(item) : ArtifactWayfaring.activeItem(item)))
+      } else if (['fillWaterskin','fillWaterskinAle','drinkWaterskin','emptyWaterskin'].includes(action.action)) {
+        idx=player.inventory.findIndex(item=>Waterskins.isSkin(item) && item.replayId===action.replayId)
       } else if (action.action === 'identifyArtifact') {
         if (Number.isInteger(action.idx)) {
           const indexedItem = player.inventory[action.idx]
@@ -524,7 +543,10 @@ async function resolveReplayAction(action) {
       const fn = action.action === 'identifyArtifact' ? identifyArtifact
         : Object.hasOwn(ITEM_ACTION_HANDLERS, action.action) ? ITEM_ACTION_HANDLERS[action.action] : null
       if (!fn) return replayDesync(`Replay desynchronized: unknown item action ${action.action}.`)
-      const result=await fn(idx, action.action==='geomancyPower' ? action.direction : action.action==='spiritsPower' ? action.option : undefined)
+      const result=await fn(idx, action.action==='geomancyPower' ? action.direction : ['spiritsPower','profanumPower'].includes(action.action) ? action.option : undefined)
+      if (action.action==='profanumPower' && !result) return replayDesync('Replay desynchronized: invalid Profanum activation.')
+      if (['fillWaterskin','fillWaterskinAle','drinkWaterskin','emptyWaterskin'].includes(action.action) && result===false)
+        return replayDesync('Replay desynchronized: invalid waterskin action.')
       if (action.action==='spiritsPower' && !result) return replayDesync('Replay desynchronized: invalid Spirits activation.')
       break
     }

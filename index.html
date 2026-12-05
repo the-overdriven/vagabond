@@ -1003,6 +1003,7 @@ more difficult:
       tiles: 'tiles.json',
       lootTables: 'loot_tables.json',
       items: 'items.json',
+      crafting: 'crafting.json',
       mapConfig: 'map_config.json',
       worldGeneration: 'world_generation.json',
       miningConfig: 'mining_config.json',
@@ -1114,6 +1115,7 @@ more difficult:
       throw new Error('Every gear and artifact template needs a baseValue.')
     validateItemDefinitions(content.items)
     ITEM_DEFINITIONS = content.items
+    Crafting.configure(content.crafting)
     LOOSE_CONSUMABLE_VARIANTS = content.lootTables.looseConsumableVariants
     LOOSE_SCROLL_VARIANTS = content.lootTables.looseScrollVariants
     FORAGE_TABLE = content.lootTables.forage
@@ -1244,7 +1246,7 @@ more difficult:
       // Some special encounters use an ordinary species template but have a distinct portrait.
       paths.push(...Object.values(RENDER_STYLE?.enemies?.portraits || {}))
       for (const tmpl of NPC_TEMPLATES) paths.push('img/npc/' + tmpl.portrait + '.jpg')
-      paths.push(...Object.values(RENDER_STYLE.trinketIcons || {}))
+      paths.push(...Object.values(RENDER_STYLE.trinketIcons || {}), ...Object.values(Waterskins.icons))
       for (const kind of itemIconKinds()) paths.push(itemIconPath(kind))
       for (const gear of [...WEAPONS, ...SHIELDS, ...ARMORS])
         paths.push('img/icons/' + gear.name + '.svg')
@@ -1255,7 +1257,7 @@ more difficult:
       for (const visual of Object.values(RENDER_STYLE?.enemies?.tiles || {})) {
         if (visual?.image) paths.push(visual.image)
       }
-      paths.push(...GEOMANCY_UNDERGROUND_BOULDER_IMAGES)
+      paths.push(...GEOMANCY_UNDERGROUND_BOULDER_IMAGES, ArtifactProfanum.greaseImage)
       paths.push(...Object.values(PLAYER_RACE_IMAGES))
       paths.push(...Object.values(RACE_SELECTION_IMAGES))
       for (const variants of Object.values(PLAYER_TERRAIN_BACKGROUNDS)) paths.push(...variants)
@@ -1401,7 +1403,7 @@ more difficult:
   }
 
   function inspect() {
-    if (surfaceCatchupBusy || enemyAttackPresentationPending() || holeJumpOpen) return
+    if (ArtifactProfanum.prone(player) || surfaceCatchupBusy || enemyAttackPresentationPending() || holeJumpOpen) return
     if (!replayPlaying && currentZ === -2 && currentLevelKind() === 'chain' &&
         map[player.y]?.[player.x] === 'dwarvenhole') {
       openHoleJumpConfirmation()
@@ -1677,7 +1679,9 @@ more difficult:
     if(dryRun)return true
     for(const {actor,free} of moves){
       cancelPreparedEnemyAbility(actor)
+      const fromX=actor.x,fromY=actor.y
       actor.x=free.x;actor.y=free.y
+      if (enemies.includes(actor)) ArtifactProfanum.enemyEntered(actor,fromX,fromY)
       actor.animStart=undefined;actor.attackStart=undefined;actor.farPath=null
       actor.farTargetX=null;actor.farTargetY=null
       actor.forestConcealX=null;actor.forestConcealY=null
@@ -1825,6 +1829,7 @@ more difficult:
 
   function enterCave(responsive = false) {
     const departureZ=currentZ,departureKind=currentLevelKind(),departureCave=currentCave
+    const fromX=player.x,fromY=player.y
     try {
     if (travelTowerStairs()) return true
     if (TowerMaze.switchStairs()) return true
@@ -1999,6 +2004,7 @@ more difficult:
     return true
     } finally {
       if(currentZ!==departureZ || currentLevelKind()!==departureKind) {
+        ArtifactProfanum.playerEntered(fromX,fromY,true)
         ArtifactWayfaring.resetEndurance()
         ArtifactWayfaring.visitDepth()
         discoverPlayerSight()
@@ -2116,6 +2122,7 @@ more difficult:
     const leaves = tileKey === 'dwarvengateclosed'
       ? intactDungeonGateLeavesAt(x, y, tileKey) : [{x, y}]
     for (const leaf of leaves) map[leaf.y][leaf.x] = openTile
+    ArtifactProfanum.refreshTripwire()
     minimapDirty = true
     invalidateUndergroundFov()
     return true
@@ -2142,7 +2149,7 @@ more difficult:
   }
 
   function tryCloseDungeonDoorAt(x, y) {
-    if (mapOpen || invOpen || tradeOpen || raceOpen || onlineRecordsBlockActions() || deathTransition) return false
+    if (ArtifactProfanum.prone(player) || mapOpen || invOpen || tradeOpen || raceOpen || onlineRecordsBlockActions() || deathTransition) return false
     if (!replayAnimationsDisabled && (cameraAnimating || attackAnim || chargeAnimationPending() || enemyAttackPresentationPending())) return false
     const closingGate = map[y]?.[x] === 'dwarvengateopen'
     if (!closeDungeonDoorAt(x, y)) return false
@@ -2276,6 +2283,7 @@ more difficult:
     const broken = target.crate.hp === 0
     if (broken) {
       map[y][x] = 'dwarvencratepieces'
+      ArtifactProfanum.refreshTripwire()
       target.level.crates.splice(target.index, 1)
       if (target.crate.lootKind) {
         groundItems.push({x, y, level: currentZ, levelKind: 'chain', caveIndex: -1,
@@ -2290,19 +2298,22 @@ more difficult:
   // One authoritative mutation for stones on a *specific* global Z level.
   // Never synthesize a separate dungeon or touch legacy Crypt at z:-2 when
   // modifying the chain map. The local cave masks mirror that same cell.
+  function worldTerrainFor(z, levelKind) {
+    if (levelKind==='surface' && z===0) return surfaceMap
+    if (levelKind==='tower' && z>0) return towerLevels[z-1]?.map
+    if (levelKind==='crypt2' && z===-2) return cryptLevel2?.map
+    if (levelKind==='chain' && z<0) return depthUndergroundMap(chainDepthForZ(z))
+    return null
+  }
+
   function mutateGeomancyTile(position, expected, replacement) {
     const {x,y,z,levelKind}=position
-    let terrain=null, masks=[]
-    if (levelKind==='surface' && z===0) terrain=surfaceMap
-    else if (levelKind==='tower' && z>0) terrain=towerLevels[z-1]?.map
-    else if (levelKind==='crypt2' && z===-2) terrain=cryptLevel2?.map
-    else if (levelKind==='chain' && z===-1) {terrain=undergroundMap;masks=caveMaps}
-    else if (levelKind==='chain' && z<-1) {
-      const level=deepLevels[chainDepthForZ(z)-2]
-      terrain=level?.map;masks=level?.caveMaps || []
-    }
+    const terrain=worldTerrainFor(z,levelKind)
+    const masks=levelKind!=='chain' ? [] : z===-1 ? caveMaps :
+      deepLevels[chainDepthForZ(z)-2]?.caveMaps || []
     if (!terrain || terrain[y]?.[x]!==expected) return false
     terrain[y][x]=replacement
+    ArtifactProfanum.terrainChanged(position)
     for(const cm of masks) if (cm!==terrain && cm[y]?.[x]===expected) cm[y][x]=replacement
     if (terrain===map) {
       invalidateUndergroundFov()
@@ -2409,6 +2420,7 @@ more difficult:
 <script src="src/artifactGeomancy.js"></script>
 <script src="src/artifactOmens.js"></script>
 <script src="src/artifactSpirits.js"></script>
+<script src="src/artifactProfanum.js"></script>
 <script src="src/saveLoad.js"></script>
 <script src="src/supabase.js"></script>
 <script src="src/onlineRecordDetails.js"></script>
@@ -2416,6 +2428,8 @@ more difficult:
 <script src="src/highscores.js"></script>
 <script src="src/consumables.js"></script>
 <script src="src/camping.js"></script>
+<script src="src/waterskins.js"></script>
+<script src="src/crafting.js"></script>
 <script src="src/adaptivePlayerTrolling.js"></script>
 <script src="src/fireball.js"></script>
 <script src="src/playerStatus.js"></script>
@@ -2965,12 +2979,13 @@ more difficult:
         p.kind==='homecomingscroll'?'Homecoming':p.kind==='wayfaringscroll'?'Wayfaring':
         (itemDefinition(p.kind)?.name || p.kind).replace(/^Scroll of /,'')).join(' → ') || 'none'}.`
       : ''
-    return [artifactOwnerDescription(item), rescue, ability && `${ability.name}: ${ability.description}${roll}`, cairnContents, ArtifactSpirits.vesselDescription(item), item.identified && (ArtifactWayfaring.activeItem(item) || (ArtifactSpirits.activeItem(item) && ability?.cooldown) || (item.artifactSlot === 'trinket' && ARTIFACT_ABILITIES.domains.omens.includes(item.abilityId) && ability?.cooldown) || (item.artifactSlot === 'trinket' && ARTIFACT_ABILITIES.abilities[item.abilityId]?.enabled && ARTIFACT_ABILITIES.abilities[item.abilityId]?.active && ARTIFACT_ABILITIES.domains.geomancy.includes(item.abilityId))) ? `Cooldown remaining: ${ArtifactWayfaring.cooldownRemaining(item.abilityId)} turns.` : ''].filter(Boolean).join('\n')
+    return [artifactOwnerDescription(item), rescue, ability && `${ability.name}: ${ability.description}${roll}`, cairnContents, ArtifactSpirits.vesselDescription(item), item.identified && (ArtifactWayfaring.activeItem(item) || ArtifactProfanum.activeItem(item) || (ArtifactSpirits.activeItem(item) && ability?.cooldown) || (item.artifactSlot === 'trinket' && ARTIFACT_ABILITIES.domains.omens.includes(item.abilityId) && ability?.cooldown) || (item.artifactSlot === 'trinket' && ARTIFACT_ABILITIES.abilities[item.abilityId]?.enabled && ARTIFACT_ABILITIES.abilities[item.abilityId]?.active && ARTIFACT_ABILITIES.domains.geomancy.includes(item.abilityId))) ? `Cooldown remaining: ${ArtifactWayfaring.cooldownRemaining(item.abilityId)} turns.` : ''].filter(Boolean).join('\n')
   }
 
   // Relocation is gameplay state, never tied to camera animation. It covers
   // voluntary moves, forced movement, teleportation, and global-Z changes.
   function markPlayerPositionChanged(voluntary = false, teleport = false) {
+    Crafting.interrupt()
     ArtifactSpirits.syncLink();ArtifactSpirits.syncCommand();ArtifactSpirits.syncRupture()
     ArtifactWayfaring.moved(teleport)
     if (teleport) ArtifactOmens.resetTideSwim()
@@ -3148,25 +3163,37 @@ more difficult:
     return candidates
   }
 
+  function detachEnemyEquipment(e, item) {
+    const converted = enemyGearArtifactEligible(e, item) &&
+      tryEnemyGearArtifactConversion(e, item, ArtifactOmens.markedLootStrength(e, monsterLootStrength(enemyPermanentStats(e))), playerMf())
+    removeEnemyEquipmentBonuses(e)
+    e.maxHp = Math.max(1,e.maxHp)
+    e.hp = Math.max(1,Math.min(ArtifactOmens.enemyMaxHp(e),e.hp))
+    e.equipment = null
+    e.gearBonuses = null
+    if (e.stolenItemEquipped || e.stolenItem === item) e.stolenItem = e.stolenExtraItems?.shift() || null
+    e.stolenItemEquipped = false
+    return converted
+  }
+
+  function dropEnemyEquipment(e, item) {
+    // If no safe adjacent tile exists, the item stays beneath its owner.
+    const spaces = DIRS8.map(([dx,dy])=>({x:e.x+dx,y:e.y+dy})).filter(pos =>
+      enemyTileOpen(e,pos.x,pos.y) &&
+      (currentZ !== 0 || !npcs.some(n=>n.x===pos.x&&n.y===pos.y)))
+    const spot = spaces.length ? pick(spaces) : {x:e.x,y:e.y}
+    placeEnemyLootOnGround({...e,x:spot.x,y:spot.y},item)
+    return spot
+
+  }
+
   function artifactDisarmEnemy(e, cruelPower = null) {
     if (!playerHasArtifactAbility('disarm')) return false
     const candidates = artifactDisarmCandidates(e)
     if (!candidates.length || !ArtifactOmens.proc('disarm',ArtifactOmens.weaponProcChance('disarm',cruelPower))) return false
     const chosen = candidates.length === 1 ? candidates[0] : pick(candidates)
     const item = chosen.item || makeBowItem('Short Bow',0,e.tier || 1,true)
-    // Abstract shooter bows are not stored equipment and cannot convert.
-    const converted = !chosen.modeledBow && enemyGearArtifactEligible(e, item) &&
-      tryEnemyGearArtifactConversion(e, item, ArtifactOmens.markedLootStrength(e, monsterLootStrength(enemyPermanentStats(e))), playerMf())
-    if (!chosen.modeledBow) {
-      const held = e.equipment
-      removeEnemyEquipmentBonuses(e)
-      e.maxHp = Math.max(1,e.maxHp)
-      e.hp = Math.max(1,Math.min(ArtifactOmens.enemyMaxHp(e),e.hp))
-      e.equipment = null
-      e.gearBonuses = null
-      if (e.stolenItemEquipped || e.stolenItem === held) e.stolenItem = null
-      e.stolenItemEquipped = false
-    }
+    const converted = !chosen.modeledBow && detachEnemyEquipment(e, item)
     // Losing a shield or melee weapon must not magically disable the
     // separately modeled archer bow. Losing the bow must disable shooting.
     if (chosen.modeledBow || item.rangedAtk) {
@@ -3174,12 +3201,7 @@ more difficult:
       e.shooterMode = 'melee'
     }
     e.artifactDisarmed = true
-    // If no safe adjacent tile exists, the item stays beneath its owner.
-    const spaces = DIRS8.map(([dx,dy])=>({x:e.x+dx,y:e.y+dy})).filter(pos =>
-      enemyTileOpen(e,pos.x,pos.y) &&
-      (currentZ !== 0 || !npcs.some(n=>n.x===pos.x&&n.y===pos.y)))
-    const spot = spaces.length ? pick(spaces) : {x:e.x,y:e.y}
-    placeEnemyLootOnGround({...e,x:spot.x,y:spot.y},item)
+    const spot = dropEnemyEquipment(e,item)
     if (enemyIsVisibleOnMainView(e)) {
       log(`You knock the ${item.base || item.name} from the ${e.name}'s grip!`, 'good')
       spawnDamageNumber(e.x,e.y,'Disarmed!','#d8bd92')
@@ -3476,6 +3498,8 @@ more difficult:
   function artifactRecordHpLoss(previousHp) {
     const lost = Math.min(Math.max(0, previousHp), Math.max(0, previousHp - player.hp))
     if (lost <= 0) return
+    ArtifactProfanum.endPlayingDead()
+    Crafting.interrupt()
     ArtifactWayfaring.damage()
     if (playerHasArtifactAbility('retribution'))
       player.artifactRetributionStored = (player.artifactRetributionStored || 0) + lost
@@ -3520,6 +3544,10 @@ more difficult:
     // resolves the shield with its usual message and source-specific hooks.
     const retained=enemy.hp<=0 && !enemy.deathShieldUsed && enemyHasAbility(enemy,'deathShield') ? 1 : Math.max(0,enemy.hp)
     const lost=Math.max(0,before-retained)
+    if (lost>0) {
+      ArtifactProfanum.wake(enemy)
+      if (context.playerCredit && !context.periodic) ArtifactProfanum.clearBait(enemy)
+    }
     ArtifactSpirits.damageResolved(enemy,lost,context)
     return lost
   }
@@ -3547,7 +3575,7 @@ more difficult:
   // loss bypasses these shields, but still feeds the common HP-loss hook.
   function artifactIncomingHit(rawDamage, attacker = null, fate = null, deferMitigation = false) {
     if (rawDamage <= 0) return {damage:rawDamage,evaded:false,absorbed:false}
-    if (player.artifactEvasionPrepared && playerHasArtifactAbility('bulwark_evasion')) {
+    if (!ArtifactProfanum.cannotDodge() && player.artifactEvasionPrepared && playerHasArtifactAbility('bulwark_evasion')) {
       player.artifactEvasionPrepared = false
       if (ArtifactOmens.defenseRoll(artifactRule('bulwark_evasion','chance'),fate,'bulwark_evasion','evade')) {
         log('You evade the incoming blow!', 'good')
@@ -3596,6 +3624,8 @@ more difficult:
   }
 
   function artifactOnPlayerAttack() {
+    ArtifactProfanum.endPlayingDead()
+    ArtifactProfanum.endDisguise()
     ArtifactWayfaring.clearFreeStep()
     if (playerHasArtifactAbility('bulwark_evasion')) player.artifactEvasionPrepared = true
     player.artifactMartialEvasionPending = false
@@ -3971,6 +4001,7 @@ more difficult:
   }
 
   function artifactDisplayName(it) {
+    if (Waterskins.isSkin(it)) return Waterskins.name(it)
     if (it.kind !== 'artifact') return it.name
     return it.identified ? it.name : ('Unidentified ' + it.noun)
   }
@@ -4242,6 +4273,7 @@ more difficult:
   }
 
   function itemStatLine(it) {
+    if (Waterskins.isSkin(it)) return Waterskins.statLine(it)
     if (itemDefinition(it.kind)?.effect?.cookedRecovery !== undefined) return `${Campfires.foodRecovery(it.kind)} HP over time; faster while resting`
     const parts = []
 
@@ -4332,6 +4364,7 @@ more difficult:
   }
 
   const player = {
+    profanumProneActions:0, profanumPlayingDeadUntil:0, profanumDisguise:null,
     x: 0, y: 0,
     name: 'Vagabond', race: DEFAULT_RACE,
     characterId: null,
@@ -4357,10 +4390,12 @@ more difficult:
     berserkTurns: 0, berserkBonus: 0,
     rootTurns: 0, rootFlavor: null, rootSourceId: null, gazeTurns: 0, mummyCurseTurns: 0,
     confusionTurns: 0, confusionSourceId: null,
+    drunkTurns: 0, drunkMode: null,
     weakenTurns: 0, slowTurns: 0,
     deathShieldReady: false,
     berryRegenTurns: 0,
     campRestProgress: 0,
+    crafting: null,
     poisonTurns: 0,
     lowHpWarningActive: false,
     swimming: 0,
@@ -4438,7 +4473,7 @@ more difficult:
           artifactRule('fear_eater','radius') && enemyIsVisibleOnMainView(e)).length
       a += Math.min(artifactRule('fear_eater','maxBonus'),terrified)
     }
-    if (!permanent) a += ArtifactSpirits.lastRitesBonus('atk')
+    if (!permanent) a += ArtifactSpirits.lastRitesBonus('atk') + Waterskins.attackBonus()
     return a
   }
 
@@ -4539,7 +4574,7 @@ more difficult:
       meleeCombatSkill(player.equip.weapon)
       ? Math.floor(Math.min(combatSkillValue('oneHanded'), combatSkillValue('twoHanded')) /
         artifactRule('weaponmaster','skillPerGrace')) : 0
-    return raceGrace() + levelGrace() + artifactBonusSum('grace') + master
+    return raceGrace() + levelGrace() + artifactBonusSum('grace') + master + ArtifactProfanum.jugglerGrace()
   }
 
   function armorGracePenalty(armor) {
@@ -4797,7 +4832,7 @@ more difficult:
     // monster's actual ability catalog, so the powers return after movement.
     if (enemy?.artifactBound && ['flee', 'thief', 'evades'].includes(ability)) return false
     if (enemy?.groundingLostAbilities?.includes(ability)) return false
-    return !(ability === 'fly' && enemy?.sleeping) && !!enemy?.abilities?.includes(ability)
+    return !(ability === 'fly' && ArtifactProfanum.sleeping(enemy)) && !!enemy?.abilities?.includes(ability)
   }
 
   // Shared monster spawn constructor. The species template supplies natural
@@ -4872,7 +4907,7 @@ more difficult:
   const DEFAULT_SUMMON_MSG = 'The <name> waves a hand and mutters incomprehensible words. Moments later, <amount> <species> appear!'
 
   function tryEnemySummon(enemy) {
-    if (!enemyHasAbility(enemy, 'summon') || enemy.summonUsed || !chance(0.10)) return false
+    if (ArtifactProfanum.cannotAct(enemy) || !enemyHasAbility(enemy, 'summon') || enemy.summonUsed || !chance(0.10)) return false
     const casterTemplate = ENEMY_TEMPLATE_BY_NAME[enemy.baseName || enemy.name]
     const summonSpecies = casterTemplate.summonSpeciesOptions
       ? casterTemplate.summonSpeciesOptions[randInt(0, casterTemplate.summonSpeciesOptions.length - 1)]
@@ -4905,7 +4940,7 @@ more difficult:
   function playerHiddenFromEnemy(enemy) {
     // Holy ground hides a protected player from all enemy targeting, including
     // true sight. This does not grant invisibility to a player outside it.
-    return playerInsideSanctuary() || (playerIsInvisible() &&
+    return playerInsideSanctuary() || ArtifactProfanum.hidesFrom(enemy) || (playerIsInvisible() &&
       !enemyHasAbility(enemy, 'trueSight') && !enemyHasAbility(enemy, 'blind'))
   }
 
@@ -5058,6 +5093,9 @@ more difficult:
     enemy.poisonAppliedTurn = Number.isInteger(enemy.poisonAppliedTurn) ? enemy.poisonAppliedTurn : -1
     enemy.theftUsed = enemy.theftUsed === true
     enemy.stolenItem = enemy.stolenItem || null
+    enemy.stolenExtraItems = enemy.stolenExtraItems || []
+    enemy.profanumSleepUntil = enemy.profanumSleepUntil || 0
+    enemy.profanumBaitId = enemy.profanumBaitId || null
     enemy.stolenGold = Number.isInteger(enemy.stolenGold) ? Math.max(0,enemy.stolenGold) : 0
     enemy.theftEscapeSteps = Number.isInteger(enemy.theftEscapeSteps) ? enemy.theftEscapeSteps : 0
     enemy.stolenItemEquipped = enemy.stolenItemEquipped === true
@@ -5995,7 +6033,7 @@ more difficult:
   // entry at a time; matching stackables merge so arrow piles stay manageable.
   function placeEnemyLootOnGround(e, item) {
     const existing = isStackableKind(item.kind) && groundItems.find(g =>
-      g.kind === 'droppeditem' && g.x === e.x && g.y === e.y &&
+      g.kind === 'droppeditem' && !g.profanumBaitId && g.x === e.x && g.y === e.y &&
       g.level === (e.level ?? currentZ) && g.levelKind === (e.levelKind || currentLevelKind()) &&
       g.caveIndex === (e.caveIndex ?? currentCave) && g.item?.kind === item.kind)
     if (existing) {
@@ -6305,9 +6343,32 @@ more difficult:
       attackerDelay < defenderDelay && chance((defenderDelay - attackerDelay) * 0.10)
   }
 
+  function enemyTheftEscapeActive(e) {
+    return !!(e.stolenItem || e.stolenGold>0) && e.theftEscapeSteps<THIEF_CONFIG.maxEscapeSteps
+  }
+
+  // The primary loot entry is the equipped stolen item whenever one is worn.
+  // Additional thefts append to the retained bag instead of replacing it.
+  function beginStolenItemEscape(e,item,message=null) {
+    const equip=e.humanoid && !e.equipment && ['weapon','shield','armor'].includes(item.kind) &&
+      (!item.rangedAtk || enemyCanEquipBow(e))
+    e.stolenExtraItems ||= []
+    if (equip) {
+      if (e.stolenItem) e.stolenExtraItems.push(e.stolenItem)
+      e.stolenItem=item
+    } else if (e.stolenItem) e.stolenExtraItems.push(item)
+    else e.stolenItem=item
+    e.theftEscapeSteps=0
+    e.attackStart=undefined
+    e.bowEvasion=null;e.bowEvasionSpent=false;e.bowRetreatHold=false
+    if (message) log(message,'bad')
+    if (equip && applyEnemyEquipment(e,item) && message)
+      equipmentLog(`${e.name} has equipped ${artifactDisplayName(item)}.`,[item],'bad')
+  }
+
   function enemyIsFleeing(e) {
-    return !e.artifactBound && e.alive !== false && e.hp > 0 && !playerHiddenFromEnemy(e) &&
-      (((!!e.stolenItem || e.stolenGold > 0) && e.theftEscapeSteps < THIEF_CONFIG.maxEscapeSteps) ||
+    return !ArtifactProfanum.asleep(e) && !e.artifactBound && e.alive !== false && e.hp > 0 && !playerHiddenFromEnemy(e) &&
+      (enemyTheftEscapeActive(e) ||
       (e.hp < ArtifactOmens.enemyMaxHp(e) * 0.10 && enemyHasAbility(e, 'flee')))
   }
 
@@ -6346,13 +6407,13 @@ more difficult:
   }
 
   function tryWoundedEnemyFlee(e, immediate = false) {
-    if (!enemyIsFleeing(e)) return false
+    if (ArtifactProfanum.cannotAct(e) || !enemyIsFleeing(e)) return false
     if (e.bowEvasion?.kind === 'loot' || (e.bowEvasion?.kind === 'thief' && equippedShortBow())) return advanceBowEvasion(e)
     const destination = enemyEscapeDestination(e)
     // A thief boxed against a wall may flank via a short, committed side
     // route. Without that route, the monster fights instead of pacing back.
     if (!destination) {
-      const escapingWithLoot = (e.stolenItem || e.stolenGold > 0) && e.theftEscapeSteps < THIEF_CONFIG.maxEscapeSteps
+      const escapingWithLoot = enemyTheftEscapeActive(e)
       const kind = escapingWithLoot ? 'loot' : 'thief'
       return enemyHasAbility(e,'thief') && beginBowEvasion(e,kind)
     }
@@ -6364,7 +6425,7 @@ more difficult:
     e.x = destination.x; e.y = destination.y
     occupied.add(keyXY(e.x, e.y))
     e.farPath = null
-    if ((e.stolenItem || e.stolenGold > 0) && e.theftEscapeSteps < THIEF_CONFIG.maxEscapeSteps) {
+    if (enemyTheftEscapeActive(e)) {
       e.theftEscapeSteps++
       if (e.theftEscapeSteps === THIEF_CONFIG.maxEscapeSteps) {
         // The thief stops its special escape and settles at its new position.
@@ -6378,7 +6439,7 @@ more difficult:
   }
 
   function tryEnemyTheft(e) {
-    if (enemyInsideSanctuary(e) || !enemyHasAbility(e, 'thief') || e.theftUsed || !e.alive || e.hp <= 0 ||
+    if (ArtifactProfanum.cannotAct(e) || e.profanumBaitId || enemyInsideSanctuary(e) || !enemyHasAbility(e, 'thief') || e.theftUsed || !e.alive || e.hp <= 0 ||
         playerHiddenFromEnemy(e) || enemyIsPassive(e) || enemyIsFleeing(e) ||
         Math.max(Math.abs(e.x - player.x), Math.abs(e.y - player.y)) !== ATTACK_RANGE ||
         !enemyHasSight(e) || !enemyEscapeDestination(e)) return false
@@ -6407,20 +6468,14 @@ more difficult:
     revealEnemyInvisibility(e)
     if (!chance(THIEF_CONFIG.chance)) return false
     const stolen = pick(candidates)
-    e.stolenItem = structuredClone(stolen.item)
+    const stolenItem = structuredClone(stolen.item)
     if ((stolen.item.count || 1) > 1) {
       stolen.item.count--
-      e.stolenItem.count = 1
+      stolenItem.count = 1
     } else player.inventory.splice(stolen.index, 1)
     ArtifactWayfaring.inventoryChanged(stolen.item)
     e.theftUsed = true
-    e.theftEscapeSteps = 0
-    e.attackStart = undefined
-    log(`${e.name} has snatched ${artifactDisplayName(e.stolenItem)} from you and runs away!`, 'bad')
-    if (!e.equipment && ['weapon', 'shield', 'armor'].includes(e.stolenItem.kind) &&
-        applyEnemyEquipment(e, e.stolenItem)) {
-      equipmentLog(`${e.name} has equipped ${artifactDisplayName(e.stolenItem)}.`, [e.stolenItem], 'bad')
-    }
+    beginStolenItemEscape(e,stolenItem,`${e.name} has snatched ${artifactDisplayName(stolenItem)} from you and runs away!`)
     tryWoundedEnemyFlee(e, true)
     updateHud()
     if (invOpen) renderInventory()
@@ -6479,7 +6534,7 @@ more difficult:
   }
 
   function tryEvadePlayerAttack(e, dodgeMultiplier=1) {
-    if (ArtifactSpirits.blocksEnemyActions() || ArtifactOmens.enemyRooted(e) || !enemyHasAbility(e, 'evades') || playerHiddenFromEnemy(e) || !chance(0.30*dodgeMultiplier)) return false
+    if (ArtifactSpirits.blocksEnemyActions() || ArtifactProfanum.cannotAct(e) || ArtifactOmens.enemyRooted(e) || !enemyHasAbility(e, 'evades') || playerHiddenFromEnemy(e) || !chance(0.30*dodgeMultiplier)) return false
     const fromX = e.x, fromY = e.y
     const options = []
     for (const [dx, dy] of DIRS8) {
@@ -6507,7 +6562,11 @@ more difficult:
     // Keep existing callers that pass true for a GRACE follow-up working.
     if (extraAttackKind === true) extraAttackKind = 'grace'
     const isExtraAttack = extraAttackKind !== null && extraAttackKind !== false
+    ArtifactProfanum.clearBait(e)
     if (ArtifactGeomancy.buried(e) || rareFleeBlocksAttack(e)) return false
+    ArtifactProfanum.endPlayingDead()
+    ArtifactProfanum.endDisguise()
+    const juggled = !isExtraAttack && !strike.single && !strike.forced && ArtifactProfanum.rotateWeapon()
     const luck=ArtifactOmens.beginAttempt()
     artifactGrowingMaliceTarget(e)
     const vengefulBonus = artifactTakeVengefulPrecision()
@@ -6553,8 +6612,8 @@ more difficult:
     }
     if (tryEvadePlayerAttack(e,strike.dodgeMultiplier ?? 1)) {ArtifactOmens.missed(e,'evaded',extraAttackKind);artifactClearGrowingMalice(); ArtifactOmens.finishAttempt(luck); return false}
     const trainedMiss = Math.max(0, missChance(playerSpd(), enemySpd(e)) - oneHandedMissReduction()) * (strike.dodgeMultiplier ?? 1)
-    if (ArtifactOmens.playerMiss(targetWasInvisible
-      ? Math.max(MONSTER_INVISIBILITY_MISS_CHANCE, trainedMiss) : trainedMiss)) {
+    const miss = targetWasInvisible ? Math.max(MONSTER_INVISIBILITY_MISS_CHANCE, trainedMiss) : trainedMiss
+    if (ArtifactOmens.playerMiss(Waterskins.adjustMiss(miss-(juggled?artifactRule('juggler','hitBonus'):0)))) {
       ArtifactOmens.missed(e,'ordinary',extraAttackKind)
       artifactClearGrowingMalice()
       spawnDamageNumber(e.x, e.y, 'Miss!', RENDER_STYLE.damage.miss)
@@ -6596,7 +6655,8 @@ more difficult:
     // prepared charge. Only an actual miss preserves Retribution/Riposte.
     dmg = artifactMeleeHitBonuses(dmg) + bloodPactBonus
     dmg = ArtifactOmens.tideDamage(dmg)
-    const damageWithoutReaperBonus = dmg
+    const jugglerMultiplier = juggled ? artifactRule('juggler','damageMultiplier') : 1
+    const damageWithoutReaperBonus = juggled ? Math.round(dmg * jugglerMultiplier) : dmg
     const reaperBonus = artifactReaperStoredFor(e)
     if (reaperBonus) {
       player.artifactReaperStored = 0
@@ -6605,6 +6665,7 @@ more difficult:
       artifactAbilityMessage('reaper', `Reaper releases ${reaperBonus} stored damage!`,
         `Your weapon releases ${reaperBonus} gathered damage!`)
     }
+    if (juggled) dmg = Math.round(dmg * jugglerMultiplier)
     if (bloodPactCost) {
       artifactLosePlayerHp(bloodPactCost,{cost:true})
       artifactAbilityMessage('blood_pact',
@@ -6718,7 +6779,7 @@ more difficult:
   }
 
   function enemyAttackPlayer(e, isExtraAttack = false, hitMultiplier = 1, charge = null, options = null) {
-    if (ArtifactSpirits.isCommanded(e) || ArtifactSpirits.blocksEnemyActions()) return false
+    if (ArtifactSpirits.isCommanded(e) || ArtifactSpirits.blocksEnemyActions() || ArtifactProfanum.cannotAct(e) || ArtifactProfanum.hidesFrom(e)) return false
     if (Frostwalker.stranded(e) || ArtifactWayfaring.truce(e)) return false
     if (e.summonedTurn === turnCount || enemyInsideSanctuary(e) || playerInsideSanctuary()) return false
     if (enemyIsPassive(e)) return false
@@ -6735,9 +6796,9 @@ more difficult:
     exposeEnemyAfterMelee(e)
     const luck=ArtifactOmens.beginAttempt()
     const fate={patientFailed:false,critical:false,normalDamage:0,failedDefenses:[]}
-    if (ArtifactOmens.takeForesight(e) || ArtifactWayfaring.takeForestDodge() || ArtifactOmens.defenseRoll(ArtifactOmens.adjustChance(options?.fixedHitChance != null ? 1 - options.fixedHitChance
+    if (!ArtifactProfanum.cannotDodge() && (ArtifactOmens.takeForesight(e) || ArtifactWayfaring.takeForestDodge() || ArtifactOmens.defenseRoll(ArtifactOmens.adjustChance(options?.fixedHitChance != null ? 1 - options.fixedHitChance
       : charge ? missChance(enemySpd(e), playerSpd()) / 2
-      : 1 - (1 - missChance(enemySpd(e), playerSpd())) * hitMultiplier,luck),fate,null,'dodge')) {
+      : 1 - (1 - missChance(enemySpd(e), playerSpd())) * hitMultiplier,luck),fate,null,'dodge'))) {
       spawnDamageNumber(player.x, player.y, 'Miss!', RENDER_STYLE.damage.miss, attackPresentation.delay + 100)
       log(`The ${e.name} attacks${weaponText} but misses you.`, 'good')
       ArtifactWayfaring.onDodge()
@@ -6907,7 +6968,7 @@ more difficult:
   // A shoot action is recorded by enemy identity so replay never re-targets a
   // creature that happens to move into the original coordinate.
   function shootEnemy(e) {
-    if (campOpen || mapOpen || invOpen || tradeOpen || npcMenuOpen || raceOpen || onlineRecordsBlockActions() ||
+    if (campOpen || craftingOpen || mapOpen || invOpen || tradeOpen || npcMenuOpen || raceOpen || onlineRecordsBlockActions() ||
         deathTransition || (!replayAnimationsDisabled && (cameraAnimating || attackAnim || enemyAttackPresentationPending()))) return false
     const bow = equippedShortBow()
     if (!bow || !e?.alive || !onCurrentLevel(e)) return false
@@ -6927,6 +6988,7 @@ more difficult:
     try {
       clearAutoPath()
       consecutiveWaitTurns = 0
+      ArtifactProfanum.clearBait(e)
       artifactOnPlayerAttack()
       if (--arrowStack.count <= 0) player.inventory.splice(player.inventory.indexOf(arrowStack), 1)
       // A prepared arrow is spent as soon as it is fired, even on a miss.
@@ -6949,7 +7011,7 @@ more difficult:
       // Preserve rare creatures' two-sighting escape rules. Ordinary targets
       // become alerted on being shot at, even when the arrow misses.
       // A six-tile bow shot must not bypass the five-tile first-sighting gate.
-      if (!ArtifactSpirits.blocksEnemyActions() && rareFleeEligible(e) && distance > RARE_FLEE.sightRange)
+      if (!ArtifactSpirits.blocksEnemyActions() && !ArtifactProfanum.cannotAct(e) && rareFleeEligible(e) && distance > RARE_FLEE.sightRange)
         rareStartFlee(e, RARE_FLEE.sightRange, true)
       const rareBlocked = rareFleeBlocksAttack(e)
       const luck=rareBlocked?0:ArtifactOmens.beginAttempt()
@@ -6975,7 +7037,7 @@ more difficult:
       } else if (tryEvadePlayerAttack(e)) {
         ArtifactOmens.missed(e,'evaded')
         log(`Your arrow misses the dodging ${e.name}.`, 'info')
-      } else if (ArtifactOmens.playerMiss(Math.max(0, marksmanshipMissChance(missChance(playerSpd(), enemySpd(e))) -
+      } else if (ArtifactOmens.playerMiss(Waterskins.adjustMiss(marksmanshipMissChance(missChance(playerSpd(), enemySpd(e))) -
           (playerHasArtifactAbility('deadeye') && playerHeldPosition() ? artifactRule('deadeye','hitBonus') : 0)))) {
         ArtifactOmens.missed(e,'ordinary')
         log(`You shoot at the ${e.name} but miss.`, 'info')
@@ -7056,7 +7118,7 @@ more difficult:
   }
 
   function enemyRangedAttackPlayer(e, path = null, spellAttack = null) {
-    if (ArtifactSpirits.isCommanded(e) || ArtifactSpirits.blocksEnemyActions()) return false
+    if (ArtifactSpirits.isCommanded(e) || ArtifactSpirits.blocksEnemyActions() || ArtifactProfanum.cannotAct(e) || ArtifactProfanum.hidesFrom(e)) return false
     if (Frostwalker.stranded(e) || ArtifactWayfaring.truce(e)) return false
     if (e.summonedTurn === turnCount || enemyInsideSanctuary(e) || playerInsideSanctuary()) return false
     const shot = spellAttack || shooterDefinition(e)
@@ -7077,7 +7139,7 @@ more difficult:
 
     const luck=ArtifactOmens.beginAttempt()
     const fate={patientFailed:false,critical:false,normalDamage:0,failedDefenses:[]}
-    if (ArtifactOmens.takeForesight(e) || ArtifactWayfaring.takeForestDodge() || ArtifactOmens.defenseRoll(ArtifactOmens.adjustChance(rangedDodgeChance(e),luck),fate,null,'dodge')) {
+    if (!ArtifactProfanum.cannotDodge() && (ArtifactOmens.takeForesight(e) || ArtifactWayfaring.takeForestDodge() || ArtifactOmens.defenseRoll(ArtifactOmens.adjustChance(rangedDodgeChance(e),luck),fate,null,'dodge'))) {
       // Recoil must lead the impact: beginning it after the shot arrived reads
       // as knockback from a hit rather than an intentional dodge.
       const dodgeLead = Math.min(PROJECTILE_DODGE_LEAD_MS, animationDelay * 0.45)
@@ -7087,6 +7149,7 @@ more difficult:
       spawnDamageNumber(player.x, player.y, 'Miss!', RENDER_STYLE.damage.miss, presentation.delay + animationDelay)
       log(`You dodge the ${possessive}.`, 'good')
       ArtifactWayfaring.onDodge()
+      ArtifactProfanum.catchArrow(projectile, spellAttack, presentation.delay + animationDelay)
       ArtifactOmens.finishAttempt(luck)
       return false
     }
@@ -7101,11 +7164,17 @@ more difficult:
     if (glancing) dmg = Math.floor(dmg / 3)
     else dmg = Math.max(1, dmg)
     const incoming = artifactIncomingHit(dmg, e, fate, true)
-    if (incoming.evaded) {ArtifactOmens.finishAttempt(luck);return false}
+    if (incoming.evaded) {
+      ArtifactProfanum.catchArrow(projectile, spellAttack)
+      ArtifactOmens.finishAttempt(luck)
+      return false
+    }
     const intervention = ArtifactOmens.divineIntervention(e, incoming, fate, {glancing,ranged:true,range:shot.range || effectiveAggroRange(e)})
     if (intervention.cancelled) {
       const presentation = queueEnemyAttackPresentation(animationDelay, !spellAttack)
       spawnProjectileAnim(projectilePath, projectile, animationDelay, presentation.delay)
+      if (['dodge', 'evade'].includes(intervention.defense))
+        ArtifactProfanum.catchArrow(projectile, spellAttack, presentation.delay + animationDelay)
       ArtifactOmens.finishAttempt(luck); updateHud()
       return player.hp<=0 || !!deathTransition
     }
@@ -7193,6 +7262,7 @@ more difficult:
     if (vesselGhost) playerCredit=false
     ArtifactSpirits.forgetEnemy(e)
     ArtifactWayfaring.forgetEnemy(e)
+    ArtifactProfanum.clearBait(e)
     Frostwalker.forget(e)
     const indirectSpiritDeath=['soul_link','command','command_link','player_rupture'].includes(cause)
     const hiddenLinkedDeath=indirectSpiritDeath && !ArtifactSpirits.knownEndpoint(e)
@@ -7259,9 +7329,11 @@ more difficult:
       e.carriedDungeonKey = null
     }
     if (e.stolenItem) {
-      groundItems.push({x: e.x, y: e.y, level: e.level ?? currentZ,
-        levelKind: e.levelKind || currentLevelKind(), caveIndex: e.caveIndex ?? currentCave,
-        kind: 'stolenloot', item: e.stolenItem})
+      for (const item of [e.stolenItem,...(e.stolenExtraItems||[])])
+        groundItems.push({x:e.x,y:e.y,level:e.level??currentZ,
+          levelKind:e.levelKind||currentLevelKind(),caveIndex:e.caveIndex??currentCave,
+          kind:'stolenloot',item})
+      e.stolenExtraItems=[]
       // The stolen item belongs to the bag, never both bag and normal gear loot.
       if (e.stolenItemEquipped) e.equipment = null
       e.stolenItemEquipped = false
@@ -7287,6 +7359,7 @@ more difficult:
   function tryTempleHeal() {
     ArtifactWayfaring.rechargeCastaway()
     curePlayerPoison()
+    Waterskins.clearDrunk(true)
     const cap = ArtifactWayfaring.templeCap()
     if (player.hp >= cap) return
     if (playerHasArtifactAbility('exile')) {
@@ -7310,6 +7383,8 @@ more difficult:
     ArtifactWayfaring.rechargeCastaway()
     ArtifactWayfaring.waterLand()
     if (wasDead) {
+      player.profanumProneActions = 0
+      ArtifactProfanum.resetPersona()
       player.artifactBraveryCharge = false
       player.groundingArmed = false
       player.artifactRiposteReady = false
@@ -7337,10 +7412,14 @@ more difficult:
     map = surfaceMap
     undergroundDiscovered = undergroundDiscoveredL1
     rebuildActiveLevelOccupancy()
-    const relocated = departureZ !== 0 || player.x !== spawnPoint.x || player.y !== spawnPoint.y
+    const fromX=player.x,fromY=player.y
+    const relocated = departureZ !== 0 || fromX !== spawnPoint.x || fromY !== spawnPoint.y
     player.x = spawnPoint.x
     player.y = spawnPoint.y
-    if (relocated) markPlayerPositionChanged()
+    if (relocated) {
+      markPlayerPositionChanged()
+      if (!wasDead) ArtifactProfanum.playerEntered(fromX,fromY,departureZ!==0)
+    }
     const catchup = updateSurfaceAbsence(departureZ, responsive)
     const finish = () => {
       clearSpiderWeb()
@@ -7425,13 +7504,16 @@ more difficult:
   }
 
   function resetForNewCharacter() {
+    player.profanumProneActions = 0
+    ArtifactProfanum.resetPersona()
     ArtifactOmens.endAction()
     AdaptivePlayerTrolling.reset()
     // The next character shares this world, but not the debug-only stock.
     merchantStock = merchantStock.filter(item => !item.godTestArtifact)
     groundItems = groundItems.filter(entry => !entry.item?.godTestArtifact)
     for (const enemy of enemies) {
-      if (enemy.stolenItem?.godTestArtifact) enemy.stolenItem = null
+      enemy.stolenExtraItems=(enemy.stolenExtraItems||[]).filter(item=>!item.godTestArtifact)
+      if (enemy.stolenItem?.godTestArtifact) enemy.stolenItem=enemy.stolenExtraItems.shift()||null
     }
     const departureZ = currentZ
     clearLevelUpPopup()
@@ -7501,10 +7583,12 @@ more difficult:
       berserkTurns: 0, berserkBonus: 0,
     rootTurns: 0, rootFlavor: null, rootSourceId: null, gazeTurns: 0, mummyCurseTurns: 0,
     confusionTurns: 0, confusionSourceId: null,
+    drunkTurns: 0, drunkMode: null,
     weakenTurns: 0, slowTurns: 0,
       deathShieldReady: false,
       berryRegenTurns: 0,
       campRestProgress: 0,
+      crafting: null,
       poisonTurns: 0,
       lowHpWarningActive: false,
       swimming: 0,
@@ -7610,6 +7694,7 @@ more difficult:
     player.rootTurns = 0; player.rootFlavor = null; player.rootSourceId = null
     player.gazeTurns = 0; player.mummyCurseTurns = 0
     player.confusionTurns = 0; player.confusionSourceId = null
+    Waterskins.clearDrunk()
     player.weakenTurns = 0; player.slowTurns = 0
     player.deathShieldReady = false
     player.omens.defianceUntil = 0
@@ -7621,6 +7706,7 @@ more difficult:
     player.berryRegenTurns = 0
     player.campRestProgress = 0
     Campfires.close()
+    Crafting.interrupt();Crafting.close(true)
     player.freezing = {active: false, turns: 0}
     player.curseDebuffs = []
     pendingMove = null
@@ -7721,6 +7807,7 @@ more difficult:
     for (const e of enemies) {
       if (e === target || !e.alive || !onCurrentLevel(e)) continue
       if (Math.max(Math.abs(e.x - target.x), Math.abs(e.y - target.y)) > ALARM_TRIGGER_RANGE) continue
+      ArtifactProfanum.wake(e)
       if (alarmEnemy(e) && enemyIsVisibleOnMainView(e))
         log(`${e.name} is alarmed by the sounds of the battle.`, 'bad')
     }
@@ -7911,7 +7998,7 @@ more difficult:
   }
 
   function reactToInvisibleAttack(e, damage) {
-    if (ArtifactSpirits.isCommanded(e) || ArtifactSpirits.blocksEnemyActions() || player.hp<=0) return
+    if (ArtifactSpirits.isCommanded(e) || ArtifactSpirits.blocksEnemyActions() || ArtifactProfanum.cannotAct(e) || player.hp<=0) return
     if (ArtifactOmens.enemyRooted(e) || e.fearTurns > 0) return // Zero-damage hits leave Fear in control of its action.
     if (enemyHasAbility(e, 'trueSight') || enemyHasAbility(e, 'blind')) return
     if (enemyIsPassive(e)) return
@@ -8032,27 +8119,29 @@ more difficult:
   // An adaptive hungry monster may path to dropped meat instead of the player.
   // Use the same legal monster steps/door handling as ordinary pursuit; do not
   // mutate player coordinates or reuse a cached route to a different target.
-  function enemyFindStepToFood(e, targetX, targetY) {
+  function enemyFindStepToFood(e,targetX,targetY,{wholeMap=false,ignoreActors=false,adjacentGoal=false}={}) {
     return withPathingStoves(() => {
       const detour=CHASE_DETOUR
-      const minX=Math.max(0,Math.min(e.x,targetX)-detour)
-      const maxX=Math.min(MAP_W-1,Math.max(e.x,targetX)+detour)
-      const minY=Math.max(0,Math.min(e.y,targetY)-detour)
-      const maxY=Math.min(MAP_H-1,Math.max(e.y,targetY)+detour)
-      const width=maxX-minX+1
+      const minX=wholeMap?0:Math.max(0,Math.min(e.x,targetX)-detour)
+      const maxX=wholeMap?MAP_W-1:Math.min(MAP_W-1,Math.max(e.x,targetX)+detour)
+      const minY=wholeMap?0:Math.max(0,Math.min(e.y,targetY)-detour)
+      const maxY=wholeMap?MAP_H-1:Math.min(MAP_H-1,Math.max(e.y,targetY)+detour)
+      const width=maxX-minX+1, size=width*(maxY-minY+1)
       const at=(x,y)=>(y-minY)*width+(x-minX)
-      const seen=new Uint8Array(width*(maxY-minY+1))
-      const queue=[{x:e.x,y:e.y,first:null}]
-      seen[at(e.x,e.y)]=1
-      for(let i=0;i<queue.length;i++) {
-        const current=queue[i]
+      const pos=i=>({x:i%width+minX,y:Math.floor(i/width)+minY})
+      const first=new Int32Array(size);first.fill(-1)
+      const queue=new Int32Array(size),start=at(e.x,e.y)
+      first[start]=start;queue[0]=start
+      for(let i=0,tail=1;i<tail;i++) {
+        const current=pos(queue[i])
         for(const [dx,dy] of DIRS8) {
           const x=current.x+dx,y=current.y+dy
-          if(x<minX||x>maxX||y<minY||y>maxY||seen[at(x,y)]||!enemyTileOpen(e,x,y))continue
-          seen[at(x,y)]=1
-          const first=current.first||{x,y}
-          if(x===targetX && y===targetY)return first
-          queue.push({x,y,first})
+          if(x<minX||x>maxX||y<minY||y>maxY)continue
+          const n=at(x,y)
+          if(first[n]!==-1 || !(ignoreActors?enemyCanPathThrough(e,x,y):enemyTileOpen(e,x,y)))continue
+          first[n]=queue[i]===start?n:first[queue[i]]
+          if(Math.max(Math.abs(x-targetX),Math.abs(y-targetY))<=(adjacentGoal?1:0))return pos(first[n])
+          queue[tail++]=n
         }
       }
       return null
@@ -8157,7 +8246,7 @@ more difficult:
 
   function advanceBowEvasion(e) {
     if (ArtifactOmens.enemyRooted(e)) return false
-    if (!e.bowEvasion?.path.length) return false
+    if (ArtifactProfanum.cannotAct(e) || !e.bowEvasion?.path.length) return false
     const step=e.bowEvasion.path[0]
     if (!enemyTileOpen(e,step.x,step.y) || !enemyCanTraverse(e,step.x,step.y) ||
         (currentZ===0 && npcs.some(n=>n.x===step.x&&n.y===step.y))) {
@@ -8171,7 +8260,7 @@ more difficult:
     e.x=step.x;e.y=step.y
     occupied.add(keyXY(e.x,e.y))
     e.farPath=null
-    if ((e.stolenItem || e.stolenGold > 0) && e.theftEscapeSteps < THIEF_CONFIG.maxEscapeSteps) {
+    if (enemyTheftEscapeActive(e)) {
       e.theftEscapeSteps++
       if (e.theftEscapeSteps === THIEF_CONFIG.maxEscapeSteps) {
         e.homeX=e.x;e.homeY=e.y
@@ -8758,7 +8847,7 @@ more difficult:
     try {
       for (let remaining = elapsedTurns - 1; remaining >= 0; remaining--) {
         for (const e of travelers) {
-          if (e.alive && !ArtifactOmens.enemyRooted(e,turnCount-remaining) && !e.sleeping && !e.wallAmbushHidden && !e.pendingAbility)
+          if (e.alive && !ArtifactOmens.enemyRooted(e,turnCount-remaining) && !ArtifactProfanum.sleeping(e,turnCount-remaining) && !e.profanumBaitId && !e.wallAmbushHidden && !e.pendingAbility)
             enemyFarWander(e, remaining)
           yield elapsedTurns - remaining
         }
@@ -8886,7 +8975,7 @@ more difficult:
       const z=e.level??0
       if(!e.alive||ArtifactOmens.enemyRooted(e)||ArtifactGeomancy.petrified(e)||ArtifactGeomancy.buried(e)||
           Frostwalker.stranded(e)||
-          !adjacent.has(z)||e.aware||e.sleeping||e.pendingAbility||
+          !adjacent.has(z)||e.aware||ArtifactProfanum.sleeping(e)||e.profanumBaitId||e.pendingAbility||
           e.wallAmbushHidden||enemyWanderMode(e)===false||
           (z===0&&enemyWanderMode(e)==='far')||
           Math.max(Math.abs(e.x-player.x),Math.abs(e.y-player.y))>ENEMY_WANDER_ACTIVE_RADIUS) continue
@@ -8896,7 +8985,7 @@ more difficult:
       const kind=e.levelKind||(z===0?'surface':z>0?'tower':'chain')
       const terrain=kind==='crypt2'?cryptLevel2?.map:z===0?surfaceMap:
         z>0?towerLevels[z-1]?.map:depthUndergroundMap(chainDepthForZ(z))
-      if(!terrain||!chance(ENEMY_WANDER_CHANCE))continue
+      if(!terrain||ArtifactProfanum.skipProneAction(e)||!chance(ENEMY_WANDER_CHANCE))continue
       const mode=enemyWanderMode(e)
       const leashed=(mode==='homeReanchored'||mode==='homeReturn')&&ENEMY_WANDER_LEASH
       if(leashed&&(e.homeX===undefined||e.homeY===undefined)) {e.homeX=e.x;e.homeY=e.y}
@@ -8942,6 +9031,7 @@ more difficult:
       if (remaining) blocked.set(oldKey,remaining)
       else blocked.delete(oldKey)
       blocked.set(newKey,(blocked.get(newKey)||0)+1)
+      ArtifactProfanum.enemyEntered(e,fromX,fromY)
       beginEnemyMoveAnim(e,fromX,fromY)
     }
   }
@@ -9223,6 +9313,7 @@ more difficult:
     finally {
       ArtifactSpirits.flushLinkDeath();ArtifactSpirits.syncLink(true);ArtifactSpirits.syncCommand(true)
       if (stopped && turnCount>before) ArtifactSpirits.finishStoppedAction()
+      if (turnCount>before) {ArtifactProfanum.tickPersona();ArtifactProfanum.tickEnemies()}
       ArtifactOmens.finishWorldTurn()
       ArtifactOmens.endAction(chainAction)
     }
@@ -9230,6 +9321,7 @@ more difficult:
 
   function resolvePlayerTurn(reactedEnemy, playerMovement, bowShotTarget, preserveWindwalker, preserveEndurance=false) {
     if (player.hp <= 0 || deathTransition) return
+    Crafting.onTurn()
     // A pending Elusive step is available only for the player's next action.
     // Clear the previous opportunity BEFORE enemies can create a new one.
     player.artifactElusiveReady = false
@@ -9247,6 +9339,7 @@ more difficult:
     ArtifactOmens.tickBlessings()
     ArtifactOmens.tickDefiance()
     ArtifactGeomancy.tick() // time belongs to world turns, not animation frames
+    ArtifactProfanum.refreshTripwire()
     ArtifactWayfaring.visitDepth()
     discoverPlayerSight()
     if (playerHasArtifactAbility('troglodyte')) ArtifactWayfaring.syncHealth()
@@ -9296,6 +9389,7 @@ more difficult:
     tickArtifactCurses()
     if (player.hp>0 && !deathTransition) ArtifactSpirits.tickVessels()
     tickMonsterStatuses()
+    Waterskins.tickDrunk()
     tickEnemyPoison()
     if (player.hp<=0 || deathTransition) return
     tickEnemyRegeneration()
@@ -9366,13 +9460,29 @@ more difficult:
     return false
   }
 
+  // Both ordinary wandering and an approach that exposes a disguise
+  // use the same acquisition rules and immediate spotting reactions.
+  function spotPlayerAfterWander(e, distance, aggroRange) {
+    if (playerHiddenFromEnemy(e) || distance>aggroRange ||
+        !enemyHasSight(e) || forestConcealsPlayer(e,distance)) return
+    e.aware=true
+    e.forestConcealX=null;e.forestConcealY=null
+    alarmEnemy(e)
+    logEnemySpotting(e,true)
+    announceInspiredLeader(e)
+    tryTriggerCollectiveMind(e)
+    tryEnemySummon(e)
+  }
+
   function resolveEnemyPhase(reactedEnemy, bowShotTarget, trollingActive) {
     const turnMap = map
     for (const e of enemies.slice()) {
       if (map !== turnMap || player.hp <= 0 || deathTransition) return
       if (!e.alive || !onCurrentLevel(e) || e.summonedTurn === turnCount) continue
-      if (ArtifactGeomancy.petrified(e) || ArtifactGeomancy.buried(e)) continue
+      if (ArtifactGeomancy.petrified(e) || ArtifactGeomancy.buried(e) || ArtifactProfanum.asleep(e) || ArtifactProfanum.skipProneAction(e)) continue
       ArtifactOmens.clearPhantomTarget(e)
+      ArtifactProfanum.observe(e)
+      ArtifactProfanum.stopPlayingDeadPursuit(e)
       if (Frostwalker.enemyAction(e)) continue
       ArtifactWayfaring.stopTrucePursuit(e)
       if (e.mimicSkipTurn === turnCount) continue
@@ -9385,6 +9495,7 @@ more difficult:
       }
       if (ArtifactSpirits.commandTurn(e)) continue
       if (ArtifactOmens.enemyRooted(e)) {
+        if (!e.sleeping && ArtifactProfanum.baitTurn(e,true)) {if(player.hp<=0||deathTransition)return;continue}
         if (takeRootedEnemyTurn(e)) return
         continue
       }
@@ -9441,6 +9552,7 @@ more difficult:
       if (ArtifactWayfaring.peace(e)) continue
       if (artifactConfusedEnemyAction(e)) continue
       if (collectiveMindSearchingScout(e) && takeCollectiveMindRetreatTurn(e)) continue
+      if (!e.sleeping && ArtifactProfanum.baitTurn(e)) {if(player.hp<=0||deathTransition)return;continue}
       const hiddenFromEnemy = playerHiddenFromEnemy(e)
       const rareDistance = Math.max(Math.abs(e.x - player.x), Math.abs(e.y - player.y))
       if (sleepingEnemyTurn(e, hiddenFromEnemy, rareDistance)) continue
@@ -9464,13 +9576,19 @@ more difficult:
       if (e.miningInvestigation && (hiddenFromEnemy || (!e.aware && !enemyHasSight(e))) &&
           Mining.investigate(e)) continue
       if (hiddenFromEnemy) {
-        if ((e.aware || e.alarmed) && ArtifactWayfaring.distractPursuer(e)) continue
+        if (!ArtifactProfanum.hidesFrom(e) && (e.aware || e.alarmed) && ArtifactWayfaring.distractPursuer(e)) continue
         // Invisible attackers provoke only their target's immediate reaction;
         // other monsters still wander, but never pursue the hidden player.
         e.aware = false
         e.forestConcealX = null
         e.forestConcealY = null
-        if (e !== reactedEnemy && (enemyWanderMode(e) === 'far' || enemyIsOnScreen(e))) enemyWander(e)
+        const disguisedBeforeWander=ArtifactProfanum.hidesFrom(e)
+        if (e !== reactedEnemy && (enemyWanderMode(e) === 'far' || enemyIsOnScreen(e)) &&
+            enemyWander(e) && disguisedBeforeWander && e.alive && map===turnMap &&
+            !playerHiddenFromEnemy(e)) {
+          const distance=Math.max(Math.abs(e.x-player.x),Math.abs(e.y-player.y))
+          spotPlayerAfterWander(e,distance,effectiveAggroRange(e))
+        }
         continue
       }
       if (trollingActive && e.adaptiveEventId) {
@@ -9687,16 +9805,7 @@ more difficult:
             if (!rareFlee(e, distAfter) && distAfter <= ATTACK_RANGE && enemyAttackPlayer(e)) return
             continue
           }
-          if (distAfter <= aggroRange && enemyHasSight(e) && !forestConcealsPlayer(e, distAfter)) {
-            e.aware = true
-            e.forestConcealX = null
-            e.forestConcealY = null
-            alarmEnemy(e)
-            logEnemySpotting(e, true)
-            announceInspiredLeader(e)
-            tryTriggerCollectiveMind(e)
-            if (tryEnemySummon(e)) continue
-          }
+          spotPlayerAfterWander(e,distAfter,aggroRange)
         }
       }
     }
@@ -9709,6 +9818,7 @@ more difficult:
     geomancyPower: (idx, direction) => ArtifactGeomancy.activate(idx, direction),
     omensPower: idx => ArtifactOmens.activate(idx),
     spiritsPower: (idx,option) => ArtifactSpirits.activate(idx,option),
+    profanumPower: (idx,option) => ArtifactProfanum.activate(idx,option),
     potion: idx => usePotion(idx),
     speedpotion: idx => useSpeedPotion(idx),
     strangeGreenPotion: idx => useStrangeGreenPotion(idx),
@@ -9724,6 +9834,10 @@ more difficult:
     berries: idx => useBerries(idx),
     fish: idx => useFish(idx),
     cookedFood: idx => Campfires.eat(idx),
+    fillWaterskin: idx => Waterskins.fill(idx),
+    fillWaterskinAle: idx => Waterskins.fillAle(idx),
+    drinkWaterskin: idx => Waterskins.drink(idx),
+    emptyWaterskin: idx => Waterskins.empty(idx),
     scrollOfInvisibility: idx => useInvisibilityScroll(idx),
     homecomingscroll: idx => useHomecomingScroll(idx, true),
     wayfaringscroll: idx => useWayfaringScroll(idx, true),
@@ -9753,11 +9867,13 @@ more difficult:
 
   const FRENZY_ITEM_ACTIONS = new Set(['wayfaringPower','potion','speedpotion','strangeGreenPotion','scrollOfFear','scrollOfDeathShield',
     'scrollOfChaos','stoneSkinPotion','berserkPotion','herb','mushroom','ediblemushroom',
-    'berries','fish','cookedFood','scrollOfInvisibility','homecomingscroll','wayfaringscroll','echoBlightHorn','venomGland'])
+    'berries','fish','cookedFood','drinkWaterskin','scrollOfInvisibility','homecomingscroll','wayfaringscroll','echoBlightHorn','venomGland'])
   const ITEM_ACTION_HANDLERS = Object.fromEntries(Object.entries(ITEM_ACTION_HANDLERS_BASE).map(([action, fn]) => [action,
     async (idx, ...args) => {
+      if (ArtifactProfanum.prone(player)) return false
       const item = player.inventory[idx]
       const frenzyEligible = FRENZY_ITEM_ACTIONS.has(action) && item &&
+        (action !== 'drinkWaterskin' || Waterskins.canDrink(item)) &&
         !(action === 'homecomingscroll' && ArtifactWayfaring.homecomingBlocker()) &&
         canUseItemsWhileSwimming() && player.berserkTurns > 0 && frenzyTargets().length > 0 &&
         !(action === 'scrollOfDeathShield' && player.deathShieldReady) &&
@@ -9823,6 +9939,7 @@ more difficult:
     if (!definition) throw new Error('Unknown item kind: ' + kind)
     const item = {kind, name: definition.name}
     if (definition.stackable) item.count = 1
+    if (kind==='waterskin') Object.assign(item,Waterskins.initial())
     if (definition.description) item.description = definition.description
     return Object.assign(item, structuredClone(overrides), {kind})
   }
@@ -9849,24 +9966,8 @@ more difficult:
     return !!item && !ArtifactGeomancy.boundCairn(item) && item.droppable !== false && itemDefinition(item.kind)?.droppable !== false
   }
 
-  function dropInventoryItem(idx) {
-    const item = player.inventory[idx]
-    if (!canDropInventoryItem(item) || !canUseItemsWhileSwimming()) return
-    if (Mining.isMineralKind(item.kind)) return dropCrystal(idx)
-    if (!TILE[map[player.y]?.[player.x]]?.walk || map[player.y][player.x] === 'water') {
-      log('There is nowhere safe to place that item here.', 'info')
-      return
-    }
-    const existing = groundItems.find(g => onCurrentLevel(g) && g.x === player.x && g.y === player.y)
-    const merges = existing?.kind === 'droppeditem' && isStackableKind(item.kind) &&
-      existing.item?.kind === item.kind && !existing.item?.dwarvenRemainsLootId &&
-      !item.dwarvenRemainsLootId
-    if (existing && !merges) {
-      log('The ground here is already occupied.', 'info')
-      return
-    }
-    ensureReplayItemIds()
-    recordReplayAction({type:'useItem', action:'dropItem', idx, replayId:item.replayId})
+  function takeInventoryDropUnit(idx) {
+    const item=player.inventory[idx]
     const dropped = structuredClone(item)
     if (isStackableKind(item.kind)) {
       dropped.count = 1
@@ -9875,18 +9976,48 @@ more difficult:
         AdaptivePlayerTrolling.splitDwarvenRemainsLoot(dropped)
       }
     }
-    if (merges) existing.item.count = (existing.item.count || 1) + 1
-    else groundItems.push({x:player.x, y:player.y, level:currentZ,
-      levelKind:currentLevelKind(), caveIndex:currentCave, kind:'droppeditem', item:dropped,
-      playerDropped:true})
     if (isStackableKind(item.kind) && (item.count || 1) > 1) item.count--
     else {
       player.inventory.splice(idx, 1)
       if (item.kind === 'blackkey' && (player.equip.blackkey === item ||
         !player.inventory.some(other => other.kind === 'blackkey'))) player.equip.blackkey = null
     }
+    return {dropped,item}
+  }
+
+  function finishInventoryDrop(item) {
     ArtifactWayfaring.inventoryChanged(item)
     AdaptivePlayerTrolling.onScrollInventoryChanged()
+  }
+
+  function inventoryDropTileOpen() {
+    return TILE[map[player.y]?.[player.x]]?.walk && map[player.y][player.x]!=='water'
+  }
+
+  function dropInventoryItem(idx) {
+    const item = player.inventory[idx]
+    if (!canDropInventoryItem(item) || !canUseItemsWhileSwimming()) return
+    if (Mining.isMineralKind(item.kind)) return dropCrystal(idx)
+    if (!inventoryDropTileOpen()) {
+      log('There is nowhere safe to place that item here.', 'info')
+      return
+    }
+    const existing = groundItems.find(g => onCurrentLevel(g) && g.x === player.x && g.y === player.y)
+    const merges = existing?.kind === 'droppeditem' && !existing.profanumBaitId && isStackableKind(item.kind) &&
+      existing.item?.kind === item.kind && !existing.item?.dwarvenRemainsLootId &&
+      !item.dwarvenRemainsLootId
+    if (existing && !merges) {
+      log('The ground here is already occupied.', 'info')
+      return
+    }
+    ensureReplayItemIds()
+    recordReplayAction({type:'useItem', action:'dropItem', idx, replayId:item.replayId})
+    const {dropped}=takeInventoryDropUnit(idx)
+    if (merges) existing.item.count = (existing.item.count || 1) + 1
+    else groundItems.push({x:player.x, y:player.y, level:currentZ,
+      levelKind:currentLevelKind(), caveIndex:currentCave, kind:'droppeditem', item:dropped,
+      playerDropped:true})
+    finishInventoryDrop(item)
     log(`You place ${artifactDisplayName(item)} on the ground.`, 'info')
     consumeItemTurn()
   }
@@ -9894,7 +10025,7 @@ more difficult:
   function dropCrystal(idx) {
     const item = player.inventory[idx]
     if (!canDropInventoryItem(item) || !Mining.isMineralKind(item.kind) || !canUseItemsWhileSwimming()) return
-    if (!TILE[map[player.y]?.[player.x]]?.walk || map[player.y][player.x] === 'water') {
+    if (!inventoryDropTileOpen()) {
       log('There is nowhere safe to place the crystal here.', 'info')
       return
     }
@@ -9951,6 +10082,7 @@ more difficult:
       if ((action.handler === 'dropCrystal' || action.handler === 'dropItem') && !canDropInventoryItem(item)) continue
       const btn = document.createElement('button')
       btn.textContent = action.activeLabel && player.equip[item.kind] ? action.activeLabel : action.label
+      if (Waterskins.isSkin(item)) btn.disabled = !Waterskins.actionAvailable(action.handler,item)
       if (action.title) btn.title = action.title
       btn.onclick = () => ITEM_ACTION_HANDLERS[action.handler](idx)
       if (action.handler === 'dropCrystal' || action.handler === 'dropItem')
@@ -10061,6 +10193,7 @@ more difficult:
   }
 
   function specificItemIconPath(item) {
+    if (Waterskins.isSkin(item)) return Waterskins.icon(item)
     const slot = item.kind === 'artifact' ? item.artifactSlot : item.kind
     if (item.kind === 'artifact' && slot === 'trinket')
       return RENDER_STYLE.trinketIcons?.[item.noun] || null
@@ -10145,15 +10278,15 @@ more difficult:
   }
 
   function forageInputAllowed() {
-    return !raceOpen && !worldGenerating && !replayPlaying && !replaySimulationMode &&
-      !deathTransition && !surfaceCatchupBusy && !campOpen && !mapOpen && !invOpen &&
+    return !ArtifactProfanum.prone(player) && !raceOpen && !worldGenerating && !replayPlaying && !replaySimulationMode &&
+      !deathTransition && !surfaceCatchupBusy && !campOpen && !craftingOpen && !mapOpen && !invOpen &&
       !tradeOpen && !npcMenuOpen && !treasureMapOpen && !bestiaryOpen && !holeJumpOpen &&
       !fireballAim && !player.wayfaring.rush && !onlineRecordsBlockActions() &&
       !AdaptivePlayerTrolling.pendingDebtCollector()
   }
 
   function autoForageAfterStep(nx, ny, fromZ) {
-    if (fromZ !== 0 || currentZ !== 0 || player.x !== nx || player.y !== ny ||
+    if (ArtifactProfanum.prone(player) || fromZ !== 0 || currentZ !== 0 || player.x !== nx || player.y !== ny ||
         player.hp <= 0 || deathTransition || map[ny]?.[nx] !== 'forest' ||
         foragedTiles.has(keyXY(nx, ny)) || AdaptivePlayerTrolling.pendingDebtCollector()) return false
     // Reserve the wider safety radius for enemies that have noticed the player.
@@ -10255,7 +10388,7 @@ more difficult:
   }
 
   function tryDig(options = {}) {
-    if (enemyAttackPresentationPending()) return
+    if (ArtifactProfanum.prone(player) || enemyAttackPresentationPending()) return
     const tile = map[player.y]?.[player.x]
     if (tile !== 'sand') {
       log('You can only dig in sand.', 'info')
@@ -10429,12 +10562,19 @@ more difficult:
   }
 
   function lootSkeletonOrForage() {
-    if (enemyAttackPresentationPending()) return
+    if (ArtifactProfanum.prone(player) || enemyAttackPresentationPending()) return
     const tomb = cemeteryTombstones[keyXY(player.x, player.y)]
     const crystal = groundItems.find(g => onCurrentLevel(g) && g.x === player.x && g.y === player.y && Mining.isMineralKind(g.kind))
     const dropped = groundItems.find(g => onCurrentLevel(g) && g.x === player.x && g.y === player.y &&
       g.kind === 'droppeditem')
     const guestWithMeal = !dropped && AdaptivePlayerTrolling.friendlyUninvitedGuestNearby()
+    const workshop = Crafting.nearby()
+    // Existing ground loot takes priority; a workshop is a nonblocking prop.
+    if (workshop && !guestWithMeal && !crystal && !dropped &&
+        !groundItems.some(g=>onCurrentLevel(g) && g.x===player.x && g.y===player.y)) {
+      Crafting.open(workshop)
+      return
+    }
     const sandWithShovel = !guestWithMeal && !Campfires.nearby() && !crystal && !dropped && map[player.y]?.[player.x] === 'sand' && player.inventory.some(i => i.kind === 'shovel')
     if (!sandWithShovel) recordReplayAction({type: 'forage'})
     if (guestWithMeal && AdaptivePlayerTrolling.claimUninvitedGuestMeal()) {
@@ -10446,6 +10586,7 @@ more difficult:
       if (item.kind === 'brushwood') {
         const take = Math.min(item.count || 1, Campfires.FUEL_LIMIT-Campfires.count('brushwood'))
         if (take <= 0) { log('You can carry at most five bundles of brushwood.', 'info'); return }
+        ArtifactProfanum.baitRemoved(dropped)
         addInventoryItem('brushwood',{count:take})
         item.count = (item.count || 1)-take
         if (item.count <= 0) groundItems.splice(groundItems.indexOf(dropped),1)
@@ -10453,6 +10594,7 @@ more difficult:
         consumeItemTurn()
         return
       }
+      ArtifactProfanum.baitRemoved(dropped)
       if (item.kind === 'mushroom' && !dropped.playerDropped)
         AdaptivePlayerTrolling.onMushroomsCollected(item.count || 1)
       if (isStackableKind(item.kind)) {
@@ -10581,6 +10723,7 @@ more difficult:
       updateHud()
       return
     }
+    if (workshop && !campfire && !skeleton && !dwarvenRemains) {Crafting.open(workshop);return}
     if (campfire && !skeleton && !dwarvenRemains) {
       Campfires.open(campfire)
       return
@@ -11049,7 +11192,7 @@ more difficult:
   }
 
   function openNpcMenu(npc) {
-    if (!npc || currentZ !== 0 || raceOpen || replayPlaying || replaySimulationMode ||
+    if (ArtifactProfanum.prone(player) || !npc || currentZ !== 0 || raceOpen || replayPlaying || replaySimulationMode ||
         Math.max(Math.abs(npc.x - player.x), Math.abs(npc.y - player.y)) > 1) return false
     clearAutoPath()
     pendingMove = null
@@ -11492,7 +11635,7 @@ more difficult:
   }
 
   function startPlannedAutoPath(path, targetEnemy = null) {
-    if (player.wayfaring.rush || !path?.length) return false
+    if (ArtifactProfanum.prone(player) || player.wayfaring.rush || !path?.length) return false
     clearAutoPath()
     autoPath = path
     autoPathTargetEnemy = targetEnemy
@@ -11577,6 +11720,7 @@ more difficult:
     player.x = nx
     player.y = ny
     markPlayerPositionChanged(voluntary,teleport)
+    ArtifactProfanum.playerEntered(fromPos.x,fromPos.y)
     ArtifactWayfaring.reconcileTruce()
     if (player.spiderWebSourceId) {
       clearSpiderWeb()
@@ -11602,7 +11746,7 @@ more difficult:
     checkWorldEdge()
     if (isTempleGround(map[ny][nx])) {
       const canHeal = !playerHasArtifactAbility('exile') && (player.lvl === 1 || player.totalXpEarned > player.lastTempleHealXp)
-      if (player.poisonTurns > 0 || canHeal || !isTempleGround(map[fromPos.y][fromPos.x])) tryTempleHeal()
+      if (player.poisonTurns > 0 || Waterskins.drunk() || canHeal || !isTempleGround(map[fromPos.y][fromPos.x])) tryTempleHeal()
     }
     if (currentZ === 0 && map[ny][nx] === 'ancientForest' && map[fromPos.y][fromPos.x] !== 'ancientForest') {
       log('You enter a dense ancient forest.', 'info')
@@ -11689,7 +11833,7 @@ more difficult:
   function artifactFinishMartialEvasion() {
     const pending = player.artifactMartialEvasionPending
     player.artifactMartialEvasionPending = false
-    if (!pending || !playerHasArtifactAbility('martial_evasion') ||
+    if (!pending || ArtifactProfanum.prone(player) || !playerHasArtifactAbility('martial_evasion') ||
         player.rootTurns > 0 || player.hp <= 0 || deathTransition) return false
     const destinations = DIRS8.map(([dx,dy]) => ({x:player.x+dx,y:player.y+dy}))
       .filter(p => artifactFreeStepTileOpen(p.x,p.y))
@@ -11704,14 +11848,15 @@ more difficult:
   async function tryMove(dx, dy, autoTravel = false, autoForage = autoForageEnabled && !replayPlaying && !replaySimulationMode) {
     if (player.wayfaring.rush) return ArtifactWayfaring.rushStep(dx,dy)
     if (fireballAim || holeJumpOpen) return false
-    if (campOpen || mapOpen || invOpen || tradeOpen || npcMenuOpen || raceOpen || onlineRecordsBlockActions() || deathTransition) return
+    if (campOpen || craftingOpen || mapOpen || invOpen || tradeOpen || npcMenuOpen || raceOpen || onlineRecordsBlockActions() || deathTransition) return
     if (!replayAnimationsDisabled && (cameraAnimating || attackAnim || chargeAnimationPending() || enemyAttackPresentationPending())) {
       pendingMove = {dx: dx, dy: dy, autoTravel}
       return
     }
+    if (ArtifactProfanum.prone(player)) return autoTravel ? false : skipTurn()
     // Bumping an NPC opens the same zero-turn menu as clicking. While confused,
     // rooted or in an active frenzy, retain the ordinary movement/status rules.
-    if (!replayPlaying && !replaySimulationMode && !player.confusionTurns && !player.rootTurns &&
+    if (!replayPlaying && !replaySimulationMode && !playerMovementConfused() && !player.rootTurns &&
         !(player.berserkTurns > 0 && frenzyTargets().length > 0)) {
       const adjacentNpc = currentZ === 0 && npcs.find(n => n.x === player.x + dx && n.y === player.y + dy)
       if (adjacentNpc && openNpcMenu(adjacentNpc)) return
@@ -11752,6 +11897,7 @@ more difficult:
         return
       }
       consecutiveWaitTurns = 0
+      ArtifactProfanum.endDisguise()
       const invisibleAttack = playerHiddenFromEnemy(target)
       const targetHp = target.hp
       const hit = await playerAttackEnemy(target)
@@ -12042,24 +12188,30 @@ more difficult:
   async function skipTurn() {
     if (player.wayfaring.rush) return ArtifactWayfaring.finishRush()
     if (fireballAim) return
-    if (campOpen || mapOpen || invOpen || tradeOpen || npcMenuOpen || raceOpen || onlineRecordsBlockActions() || deathTransition) return
+    if (campOpen || craftingOpen || mapOpen || invOpen || tradeOpen || npcMenuOpen || raceOpen || onlineRecordsBlockActions() || deathTransition) return
     if (cameraAnimating || attackAnim || chargeAnimationPending() || enemyAttackPresentationPending()) return
     const replayScope = recordReplayAction({type: 'skipTurn'})
     try {
-    const frenzy = tryBerserkFrenzy()
+    const recovering = ArtifactProfanum.prone(player)
+    const feigning=ArtifactProfanum.playingDead()
+    const frenzy = recovering || feigning ? null : tryBerserkFrenzy()
     if (frenzy) return await frenzy
-    if (consecutiveWaitTurns >= MAX_CONSECUTIVE_WAIT_TURNS &&
+    if (!recovering && !feigning && consecutiveWaitTurns >= MAX_CONSECUTIVE_WAIT_TURNS &&
       !(deepSwimmingWater(player.x, player.y) && !player.godMode && !raceHas('swims'))) {
       log(`You cannot wait more than ${MAX_CONSECUTIVE_WAIT_TURNS} turns in a row.`, 'info')
       return
     }
     clearAutoPath()
-    consecutiveWaitTurns++
-    log('You wait.', 'info')
+    if (!recovering && !feigning) {
+      consecutiveWaitTurns++
+      log('You wait.', 'info')
+    }
     if (advanceSwimming(false) === false) return
     if (player.hp <= 0 || deathTransition) return
     enemyTurn()
     npcTurn()
+    if (recovering && ArtifactProfanum.skipProneAction(player) && !ArtifactProfanum.prone(player) &&
+        player.hp > 0 && !deathTransition) log('You get back to your feet.','good')
     render()
     runAnimationLoop()
     updateHud()
@@ -12293,6 +12445,7 @@ more difficult:
       inspectedGround = true
     }
     if (inspectedGround) return
+    if (Crafting.nearby()) {log('A dwarven workshop. Use Forage to craft items.','info');return}
     // The stove occupies its own blocking tile, so inspections from an
     // adjacent walkable square must see it. Ash searching belongs to Inspect,
     // while the hand/F action opens cooking and resting.
@@ -13625,6 +13778,16 @@ more difficult:
   }
 
   function drawEnemyVisual(px, py, enemy, shimmers = false, monochrome = false) {
+    if (!enemy.alive || !ArtifactProfanum.prone(enemy))
+      return drawStandingEnemyVisual(px,py,enemy,shimmers,monochrome)
+    ctx.save()
+    ctx.translate(px+TILE_PX/2,py+TILE_PX/2)
+    ctx.rotate(Math.PI/2)
+    drawStandingEnemyVisual(-TILE_PX/2,-TILE_PX/2,enemy,shimmers,monochrome)
+    ctx.restore()
+  }
+
+  function drawStandingEnemyVisual(px, py, enemy, shimmers = false, monochrome = false) {
     const image=RENDER_STYLE.enemies.tiles?.[enemy.baseName || enemy.name]
     const stone=ArtifactGeomancy.petrified(enemy)
     // Reuse the existing scale/filter cache; never process pixels per frame.
@@ -13656,6 +13819,7 @@ more difficult:
   }
 
   function drawPlayerVisual(px, py, color, alpha) {
+    if (ArtifactProfanum.drawPersona(px,py,alpha)) return
     const image = playerRaceImagePath()
     const visual = image === RENDER_STYLE.player.image
       ? RENDER_STYLE.player
@@ -13971,6 +14135,7 @@ more difficult:
   // Enemies slide between tiles using the same easing/duration as the player's
   // camera pan, so a turn reads as one continuous motion rather than a snap.
   function finishEnemyMove(e, fromX, fromY, forced = false) {
+    ArtifactProfanum.enemyEntered(e,fromX,fromY)
     DungeonTraps.onEntry(e, fromX, fromY)
     DungeonHazards.onActorEntered(e, fromX, fromY)
     if (!e.alive) return
@@ -15285,7 +15450,8 @@ more difficult:
       drawBeastTracks()
       drawCaveSpoor(undergroundVisible)
     }
-    // Decorative overlays never enter the loot, collision or inspection systems.
+    if (!vision) ArtifactProfanum.drawGrease(undergroundVisible,ArtifactSpirits.blocksEnemyActions())
+    // Decorative overlays remain nonblocking. Interactive workshops use the same renderer.
     for (const prop of renderLevelObjects('decorations')) {
       // Old saves can still carry props placed on a tree or hill. Never draw
       // that scenery over those terrain sprites; mountain-water is terrain art.
@@ -15460,7 +15626,7 @@ more difficult:
       for (let i = soundAnims.length - 1; i >= 0; i--) {
         const p = soundAnims[i]
         const t = Math.min(1, (now - p.start) / p.duration)
-        if (t >= 1) {
+        if (t >= 1 || (p.mapKey && p.mapKey !== currentMapViewKey())) {
           soundAnims.splice(i, 1)
           continue
         }
@@ -15468,6 +15634,15 @@ more difficult:
         const vy = Math.round((p.y - camY) * TILE_PX + TILE_PX / 2)
         ctx.save()
         ctx.globalAlpha = 1 - t
+        if (p.wave) {
+          ctx.strokeStyle = '#ffd896'
+          ctx.lineWidth = Math.max(2,TILE_PX*.05)
+          ctx.beginPath()
+          ctx.arc(vx,vy,TILE_PX*(.4+2.6*t),0,Math.PI*2)
+          ctx.stroke()
+          ctx.restore()
+          continue
+        }
         ctx.fillStyle = '#e8d9a8'
         ctx.font = `${Math.max(14, Math.round(TILE_PX * (0.42 + 0.12 * (1 - t))))}px serif`
         ctx.textAlign = 'center'
@@ -15652,7 +15827,7 @@ more difficult:
         ctx.strokeText('☹', vx + 1, vy + 1); ctx.fillText('☹', vx + 1, vy + 1)
         ctx.restore()
       }
-      if (e.sleeping) {
+      if (ArtifactProfanum.sleeping(e)) {
         ctx.save()
         ctx.font = `bold ${Math.max(10, Math.round(TILE_PX * 0.3))}px Consolas, monospace`
         ctx.fillStyle = ink('#c4c4db'); ctx.strokeStyle = ink('#15121e'); ctx.lineWidth = 2
@@ -15818,12 +15993,14 @@ more difficult:
       const faded = playerIsInvisible()
       const playerColor = faded ? RENDER_STYLE.player.fadedColor : RENDER_STYLE.player.color
       const playerAlpha = faded ? RENDER_STYLE.player.fadedAlpha : 1
+      const fallRotation = ArtifactProfanum.cannotDodge() ? Math.PI/2 : 0
       const deathRotation = deathTransition &&
       (deathTransition.phase === 'pending' || deathTransition.phase === 'out')
         ? Math.min(Math.PI / 2, Math.max(0, (now - deathTransition.deathStart) / 280) * Math.PI / 2)
         : 0
       const playerTerrain = map[player.y]?.[player.x]
-      const lift = deathRotation ? 0 : Math.min(walkingLift, Math.max(0, vy))
+      const rotation = deathRotation || fallRotation
+      const lift = rotation ? 0 : Math.min(walkingLift, Math.max(0, vy))
       drawSwimmingCreature(vx, vy, () => {
         ctx.save()
         let dx = 0, dy = 0
@@ -15831,10 +16008,10 @@ more difficult:
           ;({dx, dy} = swimmingPlayerBobOffset(now, playerTerrain))
           ctx.translate(dx, dy)
         }
-        if (deathRotation) {
+        if (rotation) {
           ctx.save()
           ctx.translate(vx + TILE_PX / 2, vy + TILE_PX / 2)
-          ctx.rotate(deathRotation)
+          ctx.rotate(rotation)
           drawPlayerVisual(-TILE_PX / 2, -TILE_PX / 2, playerColor, playerAlpha)
           ctx.restore()
         } else {
@@ -15937,6 +16114,7 @@ more difficult:
     } else if (hoveredEnemy && hoveredEnemy.alive && undergroundTileVisible(hoveredEnemy.x, hoveredEnemy.y)) {
       drawEnemyRangeOverlay(hoveredEnemy)
     }
+    ArtifactProfanum.drawTripwire()
     drawFireballPresentation(now)
     // Damage and healing feedback is screen-facing: render it after sprites,
     // telegraphs, darkness and rectangular range overlays, never underneath them.
@@ -16161,6 +16339,7 @@ more difficult:
   }
 
   function groundItemLabel(g) {
+    if (g.kind === 'droppeditem' && Waterskins.isSkin(g.item)) return Waterskins.name(g.item)
     if (g.kind === 'droppeditem') return g.item
       ? (g.item.kind === 'artifact' ? g.item.noun || g.item.base || 'Artifact' : g.item.base || g.item.name || 'Item') : 'Dropped Item'
     if (g.kind === 'deadbody' && g.adaptiveEventId === 'early_descent') return 'Fresh Skeletal Remains'
@@ -16245,6 +16424,7 @@ more difficult:
       ${e.artifactSunderStacks > 0 ? `<div class="pfx">Sundered · DEF −${Math.round(e.artifactSunderStacks)}</div>` : ''}
       ${(e.artifactBlindAtkPenalty > 0 || e.artifactBlindAggroPenalty) ? `<div class="pfx">Blinded · ${Math.round(e.artifactBlindAtkPenalty || 0)} ATK lost${e.artifactBlindAggroPenalty ? ', −1 AGGRO' : ''}</div>` : ''}
       ${e.fearTurns > 0 ? `<div class="pfx" style="color:#d99bff">Frightened · ${e.fearTurns} turns</div>` : ''}
+      ${ArtifactProfanum.prone(e) ? `<div class="pfx">Tripped · ${e.profanumProneActions} actions lost</div>` : ''}
       ${e.artifactPetrified ? '<div class="pfx">Petrified · next action lost</div>' : ''}
       ${ArtifactGeomancy.petrified(e) ? `<div class="pfx">Stone statue · ${e.geomancyPetrifiedUntil-turnCount} turns</div>` : ''}
       ${(e.artifactSilencedUntilTurn || 0) > turnCount ? `<div class="pfx">Silenced · ${e.artifactSilencedUntilTurn-turnCount} turns</div>` : ''}
@@ -16277,7 +16457,7 @@ more difficult:
       ${enemyHasAbility(e, 'invisibility') ? `<div class="pfx">${enemyAbilityDisplayName('invisibility')} · ${enemyInvisibleActive(e) ? `${e.invisibleUntilTurn - turnCount}t remaining` : turnCount < e.invisibilityReadyTurn ? `cooldown ${e.invisibilityReadyTurn - turnCount}t` : 'ready'}</div>` : ''}
       ${e.prefix !== 'Champion' && inspiringChampionFor(e) ? '<div class="pfx" style="color:#ebcc69">Inspired · +2 ATK, +1 DEF</div>' : ''}
       ${terrainHtml}
-      ${e.sleeping ? '<div class="pfx">Sleeping · AGGRO ×0.5 · grounded</div>' : ''}
+      ${e.sleeping ? '<div class="pfx">Sleeping · AGGRO ×0.5 · grounded</div>' : ArtifactProfanum.asleep(e) ? '<div class="pfx">Sleeping · grounded</div>' : ''}
       ${enemyCarrionInstinctActive(e) ? '<div class="crit">Carrion Instinct · active (+1 AGGRO, +25% ATK)</div>' : ''}
       ${boostHtml}${critHtml}${gangPower > 0 ? `<div class="crit" style="color:#d9b879">gang power (+${gangPower} ATK)</div>` : ''}${enemyIsFleeing(e) ? '<div class="crit" style="color:#d9b879">Fleeing</div>' : ''}${enemyIsEnraged(e) ? '<div class="crit" style="color:#e0473f">Enraged (ATK +25%)</div>' : ''}${e.alarmed ? '<div class="crit" style="color:#e0473f">Alarmed (AGGRO +2)</div>' : ''}${equipmentHtml}
       <div class="hprow">
@@ -16286,7 +16466,7 @@ more difficult:
       </div>
       <div class="statrow">
       <span style="color:${atkColor}">ATK ${Math.round(effectiveEnemyAtk)}</span><span class="statsep" style="color:var(--parchment-dim)"> · </span><span style="color:${defColor}">DEF ${Math.round(effectiveEnemyDef)}</span><span class="statsep" style="color:var(--parchment-dim)"> · </span><span style="color:${spdColor}">SPD ${Math.round(effectiveEnemySpeed)}</span><br class="statbreak"><span class="mobile-hit-separator" style="color:var(--parchment-dim)"> · </span>
-      <span style="color:#e0473f">Hit ${Math.round((1 - missChance(playerSpeed, effectiveEnemySpeed)) * 100)}% · </span><span style="color:#e0473f;opacity:0.7">Aggro ${Math.round(aggroRange)}</span>
+      <span style="color:#e0473f">Hit ${Math.round((1 - Waterskins.adjustMiss(missChance(playerSpeed, effectiveEnemySpeed))) * 100)}% · </span><span style="color:#e0473f;opacity:0.7">Aggro ${Math.round(aggroRange)}</span>
       </div>
       </div>`
       }
@@ -16353,6 +16533,10 @@ more difficult:
       }
       return {mini: true, enemy: null, html: `<div class="nm">${groundItemLabel(g)}</div>`}
     }
+    if (caveDecorations.some(p=>Crafting.isWorkshop(p) && onCurrentLevel(p) && p.x===mx && p.y===my))
+      return {mini:true,enemy:null,html:'<div class="nm">Dwarven Workshop</div><div>Use Forage from nearby to craft items.</div>'}
+    const aleBarrel=caveDecorations.find(p=>Waterskins.isBarrel(p) && onCurrentLevel(p) && p.x===mx && p.y===my)
+    if (aleBarrel) return {mini:true,enemy:null,html:`<div class="nm">Dwarven Ale Barrel</div><div>${aleBarrel.alePortions?aleBarrel.alePortions+' portions of ale':'Empty'}</div>`}
     if (mx >= 0 && my >= 0 && mx < MAP_W && my < MAP_H && map[my][mx] === 'blackpillar') {
       return {mini: true, enemy: null, html: `<div class="nm">???</div>`}
     }
@@ -16448,7 +16632,7 @@ more difficult:
       canvas.style.cursor = `url("${desktopSwordCursor || imageSrc(DESKTOP_ENEMY_CURSOR_IMAGE)}") 5 4, crosshair`
       return
     }
-    const canShoot = !campOpen && !mapOpen && !invOpen && !tradeOpen && !npcMenuOpen && !raceOpen &&
+    const canShoot = !campOpen && !craftingOpen && !mapOpen && !invOpen && !tradeOpen && !npcMenuOpen && !raceOpen &&
       !onlineRecordsBlockActions() && !deathTransition && !cameraAnimating && !attackAnim &&
       !enemyAttackPresentationPending() && !playerInsideSanctuary() &&
       (!isActuallySwimming() || raceHas('swims')) &&
@@ -16572,7 +16756,7 @@ more difficult:
   }, {passive: false})
 
   function handleCanvasTap(clientX, clientY) {
-    if (holeJumpOpen || campOpen || mapOpen || invOpen || tradeOpen || npcMenuOpen || raceOpen || attackAnim || enemyAttackPresentationPending() || replayPlaying) return
+    if (holeJumpOpen || campOpen || craftingOpen || mapOpen || invOpen || tradeOpen || npcMenuOpen || raceOpen || attackAnim || enemyAttackPresentationPending() || replayPlaying) return
     const p = canvasEventToBufferXY(clientX, clientY)
     const {mx, my} = canvasWorldTile(p.px, p.py)
     if (!map[my]?.[mx]) return
@@ -16658,7 +16842,7 @@ more difficult:
 
   canvas.addEventListener('click', (ev) => {
     if (player.wayfaring.rush || fireballAim) { handleCanvasTap(ev.clientX, ev.clientY); return }
-    if (!window.matchMedia('(pointer: coarse)').matches && !campOpen && !mapOpen && !invOpen && !tradeOpen && !npcMenuOpen && !raceOpen && !cameraAnimating && !attackAnim && !enemyAttackPresentationPending() && !replayPlaying) {
+    if (!window.matchMedia('(pointer: coarse)').matches && !campOpen && !craftingOpen && !mapOpen && !invOpen && !tradeOpen && !npcMenuOpen && !raceOpen && !cameraAnimating && !attackAnim && !enemyAttackPresentationPending() && !replayPlaying) {
       const p = canvasEventToBufferXY(ev.clientX, ev.clientY)
       const {mx, my} = canvasWorldTile(p.px, p.py)
       const e = enemies.find(en => onCurrentLevel(en) && en.alive && en.x === mx && en.y === my &&
@@ -17590,6 +17774,7 @@ more difficult:
     tooltip.style.top = `${Math.max(margin, top)}px`
   }
 
+  let profanumChoosingItem = null // UI-only, never serialized
   let geomancyChoosingIndex = -1 // UI-only; never affects RNG or a save
 
   function renderInventory() {
@@ -17912,6 +18097,33 @@ more difficult:
               row.appendChild(useBtn)
             }
           }
+          if (ArtifactProfanum.activeItem(it)) {
+            const useBtn=document.createElement('button'), remaining=ArtifactWayfaring.cooldownRemaining(it.abilityId)
+            useBtn.textContent=remaining ? `Use (${remaining})` : 'Use'
+            useBtn.disabled=!ArtifactProfanum.canActivate(idx)
+            useBtn.onclick=()=>{
+              if(it.abilityId==='impersonation') {
+                profanumChoosingItem=profanumChoosingItem===it?null:it
+                renderInventory()
+              } else ITEM_ACTION_HANDLERS.profanumPower(idx)
+            }
+            row.appendChild(useBtn)
+            if(it.abilityId==='impersonation' && profanumChoosingItem===it && !useBtn.disabled) {
+              const chooser=document.createElement('select')
+              chooser.setAttribute('aria-label','Choose a known humanoid')
+              for(const species of ArtifactProfanum.knownHumanoids()) {
+                const option=document.createElement('option')
+                option.value=species;option.textContent=species;chooser.appendChild(option)
+              }
+              const confirm=document.createElement('button')
+              confirm.textContent='Assume guise'
+              confirm.onclick=()=>ITEM_ACTION_HANDLERS.profanumPower(idx,{species:chooser.value})
+              const cancel=document.createElement('button')
+              cancel.textContent='Cancel'
+              cancel.onclick=()=>{profanumChoosingItem=null;renderInventory()}
+              row.append(chooser,confirm,cancel)
+            }
+          }
           if (ArtifactOmens.activeItem(it)) {
             const useBtn=document.createElement('button'), remaining=ArtifactWayfaring.cooldownRemaining(it.abilityId)
             useBtn.textContent=remaining ? `Use (${remaining})` : 'Use'
@@ -18143,6 +18355,12 @@ more difficult:
       if (!item) throw new Error('Could not generate merchant trinket')
       merchantStock.push(item)
     }
+  }
+
+  // Finite, nonstackable supplies are created only for a new world.
+  function initializeMerchantFiniteItems() {
+    for (const supply of MERCHANT_STOCK_CONFIG.finiteItems)
+      merchantStock.push(createItem(supply.kind,{merchantPrice:supply.price}))
   }
 
   function ensureMerchantStock() {
@@ -18620,6 +18838,12 @@ more difficult:
     renderInventory()
   }
 
+  function setPlayerWeapon(weapon) {
+    if (player.equip.weapon?.abilityId === 'riposte') player.artifactRiposteReady = false
+    player.equip.weapon = weapon
+    artifactClearWeaponCombatState()
+  }
+
   function equipItem(idx) {
     const it = player.inventory[idx]
     if (!it) return
@@ -18647,11 +18871,8 @@ more difficult:
 
     const old = player.equip[slot]
     const before = statSnapshot()
-    player.equip[slot] = it
-    if (slot === 'weapon') {
-      if (old?.abilityId === 'riposte') player.artifactRiposteReady = false
-      artifactClearWeaponCombatState()
-    }
+    if (slot === 'weapon') setPlayerWeapon(it)
+    else player.equip[slot] = it
     if (slot === 'shield') player.artifactVengefulPrecisionReady = false
     if (slot === 'armor') {
       player.artifactDancerUntilTurn = 0
@@ -18912,6 +19133,7 @@ more difficult:
     currentZ=d.z;currentCave=d.caveIndex;map=terrain;undergroundDiscovered=seen
     player.x=d.x;player.y=d.y
     markPlayerPositionChanged(false,true)
+    ArtifactProfanum.playerEntered(fromX,fromY,changedFloor)
     resetSwimming();clearSpiderWeb();player.miningArmedTarget=null
     pendingMove=null;clearAutoPath();hoveredEnemy=null;bowAimTarget=null
     stopCameraAnimation();stopAttackAnimation();clearEnemyAnims();snapCameraToPlayer()
@@ -19045,11 +19267,13 @@ more difficult:
     consumeItemTurn()
   }
 
+  const canConsumeBerryRecovery = () => raceDef()?.id === 'troll' || player.berryRegenTurns < 300
+
   function useBerries(idx) {
     const it = player.inventory[idx]
     if (!it || it.kind !== 'berries') return
     if (!canUseItemsWhileSwimming()) return
-    if (raceDef()?.id !== 'troll' && player.berryRegenTurns >= 300) { log('You are full.', 'info'); return }
+    if (!canConsumeBerryRecovery()) { log('You are full.', 'info'); return }
     ensureReplayItemIds(); recordReplayAction({type:'useItem', action:'berries', idx, replayId:player.inventory[idx]?.replayId})
     it.count = (it.count || 1) - 1
     if (it.count <= 0) player.inventory.splice(idx, 1)
@@ -19059,12 +19283,12 @@ more difficult:
 
   function applyBerryRegeneration(food) {
     if (raceDef()?.id === 'troll') {
-      log(`You eat the ${food}, but they have no effect on you.`, 'info')
+      log(food==='waterskin' ? 'You drink water, but it has no effect on you.' : `You eat the ${food}, but they have no effect on you.`, 'info')
       return
     }
     const effect = itemDefinition(food).effect
-    player.berryRegenTurns = (player.berryRegenTurns || 0) + itemEffectPower(food, effect.durationTurns)
-    log(`You eat the ${food}. A gentle regeneration takes hold.`, 'good')
+    player.berryRegenTurns = (player.berryRegenTurns || 0) + ArtifactProfanum.feastRecovery(food, itemEffectPower(food, effect.durationTurns), true)
+    log(food==='waterskin' ? 'You drink water. Gentle regeneration takes hold.' : `You eat the ${food}. A gentle regeneration takes hold.`, 'good')
     if (player.berryRegenTurns > 300) log('You are full.', 'info')
   }
 
@@ -19072,7 +19296,7 @@ more difficult:
     const it = player.inventory[idx]
     if (!it || it.kind !== 'fish') return
     if (!canUseItemsWhileSwimming()) return
-    if (raceDef()?.id !== 'troll' && player.berryRegenTurns >= 300) { log('You are full.', 'info'); return }
+    if (!canConsumeBerryRecovery()) { log('You are full.', 'info'); return }
     ensureReplayItemIds(); recordReplayAction({type:'useItem', action:'fish', idx, replayId:it.replayId})
     it.count = (it.count || 1) - 1
     if (it.count <= 0) player.inventory.splice(idx, 1)
@@ -19382,7 +19606,7 @@ more difficult:
     const tc = document.getElementById('touchControls')
     if (!tc) return
     const debtPending = !!AdaptivePlayerTrolling.pendingDebtCollector()
-    const overlayOpen = debtPending || campOpen || invOpen || mapOpen || tradeOpen || npcMenuOpen || treasureMapOpen || bestiaryOpen || Graveyard.isOpen() || Highscores.isOpen()
+    const overlayOpen = debtPending || campOpen || craftingOpen || invOpen || mapOpen || tradeOpen || npcMenuOpen || treasureMapOpen || bestiaryOpen || Graveyard.isOpen() || Highscores.isOpen()
     tc.style.display = overlayOpen ? 'none' : ''
     document.body.classList.toggle('overlay-open', overlayOpen)
     document.body.classList.toggle('npc-dialogue-open', npcMenuOpen || debtPending)
@@ -19585,6 +19809,7 @@ more difficult:
     if (next && bestiaryOpen) toggleBestiary(false)
     if (!next) {
       geomancyChoosingIndex=-1
+      profanumChoosingItem=null
       document.getElementById('invOverlay').classList.remove('character-sheet')
     }
     invOpen = next
@@ -19917,6 +20142,7 @@ more difficult:
       if (!ev.repeat && (k === 'Escape' || k === 'Enter' || key === 't')) skipTurn()
       return
     }
+    if (craftingOpen) { Crafting.keydown(ev); return }
     if (campOpen) { Campfires.keydown(ev); return }
     if (fireballAim) {
       ev.preventDefault()
@@ -20444,6 +20670,12 @@ more difficult:
     player.omens = ArtifactOmens.freshState()
     player.spirits = ArtifactSpirits.freshState()
     ArtifactGeomancy.resetWorld()
+    ArtifactProfanum.restore(null)
+    ArtifactProfanum.restoreGrease(null)
+    player.profanumProneActions = 0
+    ArtifactProfanum.resetPersona()
+    Crafting.interrupt();Crafting.close(true)
+    Waterskins.clearDrunk()
     AdaptivePlayerTrolling.reset()
     // A newly generated world always begins on the surface, even when this
     // page previously loaded or played an underground/tower character. The
@@ -20508,6 +20740,8 @@ more difficult:
       const supplyIssue = spawnDwarvenRuinsChests()
 
       acceptedValidation = validateDwarvenRuinsStratum()
+      if (acceptedValidation.ok && !validateWorkshopCandidates())
+        acceptedValidation = {ok:false,issues:[...acceptedValidation.issues,'No safe workshop site in dwarven structure']}
       if (supplyIssue) {
         acceptedValidation = { ...acceptedValidation, ok: false,
           issues: [...acceptedValidation.issues, supplyIssue] }
@@ -20563,6 +20797,7 @@ more difficult:
       rebuildMinimapBases()
       merchantStock = []
       ensureMerchantStock()
+      initializeMerchantFiniteItems()
       initializeMerchantArtifacts()
       rebuildActiveLevelOccupancy()
       stopDeathTransition()

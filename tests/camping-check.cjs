@@ -108,9 +108,9 @@ async function main() {
   run(`dugSandTiles=new Set();rng=()=>0.177;tryDig();`)
   check('Campfires.count("flint")===1','second half of former sand flint bucket is empty')
   run(`rng=()=>0;map[player.y][player.x]='grass';addInventoryItem('pickaxe');player.miningTutorialSeen=true;
-    map[50][62]='boulder';for(let n=0;n<10&&map[50][62]==='boulder';n++)Mining.strike(62,50);`)
+    tileUnderlays[tileUnderlayKey(62,50,currentZ)]='grass';map[50][62]='boulder';for(let n=0;n<10&&map[50][62]==='boulder';n++)Mining.strike(62,50);`)
   check('Campfires.count("flint")===2 && !Mining.strike(62,50)','completed boulder grants one flint roll, never repeat strikes')
-  run(`rng=()=>0.03;map[50][62]='boulder';for(let n=0;n<10&&map[50][62]==='boulder';n++)Mining.strike(62,50);rng=()=>0;`)
+  run(`rng=()=>0.03;tileUnderlays[tileUnderlayKey(62,50,currentZ)]='grass';map[50][62]='boulder';for(let n=0;n<10&&map[50][62]==='boulder';n++)Mining.strike(62,50);rng=()=>0;`)
   check('map[50][62]!=="boulder" && Campfires.count("flint")===2','3% roll no longer yields surface flint')
   run(`groundItems.push({kind:'chest',x:60,y:50,level:0,tier:1});checkGroundAt(60,50);checkGroundAt(60,50)`)
   check('Campfires.count("flint")===3','chest bonus flint is not duplicated by repeat pickup')

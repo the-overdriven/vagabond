@@ -38,8 +38,11 @@ describe('Active player statuses', () => {
       const result = win.eval(`(() => {
         replayAnimationsDisabled = true
         player.berryRegenTurns = 67
+        player.drunkTurns = 20; player.drunkMode = 'unsteady'
         returnPlayerToTemple()
         const livingReturnPreservesRegen = player.berryRegenTurns === 67
+        const livingReturnClearsDrunk = player.drunkTurns === 0 && player.drunkMode === null
+        player.drunkTurns = 24; player.drunkMode = 'courage'
         player.invisibleTurns = 12
         player.speedPotionTurns = 8
         player.speedPotionBonus = 5
@@ -47,13 +50,15 @@ describe('Active player statuses', () => {
         player.curseDebuffs = [{stat: 'atk', amt: -1, turnsLeft: 3}]
         player.hp = 0
         die()
-        return {livingReturnPreservesRegen, berryRegenTurns: player.berryRegenTurns,
+        return {livingReturnPreservesRegen, livingReturnClearsDrunk, berryRegenTurns: player.berryRegenTurns,
+          drunkTurns: player.drunkTurns, drunkMode: player.drunkMode,
           invisibleTurns: player.invisibleTurns, speedPotionTurns: player.speedPotionTurns,
           speedPotionBonus: player.speedPotionBonus, freezing: player.freezing,
           curseDebuffs: player.curseDebuffs, statuses: activePlayerStatuses()}
       })()`)
       expect(result).to.deep.equal({
-        livingReturnPreservesRegen: true, berryRegenTurns: 0, invisibleTurns: 0,
+        livingReturnPreservesRegen: true, livingReturnClearsDrunk: true, berryRegenTurns: 0,
+        drunkTurns: 0, drunkMode: null, invisibleTurns: 0,
         speedPotionTurns: 0, speedPotionBonus: 0, freezing: {active: false, turns: 0},
         curseDebuffs: [], statuses: []
       })

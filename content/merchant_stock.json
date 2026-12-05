@@ -1,5 +1,6 @@
 {
   "camping": [{"kind":"flint","price":100},{"kind":"brushwood","price":10}],
+  "finiteItems": [{"kind":"waterskin","price":500}],
   "fixedItems": [
     {
       "kind": "weapon",

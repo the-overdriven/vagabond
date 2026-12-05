@@ -77,7 +77,7 @@ const ArtifactOmens = (() => {
     if (!live(e) || !e.aware || enemyIsPassive(e) || playerHiddenFromEnemy(e) || concealCached(e) ||
         e.mimicStationary || Frostwalker.stranded(e) ||
         (ArtifactWayfaring.phantomPosition() && state().phantomTargets.includes(e.id)) ||
-        enemyInsideSanctuary(e) || e.sleeping || e.fearTurns>0 || e.fleeingHoly ||
+        enemyInsideSanctuary(e) || e.profanumBaitId || ArtifactProfanum.sleeping(e) || e.fearTurns>0 || e.fleeingHoly ||
         enemyIsFleeing(e) || e.rareFleeTurns>0 || e.bowRetreatHold || e.bowEvasion ||
         e.hungryTargetMeat || collectiveMindSearchingScout(e) || ArtifactWayfaring.truce(e) ||
         ArtifactGeomancy.petrified(e) || ArtifactGeomancy.buried(e) || enemyShellRetreating(e)) return false
@@ -297,7 +297,7 @@ const ArtifactOmens = (() => {
       if (selected.kind==='dodge'||selected.kind==='evade') {
         announce('you evade the fatal blow!','A mysterious force turns aside the blow!')
         ArtifactWayfaring.onDodge()
-        return {...result,cancelled:true}
+        return {...result,cancelled:true,defense:selected.kind}
       }
       const rawDamage=Math.floor(fate.normalDamage/3), damage=incoming.reduce(rawDamage)
       const saved=!artifactHpLossPlan(damage,{directHit:true}).fatal

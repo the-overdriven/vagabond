@@ -209,6 +209,126 @@
     ],
     "Lantern": [
       "spirits"
+    ],
+    "Spoon": [
+      "profanum"
+    ],
+    "Crown": [
+      "profanum"
+    ],
+    "Horn": [
+      "profanum"
+    ],
+    "Crest": [
+      "profanum"
+    ],
+    "Trumpet": [
+      "profanum"
+    ],
+    "Flute": [
+      "profanum"
+    ],
+    "Harp": [
+      "profanum"
+    ],
+    "Bagpipe": [
+      "profanum"
+    ],
+    "Goblet": [
+      "profanum"
+    ],
+    "Pipe": [
+      "profanum"
+    ],
+    "Haircomb": [
+      "profanum"
+    ],
+    "Cup": [
+      "profanum"
+    ],
+    "Hairpin": [
+      "profanum"
+    ],
+    "Badge": [
+      "profanum"
+    ],
+    "Abacus": [
+      "profanum"
+    ],
+    "Theodolite": [
+      "profanum"
+    ],
+    "Colander": [
+      "profanum"
+    ],
+    "Bowl": [
+      "profanum"
+    ],
+    "Platter": [
+      "profanum"
+    ],
+    "Tongs": [
+      "profanum"
+    ],
+    "Teapot": [
+      "profanum"
+    ],
+    "Sifter": [
+      "profanum"
+    ],
+    "Nutcracker": [
+      "profanum"
+    ],
+    "Keg": [
+      "profanum"
+    ],
+    "Tea Strainer": [
+      "profanum"
+    ],
+    "Gouge": [
+      "profanum"
+    ],
+    "Awl": [
+      "profanum"
+    ],
+    "Creaser": [
+      "profanum"
+    ],
+    "Whip": [
+      "profanum"
+    ],
+    "Collar": [
+      "profanum"
+    ],
+    "Gag": [
+      "profanum"
+    ],
+    "Handcuffs": [
+      "profanum"
+    ],
+    "Shackle": [
+      "profanum"
+    ],
+    "Chain": [
+      "profanum"
+    ],
+    "Hood": [
+      "profanum"
+    ],
+    "Yoke": [
+      "profanum"
+    ],
+    "Knot": [
+      "profanum"
+    ],
+    "Nightgown": [
+      "profanum"
+    ],
+    "Hairbow": [
+      "profanum"
+    ],
+    "Whisk": [
+      "profanum"
     ]
   },
   "domains": {
@@ -377,6 +497,23 @@
       "last_rites",
       "time_shift",
       "soul_sacrifice"
+    ],
+    "profanum": [
+      "tripwire",
+      "false_alarm",
+      "arrow_catcher",
+      "feast",
+      "drunken_courage",
+      "playing_dead",
+      "impersonation",
+      "chameleon",
+      "grease",
+      "kleptomania",
+      "leaky_quiver",
+      "sleep",
+      "unbuckle",
+      "mischief",
+      "juggler"
     ]
   },
   "abilities": {
@@ -453,7 +590,7 @@
       "description": "Every 5 newly discovered tiles reduce all active cooldowns of Wayfaring artifacts by 1 turn. Your XP bonus determines the percentage chance of reducing them by an additional turn.",
       "tilesPerReduction": 5,
       "enabled": true,
-      "priceBonus": 350
+      "priceBonus": 100
     },
     "expedition": {
       "name": "Expedition",
@@ -1169,7 +1306,7 @@
       "description": "Transforms aimed area-damage spells into a cross. Fireball extends four tiles from its epicenter in each cardinal direction.",
       "fireballArmLength": 4,
       "enabled": true,
-      "priceBonus": 350
+      "priceBonus": 150
     },
     "aftershock": {
       "name": "Aftershock",
@@ -1177,7 +1314,7 @@
       "delay": 1,
       "damageFraction": 0.5,
       "enabled": true,
-      "priceBonus": 500
+      "priceBonus": 200
     },
     "petrify": {
       "name": "Petrify",
@@ -1200,7 +1337,7 @@
       "baseReduction": 20,
       "defDivisor": 2,
       "enabled": true,
-      "priceBonus": 400
+      "priceBonus": 100
     },
     "stonemaker": {
       "name": "Stonemaker",
@@ -1653,6 +1790,143 @@
       "priceBonus": 600,
       "intrinsicCurse": true,
       "active": true
+    },
+    "tripwire": {
+      "name": "Tripwire",
+      "description": "Stretch a tripwire between obstacles to trip a passing enemy.",
+      "enabled": true,
+      "priceBonus": 100,
+      "active": true,
+      "cooldown": 100,
+      "maxSpan": 4,
+      "proneActions": 2
+    },
+    "false_alarm": {
+      "name": "False Alarm",
+      "description": "Create a noise to lure enemies toward a chosen area.",
+      "enabled": true,
+      "priceBonus": 100,
+      "active": true,
+      "cooldown": 100,
+      "hearingRadius": 15,
+      "investigationSteps": [2, 6]
+    },
+    "arrow_catcher": {
+      "name": "Arrow Catcher",
+      "description": "Dodging an ordinary enemy arrow has a 25% chance to recover it.",
+      "enabled": true,
+      "priceBonus": 200,
+      "chance": 0.25
+    },
+    "feast": {
+      "name": "Feast",
+      "description": "Berries, fresh fish and cooked meals eaten beside a lit fireplace grant 50% more total regeneration.",
+      "enabled": true,
+      "priceBonus": 150,
+      "recoveryMultiplier": 1.5
+    },
+    "drunken_courage": {
+      "name": "Drunken Courage",
+      "description": "Dwarven ale grants +2 ATK and costs 15 percentage points of melee and ranged accuracy, instead of unsteady steps.",
+      "enabled": true,
+      "priceBonus": 100,
+      "atkBonus": 2,
+      "missPenalty": 0.15
+    },
+    "playing_dead": {
+      "name": "Playing Dead",
+      "description": "Lie still and fool certain pursuing creatures for 20 turns. Moving, acting or taking damage ends the trick.",
+      "enabled": true,
+      "priceBonus": 300,
+      "active": true,
+      "cooldown": 300,
+      "duration": 20
+    },
+    "impersonation": {
+      "name": "Impersonation",
+      "description": "Assume the guise of a known humanoid for 25 turns. Its kind may mistake you for one of them.",
+      "enabled": true,
+      "priceBonus": 300,
+      "active": true,
+      "cooldown": 300,
+      "duration": 25,
+      "recognitionRange": 1
+    },
+    "chameleon": {
+      "name": "Chameleon",
+      "description": "Assume the shape of a random type of carried item for 25 turns. Some creatures may overlook you.",
+      "enabled": true,
+      "priceBonus": 350,
+      "active": true,
+      "cooldown": 300,
+      "duration": 25,
+      "recognitionRange": 2
+    },
+    "grease": {
+      "name": "Grease",
+      "description": "Spread slippery grease across a chosen area.",
+      "enabled": true,
+      "priceBonus": 250,
+      "active": true,
+      "cooldown": 200,
+      "duration": 50,
+      "slipChance": 0.33
+    },
+    "kleptomania": {
+      "name": "Kleptomania",
+      "description": "Drop a random carried item to lure a nearby visible humanoid. It snatches the item and flees.",
+      "enabled": true,
+      "priceBonus": 200,
+      "active": true,
+      "cooldown": 300,
+      "maxTargetTier": 4
+    },
+    "leaky_quiver": {
+      "name": "Leaky Quiver",
+      "description": "Spill all remaining arrows and small stones from visible enemy shooters within 5 tiles, including diagonals. Large boulders and spells are unaffected.",
+      "enabled": true,
+      "priceBonus": 300,
+      "active": true,
+      "cooldown": 300,
+      "radius": 5
+    },
+    "sleep": {
+      "name": "Sleep",
+      "description": "Put nearby tier 1–3 susceptible creatures to sleep for 20 turns, including creatures outside your sight.",
+      "enabled": true,
+      "priceBonus": 300,
+      "active": true,
+      "cooldown": 300,
+      "radius": 5,
+      "maxTargetTier": 3,
+      "duration": 20,
+      "wyrdlingDuration": 25
+    },
+    "unbuckle": {
+      "name": "Unbuckle",
+      "description": "Drop the armor of a random visible tier 1–4 humanoid within 5 tiles.",
+      "enabled": true,
+      "priceBonus": 300,
+      "active": true,
+      "cooldown": 400,
+      "radius": 5,
+      "maxTargetTier": 4
+    },
+    "mischief": {
+      "name": "Mischief",
+      "description": "Each successful active Profanum power reduces the cooldowns of all other active Profanum powers by 20 turns.",
+      "enabled": true,
+      "priceBonus": 75,
+      "reduction": 20
+    },
+    "juggler": {
+      "name": "Juggler",
+      "description": "Cycle compatible melee weapons on attacks. Gain 1 GRACE, 10 percentage points of hit chance and 10% direct damage.",
+      "enabled": true,
+      "priceBonus": 300,
+      "graceBonus": 1,
+      "hitBonus": 0.1,
+      "damageMultiplier": 1.1
     }
   },
   "pricing": {

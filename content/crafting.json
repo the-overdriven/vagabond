@@ -1,0 +1,12 @@
+{
+  "workshop": {
+    "clearance": 2,
+    "recipes": {
+      "waterskin": {
+        "ingredients": {"shedSkin": 1, "waspWax": 1},
+        "result": "waterskin",
+        "turns": 5
+      }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 24 24" role="img" aria-labelledby="title">
+  <title id="title">Wasp Wax</title>
+  <g stroke="#362b24" stroke-width=".85" stroke-linejoin="round">
+    <path d="m12 2 5 3v6l5 3v6l-5 3-5-3-5 3-5-3v-6l5-3V5Z" fill="#d5a442"/>
+    <path d="m12 4 3 2v4l-3 2-3-2V6Zm-5 9 3 2v4l-3 2-3-2v-4Zm10 0 3 2v4l-3 2-3-2v-4Z" fill="#9c6b2d"/>
+    <path d="m7 5 5-3 5 3M2 14l5-3m7 4 3-2 3 2" fill="none" stroke="#f1d17b"/>
+  </g>
+</svg>

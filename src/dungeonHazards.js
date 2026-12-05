@@ -430,8 +430,10 @@ const DungeonHazards = (() => {
       if(actor!==player) {
         occupied.add(keyXY(x,y))
         actor.farPath=null
+        ArtifactProfanum.enemyEntered(actor,fromX,fromY)
         beginEnemyMoveAnim(actor,fromX,fromY)
       } else {
+        ArtifactProfanum.playerEntered(fromX,fromY)
         clearAutoPath()
         stopCameraAnimation();snapCameraToPlayer()
       }

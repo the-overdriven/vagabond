@@ -34,6 +34,7 @@ function forcePlayerPosition(x, y, presentation, fromPosition = null) {
   if (x !== player.x || y !== player.y) clearSpiderWeb()
   player.x = x; player.y = y
   if (from.x !== x || from.y !== y) markPlayerPositionChanged()
+  ArtifactProfanum.playerEntered(from.x,from.y)
   DungeonTraps.onEntry(player, from.x, from.y)
   DungeonHazards.onActorEntered(player, from.x, from.y)
   if (player.hp <= 0 || deathTransition) return
@@ -75,6 +76,7 @@ function enemyKnockback(e, line, charge = false) {
 }
 
 function tryEnemyRush(e) {
+  if (ArtifactProfanum.cannotAct(e)) return false
   const charge = enemyHasAbility(e, 'charge')
   if ((!charge && !enemyHasAbility(e, 'pull')) || playerHiddenFromEnemy(e) || ArtifactWayfaring.truce(e) ||
       enemyIsPassive(e) || playerInsideSanctuary() || e.summonedTurn === turnCount) return false
@@ -89,9 +91,16 @@ function tryEnemyRush(e) {
     const fromX = e.x, fromY = e.y
     occupied.delete(keyXY(e.x, e.y))
     e.x = player.x - line.sx; e.y = player.y - line.sy
+    for (let i=1;i<line.distance-1;i++) {
+      const x=fromX+i*line.sx,y=fromY+i*line.sy
+      if (!ArtifactProfanum.rushInterrupted(e,x,y)) continue
+      e.x=x;e.y=y
+      break
+    }
     e.farPath = null
     occupied.add(keyXY(e.x, e.y))
     finishEnemyMove(e, fromX, fromY)
+    if (ArtifactProfanum.cannotAct(e)) return true
     // Presentation follows each crossed tile, but the whole charge (including
     // its hit and knockback) is resolved immediately for saves and replay.
     beginEnemyChargeAnim(e, fromX, fromY, line)

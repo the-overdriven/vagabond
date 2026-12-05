@@ -48,7 +48,7 @@ function inspiredAllyCount(leader) {
 function tryEnemyHealSelf(e) {
   if (!enemyHasAbility(e,'healSelf') || !e.alive || e.hp <= 0 || e.healSelfUsed ||
       turnCount < e.healSelfReadyTurn || e.hp >= ArtifactOmens.enemyMaxHp(e)*0.5 ||
-      enemyIsPassive(e) || e.sleeping || enemyInsideSanctuary(e) ||
+      enemyIsPassive(e) || ArtifactProfanum.sleeping(e) || enemyInsideSanctuary(e) ||
       playerInsideSanctuary() || playerHiddenFromEnemy(e) || !enemyHasSight(e)) return false
   if (!chance(HEAL_SELF_CHANCE)) return false
   const healed = Math.min(ArtifactOmens.enemyMaxHp(e)-e.hp, Math.max(1,Math.ceil(ArtifactOmens.enemyMaxHp(e)*HEAL_SELF_FRACTION)))
@@ -64,7 +64,7 @@ function tryEnemyHealSelf(e) {
 // action and its lifetime charge; eligibility and healing are template-driven.
 function tryEnemyConsumableHealing(e) {
   if (!enemyHasAbility(e,'consumeHealingItem') || !e.alive || e.hp <= 0 ||
-      e.consumableHealUsed || enemyIsPassive(e) || e.sleeping ||
+      e.consumableHealUsed || enemyIsPassive(e) || ArtifactProfanum.sleeping(e) ||
       enemyInsideSanctuary(e) || playerInsideSanctuary() ||
       playerHiddenFromEnemy(e) || !enemyHasSight(e)) return false
   const cfg = enemyTemplateForSavedEnemy(e)?.consumableHealing
