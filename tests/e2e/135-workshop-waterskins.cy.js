@@ -13,6 +13,22 @@ describe('Workshop crafting and Waterskins', () => {
         player.race='human';player.hp=player.maxHp=1000;player.equip={};player.curseDebuffs=[];
         player.poisonTurns=0;player.berryRegenTurns=0;player.crafting=null;
         window.checkWorkshop=(ok,msg)=>{if(!ok)throw Error(msg)};
+        window.inspectStation=(station,text)=>{
+          // The hero's own tooltip takes precedence when standing on the prop.
+          const origin={x:player.x,y:player.y}
+          const approach=DIRS8.map(([dx,dy])=>({x:station.x+dx,y:station.y+dy}))
+            .find(p=>isWalkableForPlayer(p.x,p.y)&&Mining.lightCanReach(map,station.x,station.y,p.x,p.y,p.x,p.y))
+          checkWorkshop(!!approach,'station has a reachable adjacent tile')
+          try {
+            Object.assign(player,approach);invalidateUndergroundFov();snapCameraToPlayer()
+            for(const tiles of [true,false]){
+              USE_TILE_IMAGES=tiles;render()
+              checkWorkshop(tileInspectInfo(station.x,station.y)?.html.includes(text),'inspect '+text+' in both modes')
+            }
+          } finally {
+            Object.assign(player,origin);invalidateUndergroundFov();snapCameraToPlayer();render()
+          }
+        };
         invalidateUndergroundFov();snapCameraToPlayer();render();updateHud()`)
       delete win.__workshopSave
     }))
@@ -20,10 +36,7 @@ describe('Workshop crafting and Waterskins', () => {
   for(const width of [1440,390]) it('exposes a usable workshop and its ingredients at '+width+'px',()=>{
     cy.viewport(width,900)
     cy.window().then(win=>win.eval(`(() => {
-      for(const tiles of [true,false]){
-        USE_TILE_IMAGES=tiles;render()
-        checkWorkshop(tileInspectInfo(testWorkshop.x,testWorkshop.y).html.includes('Dwarven Workshop'),'inspect in both modes')
-      }
+      inspectStation(testWorkshop,'Dwarven Workshop')
       window.started=turnCount;lootSkeletonOrForage()
     })()`))
     cy.get('#campOverlay').should('be.visible').and('contain.text','Dwarven Workshop')
@@ -63,7 +76,7 @@ describe('Workshop crafting and Waterskins', () => {
   it('previews a crystal effect and equips the upgraded bow', () => {
     cy.window().then(win=>win.eval(`(() => {
       window.inlayBow=makeBowItem('Short Bow')
-      player.inventory=[inlayBow,createItem('quartz',{count:2}),
+      player.inventory=[inlayBow,createItem('quartz',{count:2}),createItem('arrows',{count:1}),
         makeArtifactTrinket('Mallet',ARTIFACT_EFFECTS[0],0,'crystal_inlay')]
       lootSkeletonOrForage()
     })()`))
@@ -149,10 +162,7 @@ describe('Workshop crafting and Waterskins', () => {
       window.testBarrel=caveDecorations.find(p=>Waterskins.isBarrel(p)&&p.level===-3)
       player.x=testBarrel.x;player.y=testBarrel.y;player.inventory=[createItem('waterskin')]
       invalidateUndergroundFov();snapCameraToPlayer()
-      for(const tiles of [true,false]){
-        USE_TILE_IMAGES=tiles;render()
-        checkWorkshop(tileInspectInfo(testBarrel.x,testBarrel.y).html.includes('5 portions of ale'),'inspect barrel stock')
-      }
+      inspectStation(testBarrel,'5 portions of ale')
       toggleInv(true)
     })()`))
     cy.contains('#invOverlay button','Fill ale').should('be.enabled').click()

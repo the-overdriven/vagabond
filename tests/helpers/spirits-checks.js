@@ -20,7 +20,9 @@ async function spiritsChecks(fixture) {
     check(ARTIFACT_ABILITIES.domains.spirits.length===8,'eight catalog powers')
     check(JSON.stringify(artifactDomains(item('Idol')))===JSON.stringify(['geomancy','omens','spirits']),'Idol keeps all three domains')
     check(JSON.stringify(artifactDomains(item('Skull')))===JSON.stringify(['omens','spirits']),'Skull keeps Omens')
-    check(JSON.stringify(artifactAbilityPool(item('Lantern')))===JSON.stringify(enabled),'Lantern rolls completed powers only')
+    check(JSON.stringify(artifactDomains(item('Lantern')))===JSON.stringify(['spirits','cunning']),'Lantern shares Spirits and Cunning')
+    const cunning=ARTIFACT_ABILITIES.domains.cunning.filter(id=>ARTIFACT_ABILITIES.abilities[id].enabled)
+    check(JSON.stringify(artifactAbilityPool(item('Lantern')))===JSON.stringify([...new Set([...enabled,...cunning])]),'Lantern rolls the union of completed Spirits and Cunning powers')
     check(enabled.every(id=>artifactAbilityPool(item('Idol')).includes(id)),'union includes every enabled Spirits power')
     check(artifactAbilityPool({...item('Lantern'),tier:5}).includes('command'),'Command enemy tier cap does not affect artifact generation')
     const ancestral=sample('ancestral_spirit');ancestral.identified=false;ancestral.curse=null

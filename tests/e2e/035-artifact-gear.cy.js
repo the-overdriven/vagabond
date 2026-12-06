@@ -237,7 +237,7 @@ describe('Gear bases on procedural artifacts', () => {
       player.weakenTurns=0;player.stoneSkinTurns=0;player.berserkTurns=0;player.curseDebuffs=[]
       player.slowTurns=0;player.speedPotionTurns=0;player.gazeTurns=0
       replayAnimationsDisabled=true;replayRecording=false
-      const wanted=['wayfaring','geomancy','omens','spirits','profanum'].flatMap(domain=>ARTIFACT_ABILITIES.domains[domain].filter(id=>ARTIFACT_ABILITIES.abilities[id].enabled))
+      const wanted=['wayfaring','geomancy','omens','spirits','profanum','craftwork','cunning'].flatMap(domain=>ARTIFACT_ABILITIES.domains[domain].filter(id=>ARTIFACT_ABILITIES.abilities[id].enabled))
       check(['petrify','sounding_stone','grounding'].every(id=>wanted.includes(id)),
         'completed Geomancy status, listening and suppression powers are rollable')
       check(artifactDomains({kind:'artifact',artifactSlot:'trinket',noun:'Flint'}).includes('wayfaring') &&
@@ -246,7 +246,8 @@ describe('Gear bases on procedural artifacts', () => {
       const sample=id=>makeArtifactTrinket('Feather',effect,0,id)
       for(let i=0;i<30;i++) {
         const item=makeArtifactItem(5,0,{nonGearOnly:true})
-        check(eligibleArtifactTrinketNouns(item.tier).includes(item.noun)&&wanted.includes(item.abilityId), 'eligible loot')
+        check(eligibleArtifactTrinketNouns(item.tier).includes(item.noun)&&wanted.includes(item.abilityId)&&
+          artifactAbilityPool(item).includes(item.abilityId), 'eligible loot')
         check(!item.identified&&!Object.keys(item.bonuses).length&&item.maxHpPct===0,'power-only trinket')
       }
       const profanum = artifactAbilityPool({kind:'artifact',artifactSlot:'trinket',noun:'Spoon',tier:5})
@@ -255,7 +256,8 @@ describe('Gear bases on procedural artifacts', () => {
       const profanumNouns=Object.keys(ARTIFACT_ABILITIES.baseDomains).filter(noun=>
         ARTIFACT_ABILITIES.baseDomains[noun].includes('profanum'))
       check(profanumNouns.length===40 && profanumNouns.every(noun=>[1,2,3,4,5].every(tier=>
-        artifactAbilityPool({kind:'artifact',artifactSlot:'trinket',noun,tier}).length===15)),
+        ARTIFACT_ABILITIES.domains.profanum.every(id=>
+          artifactAbilityPool({kind:'artifact',artifactSlot:'trinket',noun,tier}).includes(id)))),
         'all 40 bases admit all 15 powers at every tier')
       const pilgrimText=artifactInspectionText(sample('pilgrim'))
       const trailblazerText=artifactInspectionText(sample('trailblazer'))
@@ -803,8 +805,12 @@ describe('Gear bases on procedural artifacts', () => {
           'generated gear has an enabled ability '+base.name)
         check(artifactAbilityPool(item).includes(item.abilityId),
           'ability belongs to the gear domain '+base.name)
-        if(base.rangedAtk)check(artifactAbilityPool(item).every(id=>ARTIFACT_ABILITIES.domains.archery.includes(id)),
-          'bow has archery powers only '+base.name)
+        if(base.rangedAtk){
+          const expected=[...new Set([...ARTIFACT_ABILITIES.domains.archery,'forked_shot','masterwork'])]
+            .filter(id=>ARTIFACT_ABILITIES.abilities[id].enabled)
+          check(JSON.stringify(artifactAbilityPool(item))===JSON.stringify(expected),
+            'bow has Archery and compatible Craftwork powers only '+base.name)
+        }
         if(slot==='weapon'){
           check(item.atk===base.atk && item.grace===base.grace,'weapon stats '+base.name)
           check(item.twoHanded===base.twoHanded,'weapon handedness '+base.name)
@@ -1053,8 +1059,8 @@ describe('Gear bases on procedural artifacts', () => {
       verify(!artifactAbilityPool(bow).includes('weaponmaster'),'Bow rolled armor ability')
       verify(JSON.stringify(artifactDomains(armor))===JSON.stringify(['bulwark','armors']),
         'Armor must combine shared bulwark and exclusive armors domains')
-      verify(JSON.stringify(artifactDomains(shield))===JSON.stringify(['bulwark','shields']),
-        'Shields must combine shared bulwark and exclusive shields domains')
+      verify(JSON.stringify(artifactDomains(shield))===JSON.stringify(['bulwark','shields','craftwork']),
+        'Shields must combine Bulwark, Shields and Craftwork domains')
       verify(artifactAbilityPool(armor).includes('berserkers_oath'),'Berserker missing from armor')
       verify(artifactAbilityPool(shield).includes('tideguard'),'Shield lacks Tideguard')
       for (const id of ARTIFACT_ABILITIES.domains.armors) {

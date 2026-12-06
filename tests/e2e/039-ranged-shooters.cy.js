@@ -41,6 +41,7 @@ function beginShooterGame() {
         shooterMode:extra.shooterMode ?? 'ranged',
         equipment:extra.equipment ?? null, prefix:extra.prefix ?? null, crit:!!extra.crit,
         groundingLostAbilities:[],omensRootUntil:0,omensCurseUntil:0,omensWeakenUntil:0,spiritsWeakenUntil:0,
+        poisonTurns:0,poisonDamageRemaining:0,poisonDamagePerTurn:0,poisonAppliedTurn:-1,
         ...extra
       }
       enemies.push(e); occupied.add(keyXY(e.x,e.y)); return e

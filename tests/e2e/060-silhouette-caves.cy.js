@@ -7,12 +7,12 @@ describe('Monster silhouette caves',()=>{
   for(const [seed,names] of [[12345,[]],[1423288048,[]],[67893,['hollow_world','things_below']]]) {
     it('keeps connected deep layouts and save/replay state for '+seed,()=>{
       cy.visit('/')
-      cy.get('#raceName').clear().type('Silhouette Tester')
-      cy.get('#worldSizeSelect').select('XS')
-      cy.get('#btnBegin').click()
+      // Generate only the world this test actually verifies, not an unrelated
+      // random world before applying the fixed seed.
       cy.get('#loadingOverlay',{timeout:60000}).should('not.be.visible')
-      cy.window().then(win=>win.eval(`(async()=>{
-        replayRecording=false;replayPlaying=false;currentZ=0;currentCave=-1;map=surfaceMap;
+      cy.window().then({timeout:120000},win=>win.eval(`(async()=>{
+        replayRecording=false;replayPlaying=false;replayAnimationsDisabled=true;
+        closeRaceSelect();currentZ=0;currentCave=-1;
         const traits=${JSON.stringify(names)}.map(name=>WORLD_TRAITS.find(t=>t.name===name));
         applyWorldTraits(traits,'XS');WORLD_SEED=${seed};rngState=WORLD_SEED;
         (${extractionChecks.toString()})();

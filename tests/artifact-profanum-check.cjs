@@ -10,11 +10,13 @@ context.fixture = require('./saves/Tester_start.json')
     log=()=>{}; player.inventory=[];player.equip={weapon:null,armor:null,shield:null};
     player.wayfaring=ArtifactWayfaring.freshState();turnCount=100;
     globalThis.originalRng=rng;globalThis.gem=id=>makeArtifactTrinket('Spoon',ARTIFACT_EFFECTS.find(e=>e.tier===3),0,id)`)
-  assert.equal(run("ARTIFACT_ABILITIES.domains.profanum.length"),15)
+  assert.deepEqual(JSON.parse(run("JSON.stringify(ARTIFACT_ABILITIES.domains.profanum)")),
+    ['tripwire','false_alarm','arrow_catcher','feast','drunken_courage','playing_dead','impersonation','chameleon',
+      'grease','kleptomania','leaky_quiver','sleep','unbuckle','mischief','juggler'])
   assert.equal(run("Object.values(ARTIFACT_ABILITIES.baseDomains).filter(d=>d.includes('profanum')).length"),40)
   assert.equal(run(`Object.entries(ARTIFACT_ABILITIES.baseDomains).filter(([,d])=>d.includes('profanum'))
     .every(([noun])=>ARTIFACT_NOUNS.includes(noun)&&[1,2,3,4,5].every(tier=>
-      JSON.stringify(artifactAbilityPool({kind:'artifact',artifactSlot:'trinket',noun,tier}))==='["tripwire","false_alarm","arrow_catcher","feast","drunken_courage","playing_dead","impersonation","chameleon","grease","kleptomania","leaky_quiver","sleep","unbuckle","mischief","juggler"]'))`),true)
+      ARTIFACT_ABILITIES.domains.profanum.every(id=>artifactAbilityPool({kind:'artifact',artifactSlot:'trinket',noun,tier}).includes(id))))`),true)
   assert.equal(run("artifactAbilityPool({kind:'artifact',artifactSlot:'weapon',base:'Club'}).includes('arrow_catcher')"),false)
   assert.equal(run("artifactRule('trailblazer','priceBonus')"),100)
   assert.equal(run("artifactRule('resonance','priceBonus')"),100)

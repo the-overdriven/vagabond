@@ -8377,7 +8377,7 @@ without naming unidentified artifact powers.
 
 Spirits shares Skull, Bone, Tooth, Urn, Reliquary, Censer, Effigy, Idol,
 Fetish, Icon, Relic, Locket, Veil and Hourglass with Omens. Idol also
-belongs to Geomancy. Lantern belongs to Spirits only. The generator draws
+belongs to Geomancy. Lantern belongs to Spirits and Cunning. The generator draws
 uniformly from the union of enabled eligible powers, with no separate
 domain roll. Unidentified carried trinkets grant passive effects; copies
 of the same passive power do not stack. Active powers require identification.
