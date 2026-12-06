@@ -353,6 +353,9 @@ more difficult:
       <input type="file" id="fileLoad" accept="application/json,.json" class="visually-hidden">
     </div>
   </div>
+  <div id="graphicsRecoveryNotice" role="status" hidden style="padding:8px;color:#e7dbc3;background:#382b24;text-align:center">
+    Graphics temporarily unavailable. Wait for recovery, or save and reload.
+  </div>
   <div id="stage">
     <canvas id="game"></canvas>
     <div id="whirlingRazorView" aria-hidden="true" hidden>
@@ -1166,6 +1169,7 @@ more difficult:
   ])
   const failedImagePaths = new Set()
   const imagePreloadsInFlight = new Map()
+  const warmedUiImagePaths = new Set()
   let imagePreloadingStopped = false
   window.addEventListener('pagehide', event => {
     // A reload must not leave hundreds of new background requests queued by
@@ -1238,20 +1242,20 @@ more difficult:
     return RACE_SELECTION_IMAGES[raceId] || playerRaceImagePath(raceId)
   }
 
-  // Fetches images as blobs so tooltips keep working fully offline. Pass a
-  // subset of paths to prioritise them; called with no argument it warms
-  // everything. Already-cached paths are skipped, so the two calls made
-  // during startup never fetch the same file twice.
+  // Canvas sprites retain decoded images. On mobile, DOM-only portraits and
+  // backgrounds are fetched for offline use but decoded by the browser only
+  // when displayed; they do not occupy the game's persistent image cache.
   async function preloadImages(only) {
     let paths
+    const uiOnly = []
     if (Array.isArray(only)) {
       paths = only
     } else {
       paths = []
-      for (const tmpl of ENEMY_TEMPLATES) paths.push(enemyPortraitPath(tmpl.name))
+      for (const tmpl of ENEMY_TEMPLATES) uiOnly.push(enemyPortraitPath(tmpl.name))
       // Some special encounters use an ordinary species template but have a distinct portrait.
-      paths.push(...Object.values(RENDER_STYLE?.enemies?.portraits || {}))
-      for (const tmpl of NPC_TEMPLATES) paths.push('img/npc/' + tmpl.portrait + '.jpg')
+      uiOnly.push(...Object.values(RENDER_STYLE?.enemies?.portraits || {}))
+      for (const tmpl of NPC_TEMPLATES) uiOnly.push('img/npc/' + tmpl.portrait + '.jpg')
       paths.push(...Object.values(RENDER_STYLE.trinketIcons || {}), ...Object.values(Waterskins.icons))
       for (const kind of itemIconKinds()) paths.push(itemIconPath(kind))
       for (const gear of [...WEAPONS, ...SHIELDS, ...ARMORS])
@@ -1265,9 +1269,9 @@ more difficult:
       }
       paths.push(...GEOMANCY_UNDERGROUND_BOULDER_IMAGES, ArtifactProfanum.greaseImage)
       paths.push(...Object.values(PLAYER_RACE_IMAGES))
-      paths.push(...Object.values(RACE_SELECTION_IMAGES))
-      for (const variants of Object.values(PLAYER_TERRAIN_BACKGROUNDS)) paths.push(...variants)
-      paths.push(...PLAYER_HUT_BACKGROUNDS, ...PLAYER_CAVE_BACKGROUNDS)
+      uiOnly.push(...Object.values(RACE_SELECTION_IMAGES))
+      for (const variants of Object.values(PLAYER_TERRAIN_BACKGROUNDS)) uiOnly.push(...variants)
+      uiOnly.push(...PLAYER_HUT_BACKGROUNDS, ...PLAYER_CAVE_BACKGROUNDS)
       for (const visual of [...Object.values(RENDER_STYLE?.groundItems || {}), ...Object.values(RENDER_STYLE?.caveDecorations || {})]) {
         if (visual?.image) paths.push(visual.image)
         if (visual.frames) paths.push(...visual.frames)
@@ -1293,22 +1297,29 @@ more difficult:
         if (visual?.image) paths.push(visual.image)
       }
     }
-    const queue = [...new Set(paths)]
-    let next = 0
-    // Limit background network/decode work; it must not flood the local server
-    // or compete with a subsequent reload. Explicit loads share in-flight work.
-    async function worker() {
-      while (!imagePreloadingStopped && next < queue.length) {
-        const path = queue[next++]
-        if (preloadedImageUrls.has(path)) continue
-        if (!imagePreloadsInFlight.has(path)) {
-          const pending = preloadImage(path).finally(() => imagePreloadsInFlight.delete(path))
-          imagePreloadsInFlight.set(path, pending)
+    if (!IS_COARSE_POINTER) paths.push(...uiOnly)
+    async function warmQueue(queue, workers, fetchOnly = false) {
+      let next = 0
+      async function worker() {
+        while (!imagePreloadingStopped && next < queue.length) {
+          const path = queue[next++]
+          if (!path || preloadedImageUrls.has(path) || (fetchOnly && warmedUiImagePaths.has(path))) continue
+          if (!imagePreloadsInFlight.has(path)) {
+            const pending = preloadImage(path, fetchOnly).finally(() => imagePreloadsInFlight.delete(path))
+            imagePreloadsInFlight.set(path, pending)
+          }
+          await imagePreloadsInFlight.get(path)
+          // Yield between optional background requests on touch devices.
+          if (IS_COARSE_POINTER && !Array.isArray(only))
+            await new Promise(resolve => setTimeout(resolve, 25))
         }
-        await imagePreloadsInFlight.get(path)
       }
+      await Promise.all(Array.from({length: Math.min(workers, queue.length)}, worker))
     }
-    await Promise.all(Array.from({length: Math.min(8, queue.length)}, worker))
+    const canvasPaths = new Set(paths)
+    await warmQueue([...canvasPaths], IS_COARSE_POINTER ? (Array.isArray(only) ? 4 : 2) : 8)
+    if (IS_COARSE_POINTER)
+      await warmQueue([...new Set(uiOnly)].filter(path => !canvasPaths.has(path)), 1, true)
   }
 
   // Resource fetch timeouts do not cover HTMLImageElement.decode(). A stalled
@@ -1342,20 +1353,27 @@ more difficult:
     }
   }
 
-  async function preloadImage(path) {
+  async function preloadImage(path, fetchOnly = false) {
     let url = null
     try {
       const blob = await readStartupResource(path, response => response.blob())
+      if (fetchOnly) {
+        warmedUiImagePaths.add(path)
+        failedImagePaths.delete(path)
+        return
+      }
+      if (imagePreloadingStopped) return
       url = URL.createObjectURL(blob)
       const image = new Image()
       image.src = url
       await decodeVisualImage(image)
+      if (imagePreloadingStopped) { URL.revokeObjectURL(url); return }
       preloadedImageUrls.set(path, url)
       preloadedImages.set(path, image)
       failedImagePaths.delete(path)
       // Also prepare late/retried frames at the current zoom, rather than
       // waiting for another zoom change to prime their scaled canvases.
-      prepareAnimatedVisuals(path)
+      if (!IS_COARSE_POINTER) prepareAnimatedVisuals(path)
     } catch (err) {
       if (url && !preloadedImageUrls.has(path)) URL.revokeObjectURL(url)
       failedImagePaths.add(path)
@@ -10552,7 +10570,7 @@ more difficult:
   }
 
   function forageInputAllowed() {
-    return !ArtifactProfanum.prone(player) && !raceOpen && !worldGenerating && !replayPlaying && !replaySimulationMode &&
+    return !gameCanvasLost && !ArtifactProfanum.prone(player) && !raceOpen && !worldGenerating && !replayPlaying && !replaySimulationMode &&
       !deathTransition && !surfaceCatchupBusy && !campOpen && !craftingOpen && !mapOpen && !invOpen &&
       !tradeOpen && !npcMenuOpen && !treasureMapOpen && !bestiaryOpen && !holeJumpOpen &&
       !fireballAim && !player.wayfaring.rush && !onlineRecordsBlockActions() &&
@@ -11783,7 +11801,7 @@ more difficult:
   }
 
   function flushPendingMove() {
-    if (surfaceCatchupBusy) return
+    if (surfaceCatchupBusy || gameCanvasLost) return
     if (onlineRecordsBlockActions()) return
     // Do not consume a route step while tryMove would only buffer it again.
     if (!replayAnimationsDisabled && (cameraAnimating || attackAnim || chargeAnimationPending() || enemyAttackPresentationPending())) return
@@ -11971,7 +11989,7 @@ more difficult:
   }
 
   function startPlannedAutoPath(path, targetEnemy = null) {
-    if (ArtifactProfanum.prone(player) || player.wayfaring.rush || !path?.length) return false
+    if (gameCanvasLost || ArtifactProfanum.prone(player) || player.wayfaring.rush || !path?.length) return false
     clearAutoPath()
     autoPath = path
     autoPathTargetEnemy = targetEnemy
@@ -12185,6 +12203,7 @@ more difficult:
 
   async function tryMove(dx, dy, autoTravel = false, autoForage = autoForageEnabled && !replayPlaying && !replaySimulationMode,
       blockWeaponRecall = autoTravel) {
+    if (gameCanvasLost && !replayPlaying && !replaySimulationMode && !replayAnimationsDisabled) return false
     if (player.wayfaring.rush) return ArtifactWayfaring.rushStep(dx,dy)
     if (fireballAim || holeJumpOpen) return false
     if (campOpen || craftingOpen || mapOpen || invOpen || tradeOpen || npcMenuOpen || raceOpen || onlineRecordsBlockActions() || deathTransition) return
@@ -12536,6 +12555,7 @@ more difficult:
   }
 
   async function skipTurn() {
+    if (gameCanvasLost && !replayPlaying && !replaySimulationMode && !replayAnimationsDisabled) return false
     if (player.wayfaring.rush) return ArtifactWayfaring.finishRush()
     if (fireballAim) return
     if (campOpen || craftingOpen || mapOpen || invOpen || tradeOpen || npcMenuOpen || raceOpen || onlineRecordsBlockActions() || deathTransition) return
@@ -12999,6 +13019,8 @@ more difficult:
 
   let canvas = document.getElementById('game')
   let ctx = canvas.getContext('2d')
+  let gameCanvasLost = false
+  let cancelTouchForagePress = () => {}
   const MIN_VIEW_TILES = 7, MAX_VIEW_TILES = 50
   const TILE_ZOOM_MIN = 20, TILE_ZOOM_MAX = 96, TILE_ZOOM_STEP = 4
   const MOBILE_VIEW_W = 16
@@ -13062,10 +13084,7 @@ more difficult:
     document.documentElement.style.setProperty('--game-height', `${canvas.height}px`)
     if (tileSizeChanged) {
       // These caches contain canvases already rasterized at the old tile size.
-      scaledVisualCache = new WeakMap()
-      outlinedVisualCache = new WeakMap()
-      clearSurfaceBlendCache(surfaceGroundBlendCache)
-      clearSurfaceBlendCache(surfaceShoreBlendCache)
+      releaseRasterCaches()
       prepareAnimatedVisuals()
       lastMousePx = lastMousePy = null
       hoveredEnemy = null
@@ -13221,7 +13240,55 @@ more difficult:
   // drawing the scene crosses a terrain-frame boundary on a slower device.
   let visualFrameTime = null
 
-  const subImageCache = new WeakMap()
+  // All raster variants share one mobile budget. Keep actual canvas references
+  // so eviction releases their backing stores immediately instead of waiting
+  // for GC. Trim only between draws: a source may still be sampled this frame.
+  const spriteCanvasEntries = new Map()
+  let spriteCanvasBytes = 0
+  const MOBILE_SPRITE_CACHE_BYTES = 8 * 1024 * 1024
+  const MOBILE_SPRITE_CACHE_ENTRIES = 384
+
+  function cachedSpriteCanvas(cache, key) {
+    const sprite = cache.get(key)
+    const entry = spriteCanvasEntries.get(sprite)
+    if (entry) {
+      spriteCanvasEntries.delete(sprite)
+      spriteCanvasEntries.set(sprite, entry)
+    }
+    return sprite
+  }
+
+  function rememberSpriteCanvas(cache, key, sprite) {
+    cache.set(key, sprite)
+    const bytes = sprite.width * sprite.height * 4
+    spriteCanvasEntries.set(sprite, {cache, key, bytes})
+    spriteCanvasBytes += bytes
+    return sprite
+  }
+
+  function releaseSpriteCanvas(sprite) {
+    const entry = spriteCanvasEntries.get(sprite)
+    if (!entry) return
+    if (entry.cache.get(entry.key) === sprite) entry.cache.delete(entry.key)
+    spriteCanvasEntries.delete(sprite)
+    spriteCanvasBytes -= entry.bytes
+    terrainPixelCache.delete(sprite)
+    // A gray raster is keyed by its scaled source; release it as well.
+    const gray = timeShiftGraySprites.get(sprite)
+    if (gray && gray !== sprite) releaseSpriteCanvas(gray)
+    timeShiftGraySprites.delete(sprite)
+    sprite.width = sprite.height = 0
+  }
+
+  function trimSpriteCanvases(mobile = IS_COARSE_POINTER) {
+    if (!mobile) return
+    while (spriteCanvasEntries.size > MOBILE_SPRITE_CACHE_ENTRIES ||
+           spriteCanvasBytes > MOBILE_SPRITE_CACHE_BYTES) {
+      releaseSpriteCanvas(spriteCanvasEntries.keys().next().value)
+    }
+  }
+
+  let subImageCache = new WeakMap()
   function resolveSubImage(image, rect) {
     let variants = subImageCache.get(image)
     if (!variants) { variants = new Map(); subImageCache.set(image, variants) }
@@ -13229,10 +13296,12 @@ more difficult:
     if (!variants.has(key)) {
       const sprite = document.createElement('canvas')
       sprite.width = rect[2]; sprite.height = rect[3]
-      sprite.getContext('2d').drawImage(image, ...rect, 0, 0, rect[2], rect[3])
-      variants.set(key, sprite)
+      const spriteCtx = optionalCanvasContext(sprite, 'sprite crop')
+      if (!spriteCtx) return null
+      spriteCtx.drawImage(image, ...rect, 0, 0, rect[2], rect[3])
+      rememberSpriteCanvas(variants, key, sprite)
     }
-    return variants.get(key)
+    return cachedSpriteCanvas(variants, key)
   }
 
   function resolveVisualImage(visual) {
@@ -13258,6 +13327,9 @@ more difficult:
   let scaledVisualCache = new WeakMap()
 
   function prepareAnimatedVisuals(onlyPath = null) {
+    // Mobile only builds variants that are actually drawn; prewarming all
+    // animation frames after every image decode/zoom defeats the memory cap.
+    if (IS_COARSE_POINTER || gameCanvasLost) return
     for (const visual of Object.values(RENDER_STYLE?.terrainTiles || {})) {
       if (!Array.isArray(visual.frames)) continue
       for (const path of visual.frames) {
@@ -13275,7 +13347,7 @@ more difficult:
       scaledVisualCache.set(image, byScale)
     }
     const key = TILE_PX + '|' + scale + '|' + filter + '|' + contain
-    if (byScale.has(key)) return byScale.get(key)
+    if (byScale.has(key)) return cachedSpriteCanvas(byScale, key)
 
     const size = Math.max(1, Math.round(TILE_PX * scale))
     const cached = document.createElement('canvas')
@@ -13289,14 +13361,13 @@ more difficult:
     const drawWidth = contain ? Math.max(1, Math.round(size * (image.naturalWidth || image.width) / maxDimension)) : size
     const drawHeight = contain ? Math.max(1, Math.round(size * (image.naturalHeight || image.height) / maxDimension)) : size
     cctx.drawImage(image, Math.round((size - drawWidth) / 2), Math.round((size - drawHeight) / 2), drawWidth, drawHeight)
-    byScale.set(key, cached)
-    return cached
+    return rememberSpriteCanvas(byScale, key, cached)
   }
 
   // Only sprites drawn *after* the Time Shift scene pass need a gray copy.
   // Convert the already tile-sized raster once, preserving its exact alpha;
   // weak keys follow the lifetime of the existing zoom/asset sprite cache.
-  const timeShiftGraySprites = new WeakMap()
+  let timeShiftGraySprites = new WeakMap()
   function monochromeLuminance(r, g, b) { return Math.round(0.3*r + 0.59*g + 0.11*b) }
   function monochromeColor(color) {
     if (/^#[0-9a-f]{6}$/i.test(color)) {
@@ -13310,7 +13381,7 @@ more difficult:
     return rgb[4] === undefined ? `rgb(${gray},${gray},${gray})` : `rgba(${gray},${gray},${gray},${rgb[4]})`
   }
   function monochromeSprite(source) {
-    if (timeShiftGraySprites.has(source)) return timeShiftGraySprites.get(source)
+    if (timeShiftGraySprites.has(source)) return cachedSpriteCanvas(timeShiftGraySprites, source)
     const cached = document.createElement('canvas')
     cached.width = source.width; cached.height = source.height
     const grayCtx = optionalCanvasContext(cached, 'time shift sprite', {willReadFrequently:true})
@@ -13323,8 +13394,7 @@ more difficult:
         pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=gray
       }
       grayCtx.putImageData(pixels,0,0)
-      timeShiftGraySprites.set(source,cached)
-      return cached
+      return rememberSpriteCanvas(timeShiftGraySprites, source, cached)
     } catch (error) {
       cached.width=cached.height=0
       timeShiftGraySprites.set(source,source)
@@ -13404,7 +13474,7 @@ more difficult:
       outlinedVisualCache.set(image, byScale)
     }
     const key = TILE_PX + '|' + scale
-    if (byScale.has(key)) return byScale.get(key)
+    if (byScale.has(key)) return cachedSpriteCanvas(byScale, key)
 
     const scaled = scaledVisualCanvas(image, scale)
     if (!scaled) { byScale.set(key, null); return null }
@@ -13433,8 +13503,7 @@ more difficult:
     cctx.drawImage(scaled, pad, pad)
     shadow.width = shadow.height = 0
 
-    byScale.set(key, composed)
-    return composed
+    return rememberSpriteCanvas(byScale, key, composed)
   }
 
   function drawImageVisualWithShadow(px, py, visual, alpha) {
@@ -13627,6 +13696,7 @@ more difficult:
   }
 
   function releaseSurfaceBlend(canvas) {
+    terrainPixelCache.delete(canvas)
     canvas.width = canvas.height = 0
   }
 
@@ -13648,8 +13718,21 @@ more difficult:
   // dedicated CPU-backed canvas, never the main (GPU-friendly) game context.
   // Cache by source canvas so the same grass/sand/snow texture is not read
   // hundreds of times as different shoreline combinations are composed.
-  const terrainPixelCache = new WeakMap()
+  let terrainPixelCache = new WeakMap()
   let terrainReadbackCanvas = null
+  function releaseRasterCaches() {
+    for (const sprite of spriteCanvasEntries.keys()) releaseSpriteCanvas(sprite)
+    scaledVisualCache = new WeakMap()
+    outlinedVisualCache = new WeakMap()
+    subImageCache = new WeakMap()
+    timeShiftGraySprites = new WeakMap()
+    terrainPixelCache = new WeakMap()
+    if (terrainReadbackCanvas) terrainReadbackCanvas.width = terrainReadbackCanvas.height = 0
+    terrainReadbackCanvas = null
+    clearSurfaceBlendCache(surfaceGroundBlendCache)
+    clearSurfaceBlendCache(surfaceShoreBlendCache)
+  }
+
   function terrainPixels(source) {
     if (!source) return null
     const cached = terrainPixelCache.get(source)
@@ -13700,17 +13783,25 @@ more difficult:
       const pixels=cctx.createImageData(size,size)
       // Shared cell-center weights give both sides of every boundary the same
       // contour. Sharpening retains distinct ground textures with a soft edge.
+      // Resolve neighbourhood biome indexes once per texture. Reuse three
+      // scalar accumulators instead of allocating arrays/callbacks per pixel.
+      const biomeIndexes = biomes.map(biome => names.indexOf(biome))
+      const weights = [0,0,0]
       for (let y=0;y<size;y++) for (let x=0;x<size;x++) {
         const gx=(x+0.5)/size+0.5, gy=(y+0.5)/size+0.5
         const ix=Math.floor(gx), iy=Math.floor(gy), fx=gx-ix, fy=gy-iy
-        const weights=[0,0,0]
-        for (const [dx,dy,w] of [[0,0,(1-fx)*(1-fy)],[1,0,fx*(1-fy)],[0,1,(1-fx)*fy],[1,1,fx*fy]]) {
-          const biome=names.indexOf(biomes[(iy+dy)*3+ix+dx])
-          if (biome >= 0) weights[biome]+=w
-        }
-        const powers=weights.map(w=>w**12),total=powers.reduce((a,b)=>a+b,0),i=(y*size+x)*4
+        const base=iy*3+ix
+        const b00=biomeIndexes[base], b10=biomeIndexes[base+1]
+        const b01=biomeIndexes[base+3], b11=biomeIndexes[base+4]
+        weights[0]=weights[1]=weights[2]=0
+        if (b00>=0) weights[b00]+=(1-fx)*(1-fy)
+        if (b10>=0) weights[b10]+=fx*(1-fy)
+        if (b01>=0) weights[b01]+=(1-fx)*fy
+        if (b11>=0) weights[b11]+=fx*fy
+        const p0=weights[0]**12,p1=weights[1]**12,p2=weights[2]**12
+        const total=p0+p1+p2,i=(y*size+x)*4
         if (!total) continue
-        for(let c=0;c<3;c++)pixels.data[i+c]=Math.round(powers.reduce((v,w,j)=>v+w*textures[j][i+c],0)/total)
+        for(let c=0;c<3;c++)pixels.data[i+c]=Math.round((p0*textures[0][i+c]+p1*textures[1][i+c]+p2*textures[2][i+c])/total)
         pixels.data[i+3]=255
       }
       cctx.putImageData(pixels,0,0)
@@ -14349,7 +14440,7 @@ more difficult:
       shieldOrbitAnchor = null
       return
     }
-    if (!shieldOrbitCtx) return
+    if (!shieldOrbitCtx || gameCanvasLost) return
 
     const size = TILE_PX * 2 + 4
     if (shieldOrbitCanvas.width !== size) {
@@ -14382,7 +14473,7 @@ more difficult:
   function animateShieldOrbit(now) {
     shieldOrbitFrame = null
     const shields = ArtifactCraftwork.orbitingShields()
-    if (!shields.length || document.hidden || worldGenerating) {
+    if (!shields.length || gameCanvasLost || document.hidden || worldGenerating) {
       stopShieldOrbit()
       return
     }
@@ -14399,6 +14490,7 @@ more difficult:
       else shieldOrbitCtx.fillText('⬟', x, y)
     }
     if (shieldOrbitView.hidden) shieldOrbitView.hidden = false
+    if (visualFrameTime === null) trimSpriteCanvases()
     shieldOrbitFrame = requestAnimationFrame(animateShieldOrbit)
   }
 
@@ -14782,11 +14874,20 @@ more difficult:
   let pendingMoveTask = null
 
   function runAnimationLoop() {
+    if (gameCanvasLost) {
+      // Actions already in progress (including replay) finish normally, but
+      // must never leave a new camera/charge presentation lock while blind.
+      stopCameraAnimation()
+      clearEnemyAnims()
+      snapCameraToPlayer()
+      return
+    }
     if (animLoopFrame !== null) return
     const step = (now) => {
       try {
         if (surfaceCatchupBusy) { animLoopFrame = requestAnimationFrame(step); return }
         render(now)
+        if (gameCanvasLost) return
         if (cameraAnimating && !moveAnim && !chargeAnimationPending() && !enemyAttackPresentationPending()) {
           // Keep the input lock through a charge following the player's own step.
           // Only presentation waits; the monster's turn was resolved immediately.
@@ -14825,7 +14926,7 @@ more difficult:
   }
 
   function animateCameraToPlayer(fromPos, presentation = {}) {
-    if (replayAnimationsDisabled) {
+    if (replayAnimationsDisabled || gameCanvasLost) {
       moveAnim = null
       cameraAnimating = false
       snapCameraToPlayer()
@@ -14879,7 +14980,7 @@ more difficult:
   // normal animated replay path and background-tab throttling.
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
-      if (shieldOrbitAnchor && shieldOrbitFrame === null) animateShieldOrbit(performance.now())
+      if (!gameCanvasLost && shieldOrbitAnchor && shieldOrbitFrame === null) animateShieldOrbit(performance.now())
       return
     }
     stopShieldOrbit()
@@ -14897,7 +14998,7 @@ more difficult:
 
   function startDeathRotationAnimation() {
     const step = (now) => {
-      if (!deathTransition || deathTransition.phase !== 'pending') return
+      if (gameCanvasLost || !deathTransition || deathTransition.phase !== 'pending') return
       render(now)
       requestAnimationFrame(step)
     }
@@ -14906,7 +15007,7 @@ more difficult:
 
   function animateAttackLunge(fromX, fromY, targetX, targetY) {
     stopAttackAnimation()
-    if (replayAnimationsDisabled || document.hidden) return Promise.resolve()
+    if (replayAnimationsDisabled || gameCanvasLost || document.hidden) return Promise.resolve()
     const animation = attackAnim = {
       fromX: fromX,
       fromY: fromY,
@@ -14978,7 +15079,7 @@ more difficult:
 
   let ambientTileAnimIntervalStarted = false
   function renderAmbientTerrain(now = performance.now()) {
-    if (!map?.length || document.hidden) return
+    if (gameCanvasLost || !map?.length || document.hidden) return
     const weapons = !ArtifactSpirits.blocksEnemyActions() ?
       ArtifactCraftwork.animatedWeapons() : []
     const animatedTerrain = visibleAnimatedTerrainPresent()
@@ -15039,7 +15140,7 @@ more difficult:
     if (ambientTileAnimIntervalStarted) return
     ambientTileAnimIntervalStarted = true
     setInterval(() => {
-      if (!surfaceCatchupBusy) {
+      if (!gameCanvasLost && !surfaceCatchupBusy && !document.hidden) {
         if (ArtifactOmens.hasDirectionalSigns() && !document.hidden && !worldGenerating &&
             !deathTransition && !animationsPending() && !cameraAnimating && !attackAnim) render(performance.now(),null,false)
         else renderAmbientTerrain()
@@ -15102,8 +15203,15 @@ more difficult:
 
   function render(now, terrainCells = null, refreshAlarms = true) {
     if (surfaceCatchupBusy) return
-    releaseUnusedMineLighting()
     if (now === undefined) updatePlayerStatuses()
+    if (!gameCanvasLost && ctx?.isContextLost?.()) handleGameCanvasLoss()
+    if (gameCanvasLost) {
+      // Preserve the normal alarm refresh even when presentation is skipped.
+      if (map.length && !worldGenerating && refreshAlarms) updateAlarmedEnemies()
+      if (now === undefined) syncDebtCollectorOverlay()
+      return
+    }
+    releaseUnusedMineLighting()
     const previousObjects = frameObjects
     frameObjects = {}
     const previousLights = frameMiningLightSources
@@ -15117,6 +15225,7 @@ more difficult:
       visualFrameTime = previousFrameTime
       frameMiningLightSources = previousLights
       frameObjects = previousObjects
+      if (previousFrameTime === null) trimSpriteCanvases()
     }
   }
 
@@ -15135,8 +15244,8 @@ more difficult:
   // The mine buffers are lazily allocated and can hold several viewport-sized
   // backing stores. Reset their dimensions before dropping references so mobile
   // renderers can release their pixel memory even after a long underground session.
-  function releaseUnusedMineLighting() {
-    const undergroundTiles = USE_TILE_IMAGES && currentZ < 0
+  function releaseUnusedMineLighting(force = false) {
+    const undergroundTiles = !force && USE_TILE_IMAGES && currentZ < 0
     if (undergroundTiles && Mining.activeLevel()) return
     for (const name of Object.keys(mineLightingCanvases)) {
       // Ordinary caves still use the shared crystal glow layer.
@@ -20385,6 +20494,7 @@ more difficult:
   }
 
   function renderFarsightView(vision) {
+    if (gameCanvasLost) return
     // Use the normal tile/ASCII scene renderer with a separate read-only camera.
     // Scope every render binding synchronously so input and combat always use
     // the real game canvas and player-centered camera.
@@ -20400,6 +20510,7 @@ more difficult:
       renderScene(visualFrameTime ?? performance.now(),null,vision)
     } finally {
       canvas=oldCanvas;ctx=oldCtx;camX=oldX;camY=oldY;VIEW_W=oldW;VIEW_H=oldH
+      trimSpriteCanvases()
     }
   }
 
@@ -20941,6 +21052,7 @@ more difficult:
       pointerId = null
       held = false
     }
+    cancelTouchForagePress = cancel
     touchForageBtn.addEventListener('pointerdown', ev => {
       if (!ev.isPrimary || ev.button !== 0 || pointerId !== null || !forageInputAllowed()) return
       ev.preventDefault()
@@ -21401,7 +21513,7 @@ more difficult:
       if (visual?.image) initialVisuals.push(visual.image)
       if (visual.frames) initialVisuals.push(...visual.frames)
     }
-    initialVisuals.push(DESKTOP_ENEMY_CURSOR_IMAGE, DESKTOP_BOW_CURSOR_IMAGE)
+    if (!IS_COARSE_POINTER) initialVisuals.push(DESKTOP_ENEMY_CURSOR_IMAGE, DESKTOP_BOW_CURSOR_IMAGE)
     initialVisuals.push(...Object.values(PLAYER_RACE_IMAGES))
     for (const visual of Object.values(RENDER_STYLE?.groundItems || {})) {
       if (visual?.image) initialVisuals.push(visual.image)
@@ -21455,7 +21567,9 @@ more difficult:
       if (initialVisuals.length) await preloadImages(initialVisuals)
       await prepareDesktopCursors()
       prepareAnimatedVisuals()
-      await preloadImages(RACES.map(race => raceSelectionImagePath(race.id)))
+      // Mobile cards request their original URLs on opening. The optional
+      // background queue warms them without delaying the selection screen.
+      if (!IS_COARSE_POINTER) await preloadImages(RACES.map(race => raceSelectionImagePath(race.id)))
       await raceBackdropsReady
     })()
     const visualsLoaded = await waitForStartupVisuals(visualsReady)
@@ -21510,7 +21624,15 @@ more difficult:
           rush: !!player.wayfaring?.rush, surfaceCatchupBusy, worldGenerating,
           loading: !document.getElementById('loadingOverlay').hidden,
           invOpen, mapOpen, replayPlaying, tileMode: USE_TILE_IMAGES,
-          tileSize: TILE_PX, canvasWidth: canvas.width, canvasHeight: canvas.height}
+          tileSize: TILE_PX, canvasWidth: canvas.width, canvasHeight: canvas.height,
+          gameCanvasLost},
+        graphics: {decodedImageCount: preloadedImages.size,
+          decodedImageRgbaEstimate: [...preloadedImages.values()].reduce((bytes, image) =>
+            bytes + (image.naturalWidth || 0) * (image.naturalHeight || 0) * 4, 0),
+          spriteCanvases: spriteCanvasEntries.size, spriteCanvasBytes,
+          groundBlendCanvases: surfaceGroundBlendCache.size,
+          shoreBlendCanvases: surfaceShoreBlendCache.size,
+          pendingImageLoads: imagePreloadsInFlight.size}
       }
       crashReports = [...crashReports.slice(-4), report]
       try { localStorage.setItem(CRASH_REPORT_KEY, JSON.stringify(crashReports)) } catch { /* Keep in memory. */ }
@@ -21522,7 +21644,7 @@ more difficult:
   function optionalCanvasContext(layer, source, options) {
     try {
       const context = layer.getContext('2d', options)
-      if (context) return context
+      if (context && !context.isContextLost?.()) return context
       recordCrashDiagnostic(source, new Error('Canvas 2D context unavailable'))
     } catch (error) { recordCrashDiagnostic(source, error) }
     layer.width = layer.height = 0
@@ -21531,20 +21653,67 @@ more difficult:
 
   window.addEventListener('error', event => recordCrashDiagnostic('uncaught error', event.error || event.message))
   window.addEventListener('unhandledrejection', event => recordCrashDiagnostic('unhandled rejection', event.reason))
-  document.getElementById('game').addEventListener('contextlost', () => {
+  function handleGameCanvasLoss() {
+    if (gameCanvasLost) return
+    gameCanvasLost = true
+    cancelTouchForagePress()
     recoverAnimationFailure('game canvas', new Error('Canvas context lost'))
-  })
-  document.getElementById('game').addEventListener('contextrestored', () => {
+    stopShieldOrbit()
+    ArtifactCunning.hideBladeSprite()
+    // Release the expendable GPU backing stores before attempting to repaint.
+    releaseRasterCaches()
+    releaseUnusedMineLighting(true)
+    document.getElementById('graphicsRecoveryNotice').hidden = false
+  }
+
+  function restoreGameCanvas() {
+    if (!gameCanvasLost) return
     try {
+      // Do not cancel the browser's default 2D context restoration.
+      const restored = document.getElementById('game').getContext('2d')
+      if (!restored || restored.isContextLost?.()) return
+      ctx = restored
       ctx.imageSmoothingEnabled = false
       ctx.font = (TILE_PX - 4) + "px Consolas, 'Courier New', monospace"
       ctx.textBaseline = 'top'
       ctx.textAlign = 'center'
-      scaledVisualCache = new WeakMap()
-      outlinedVisualCache = new WeakMap()
-      render()
-    } catch (error) { recoverAnimationFailure('canvas restoration', error) }
-  })
+      releaseRasterCaches()
+      gameCanvasLost = false
+      snapCameraToPlayer()
+      // Restoration is purely visual; do not refresh gameplay alarms here.
+      render(undefined, null, false)
+      if (gameCanvasLost) return
+      document.getElementById('graphicsRecoveryNotice').hidden = true
+      if (animationsPending()) runAnimationLoop()
+      if (deathTransition?.phase === 'pending') startDeathRotationAnimation()
+    } catch (error) {
+      gameCanvasLost = true
+      document.getElementById('graphicsRecoveryNotice').hidden = false
+      recoverAnimationFailure('canvas restoration', error)
+    }
+  }
+
+  // Never let a player take blind actions while the canvas is unavailable.
+  // Keep save/load, crash report and browser shortcuts available.
+  function guardLostCanvasInput(event) {
+    if (!gameCanvasLost) return
+    if (event.target?.closest?.('#btnSave, #btnLoad, #fileLoad, #btnCrashReport')) {
+      // Let the native activation generate a click, not a game shortcut.
+      if (event.type === 'keydown') event.stopImmediatePropagation()
+      return
+    }
+    if (event.type === 'keydown' && (event.ctrlKey || event.metaKey || event.key === 'Tab')) {
+      event.stopImmediatePropagation()
+      return
+    }
+    event.preventDefault()
+    event.stopImmediatePropagation()
+  }
+  for (const type of ['keydown', 'click', 'pointerdown', 'pointerup', 'touchstart', 'touchend', 'wheel', 'submit'])
+    window.addEventListener(type, guardLostCanvasInput, {capture:true, passive:false})
+
+  document.getElementById('game').addEventListener('contextlost', handleGameCanvasLoss)
+  document.getElementById('game').addEventListener('contextrestored', restoreGameCanvas)
   document.getElementById('btnCrashReport').addEventListener('click', () => {
     requestSaveDownload(JSON.stringify(crashReports, null, 2), 'vagabond-crash-report.json')
   })

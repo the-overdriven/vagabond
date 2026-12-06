@@ -433,6 +433,58 @@ describe('Turn and idle rendering performance regressions', () => {
     })()`))
   })
 
+  it('clears graphics locks and caches on context loss without consuming a turn', () => {
+    cy.window().then(async win => {
+      const result = await win.eval(`(async () => {
+        enemies = []; npcs = []; groundItems = []; occupied = new Set()
+        for (let y=player.y-2;y<=player.y+2;y++)
+          for (let x=player.x-2;x<=player.x+2;x++) map[y][x]='grass'
+        const start = {x:player.x,y:player.y,turn:turnCount,rng:rngState}
+        const cache = new Map()
+        const sprite = rememberSpriteCanvas(cache,'test',document.createElement('canvas'))
+        cameraAnimating = true
+        moveAnim = {}
+        pendingMove = {dx:1,dy:0}
+        autoPath = [{x:player.x+1,y:player.y}]
+        canvas.dispatchEvent(new Event('contextlost'))
+        const blocked = gameCanvasLost && !cameraAnimating && !moveAnim && !pendingMove &&
+          !autoPath?.length && !sprite.width && !cache.size &&
+          !document.getElementById('graphicsRecoveryNotice').hidden
+        const moveBlocked = await tryMove(1,0) === false
+        canvas.dispatchEvent(new Event('contextrestored'))
+        const restored = !gameCanvasLost && document.getElementById('graphicsRecoveryNotice').hidden
+        const unchanged = player.x===start.x && player.y===start.y &&
+          turnCount===start.turn && rngState===start.rng
+        await tryMove(1,0)
+        return {blocked,moveBlocked,restored,unchanged,moved:player.x===start.x+1 && player.y===start.y}
+      })()`)
+      expect(result).to.deep.equal({blocked:true,moveBlocked:true,restored:true,unchanged:true,moved:true})
+    })
+  })
+
+  it('evicts least-recently-used sprite canvases within the mobile budget', () => {
+    cy.window().then(win => {
+      const result = win.eval(`(() => {
+        releaseRasterCaches()
+        const cache = new Map()
+        for (let i=0;i<MOBILE_SPRITE_CACHE_ENTRIES+1;i++) {
+          const sprite = document.createElement('canvas')
+          sprite.width = sprite.height = 16
+          rememberSpriteCanvas(cache,i,sprite)
+        }
+        const oldest = cache.get(1)
+        cachedSpriteCanvas(cache,0)
+        trimSpriteCanvases(true)
+        const valid = cache.has(0) && !cache.has(1) && !oldest.width &&
+          spriteCanvasEntries.size<=MOBILE_SPRITE_CACHE_ENTRIES &&
+          spriteCanvasBytes<=MOBILE_SPRITE_CACHE_BYTES
+        releaseRasterCaches()
+        return valid && !cache.size && !spriteCanvasBytes
+      })()`)
+      expect(result).to.equal(true)
+    })
+  })
+
   it('does not draw the hidden side minimap and refreshes it when shown', () => {
     cy.window().then(win => {
       const result = win.eval(`(() => {

@@ -47,6 +47,13 @@ const {run, context} = require('./helpers/node-game-runtime.cjs')
   const frame = run('RENDER_STYLE.terrainTiles.water.frames[0]')
   await run('preloadImages('+JSON.stringify([frame])+')')
   assert.equal(run(`(()=>{const image=preloadedImages.get(${JSON.stringify(frame)});return scaledVisualCache.get(image).has(TILE_PX+'|1||false')})()`),true,'late frame prepared at current zoom')
+  const savedImage = context.Image
+  context.Image = class { constructor() { throw new Error('UI-only warmup must not decode') } }
+  await run('preloadImage("portrait-only.png", true)')
+  assert.equal(run('warmedUiImagePaths.has("portrait-only.png") && !preloadedImages.has("portrait-only.png") && !preloadedImageUrls.has("portrait-only.png")'), true)
+  assert.equal(run('imageSrc("portrait-only.png")'), 'portrait-only.png')
+  assert.equal(calls.get('portrait-only.png'), 1)
+  context.Image = savedImage
   // A completed fetch does not guarantee a completed image decode. The
   // visual deadlines must work independently of browser animation frames.
   context.setTimeout = fn => setTimeout(fn, 5)
@@ -63,5 +70,5 @@ const {run, context} = require('./helpers/node-game-runtime.cjs')
   await run('preloadImages(["old-page.png"])')
   assert.equal(calls.has('old-page.png'), false)
   assert.equal(run('rngState'),rng,'startup resource handling has no gameplay RNG effects')
-  console.log('PASS startup: timeout recovery, HTTP failure, shared retries, bounded image requests, late frame preparation, visual deadlines, discarded page')
+  console.log('PASS startup: timeout recovery, HTTP failure, shared retries, bounded image requests, late frame preparation, fetch-only UI warmup, visual deadlines, discarded page')
 })().catch(err=>{console.error(err);process.exitCode=1})

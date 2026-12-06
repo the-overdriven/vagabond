@@ -12288,9 +12288,28 @@ creatures. Occupied tree-canopy overlays now consider only entities near the
 visible viewport; offscreen entities cannot contribute to the current frame.
 Ground creatures remain behind the canopy; flying enemies and their status
 markers are drawn after it and remain visible above trees. This reduces
-per-frame world scans without changing visibility or turn timing. Frame pacing
-and canvas scaling on a specific phone still require device measurements to
-diagnose any remaining glyph shimmer.
+per-frame world scans without changing visibility or turn timing.
+
+On touch devices, canvas sprites have priority during loading. UI-only
+portraits and backgrounds are fetched for offline caching without retaining
+decoded copies in the game's image cache. Optional background loading uses
+fewer concurrent workers. Scaled, cropped, outlined and monochrome sprite
+canvases share a mobile cache budget (8 MiB of nominal RGBA pixels, at most
+384 entries); eviction between frames releases their backing stores. The
+separate terrain-blend caches remain bounded, and zoom changes explicitly
+release the obsolete raster caches. Terrain blending keeps the same visual
+result without per-pixel temporary arrays.
+
+If the game canvas loses its rendering context, the game discards transient
+movement/attack presentation and queued automatic travel, releases generated
+graphics buffers and suspends game input until the browser restores the
+canvas. Saving and loading remain available through the HUD. An already
+started game action can finish once; no turns are repeated or skipped by
+recovery. Restoration redraws the current state with fresh raster caches;
+these graphics-only flags and caches are not serialized or included in
+replays. The crash report includes estimated decoded-image and raster-cache
+sizes (not actual GPU memory). Frame pacing and resource usage on a specific
+phone still require device measurements.
 
 There is currently no mobile button for waiting (skipping the turn).
 
@@ -14966,3 +14985,4 @@ small maps should be exercised across many seeds before treating balance or
 generation success as stable. Drought can remove safe forage while arming a
 larger share of humanoids; its exclusions prevent the strongest resource
 contradictions, but other dangerous combinations remain possible.
+
