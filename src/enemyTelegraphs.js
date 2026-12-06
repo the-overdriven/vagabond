@@ -485,8 +485,7 @@ function drawEnemyTelegraphWarnings(undergroundVisible, foreground=false) {
     if (px < -TILE_PX || py < -TILE_PX || px > canvas.width || py > canvas.height) continue
     ctx.save();drawRuptureCracks(px,py);ctx.restore();warned.add(key)
   }
-  for (const e of enemies) {
-    if (!e.alive || !onCurrentLevel(e) || !e.pendingAbility) continue
+  for (const e of renderEnemyGroups().pending) {
     const type=e.pendingAbility.type
     if (type==='jump') continue // Leap is positioning only: no floor warning overlay.
     if (type==='burrow') {

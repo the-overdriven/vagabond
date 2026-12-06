@@ -265,6 +265,110 @@ describe('Turn and idle rendering performance regressions', () => {
     })
   })
 
+  it('reuses nearby, animated and telegraph candidates while preserving order and floor identity', () => {
+    cy.window().then(win => {
+      expect(win.eval(`(() => {
+        const saved={enemies,groundItems,caveDecorations,currentZ,map,camX,camY,frameObjects,onCurrentLevel,
+          drawRuptureCracks,undergroundTileVisible,ruptureTiles:ArtifactSpirits.ruptureTiles}
+        let checks=0
+        try {
+          currentZ=0;camX=10.5;camY=10.5
+          const make=(x,y,extra={})=>({x,y,level:0,alive:true,...extra})
+          const nearby=make(10,10), otherDepth=make(10,10,{level:-1})
+          const distant=make(200,200), warning=make(200,201,{pendingAbility:{type:'rupture',tiles:[{x:11,y:11}]}})
+          const moved=make(200,202,{animStart:0}), rushing=make(200,203,{chargeAnim:{}})
+          const lunge=make(200,204,{attackVisualQueue:[1]}), haste=make(200,205,{hasteAnim:{}})
+          const wrongKind=make(10,10,{levelKind:'crypt2'})
+          const edge=make(9,9), farGround=make(200,200), nearGround=make(11,11)
+          const deadWarning=make(11,11,{alive:false,pendingAbility:{type:'rupture'}})
+          enemies=[distant,warning,otherDepth,moved,nearby,rushing,wrongKind,edge,lunge,haste,deadWarning]
+          groundItems=[farGround,nearGround,otherDepth]
+          caveDecorations=[nearby,distant]
+          onCurrentLevel=e=>{checks++;return saved.onCurrentLevel(e)}
+          frameObjects={}
+          const groups=renderEnemyGroups()
+          const same=(a,b)=>a.length===b.length&&a.every((e,i)=>e===b[i])
+          if(!same(groups.nearby,[nearby,edge,deadWarning]) ||
+            !same(groups.animatedOrNearby,[moved,nearby,rushing,edge,lunge,haste,deadWarning]) ||
+            !same(groups.pending,[warning]))return false
+          if(renderEnemyGroups()!==groups || groups!==renderEnemyGroups() ||
+            !same(renderEnemiesAt(10,10),[nearby]) || checks!==enemies.length)return false
+          const cracks=[]
+          ArtifactSpirits.ruptureTiles=()=>[]
+          undergroundTileVisible=()=>true
+          drawRuptureCracks=(x,y)=>cracks.push([x,y])
+          drawEnemyTelegraphWarnings(null)
+          drawEnemyTelegraphWarnings(null,true)
+          if(cracks.length!==1 || cracks[0][0]!==Math.round(.5*TILE_PX) ||
+            cracks[0][1]!==Math.round(.5*TILE_PX) || checks!==enemies.length)return false
+          const ground=renderViewportObjects('ground')
+          if(!same(ground,[nearGround]) || ground!==renderViewportObjects('ground') ||
+            !same(renderViewportObjects('decorations'),[nearby]))return false
+          distant.x=11;distant.y=11; warning.pendingAbility=null; groundItems.splice(1,1)
+          frameObjects={}
+          if(!renderEnemyGroups().nearby.includes(distant) || renderEnemyGroups().pending.length ||
+            renderViewportObjects('ground').length)return false
+          currentZ=-1;frameObjects={}
+          return same(renderEnemyGroups().nearby,[otherDepth])
+        } finally {
+          ({enemies,groundItems,caveDecorations,currentZ,map,camX,camY,frameObjects,onCurrentLevel,
+            drawRuptureCracks,undergroundTileVisible}=saved)
+          ArtifactSpirits.ruptureTiles=saved.ruptureTiles
+        }
+      })()`)).to.equal(true)
+    })
+  })
+
+  it('uses independent frame indexes in a remote view and restores the main camera', () => {
+    cy.window().then(win => {
+      expect(win.eval(`(() => {
+        const saved={renderScene,frameObjects,frameMiningLightSources,camX,camY,canvas}
+        try {
+          camX=10;camY=10;frameObjects={};frameMiningLightSources=[]
+          const main=frameObjects,lights=frameMiningLightSources,mainCanvas=canvas
+          const mainGroups=renderEnemyGroups()
+          let isolated=false
+          renderScene=(now,cells,vision)=>{
+            camX=vision.x;camY=vision.y
+            isolated=frameObjects!==main && renderEnemyGroups()!==mainGroups &&
+              frameMiningLightSources===null && canvas!==mainCanvas
+          }
+          renderFarsightView({x:50,y:50,size:8})
+          return isolated && frameObjects===main && frameMiningLightSources===lights &&
+            renderEnemyGroups()===mainGroups && camX===10 && camY===10 && canvas===mainCanvas
+        } finally {({renderScene,frameObjects,frameMiningLightSources,camX,camY,canvas}=saved)}
+      })()`)).to.equal(true)
+    })
+  })
+
+  it('indexes excavation clues and removed floor cells without changing first-match or discovery rules', () => {
+    cy.window().then(win => {
+      expect(win.eval(`(() => {
+        const saved={frameObjects,currentZ}
+        try {
+          currentZ=0
+          const first={x:player.x,y:player.y,kind:'embedded',threshold:0}
+          const duplicate={...first,kind:'wall',threshold:99999}
+          const removed={...first,kind:'wall',removed:true}
+          const exposed={x:player.x+1,y:player.y,kind:'exposed',removed:true}
+          const level={mineExcavations:[removed,first,duplicate,exposed]}
+          const xy=[[first.x,first.y],[exposed.x,exposed.y],[first.x+2,first.y]]
+          const matches=()=>xy.every(([x,y])=>renderMineClue(level,x,y)===Mining.clue(level,x,y) &&
+            renderMineExcavatedAt(level,x,y)===Mining.excavatedAt(level,x,y))
+          frameObjects={}
+          if(!matches() || renderMineClue(level,first.x,first.y)!==first ||
+             !renderMineExcavatedAt(level,first.x,first.y) || renderMineExcavatedAt(level,exposed.x,exposed.y))return false
+          const index=renderExcavationIndex(level)
+          if(index!==renderExcavationIndex(level))return false
+          first.removed=true;frameObjects={}
+          if(!matches() || renderMineClue(level,first.x,first.y)!==null || renderExcavationIndex(level)===index)return false
+          frameObjects=null
+          return matches()
+        } finally {({frameObjects,currentZ}=saved)}
+      })()`)).to.equal(true)
+    })
+  })
+
   it('updates adjacent-floor blockers in actor order while preserving trap avoidance', () => {
     cy.window().then(win => {
       expect(win.eval(`(() => {
@@ -555,3 +659,4 @@ describe('Turn and idle rendering performance regressions', () => {
     })
   })
 })
+

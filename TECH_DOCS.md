@@ -12288,7 +12288,16 @@ creatures. Occupied tree-canopy overlays now consider only entities near the
 visible viewport; offscreen entities cannot contribute to the current frame.
 Ground creatures remain behind the canopy; flying enemies and their status
 markers are drawn after it and remain visible above trees. This reduces
-per-frame world scans without changing visibility or turn timing.
+per-frame world scans without changing visibility or turn timing. Each render
+uses temporary lists of entities on the active level and nearby scenery/items,
+preserving their existing draw order. Moving actors remain eligible even when
+their destination lies offscreen; warning overlays use all active telegraphs,
+including those cast from outside the viewport. Mining artwork uses a
+frame-local coordinate lookup for excavations and reuses the active-level
+ground and scenery lists for light sources. Main and remote views rebuild
+their own lookups, so movement, pickups, excavations, floor transitions and
+loads cannot leave stale graphics. These are presentation-only structures,
+never used to resolve gameplay or replay actions.
 
 On touch devices, canvas sprites have priority during loading. UI-only
 portraits and backgrounds are fetched for offline caching without retaining

@@ -13152,7 +13152,7 @@ more difficult:
         tileUnderlays[tileUnderlayKey(x, y, currentZ)])
       : tile
     if (currentZ < 0 && deepLevels[chainDepthForZ(currentZ)-2]?.kind === 'dwarvenMines')
-      return floor === 'cavefloor2' && !Mining.excavatedAt(Mining.activeLevel(), x, y)
+      return floor === 'cavefloor2' && !renderMineExcavatedAt(Mining.activeLevel(), x, y)
     if (currentZ !== -2 || currentLevelKind() !== 'chain') return false
     const deep = deepLevels[0]
     return !!deep?.caves?.some((cave, i) => cave.brownFloor &&
@@ -15170,11 +15170,80 @@ more difficult:
     return frameObjects.enemiesByCell.get(keyXY(x,y)) || []
   }
 
+  // A conservative rectangle also covers the existing one-tile sprite
+  // margin and the slightly wider tree-canopy bounds during fractional pans.
+  function renderViewportBounds() {
+    return {left:Math.floor(camX)-1,top:Math.floor(camY)-1,
+      right:Math.ceil(camX)+Math.max(VIEW_W,canvas.width/TILE_PX),
+      bottom:Math.ceil(camY)+Math.max(VIEW_H,canvas.height/TILE_PX)}
+  }
+
+  function renderNearViewport(x, y, bounds) {
+    return x>=bounds.left && y>=bounds.top && x<=bounds.right && y<=bounds.bottom
+  }
+
+  function renderViewportObjects(kind) {
+    const key = kind + 'InView'
+    if (frameObjects?.[key]) return frameObjects[key]
+    const bounds = renderViewportBounds()
+    const list = renderLevelObjects(kind).filter(o => renderNearViewport(o.x,o.y,bounds))
+    if (frameObjects) frameObjects[key] = list
+    return list
+  }
+
+  function renderEnemyGroups() {
+    if (frameObjects?.enemyGroups) return frameObjects.enemyGroups
+    const groups = {nearby:[], animatedOrNearby:[], pending:[]}
+    const bounds = renderViewportBounds()
+    for (const e of renderLevelObjects('enemies')) {
+      const nearby = renderNearViewport(e.x,e.y,bounds)
+      if (nearby) groups.nearby.push(e)
+      // Do not cull moving/lunging actors by their final cell: their visual
+      // position may still be on screen and expired animations need cleanup.
+      if (nearby || e.animStart!==undefined || e.hasteAnim || e.chargeAnim || e.attackVisualQueue?.length)
+        groups.animatedOrNearby.push(e)
+      // A distant caster's telegraph may overlap the viewport.
+      if (e.alive && e.pendingAbility) groups.pending.push(e)
+    }
+    if (frameObjects) frameObjects.enemyGroups = groups
+    return groups
+  }
+
+  function renderExcavationIndex(level) {
+    if (!frameObjects || !level) return null
+    const indexes = frameObjects.excavations || (frameObjects.excavations = new Map())
+    if (!indexes.has(level)) {
+      const index = {remaining:new Map(), excavated:new Set()}
+      for (const deposit of level.mineExcavations || []) {
+        const key = keyXY(deposit.x,deposit.y)
+        // Preserve Mining.find's first non-removed entry and excavatedAt's
+        // independent test for removed, non-exposed deposits at the same cell.
+        if (deposit.removed) {
+          if (deposit.kind!=='exposed') index.excavated.add(key)
+        } else if (!index.remaining.has(key)) index.remaining.set(key,deposit)
+      }
+      indexes.set(level,index)
+    }
+    return indexes.get(level)
+  }
+
+  function renderMineClue(level,x,y) {
+    const index = renderExcavationIndex(level)
+    if (!index) return Mining.clue(level,x,y)
+    const deposit = index.remaining.get(keyXY(x,y))
+    return deposit && Mining.visible(deposit) ? deposit : null
+  }
+
+  function renderMineExcavatedAt(level,x,y) {
+    const index = renderExcavationIndex(level)
+    return index ? index.excavated.has(keyXY(x,y)) : Mining.excavatedAt(level,x,y)
+  }
+
   let frameMiningLightSources = null
   function renderLightSources() {
     if (frameMiningLightSources) return frameMiningLightSources
-    const sources = Mining.lightSources()
-    if (visualFrameTime !== null) frameMiningLightSources = sources
+    const sources = frameObjects ? Mining.lightSources(renderLevelObjects('ground'),renderLevelObjects('decorations')) : Mining.lightSources()
+    if (frameObjects) frameMiningLightSources = sources
     return sources
   }
 
@@ -15806,12 +15875,11 @@ more difficult:
     const distantTowerRoof = !vision?.dream && towerShowsSummit()
     const mineRadialTerrain = !vision && USE_TILE_IMAGES && !!Mining.activeLevel()
     const mountainSpringTiles = USE_TILE_IMAGES && sceneZ>=0 &&
-      resolveVisualImage(RENDER_STYLE.caveDecorations['mountain-water'])
-      ? new Set(caveDecorations.filter(prop=>prop.level===0&&prop.kind==='mountain-water')
-        .map(prop=>keyXY(prop.x,prop.y))) : null
+      resolveVisualImage(RENDER_STYLE.caveDecorations['mountain-water']) ? new Set() : null
     const springChannels = new Map()
-    if (mountainSpringTiles?.size) for (const spring of caveDecorations) {
+    if (mountainSpringTiles) for (const spring of caveDecorations) {
       if (spring.level !== 0 || spring.kind !== 'mountain-water') continue
+      mountainSpringTiles.add(keyXY(spring.x,spring.y))
       const outlet = mountainSpringOutlet(surfaceMap,spring)
       if (!outlet) continue
       const {x,y} = spring
@@ -15989,7 +16057,7 @@ more difficult:
               }
           }
           if (miningLevel && !vision) {
-            const mineralTile = Mining.clue(miningLevel, mx, my)
+            const mineralTile = renderMineClue(miningLevel, mx, my)
             if (mineralTile) {
               const mineral = mineralTile.mineral && MINING_CONFIG.minerals[mineralTile.mineral]
               if (USE_TILE_IMAGES) {
@@ -16049,7 +16117,7 @@ more difficult:
     }
     if (!vision) ArtifactProfanum.drawGrease(undergroundVisible,ArtifactSpirits.blocksEnemyActions())
     // Decorative overlays remain nonblocking. Interactive workshops use the same renderer.
-    for (const prop of renderLevelObjects('decorations')) {
+    for (const prop of renderViewportObjects('decorations')) {
       // Old saves can still carry props placed on a tree or hill. Never draw
       // that scenery over those terrain sprites; mountain-water is terrain art.
       if (prop.level === 0 && prop.kind !== 'mountain-water' &&
@@ -16075,7 +16143,7 @@ more difficult:
       drawTile(vx, vy, visual.glyph, visual.color, tileBackground(prop.x, prop.y, map[prop.y][prop.x]))
     }
     // ground items
-    for (const g of renderLevelObjects('ground')) {
+    for (const g of renderViewportObjects('ground')) {
       if (!visibleAt(g.x, g.y)) continue
       if (g.kind === 'gear' || g.kind === 'buriedgear' || g.kind === 'buriedartifact') continue
       const vx = Math.round((g.x - camX) * TILE_PX)
@@ -16279,7 +16347,7 @@ more difficult:
     }
     ArtifactCunning.draw()
     // Mark the occupied burial cell until the creature emerges.
-    for (const e of renderLevelObjects('enemies')) {
+    for (const e of renderEnemyGroups().nearby) {
       if (!ArtifactGeomancy.buried(e) || ArtifactGeomancy.hidingEarthmawMound(e) || !undergroundTileVisible(e.x,e.y)) continue
       const px=Math.round((e.x-camX)*TILE_PX),py=Math.round((e.y-camY)*TILE_PX)
       if (px<-TILE_PX || py<-TILE_PX || px>canvas.width || py>canvas.height) continue
@@ -16289,7 +16357,7 @@ more difficult:
     }
     // Gather animated enemy positions, then tint before drawing any glyphs.
     const visibleEnemies = []
-    for (const e of renderLevelObjects('enemies')) {
+    for (const e of (pressFrame ? renderLevelObjects('enemies') : renderEnemyGroups().animatedOrNearby)) {
       if (!e.alive || ArtifactGeomancy.buried(e)) continue
       let ex = e.x, ey = e.y
       const charge = e.chargeAnim
@@ -16338,10 +16406,10 @@ more difficult:
       }
       if (charge && now >= charge.start + charge.duration + 220) e.chargeAnim = undefined
       if (haste && !hastening) e.hasteAnim = undefined
-      if (!undergroundTileVisible(e.x, e.y)) continue
-      if (!enemyCanBeSeen(e)) continue
       const vx = Math.round((ex - camX) * TILE_PX), vy = Math.round((ey - camY) * TILE_PX)
       if (vx < -TILE_PX || vy < -TILE_PX || vx > canvas.width || vy > canvas.height) continue
+      if (!undergroundTileVisible(e.x, e.y)) continue
+      if (!enemyCanBeSeen(e)) continue
       visibleEnemies.push({e, vx, vy})
     }
     for (const {e} of visibleEnemies) if (!enemyInvisibleActive(e)) drawEnemyPrefixArea(
@@ -16645,12 +16713,12 @@ more difficult:
         if (inCanopyView(player.x, player.y)) canopyTiles.add(keyXY(player.x, player.y))
         if (moveAnim && inCanopyView(moveAnim.fromX, moveAnim.fromY))
           canopyTiles.add(keyXY(moveAnim.fromX, moveAnim.fromY))
-        for (const e of renderLevelObjects('enemies')) {
+        for (const e of renderEnemyGroups().nearby) {
           if (!e.alive || !inCanopyView(e.x, e.y)) continue
           canopyTiles.add(keyXY(e.x, e.y))
         }
         for (const n of npcs) if (inCanopyView(n.x, n.y)) canopyTiles.add(keyXY(n.x, n.y))
-        for (const g of renderLevelObjects('ground')) {
+        for (const g of renderViewportObjects('ground')) {
           if (!inCanopyView(g.x, g.y)) continue
           if (g.kind === 'gear' || g.kind === 'buriedgear' || g.kind === 'buriedartifact') continue
           if (g.kind === 'chest' && g.opened) continue
@@ -16719,7 +16787,7 @@ more difficult:
     // range overlays are drawn last so they tint everything underneath without
     // being erased by later tile/entity draws.
     if (showAllVisibleEnemyRanges) {
-      for (const e of renderLevelObjects('enemies')) {
+      for (const e of renderEnemyGroups().nearby) {
         if (enemyIsVisibleOnMainView(e)) drawEnemyRangeOverlay(e)
       }
     } else if (hoveredEnemy && hoveredEnemy.alive && undergroundTileVisible(hoveredEnemy.x, hoveredEnemy.y)) {
@@ -20500,17 +20568,20 @@ more difficult:
     // the real game canvas and player-centered camera.
     const remote=document.getElementById('farsightCanvas')
     const oldCanvas=canvas,oldCtx=ctx,oldX=camX,oldY=camY,oldW=VIEW_W,oldH=VIEW_H
+    const oldObjects=frameObjects,oldLights=frameMiningLightSources
     const size=vision.size*TILE_PX
     if (remote.width!==size || remote.height!==size) remote.width=remote.height=size
     try {
       canvas=remote;ctx=remote.getContext('2d');VIEW_W=VIEW_H=vision.size
+      frameObjects={};frameMiningLightSources=null
       ctx.imageSmoothingEnabled=false
       ctx.font=(TILE_PX-4)+"px Consolas, 'Courier New', monospace"
       ctx.textAlign='center';ctx.textBaseline='top'
       renderScene(visualFrameTime ?? performance.now(),null,vision)
     } finally {
       canvas=oldCanvas;ctx=oldCtx;camX=oldX;camY=oldY;VIEW_W=oldW;VIEW_H=oldH
-      trimSpriteCanvases()
+      frameObjects=oldObjects;frameMiningLightSources=oldLights
+      if (!oldObjects) trimSpriteCanvases()
     }
   }
 

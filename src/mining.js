@@ -802,11 +802,14 @@ const Mining = (() => {
     return null
   }
 
-  function lightSources() {
+  function lightSources(levelGround, levelDecorations) {
     if (currentZ >= 0) return []
     const natural = activeLevel()?.mineExcavations || []
-    const carriedOntoFloor = groundItems.filter(g => onCurrentLevel(g) && isMineralKind(g.kind))
-      .map(g => ({x: g.x, y: g.y, kind: 'dropped', mineral: g.kind, removed: false}))
+    const carriedOntoFloor = [], fires = []
+    for (const g of levelGround ?? groundItems.filter(onCurrentLevel)) {
+      if (isMineralKind(g.kind)) carriedOntoFloor.push({x:g.x,y:g.y,kind:'dropped',mineral:g.kind,removed:false})
+      if (Campfires.isFire(g) && Campfires.burning(g)) fires.push(g)
+    }
     // Surface daylight enters ordinary caves through their actual z:-1 exits.
     // Their coordinates already live in the persisted cave descriptors.
     const exits = [], seen = new Set()
@@ -817,9 +820,8 @@ const Mining = (() => {
       exits.push({x: entrance.x, y: entrance.y, kind: 'surfaceExit'})
     }
     const torches = deepLevels[chainDepthForZ(currentZ)-2]?.kind === 'dwarvenFort'
-      ? caveDecorations.filter(p => p.kind === 'dwarven-wall-torch' && onCurrentLevel(p)) : []
-    return [...natural, ...carriedOntoFloor, ...exits, ...torches, ...groundItems.filter(f =>
-      Campfires.isFire(f) && onCurrentLevel(f) && Campfires.burning(f))]
+      ? (levelDecorations ?? caveDecorations.filter(onCurrentLevel)).filter(p => p.kind === 'dwarven-wall-torch') : []
+    return [...natural, ...carriedOntoFloor, ...exits, ...torches, ...fires]
   }
 
   function torchFaceVisible(mapTiles, sx, sy, viewerX, viewerY) {
@@ -895,3 +897,4 @@ const Mining = (() => {
 
 let miningSurfaceProgress = {}
 let miningLastEchoTurn = -100000
+
