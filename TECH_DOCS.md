@@ -6606,10 +6606,10 @@ same ordering. On touch screens, **Merchant trading** fills the available height
 below the HUD and covers the bottom message log for more inventory space. Both
 item lists scroll independently, with no desktop 280px cap. The Close control
 stays fixed at the bottom of the viewport (above the device's safe-area inset).
-Closing trade reveals the unchanged message log. The Herbalist and Fisherman
-Hermit **Services** use a shorter panel ending above the message log, which
-remains visible while using their services; their Close control stays
-immediately above that log. These layouts do not alter the trade or service
+Closing trade reveals the unchanged message log. The Fisherman Hermit’s **Services** use a
+shorter panel ending above the message log, which remains visible while using his services; its Close control stays
+immediately above that log. Herbalist services appear directly in her NPC
+conversation instead. These layouts do not alter the trade or service
 rules. Merchant trading keeps the **For Sale** and **Your Items** columns
 visible side by side at every screen size. Each column has independent category
 filters on desktop and mobile, using the same categories as the backpack. The
@@ -6632,8 +6632,8 @@ the dialog. Touch-screen Merchant trading occupies the available space below the
 HUD and covers the log; service panels instead preserve the log below them. Only
 one tab per trade column can be highlighted at once; merchant and player filters
 never change each other's selection or the normal inventory tab selection. A
-category without stock displays an empty-state message. The Herbalist/Fisherman
-service views retain their two columns without category filters. Items
+category without stock displays an empty-state message. The Fisherman’s
+service view retains its two columns without category filters. Items
 previously sold by the character appear as **↩️** buyback entries in the
 merchant's For sale list, including items with ordinary stock of the same kind.
 Player-sold stacks are kept separate from ordinary stock to identify only the
@@ -10336,9 +10336,11 @@ NPCs generally provide dialogue/exploration interactions.
 
 Clicking/tapping an adjacent NPC or attempting to move into their tile opens a
 shared compact conversation menu with their portrait, spoken line, and relevant
-choices. Opening and dismissing it are presentation-only: no turns, RNG rolls,
-NPC freezing, or rewards. Selecting an action invokes the existing deterministic
-gameplay handler and records its replay action. Dialogue is shown in the menu
+choices. Opening and dismissing it spend no turns or RNG. For most NPCs this
+is presentation-only. Opening the Herbalist conversation also opens her
+services, freezes her wandering, grants her first-visit gift if applicable and
+starts an eligible Cursed World mushroom-cleaning visit.
+Selecting an action invokes the existing deterministic gameplay handler and records its replay action. Dialogue is shown in the menu
 and the log. The menu is not saved or replayed; no NPC can wander while it is
 open because turns do not advance. Goodbye, Escape, and clicking outside close
 it. Desktop and mobile use the same actions. On small or touch-primary screens,
@@ -10348,8 +10350,8 @@ text and touch-sized buttons; longer conversations remain scrollable rather
 than being covered by the log.
 
 The Merchant offers Talk, Rumors and Trade; the Herbalist offers Talk, Gossip
-and Services; the Drunk offers Talk and Gossip. The Old Hunter offers Talk,
-ancient-forest lore and a separate hunt action. The Fisherman Hermit offers
+and all four services directly; the Drunk offers Talk and Gossip. The Old
+Hunter offers Talk, ancient-forest lore and a separate hunt action. The Fisherman Hermit offers
 Talk, the Empty Nets quest, a swimming-lesson reminder while training is
 pending, and fish purchases after turn-in. The Gravedigger offers Talk, Gossip
 and a separate tombstone return when the item is held; the Ancient Lich offers
@@ -10364,8 +10366,8 @@ state, such as the Herbalist's rare clue toward the Fisherman, compute from the
 current generated locations. Topics are recorded as `npcTopic` replay actions;
 their selected RNG and any first-gift effects are replayed without menu timing.
 The existing quest generation, rewards, shop inventories, prices, and service
-interfaces are unchanged. Movement and other gameplay controls remain blocked
-while the conversation is open, and loading a game, replay startup, or starting
+rules are independent of the conversation layout. Movement and other gameplay
+controls remain blocked while the conversation is open, and loading a game, replay startup, or starting
 a new character closes it.
 
 At new-world generation, every named village NPC except the Drunk spawns within
@@ -10399,14 +10401,13 @@ quest marker remain in the existing NPC draw pass. NPC dialogue portraits are
 separate and unchanged. These visuals consume no RNG and change no NPC behavior,
 quest state, balance, save format or replay state.
 
-The Merchant's Trade choice opens his trading interface; the Herbalist's
-Services choice opens hers. On the first *selected* interaction with the
-Herbalist (Talk or Services), she gives exactly one **Healing Herb**; merely
-viewing her menu does not grant it. The one-time gift flag is saved, restored,
-and replayed so repeated conversations never duplicate it. On first Talk, the
-gift dialogue is the spoken response; if Gossip is selected first, the gift
-and gossip responses both appear in the conversation panel. If Services is
-selected first, the gift speech appears above the service list.
+The Merchant's Trade choice opens his trading interface; Herbalist services
+are performed directly in her conversation. The first time the player opens
+the Herbalist's conversation, she immediately gives exactly one **Healing Herb**
+and displays her gift greeting. No dialogue or service selection is required.
+The one-time gift flag is saved, restored, and replayed so repeated visits never
+duplicate it. Selecting a topic or service replaces the greeting with the
+corresponding response.
 
 The Ancient Lich addresses the player by their selected race in its dialogue.
 This is flavor only and does not branch quests or rewards.
@@ -11161,7 +11162,11 @@ per-unit price, in one transaction. This also works with Command on macOS.
 
 # 55. Herbalist
 
-The Herbalist opens services while adjacent:
+The Herbalist offers her services directly in the adjacent NPC conversation.
+The two brewing choices share one row. Each service shows its price or
+requirements in smaller text beneath the name, and the service icons share
+the same display area and spacing. Service results appear in the conversation and the message log.
+Services keep the conversation open:
 
 - Mushrooms cost 2g each to purify. The attempt has a 50% chance of poison
   and removal (per each mushroom); successful results become Edible Mushrooms.
@@ -12986,9 +12991,10 @@ saved/loaded or when the pre-replay live snapshot is restored; otherwise
 continuing the recording after a replay can append actions from a different NPC
 RNG state than a full replay reconstructs.
 
-The save also stores `herbalistGiftGiven`. Opening the Herbalist service window
-is a recorded non-turn replay action, so replay applies the first-gift
-transition at the same interaction boundary as the live run.
+The save also stores `herbalistGiftGiven`. Opening the Herbalist conversation
+records the zero-turn service interaction, including the first gift, NPC
+wandering freeze, and any eligible Cursed World visit. Replay reproduces these
+effects without opening the visual interface.
 
 `initialState` is captured when the run truly begins, immediately after
 character creation, after the world/spawn/enemies already exist. The snapshot is
@@ -13719,7 +13725,7 @@ traversal, placement rules and seeded random draws.
 | 10 | **The Previous Owner** (`previous_owner`) | Carry **a non-purchased artifact named after a dwarf**, whether equipped or in inventory. | The actual named dwarf appears as a Ghost and pursues while the player possesses the artifact. |
 | 11 | **Debt Collector** (`debt_collector`) | Recover loot from **10 distinct dwarven remains or skeletal remains in the Dwarven Fort/Ruins**. | A double-Champion dwarven Ghost pursues the player and demands recovered loot or at least 100g; refuse to fight. |
 | 12 | **Uninvited Guest** (`uninvited_guest`) | Light abandoned campfires **8 times**, then light one again. | A visitor appears, friendly (offers cooked food) or hostile (draws a blade), at 50% each. |
-| 13 | **Ignored Mushroom Cleaning** (`ignored_mushroom_cleaning`) | Leave Herbalist Services with untreated Mushrooms, **without purifying**, on **3 distinct visits**. | Six mushrooms (five ordinary, one edible) appear together underground. |
+| 13 | **Ignored Mushroom Cleaning** (`ignored_mushroom_cleaning`) | Leave the Herbalist conversation with untreated Mushrooms, **without purifying**, on **3 distinct visits**. | Six mushrooms (five ordinary, one edible) appear together underground. |
 | 14 | **Hungry Monster** (`hungry_monster`) | Carry **25 raw Meat or 25 Roasted Meat**. | An aggressive Hungry Ogre/Cyclops/Cave Troll tracks the player; dropped raw meat can divert it. |
 | 15 | **Gold Imp** (`gold_imp`) | Carry **2,000g or more**. | A Gold Imp tracks the player and may steal 10% of current gold (maximum 300g), recoverable on defeat. |
 | 16 | **Unread Scrolls** (`unread_scrolls`) | Never read a scroll and hold at least one continuously for **500 gameplay turns**. | A mocking note, “I wish I could read,” appears in Dwarven Ruins. |
@@ -14612,10 +14618,10 @@ unchanged. The Gold Imp has no advance spawn announcement outside debug mode. If
 no safe spawn site exists the event waits for another eligible scheduled check.
 
 **Ignored mushroom cleaning:** In Cursed World, three **separate visits to
-Herbalist Services** while carrying untreated Mushrooms, without purifying
+the Herbalist conversation** while carrying untreated Mushrooms, without purifying
 any during those visits, attract a fungal windfall. A visit counts only after
 the player leaves the Herbalist's interaction range (or changes levels);
-closing and reopening Services without leaving is still the same visit.
+closing and reopening the conversation without leaving is still the same visit.
 Purifying at least one mushroom disqualifies that visit. On the next
 previously unvisited cave or Dwarven Ruins floor after the third ignored visit,
 a group of **six mushrooms (five ordinary, one edible)** appears on safe,

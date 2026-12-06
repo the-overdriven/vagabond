@@ -210,7 +210,7 @@ more difficult:
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Vagabond">
-  <link rel="stylesheet" href="css/style.css?v=20261206-artifact-domain-bulwark-razor-spin">
+  <link rel="stylesheet" href="css/style.css?v=20261206-herbalist-icons">
   <style>
     #loadingOverlay { position: fixed; inset: 0; z-index: 100000; display: grid; place-content: center; justify-items: center; gap: 22px; background: radial-gradient(ellipse at center, #24202b, #0b0b10 70%); color: #e7dbc3; font: 18px Georgia, serif; letter-spacing: .08em; }
     #loadingOverlay[hidden] { display: none; }
@@ -546,7 +546,6 @@ more difficult:
     <div class="overlay" id="tradeOverlay">
       <div class="panelbox" id="tradePanel">
         <h2 id="tradeTitle">Trade with the Merchant</h2>
-        <p id="tradeNpcSpeech" class="trade-npc-speech" hidden></p>
         <div class="trade-cols">
           <div class="trade-col" data-trade-col="buy">
             <b class="section-title">FOR SALE</b>
@@ -11346,7 +11345,13 @@ more difficult:
         quest==='turnin' ? 'Return the Dwarven Trade Ledger' : 'Ask about the ledger',ready:quest==='turnin'})
       return options
     }
-    if (npc.name === 'Herbalist') return [{id:'talk',label:'Talk'},{id:'gossip',label:'Gossip'},{id:'trade',label:'Services'}]
+    if (npc.name === 'Herbalist') return [
+      {id:'talk',label:'Talk'},
+      {id:'gossip',label:'Gossip'},
+      {id:'purifyMushrooms',label:'Purify mushrooms',emoji:'🍄',detail:'(2g each)',service:true},
+      {id:'buyPotion',label:'Buy Life Potion',detail:`(${HERBALIST_POTION_PRICE}g)`,service:true,iconPath:'img/icons/life-potion.png'},
+      {id:'makePotion',label:'Brew Life Potion',emoji:'🧪',detail:'(3 herbs + 10g)',service:true,brew:true},
+      {id:'makeAllPotions',label:'Brew Life Potions',emoji:'🧪',detail:'(use all herbs)',service:true,brew:true}]
     if (npc.name === 'Ancient Lich' && player.equip.blackkey)
       return [{id:'talk',label:'Talk'},{id:'key',label:'Ask about the Black Key'}]
     return [{id:'talk',label:'Talk'}]
@@ -11363,6 +11368,7 @@ more difficult:
   function renderNpcMenu() {
     if (!npcMenuOpen || !npcMenuNpc) return
     const npc = npcMenuNpc
+    document.getElementById('npcPanel').dataset.npc = npc.name
     document.getElementById('npcName').textContent = npc.name
     const portrait = document.getElementById('npcPortrait')
     portrait.hidden = true
@@ -11372,6 +11378,7 @@ more difficult:
     }
     const list = document.getElementById('npcChoices')
     list.replaceChildren()
+    let brewRow = null
     for (const option of npcMenuOptions(npc)) {
       const button = document.createElement('button')
       button.className = 'npc-dialogue-choice' + (option.ready ? ' quest-ready' : '')
@@ -11379,7 +11386,40 @@ more difficult:
       button.textContent = option.label + (option.ready ? ' !' : '')
       button.dataset.action = option.id
       button.addEventListener('click', () => selectNpcMenuOption(option.id))
-      list.appendChild(button)
+      if (option.iconPath || option.emoji) {
+        const heading = document.createElement('span')
+        heading.className = 'npc-service-heading'
+        const iconSlot = document.createElement('span')
+        iconSlot.className = 'npc-service-icon-slot'
+        iconSlot.setAttribute('aria-hidden', 'true')
+        if (option.iconPath) {
+          const icon = document.createElement('img')
+          icon.src = imageSrc(option.iconPath)
+          icon.alt = ''
+          icon.className = 'service-icon'
+          icon.onerror = () => { icon.onerror = null; icon.src = imageSrc('img/tiles/life-potion.png') }
+          iconSlot.appendChild(icon)
+        } else iconSlot.textContent = option.emoji
+        const name = document.createElement('span')
+        name.textContent = option.label
+        heading.appendChild(iconSlot)
+        heading.appendChild(name)
+        button.replaceChildren(heading)
+      }
+      if (option.detail) {
+        const detail = document.createElement('span')
+        detail.className = 'npc-dialogue-detail'
+        detail.textContent = option.detail
+        button.appendChild(detail)
+      }
+      if (option.brew) {
+        if (!brewRow) {
+          brewRow = document.createElement('div')
+          brewRow.className = 'npc-dialogue-row'
+          list.appendChild(brewRow)
+        }
+        brewRow.appendChild(button)
+      } else list.appendChild(button)
     }
   }
 
@@ -11414,6 +11454,15 @@ more difficult:
     npcMenuNpc = npc
     npcMenuOpen = true
     document.getElementById('npcSpeech').textContent = 'What would you like to discuss?'
+    // Entering the Herbalist conversation opens all her services, including
+    // the first-visit gift, before the player selects any dialogue option.
+    if (npc.name === 'Herbalist') {
+      const gifted = beginNpcServices(npc)
+      if (gifted) {
+        updateHud()
+        renderInventory()
+      }
+    }
     renderNpcMenu()
     document.getElementById('npcOverlay').classList.add('show')
     positionNpcMenu()
@@ -11461,7 +11510,7 @@ more difficult:
   function interactNpcTopic(npc, topic, record = true) {
     if (!npc || currentZ !== 0 || !npcs.includes(npc) ||
         Math.max(Math.abs(npc.x - player.x), Math.abs(npc.y - player.y)) > 1 ||
-        !npcMenuOptions(npc).some(option => option.id === topic)) return false
+        !npcMenuOptions(npc).some(option => option.id === topic && !option.service)) return false
     if (record) recordReplayAction({type:'npcTopic',npc:npc.name,topic})
     freezeNpcFromWandering(npc)
     const gifted = grantHerbalistFirstGift(npc)
@@ -11510,9 +11559,20 @@ more difficult:
 
   function selectNpcMenuOption(action) {
     const npc = npcMenuNpc
-    if (!npc || !npcMenuOpen || !npcs.includes(npc) ||
+    if (!npc || !npcMenuOpen || currentZ !== 0 || !npcs.includes(npc) ||
         Math.max(Math.abs(npc.x - player.x), Math.abs(npc.y - player.y)) > 1) {
       closeNpcMenu()
+      return
+    }
+    const option = npcMenuOptions(npc).find(option => option.id === action)
+    if (!option) return
+    if (option.service) {
+      document.getElementById('npcSpeech').textContent = ''
+      if (action === 'purifyMushrooms') purifyMushrooms()
+      else if (action === 'buyPotion') buyHerbalistPotion()
+      else if (action === 'makePotion') makeHerbalistPotion()
+      else if (action === 'makeAllPotions') makeHerbalistPotion(true)
+      positionNpcMenu()
       return
     }
     if (action === 'trade') {
@@ -18979,40 +19039,22 @@ more difficult:
   }
 
   function renderTrade() {
-    const herbalist = serviceNpc && serviceNpc.name === 'Herbalist'
     const fisherman = serviceNpc && serviceNpc.name === FISHERMAN_NAME
-    const tradeMode = herbalist || fisherman ? 'services' : 'merchant'
+    const tradeMode = fisherman ? 'services' : 'merchant'
     document.getElementById('tradePanel').dataset.tradeMode = tradeMode
     document.getElementById('tradeOverlay').dataset.tradeMode = tradeMode
-    document.getElementById('tradeTitle').textContent = fisherman ? 'Services of the Fisherman Hermit' : herbalist ? 'Services of the Herbalist' : 'Trade with the Merchant'
-    if (herbalist || fisherman) {
+    document.getElementById('tradeTitle').textContent = fisherman ? 'Services of the Fisherman Hermit' : 'Trade with the Merchant'
+    if (fisherman) {
       const buyList = document.getElementById('tradeBuyList')
       buyList.innerHTML = ''
-      const addService = (label, action, iconKind = null) => {
-        const row = document.createElement('div')
-        row.className = 'invitem'
-        const b = document.createElement('button')
-        b.textContent = label
-        if (iconKind) {
-          const icon = document.createElement('img')
-          icon.src = imageSrc(itemIconPath(iconKind))
-          icon.alt = ''; icon.setAttribute('aria-hidden', 'true')
-          icon.className = 'service-icon'
-          icon.onerror = () => { icon.onerror = null; icon.src = imageSrc('img/tiles/life-potion.png') }
-          b.prepend(icon)
-        }
-        b.onclick = action
-        row.appendChild(b)
-        buyList.appendChild(row)
-      }
-      if (fisherman) addService('🐟 Buy Fish (5g)', buyFishermanFish)
-      else {
-        addService('🍄 Purify mushrooms (2g each)', purifyMushrooms)
-        addService(`Buy Life Potion (${HERBALIST_POTION_PRICE}g)`, buyHerbalistPotion, 'potion')
-        addService('🧪 Brew Life Potion (3 herbs + 10g)', () => makeHerbalistPotion())
-        addService('🧪 Brew Life Potions (use all herbs)', () => makeHerbalistPotion(true))
-      }
-      document.getElementById('tradeSellList').innerHTML = fisherman ? '' : '<div class="invitem"><span class="nm">Bring your ingredients to the Herbalist (healing herbs and mushrooms).</span></div>'
+      const row = document.createElement('div')
+      row.className = 'invitem'
+      const button = document.createElement('button')
+      button.textContent = '🐟 Buy Fish (5g)'
+      button.onclick = buyFishermanFish
+      row.appendChild(button)
+      buyList.appendChild(row)
+      document.getElementById('tradeSellList').innerHTML = ''
       return
     }
 
@@ -19188,10 +19230,7 @@ more difficult:
 
   function toggleTrade(force) {
     const next = (force !== undefined) ? force : !tradeOpen
-    if (next) {
-      closeNpcMenu()
-      document.getElementById('tradeNpcSpeech').hidden = true
-    }
+    if (next) closeNpcMenu()
     tradeOpen = next
     document.getElementById('tradeOverlay').classList.toggle('show', tradeOpen)
     if (tradeOpen) {
@@ -19202,24 +19241,31 @@ more difficult:
     updateTouchControlsVisibility()
   }
 
-  function tryOpenTrade(npc) {
-    if (!npc || (!npc.trades && !npc.services)) return
-    const dist = Math.max(Math.abs(npc.x - player.x), Math.abs(npc.y - player.y))
-    if (dist > 1) return
-    // Opening a service window is not a turn, but it *does* mutate gameplay
-    // state: the NPC is frozen from wandering for several future turns.
-    // Record that interaction or replay will let a non-static Herbalist wander,
-    // consuming RNG values that the live run never consumed.
-    recordReplayAction({type:'openTrade', npc:npc.name})
+  function beginNpcServices(npc) {
+    // Opening services freezes NPC wandering without spending a turn.
+    const scope = recordReplayAction({type:'openTrade', npc:npc.name})
     const gifted = grantHerbalistFirstGift(npc)
     freezeNpcFromWandering(npc)
     serviceNpc = npc
     AdaptivePlayerTrolling.onHerbalistServicesOpened(npc)
+    finishRecordedReplayAction(scope)
+    return gifted
+  }
+
+  function tryOpenTrade(npc) {
+    if (!npc || (!npc.trades && !npc.services)) return
+    const dist = Math.max(Math.abs(npc.x - player.x), Math.abs(npc.y - player.y))
+    if (dist > 1) return
+    if (npc.name === 'Herbalist') return openNpcMenu(npc)
+    beginNpcServices(npc)
     toggleTrade(true)
-    if (gifted) {
-      const speech = document.getElementById('tradeNpcSpeech')
-      speech.textContent = `Herbalist says: ${HERBALIST_GIFT_LINE}`
-      speech.hidden = false
+  }
+
+  function herbalistServiceLog(message, kind) {
+    log(message, kind)
+    if (npcMenuOpen && npcMenuNpc?.name === 'Herbalist') {
+      const speech = document.getElementById('npcSpeech')
+      speech.textContent += (speech.textContent ? '\n\n' : '') + message
     }
   }
 
@@ -19229,7 +19275,7 @@ more difficult:
     const count = Math.min(total, Math.floor(player.gold / 2))
 
     if (!count)
-      return log('You need mushrooms and 2g per mushroom.', 'info')
+      return herbalistServiceLog('You need mushrooms and 2g per mushroom.', 'info')
 
     recordReplayAction({type:'herbalist', action:'purifyMushrooms'})
     AdaptivePlayerTrolling.onHerbalistPurification()
@@ -19251,10 +19297,9 @@ more difficult:
     for (let i = 0; i < edible; i++) addEdibleMushroom()
 
     const removed = count - edible
-    log(`The Herbalist purifies ${edible} mushroom${edible === 1 ? '' : 's'} and removes ${removed} poisonous mushroom${removed === 1 ? '' : 's'} for ${count * 2}g.`, 'good')
-    if (count < total) log("You didn't have enough gold to check all mushrooms.", 'info')
+    herbalistServiceLog(`The Herbalist purifies ${edible} mushroom${edible === 1 ? '' : 's'} and removes ${removed} poisonous mushroom${removed === 1 ? '' : 's'} for ${count * 2}g.`, 'good')
+    if (count < total) herbalistServiceLog("You didn't have enough gold to check all mushrooms.", 'info')
     updateHud()
-    renderTrade()
     renderInventory()
   }
 
@@ -19264,14 +19309,13 @@ more difficult:
     const npc = npcs.find(n => n.name === 'Herbalist')
     if (!npc || serviceNpc !== npc || currentZ !== 0 ||
       Math.max(Math.abs(player.x - npc.x), Math.abs(player.y - npc.y)) > 1) return
-    if (player.gold < HERBALIST_POTION_PRICE) return log(`You need ${HERBALIST_POTION_PRICE}g to buy a Life Potion.`, 'info')
+    if (player.gold < HERBALIST_POTION_PRICE) return herbalistServiceLog(`You need ${HERBALIST_POTION_PRICE}g to buy a Life Potion.`, 'info')
     recordReplayAction({type:'herbalist', action:'buyPotion'})
     player.gold -= HERBALIST_POTION_PRICE
     consolidateConsumableStacks()
     addPotion()
-    log(`You buy a Life Potion for ${HERBALIST_POTION_PRICE}g.`, 'good')
+    herbalistServiceLog(`You buy a Life Potion for ${HERBALIST_POTION_PRICE}g.`, 'good')
     updateHud()
-    renderTrade()
     renderInventory()
   }
 
@@ -19280,7 +19324,7 @@ more difficult:
     const total = herbs.reduce((sum, i) => sum + (i.count || 1), 0)
     const available = Math.floor(total / 3)
     const count = Math.min(useAll ? available : 1, available, Math.floor(player.gold / 10))
-    if (!count) return log('You need 3 Healing Herbs and 10g.', 'info')
+    if (!count) return herbalistServiceLog('You need 3 Healing Herbs and 10g.', 'info')
     recordReplayAction({type:'herbalist', action:useAll ? 'makeAllPotions' : 'makePotion'})
     let remaining = count * 3
     for (const stack of herbs) {
@@ -19292,11 +19336,10 @@ more difficult:
     player.inventory = player.inventory.filter(i => i.kind !== 'herb' || i.count > 0)
     player.gold -= count * 10
     for (let i = 0; i < count; i++) addPotion()
-    log(count === 1 ? 'The Herbalist brews a Life Potion for you for 10g.' :
+    herbalistServiceLog(count === 1 ? 'The Herbalist brews a Life Potion for you for 10g.' :
       `The Herbalist brews ${count} Life Potions for you for ${count * 10}g.`, 'good')
-    if (useAll && count < available) log("You didn't have enough gold to brew all your herbs.", 'info')
+    if (useAll && count < available) herbalistServiceLog("You didn't have enough gold to brew all your herbs.", 'info')
     updateHud()
-    renderTrade()
     renderInventory()
   }
 

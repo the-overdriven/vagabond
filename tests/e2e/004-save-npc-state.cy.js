@@ -42,14 +42,16 @@ describe('Exact current-save state restoration', () => {
       const count=()=>player.inventory.filter(i=>i.kind==='herb').reduce((n,i)=>n+(i.count||1),0)
       const before=count(),oldRng=rng
       try {
-        rng=()=>{throw Error('first Talk used RNG')}
+        rng=()=>{throw Error('opening Herbalist used RNG')}
         check(openNpcMenu(herbalist),'herbalist menu opens')
         check(npcMenuOptions(herbalist).some(o=>o.id==='gossip'&&o.label==='Gossip'),'generic gossip label')
-        selectNpcMenuOption('talk')
-        check(count()===before+1&&herbalistGiftGiven,'first Talk gives exactly one herb')
+        check(count()===before+1&&herbalistGiftGiven,'opening Herbalist gives exactly one herb immediately')
         check(document.getElementById('npcSpeech').textContent.includes('Take this healing herb'),
-          'gift line stays visible instead of being replaced by generic Talk')
+          'gift line is the opening greeting')
         const turns=turnCount
+        rng=()=>.5
+        selectNpcMenuOption('talk')
+        check(count()===before+1,'Talk does not grant another herb')
         rng=()=>.099999
         selectNpcMenuOption('gossip')
         const direction=TRACK_DIRECTIONS[trackDirection(fisherman.x-herbalist.x,fisherman.y-herbalist.y)]
@@ -69,7 +71,7 @@ describe('Exact current-save state restoration', () => {
     })()`))
   })
 
-  it('shows both the first Herbalist gift and gossip in the conversation panel', () => {
+  it('shows the Herbalist gift on entry and gossip when selected on mobile', () => {
     cy.viewport(390, 740)
     cy.window().then(win => win.eval(`(() => {
       const check=(ok,msg)=>{if(!ok)throw Error(msg)}
@@ -96,10 +98,16 @@ describe('Exact current-save state restoration', () => {
           'mobile conversation actually covers the message log where they overlap')
         check(parseFloat(getComputedStyle(document.getElementById('npcSpeech')).fontSize)>=15,
           'mobile spoken dialogue has legible text')
+        const single=document.querySelector('#npcChoices [data-action="makePotion"]')
+        const batch=document.querySelector('#npcChoices [data-action="makeAllPotions"]')
+        const a=single.getBoundingClientRect(),b=batch.getBoundingClientRect()
+        check(Math.abs(a.top-b.top)<2&&a.right<=b.left&&b.right<=sheet.right,
+          'both brewing choices fit side by side on mobile')
+        check(document.getElementById('npcSpeech').textContent.includes('Take this healing herb'),
+          'gift greeting is visible before selecting a topic')
         selectNpcMenuOption('gossip')
         const speech=document.getElementById('npcSpeech').textContent
-        check(speech.includes('Take this healing herb')&&speech.includes('my brother'),
-          'first gift and gossip both appear in the dialogue panel')
+        check(speech.includes('my brother'),'gossip appears in the dialogue panel')
         document.getElementById('npcSpeech').textContent='Long conversation. '.repeat(80)
         check(panel.scrollHeight>panel.clientHeight,'long mobile dialogue scrolls inside its sheet')
         panel.scrollTop=panel.scrollHeight
@@ -111,22 +119,61 @@ describe('Exact current-save state restoration', () => {
     cy.viewport(1280, 800)
   })
 
-  it('shows the first Herbalist gift above her services and hides it on later visits', () => {
+  it('keeps Herbalist services and the first gift in the conversation', () => {
     cy.window().then(win => win.eval(`(() => {
       const check=(ok,msg)=>{if(!ok)throw Error(msg)}
       const herbalist=npcs.find(n=>n.name==='Herbalist')
       raceOpen=false;currentZ=0;map=surfaceMap;replayRecording=false;replayPlaying=false
       herbalistGiftGiven=false;player.x=herbalist.x+1;player.y=herbalist.y
+      player.inventory=[];addInventoryItem('herb',{count:7});player.gold=150
+      const turns=turnCount
+      const quantity=kind=>player.inventory.filter(i=>i.kind===kind).reduce((n,i)=>n+(i.count||1),0)
+      const button=action=>document.querySelector('#npcChoices [data-action="'+action+'"]')
+      const speech=document.getElementById('npcSpeech')
       check(openNpcMenu(herbalist),'herbalist menu opens for services')
-      selectNpcMenuOption('trade')
-      const greeting=document.getElementById('tradeNpcSpeech')
-      check(tradeOpen&&!npcMenuOpen&&!greeting.hidden&&greeting.textContent.includes('Take this healing herb'),
-        'first gift speech remains visible above services')
-      toggleTrade(false)
+      check(herbalistGiftGiven&&quantity('herb')===8&&speech.textContent.includes('Take this healing herb'),
+        'first opening grants the gift without selecting a service')
+      for(const action of ['talk','gossip','purifyMushrooms','buyPotion','makePotion','makeAllPotions'])
+        check(!!button(action),'direct conversation action '+action)
+      check(!button('trade'),'no intermediate services choice')
+      for(const [action,expected] of Object.entries({
+        purifyMushrooms:'(2g each)',buyPotion:'(100g)',
+        makePotion:'(3 herbs + 10g)',makeAllPotions:'(use all herbs)'
+      })) {
+        const service=button(action),detail=service.querySelector('.npc-dialogue-detail')
+        check(detail?.textContent===expected&&getComputedStyle(detail).display==='block'&&
+          parseFloat(getComputedStyle(detail).fontSize)<parseFloat(getComputedStyle(service).fontSize),
+          'service requirements appear on a separate smaller line: '+action)
+      }
+      const single=button('makePotion'),batch=button('makeAllPotions')
+      const a=single.getBoundingClientRect(),b=batch.getBoundingClientRect()
+      check(single.parentElement===batch.parentElement&&Math.abs(a.top-b.top)<2&&a.right<=b.left,
+        'brewing actions appear side by side')
+      const mushroom=button('purifyMushrooms').querySelector('.npc-service-icon-slot')
+      const potion=button('buyPotion').querySelector('.npc-service-icon-slot')
+      const icon=potion.querySelector('img')
+      const mr=mushroom.getBoundingClientRect(),pr=potion.getBoundingClientRect(),ir=icon.getBoundingClientRect()
+      const labelLeft=slot=>slot.nextElementSibling.getBoundingClientRect().left
+      check(Math.abs(mr.width-pr.width)<1&&Math.abs(mr.height-pr.height)<1&&
+        Math.abs(labelLeft(mushroom)-labelLeft(potion))<1&&
+        Math.abs(ir.height-pr.height)<1&&icon.src.includes('life-potion.png'),
+        'potion sprite fills the same icon slot and uses the same label spacing as the mushroom')
+      button('buyPotion').click()
+      check(npcMenuOpen&&!tradeOpen&&speech.textContent.includes('You buy a Life Potion'),
+        'purchase feedback appears in conversation')
+      check(quantity('herb')===8&&quantity('potion')===1&&player.gold===50,'first gift and purchase')
+      button('makePotion').click()
+      check(quantity('herb')===5&&quantity('potion')===2&&player.gold===40,'single brew')
+      button('makeAllPotions').click()
+      check(quantity('herb')===2&&quantity('potion')===3&&player.gold===30,'batch brew')
+      check(npcMenuOpen&&!tradeOpen&&turnCount===turns,'services keep menu open without spending turns')
+      closeNpcMenu()
       check(openNpcMenu(herbalist),'herbalist menu reopens')
-      selectNpcMenuOption('trade')
-      check(tradeOpen&&greeting.hidden,'second services visit does not repeat the gift')
-      toggleTrade(false)
+      check(quantity('herb')===2&&!speech.textContent.includes('Take this healing herb'),'gift not repeated on reopening')
+      button('buyPotion').click()
+      check(npcMenuOpen&&!tradeOpen&&!speech.textContent.includes('Take this healing herb')&&
+        speech.textContent.includes('You need 100g')&&quantity('herb')===2,'gift not repeated; failure shown in dialog')
+      closeNpcMenu()
     })()`))
   })
 

@@ -1122,16 +1122,18 @@ describe('Adaptive Player Trolling', () => {
         player.inventory=[createItem('mushroom',{count:5})]
         player.gold=100
         player.x=herb.x;player.y=herb.y-1
-        tryOpenTrade(herb) // The normal replay-recorded service-opening path.
+        check(openNpcMenu(herb),'Herbalist conversation opens') // Services are already visible.
+        closeNpcMenu()
         check(AdaptivePlayerTrolling.serialize().herbalistVisit!==null,'Herbalist visit started')
-        tryOpenTrade(herb)
+        openNpcMenu(herb);closeNpcMenu()
         player.x=herb.x+3
         AdaptivePlayerTrolling.onWorldTurn()
         check(AdaptivePlayerTrolling.serialize().herbalistIgnoredVisits===1,
           'reopening Services while adjacent does not duplicate a visit')
         player.x=herb.x;player.y=herb.y-1
-        tryOpenTrade(herb)
-        purifyMushrooms() // A successful actual service use disqualifies visit.
+        openNpcMenu(herb)
+        selectNpcMenuOption('purifyMushrooms') // A successful actual service use disqualifies visit.
+        closeNpcMenu()
         player.x=herb.x+3
         AdaptivePlayerTrolling.onWorldTurn()
         check(AdaptivePlayerTrolling.serialize().herbalistIgnoredVisits===1,
@@ -1139,7 +1141,7 @@ describe('Adaptive Player Trolling', () => {
         player.inventory=[createItem('mushroom',{count:5})]
         for (let visit=2;visit<=3;visit++) {
           player.x=herb.x;player.y=herb.y-1
-          tryOpenTrade(herb)
+          openNpcMenu(herb);closeNpcMenu()
           player.x=herb.x+3
           AdaptivePlayerTrolling.onWorldTurn()
           check(AdaptivePlayerTrolling.serialize().herbalistIgnoredVisits===visit,

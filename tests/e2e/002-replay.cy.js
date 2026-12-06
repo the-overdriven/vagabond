@@ -303,13 +303,18 @@ describe('Batch brewing through save and replay', () => {
     beginDeterministicReplayGame('Brewing Replay Tester', 'XS')
     cy.window().then(win => win.eval(`
       player.inventory = []; addInventoryItem('herb', {count: 7}); player.gold = 30
+      herbalistGiftGiven = false
+      { const npc = npcs.find(n => n.name === 'Herbalist'); player.x = npc.x; player.y = npc.y-1 }
       replayRecording = false; replayData = null; startReplayRecording()
-      makeHerbalistPotion(true)
+      openNpcMenu(npcs.find(n => n.name === 'Herbalist'))
+      selectNpcMenuOption('makeAllPotions'); closeNpcMenu()
       window.brewState = () => JSON.stringify({inventory: player.inventory.map(i => ({kind:i.kind,count:i.count})), gold:player.gold, turns:turnCount})
       window.expectedBrewState = brewState()
     `))
     cy.window().then(win => {
-      expect(win.eval('replayData.actions.map(a => a.action)')).to.deep.equal(['makeAllPotions'])
+      expect(win.eval('replayData.actions.map(a => a.type)')).to.deep.equal(['openTrade', 'herbalist'])
+      expect(win.eval('replayData.actions[1].action')).to.equal('makeAllPotions')
+      expect(win.eval('herbalistGiftGiven')).to.equal(true)
       expect(win.eval('replayData.rng.length')).to.equal(0)
       expected = win.expectedBrewState
     })

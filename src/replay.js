@@ -204,8 +204,11 @@ function recordReplayAction(action) {
     skipPreRecordedItemAction = false
     return
   }
-  ArtifactProfanum.onAction(action)
-  Crafting.onAction(action)
+  // Browsing the Herbalist records only the adaptive visit, not a chosen action.
+  if (action.type !== 'herbalistVisit') {
+    ArtifactProfanum.onAction(action)
+    Crafting.onAction(action)
+  }
   // Scope starts even when replay recording is disabled or playback is active.
   const gameplayScope=ArtifactOmens.beginAction()
   if (!replayRecording || replayPlaying) {
@@ -439,6 +442,12 @@ async function resolveReplayAction(action) {
       const npc = npcs.find(n => n.name === action.npc)
       if (!npc || !interactNpcTopic(npc, action.topic))
         return replayDesync(`Replay desynchronized: invalid ${action.topic || 'topic'} conversation with ${action.npc || 'NPC'}.`)
+      break
+    }
+    case 'herbalistVisit': {
+      const npc = npcs.find(n => n.name === action.npc)
+      if (!npc || !AdaptivePlayerTrolling.onHerbalistServicesOpened(npc))
+        return replayDesync('Replay desynchronized: invalid Herbalist visit.')
       break
     }
     case 'openTrade': {

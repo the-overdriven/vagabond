@@ -275,11 +275,11 @@ describe('Vagabond smoke test', () => {
         player.x = herbalist.x - 1
         player.y = herbalist.y
         const before = player.inventory.filter(i => i.kind === 'herb').reduce((n, i) => n + (i.count || 1), 0)
-        tryOpenTrade(herbalist)
-        toggleTrade(false)
+        openNpcMenu(herbalist)
+        closeNpcMenu()
         const afterFirst = player.inventory.filter(i => i.kind === 'herb').reduce((n, i) => n + (i.count || 1), 0)
-        tryOpenTrade(herbalist)
-        toggleTrade(false)
+        openNpcMenu(herbalist)
+        closeNpcMenu()
         const afterSecond = player.inventory.filter(i => i.kind === 'herb').reduce((n, i) => n + (i.count || 1), 0)
         const saved = buildSaveObject()
         return {before, afterFirst, afterSecond, savedFlag:saved.herbalistGiftGiven}
