@@ -355,8 +355,8 @@ more difficult:
   </div>
   <div id="stage">
     <canvas id="game"></canvas>
-    <div id="razorShuttleView" aria-hidden="true" hidden>
-      <img id="razorShuttleSprite" src="img/tiles/razor-shuttle.png" width="100" height="100" alt="" draggable="false">
+    <div id="whirlingRazorView" aria-hidden="true" hidden>
+      <img id="whirlingRazorSprite" src="img/tiles/whirling-razor.png" width="100" height="100" alt="" draggable="false">
     </div>
     <div id="shieldOrbitView" aria-hidden="true" hidden>
       <canvas id="shieldOrbitCanvas" width="1" height="1"></canvas>
@@ -1091,6 +1091,7 @@ more difficult:
     if (!eligibleArtifactTrinketNouns().length) throw new Error('No enabled trinket artifact powers')
     ARTIFACT_CURSES = Array.isArray(content.artifactCurses) ? content.artifactCurses : []
     ARTIFACT_DESC = content.artifactDesc
+    validateArtifactDescriptions(ARTIFACT_DESC)
     DWARVEN_RUIN_ENTRANCES = content.dwarvenRuinEntrances
     RACES = content.races
     NPC_TEMPLATES = content.npcs.templates
@@ -2676,20 +2677,71 @@ more difficult:
     }
   }
 
-  function generateArtifactDescription(noun, name, effect, curse, possessor, ownerLore) {
-    const desc = ARTIFACT_DESC || {}
-    const lines = []
+  function validateArtifactDescriptions(desc) {
+    const cfg = desc?.contextual
+    const validPool = pool => Array.isArray(pool) && pool.length > 0 &&
+      pool.every(text => typeof text === 'string' && text.trim())
+    if (!validPool(desc?.intro) || !cfg || !Number.isFinite(cfg.legacyChance) ||
+        cfg.legacyChance < 0 || cfg.legacyChance > 1 ||
+        ['ability','domain','owner'].some(key => !Number.isFinite(cfg.weights?.[key]) || cfg.weights[key] <= 0))
+      throw new Error('Invalid artifact lore configuration')
+    for (const [key, ids] of [
+      ['ability', Object.keys(ARTIFACT_ABILITIES.abilities)],
+      ['domain', Object.keys(ARTIFACT_ABILITIES.domains)],
+      ['owner', ARTIFACT_REPUTATIONS_DWARF]
+    ]) {
+      if (!cfg[key] || ids.some(id => !validPool(cfg[key][id])) ||
+          Object.keys(cfg[key]).some(id => !ids.includes(id)))
+        throw new Error('Invalid artifact lore pool: ' + key)
+    }
+  }
 
-    // Named artifacts always reveal who their namesake was after identification.
-    // Cursed/non-named artifacts keep the existing procedural description system.
+  function rollArtifactDescription(noun, name, effect, curse, possessor, ownerLore) {
+    const desc = ARTIFACT_DESC
+    const lines = []
     if (ownerLore) lines.push(ownerLore.text)
 
-    if (desc.intro && desc.intro.length) lines.push(pick(desc.intro))
+    // Reuse the old intro draw for the lore category and variant. Keep the
+    // other legacy draws in their original order, even for contextual lore,
+    // so cosmetic text cannot shift ability rolls or the gameplay RNG stream.
+    const roll = rng()
+    const legacyChance = desc.contextual.legacyChance
+    const introRoll = roll < legacyChance ? roll / legacyChance : roll
+    lines.push(desc.intro[Math.floor(introRoll * desc.intro.length)])
     const flavorLines = desc[effect.flavor]
     if (flavorLines && flavorLines.length) lines.push(pick(flavorLines))
     if (curse && desc.curse && desc.curse.length && effect.flavor !== 'curse') lines.push(pick(desc.curse))
     if (effect.maxHpPct < 0 && desc.loss_note && desc.loss_note.length) lines.push(pick(desc.loss_note))
-    return lines.map(l => fillArtifactText(l, noun, name, possessor)).join(' ')
+    return {roll, legacy:lines.map(l => fillArtifactText(l, noun, name, possessor)).join(' ')}
+  }
+
+  function generateArtifactDescription(item, {roll, legacy}) {
+    const cfg = ARTIFACT_DESC.contextual
+    if (roll < cfg.legacyChance) return legacy
+
+    // Match the domain used by the identified ability label, not an unrelated
+    // domain that happens to be available on the same physical item.
+    const domain = artifactDomains(item).find(d => ARTIFACT_ABILITIES.domains[d]?.includes(item.abilityId))
+    const pools = [
+      [cfg.weights.ability, cfg.ability[item.abilityId]],
+      [cfg.weights.domain, cfg.domain[domain]],
+      [cfg.weights.owner, item.possessor && cfg.owner[item.ownerLore?.reputation]]
+    ].filter(([, pool]) => pool?.length)
+    if (!pools.length) return legacy
+
+    // The remaining 90% is split between eligible categories, independently
+    // of the number of written variants. No owner lore for nameless artifacts.
+    let remainder = (roll - cfg.legacyChance) / (1 - cfg.legacyChance) *
+      pools.reduce((sum, [weight]) => sum + weight, 0)
+    for (const [i, [weight, pool]] of pools.entries()) {
+      if (remainder < weight || i === pools.length - 1) {
+        const variant = pool[Math.min(pool.length - 1, Math.floor(remainder / weight * pool.length))]
+        return [item.ownerLore?.text, fillArtifactText(variant, item.noun, item.name, item.possessor)]
+          .filter(Boolean).join(' ')
+      }
+      remainder -= weight
+    }
+    return legacy
   }
 
   // Non-gear nouns are configured separately. Equipment artifact nouns and
@@ -3990,9 +4042,11 @@ more difficult:
       curseTimer: 0,
       possessor,
       ownerLore,
-      description: generateArtifactDescription(noun, name, effect, curse, possessor, ownerLore),
     }
-    return initializeArtifactAbility(item)
+    const lore = rollArtifactDescription(noun, name, effect, curse, possessor, ownerLore)
+    initializeArtifactAbility(item)
+    item.description = generateArtifactDescription(item, lore)
+    return item
   }
 
   // Uses the same eligibility and pricing metadata as equipment artifacts.
@@ -4007,8 +4061,10 @@ more difficult:
         curse:null, possessor:null, ownerLore:null, description:'God Mode test artifact.', godTestArtifact:true})
     }
     const identity = rollArtifactIdentity(noun, 'trinket', mf, ability.intrinsicCurse === true)
-    return Object.assign(item, identity, {description:generateArtifactDescription(noun, identity.name,
-      CONVERTED_GEAR_EFFECT, identity.curse, identity.possessor, identity.ownerLore)})
+    Object.assign(item, identity)
+    item.description = generateArtifactDescription(item, rollArtifactDescription(noun, identity.name,
+      CONVERTED_GEAR_EFFECT, identity.curse, identity.possessor, identity.ownerLore))
+    return item
   }
 
   function isConvertibleArtifactEquipment(item) {
@@ -4043,10 +4099,12 @@ more difficult:
         curse:null, possessor:null, ownerLore:null, description:'God Mode test artifact.', godTestArtifact:true})
     } else {
       const identity = rollArtifactIdentity(noun, slot, mf)
-      Object.assign(converted, identity, {description:generateArtifactDescription(noun,
-        identity.name, CONVERTED_GEAR_EFFECT, identity.curse, identity.possessor, identity.ownerLore)})
+      Object.assign(converted, identity)
     }
+    const lore = testAbilityId === null ? rollArtifactDescription(noun, converted.name,
+      CONVERTED_GEAR_EFFECT, converted.curse, converted.possessor, converted.ownerLore) : null
     initializeArtifactAbility(converted, testAbilityId)
+    if (lore) converted.description = generateArtifactDescription(converted, lore)
     // No natural-effect bonus, tier boost, equipment reroll or replacement copy.
     return Object.assign(item, converted)
   }
@@ -4104,9 +4162,11 @@ more difficult:
       } : {def: gear.base.def}),
       identified: false, bonuses, maxHpPct: effect.maxHpPct || 0,
       curse: null, curseTimer: 0, possessor, ownerLore,
-      description: generateArtifactDescription(baseName, name, effect, null, possessor, ownerLore)
     }
-    return initializeArtifactAbility(item)
+    const lore = rollArtifactDescription(baseName, name, effect, null, possessor, ownerLore)
+    initializeArtifactAbility(item)
+    item.description = generateArtifactDescription(item, lore)
+    return item
   }
 
   function artifactDisplayName(it) {
@@ -4166,9 +4226,9 @@ more difficult:
     if (!it.description || !it.description.includes(it.ownerLore.text)) {
       const effect = it.artifactSlot === 'trinket' && it.abilityId ? CONVERTED_GEAR_EFFECT : artifactEffectDefinition(it.effectId)
       if (effect) {
-        it.description = generateArtifactDescription(
+        it.description = generateArtifactDescription(it, rollArtifactDescription(
           it.noun, it.name, effect, it.curse, it.possessor, it.ownerLore
-        )
+        ))
       }
     }
   }

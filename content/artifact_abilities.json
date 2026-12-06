@@ -362,7 +362,7 @@
     ]
   },
   "domains": {
-    "cunning": ["razor_shuttle", "springplate", "backtrail", "crossfire", "break_tempo"],
+    "cunning": ["whirling_razor", "springplate", "backtrail", "crossfire", "break_tempo"],
     "wayfaring": [
       "highlander",
       "adrenaline",
@@ -560,7 +560,7 @@
     ]
   },
   "abilities": {
-    "razor_shuttle": {
+    "whirling_razor": {
       "name": "Whirling Razor",
       "description": "Send a razor back and forth along a chosen lane. It cuts foes as it crosses their tile or when they step into it.",
       "cooldown": 135,

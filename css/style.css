@@ -253,7 +253,7 @@ canvas {
   cursor: pointer
 }
 
-:is(#shieldOrbitView, #razorShuttleView) {
+:is(#shieldOrbitView, #whirlingRazorView) {
   position: absolute;
   left: 0;
   top: 0;
@@ -263,22 +263,22 @@ canvas {
 }
 
 #shieldOrbitCanvas,
-#razorShuttleSprite {
+#whirlingRazorSprite {
   position: absolute;
   height: auto;
 }
 
-#razorShuttleSprite {
+#whirlingRazorSprite {
   image-rendering: pixelated;
-  animation: razor-shuttle-spin 740ms linear infinite;
+  animation: whirling-razor-spin 740ms linear infinite;
 }
 
-#razorShuttleView[data-frozen] #razorShuttleSprite {
+#whirlingRazorView[data-frozen] #whirlingRazorSprite {
   animation-play-state: paused;
   filter: grayscale(1);
 }
 
-@keyframes razor-shuttle-spin {
+@keyframes whirling-razor-spin {
   to { transform: rotate(1turn); }
 }
 
@@ -388,7 +388,7 @@ canvas {
   }
 
   #stage > canvas#game,
-  :is(#shieldOrbitView, #razorShuttleView) {
+  :is(#shieldOrbitView, #whirlingRazorView) {
     position: absolute;
     left: 50%;
     top: 50%;
@@ -1957,7 +1957,7 @@ body:has(#raceOverlay.show) #hud .stat:not(.stat-actions) {
 @media (max-width: 720px) {
   /* Fit the canvas in narrow mouse/keyboard windows as well as on touch. */
   #stage > canvas#game,
-  :is(#shieldOrbitView, #razorShuttleView) {
+  :is(#shieldOrbitView, #whirlingRazorView) {
     width: 100%;
     height: auto;
   }
@@ -2054,7 +2054,7 @@ body:has(#raceOverlay.show) #hud .stat:not(.stat-actions) {
     touch-action: none;
   }
 
-  :is(#shieldOrbitView, #razorShuttleView) {
+  :is(#shieldOrbitView, #whirlingRazorView) {
     width: 100%;
     height: auto;
   }

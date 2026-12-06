@@ -96,7 +96,8 @@
     "Legend credits {name} with both its making and its ruin, though no two tellings agree which came first.",
     "{name}'s name is carved into it in letters too small to have been written by human hands."
   ],
-  "guardian": [ "It was carried by those sworn to protect something greater than themselves.",
+  "guardian": [
+    "It was carried by those sworn to protect something greater than themselves.",
     "Whatever it once guarded is long gone. The habit of guarding, however, remains.",
     "It seems to settle, almost gratefully, into the hands of someone willing to stand and hold a line."
   ],
@@ -109,5 +110,632 @@
     "Something about it draws on your own vitality just to remain whole.",
     "You feel a little thinner, a little less yourself, the longer you carry it.",
     "It borrows from your strength to keep its secrets intact."
-  ]
+  ],
+  "contextual": {
+    "legacyChance": 0.1,
+    "weights": {
+      "ability": 50,
+      "domain": 30,
+      "owner": 20
+    },
+    "ability": {
+      "whirling_razor": [
+        "The tales of the old engineers spoke of blades that seemed to dance without a hand to guide them."
+      ],
+      "springplate": [
+        "The engineers of the deep halls took great delight in making stone and steel seem alive."
+      ],
+      "backtrail": [
+        "The old scouts taught that a retreat could be the cleverest part of a battle."
+      ],
+      "crossfire": [
+        "An archer's worst enemy, according to the old tacticians, was often another archer."
+      ],
+      "break_tempo": [
+        "The masters of the dueling halls prized the broken rhythm above the perfect stroke."
+      ],
+      "highlander": [
+        "The mountain clans knew every slope as intimately as the lines upon their palms."
+      ],
+      "adrenaline": [
+        "The heart beats loudest when death is close enough to hear it."
+      ],
+      "permafrost": [
+        "It carries the chill of a winter that never yielded to spring."
+      ],
+      "exile": [
+        "For some, the road away from home is the only road worth taking."
+      ],
+      "drifter": [
+        "Many a wandering soul found treasures far beyond the reach of a familiar hearth."
+      ],
+      "troglodyte": [
+        "The deep earth nourishes what the daylight withers."
+      ],
+      "pilgrim": [
+        "Every new horizon was once a prayer answered on foot."
+      ],
+      "trailblazer": [
+        "The first footsteps upon an untrodden road seem to carry a peculiar strength."
+      ],
+      "expedition": [
+        "There is a quiet exhilaration in descending where no map can guide you."
+      ],
+      "prospector": [
+        "A seasoned miner could hear the promise of ore in the silence of the rock."
+      ],
+      "firekeeper": [
+        "A single ember was worth more than gold to those who slept beneath the stars."
+      ],
+      "endurance": [
+        "The old roadmasters measured strength not by the first mile, but by the last."
+      ],
+      "nomads_curse": [
+        "To some wanderers, a familiar road offered less comfort than the unknown."
+      ],
+      "longstrider": [
+        "Old travelers spoke of journeys on which the miles seemed to pass between breaths."
+      ],
+      "never_look_back": [
+        "The past has a long reach, and some travelers dared not linger in its shadow."
+      ],
+      "windwalker": [
+        "The wind knows neither walls nor masters, and envies no mortal footstep."
+      ],
+      "skirmisher": [
+        "The old hunters never mistook distance for cowardice."
+      ],
+      "tidefang": [
+        "The river taught its hunters to strike with the fury of a breaking wave."
+      ],
+      "escape_artist": [
+        "No snare was ever praised by the creature that slipped its grasp."
+      ],
+      "rush": [
+        "Those who rode with the northern messengers remembered the thunder of their passage."
+      ],
+      "backtrack": [
+        "Footprints on the old roads sometimes seemed to lead back into yesterday."
+      ],
+      "blink": [
+        "Distance is a strange thing to those who have learned to mistrust it."
+      ],
+      "phantom_trail": [
+        "Travelers once swore they had seen a lone wanderer in two places at once."
+      ],
+      "water_walking": [
+        "The surface of still water holds secrets that the shore will never know."
+      ],
+      "emberwalker": [
+        "The old fire pilgrims paid dearly for every step through the burning earth."
+      ],
+      "ashen_wanderer": [
+        "What the flames accepted, the waters seemed to reject."
+      ],
+      "castaway": [
+        "The river has claimed many lives, yet sometimes it gives one back."
+      ],
+      "frostwalker": [
+        "Winter sometimes leaves a path where summer would leave only water."
+      ],
+      "forestwalker": [
+        "The oldest woodland paths belong to those who leave scarcely a whisper behind."
+      ],
+      "unseen": [
+        "The forest keeps its best secrets from eyes that seek too eagerly."
+      ],
+      "one_with_the_wild": [
+        "There was a time when the beasts of the woods had little reason to fear folk."
+      ],
+      "farsight": [
+        "Some wanderers saw distant places with their eyes closed more clearly than with them open."
+      ],
+      "spelunker": [
+        "An experienced delver learned to listen to the breath of the caverns."
+      ],
+      "shadow_strike": [
+        "The darkness of the old battlefields concealed more than the bodies of the fallen."
+      ],
+      "flurry": [
+        "The fencing masters spoke of a storm of steel too swift to count."
+      ],
+      "dreadful_strike": [
+        "Fear often reached the hearts of soldiers before the blade reached their flesh."
+      ],
+      "enrage": [
+        "The fury of a wounded warrior was a force even seasoned captains feared."
+      ],
+      "knockback": [
+        "The old warriors considered a foe's footing as important as the strength of his armor."
+      ],
+      "lifesteal": [
+        "Some weapons seemed to leave their wielder stronger for every life they took."
+      ],
+      "slow": [
+        "Those wounded by certain ancient blades spoke of a terrible heaviness in their limbs."
+      ],
+      "poison": [
+        "A faint bitterness clings to it, recalling the work of poisoners long dead."
+      ],
+      "sunder": [
+        "The greatest weapon-smiths knew that even the hardest plate had a weakness."
+      ],
+      "blindness": [
+        "Old battle songs remember warriors who fell beneath a veil of sudden darkness."
+      ],
+      "martial_bravery": [
+        "The boldest warriors found their courage greatest when the odds were worst."
+      ],
+      "riposte": [
+        "Among the old swordmasters, a parried blow was merely the beginning of a conversation."
+      ],
+      "retribution": [
+        "No injury went unremembered by the warriors who carried such relics."
+      ],
+      "blood_pact": [
+        "Blood was the currency of certain ancient oaths, and no oath was ever free."
+      ],
+      "executioner": [
+        "The executioner's art lay in recognizing the moment when mercy had run out."
+      ],
+      "cleave": [
+        "In the tales of the great battles, ranks of soldiers fell like grain before the scythe."
+      ],
+      "soulburst": [
+        "The passing of a violent soul was said to shake the air itself."
+      ],
+      "martial_evasion": [
+        "There were swordsmen whose feet seemed to move before their blades had ceased to sing."
+      ],
+      "binding": [
+        "The old champions took particular pride in foes who could not escape their reckoning."
+      ],
+      "petrifying_strike": [
+        "Some wounds left their victims as still as the statues of forgotten kings."
+      ],
+      "silence": [
+        "Even the loudest incantations once died upon the ancient battlefields."
+      ],
+      "confusion": [
+        "In the worst of the old wars, men no longer knew friend from foe."
+      ],
+      "disarm": [
+        "The weapon masters judged a victory by how little blood they needed to spill."
+      ],
+      "soul_eater": [
+        "The spirits of the slain were said to feed a hunger no ordinary meal could satisfy."
+      ],
+      "ambusher": [
+        "The hunters of the shadowed halls favored the battle that ended before it began."
+      ],
+      "fortunes_fang": [
+        "Fortune was said to smile upon those who carried steel into the unknown."
+      ],
+      "veteran_xp": [
+        "Every lesson earned in battle left its mark upon the arms of the old veterans."
+      ],
+      "veteran_level": [
+        "The arms of a seasoned warrior seemed to grow wiser with every passing year."
+      ],
+      "growing_malice": [
+        "An ancient grudge sharpens more readily than any blade."
+      ],
+      "reaper": [
+        "The last stroke of battle was seldom the end of its fury."
+      ],
+      "long_shot": [
+        "The archers of the old watchtowers aimed beyond the distances believed possible."
+      ],
+      "deadeye": [
+        "The greatest marksmen could wait in silence until the whole world seemed to stand still."
+      ],
+      "crippling_shot": [
+        "Some hunters cared less for a swift death than for a quarry that could no longer flee."
+      ],
+      "fleetfoot": [
+        "Old armorers dreamed of harnesses that burdened their wearers no more than traveling clothes."
+      ],
+      "immovable": [
+        "The defenders of the deep gates were likened to the roots of the mountain itself."
+      ],
+      "gods_chosen": [
+        "Certain warriors walked through the worst calamities as though watched by unseen eyes."
+      ],
+      "brace": [
+        "The shield walls of old were strongest when not a single boot moved."
+      ],
+      "vigorplate": [
+        "The finest harnesses seemed to share in the strength of those who wore them."
+      ],
+      "hold_the_line": [
+        "The songs of the last defenders tell of warriors who stood firmer as the enemy drew nearer."
+      ],
+      "bulwark_bravery": [
+        "The dwarven guard knew no greater insult than the blow of a stronger foe."
+      ],
+      "blood_reservoir": [
+        "The old red runes were said to remember blood long after the wounds had closed."
+      ],
+      "pain_eater": [
+        "The brutal school of the deep halls taught warriors to make something useful of their suffering."
+      ],
+      "last_stand": [
+        "Many ballads began where a sensible warrior would have surrendered."
+      ],
+      "sacred_aegis": [
+        "The old blessings of protection were spoken over steel as often as over flesh."
+      ],
+      "rhythm_guard": [
+        "The ancient wardens found a rhythm in battle that bound offense and defense together."
+      ],
+      "bulwark_evasion": [
+        "A warrior who understood the rhythm of a fight was rarely where the enemy expected."
+      ],
+      "boneplate": [
+        "The mortuary smiths sought protection in the silence of the dead."
+      ],
+      "plague_mail": [
+        "The plague wars gave rise to armor that seemed strangely at home amid sickness."
+      ],
+      "elusive": [
+        "In old dueling tales, the air left by a missed blow was never wasted."
+      ],
+      "death_veil": [
+        "Some shadows deepened with every life extinguished within them."
+      ],
+      "taunt": [
+        "The loudest defenders of the deep gates wore their defiance like a second armor."
+      ],
+      "fear_aura": [
+        "Panic on an ancient battlefield could spread faster than flame through dry grass."
+      ],
+      "fear_eater": [
+        "To the dread champions of old, trembling foes were a source of strength."
+      ],
+      "executioners_aura": [
+        "The sight of a mighty warrior falling in a single stroke once scattered whole companies."
+      ],
+      "tideguard": [
+        "The river wardens trusted their ancient defenses even when the current rose around them."
+      ],
+      "berserkers_oath": [
+        "The oath of the old berserkers placed fury above the safety of the body."
+      ],
+      "duelist": [
+        "The finest duelists considered a single blade sufficient company."
+      ],
+      "weaponmaster": [
+        "The old masters refused to call a warrior complete until every kind of blade felt familiar."
+      ],
+      "dancer": [
+        "The dance of the armored warriors was a sight seldom forgotten by those who survived it."
+      ],
+      "alchemists_vest_hp": [
+        "The alchemists wondered whether the body could hold more vitality than nature intended."
+      ],
+      "alchemists_vest_guard": [
+        "The old apothecaries believed that excess vitality might be hardened into a second skin."
+      ],
+      "shield_mastery": [
+        "A shield in practiced hands was never merely a slab of wood or steel."
+      ],
+      "counterguard": [
+        "The veterans of the shield schools studied the reach and weight of every weapon."
+      ],
+      "shield_bash": [
+        "The shield-bearers of the mountain halls had little patience for the notion that defense was passive."
+      ],
+      "vengeful_precision": [
+        "The old guard believed a well-turned blow revealed more than a thousand hours of practice."
+      ],
+      "burst_bending": [
+        "The geomancers saw patterns in the wildest flames that ordinary scholars overlooked."
+      ],
+      "aftershock": [
+        "Stone remembers the first tremor long after the earth seems still."
+      ],
+      "petrify": [
+        "The oldest geomancers sought the secret by which flesh might acquire the stillness of stone."
+      ],
+      "lodestone": [
+        "Some stones were treasured not for their beauty, but for the peculiar weight of their secrets."
+      ],
+      "resonance": [
+        "The ancient runes answered one another like bells beneath the mountain."
+      ],
+      "stonemaker": [
+        "Even the smallest fragment of the mountain was sacred to the first geomancers."
+      ],
+      "stone_circle": [
+        "The old stonewardens gathered the strength of the mountain about themselves."
+      ],
+      "stonepress": [
+        "To an accomplished geomancer, a boulder was neither stubborn nor immovable."
+      ],
+      "cragbowl": [
+        "The tales of the stone games were filled with rolling boulders and broken pride."
+      ],
+      "earthmaw": [
+        "The earth is patient, but its appetite is older than the world above."
+      ],
+      "grounding": [
+        "The masters of earth magic believed that even the wildest enchantment must eventually return to stone."
+      ],
+      "sounding_stone": [
+        "A whisper in the deep halls could travel far beyond the ears that first heard it."
+      ],
+      "runic_fuse": [
+        "Runes of the old craft held their promise in silence, sometimes for generations."
+      ],
+      "runebound_aegis": [
+        "The shield-runes of old were made as much with reverence as with iron."
+      ],
+      "spell_cairn": [
+        "The cairns of the ancient geomancers preserved more than the memory of the dead."
+      ],
+      "premonition": [
+        "An unease without a name was once regarded as the first gift of prophecy."
+      ],
+      "death_omen": [
+        "The old seers feared the signs that came before a worthy death."
+      ],
+      "fortune_seeker": [
+        "The covetous sought signs of fortune in places where others saw only shadows."
+      ],
+      "prophetic_dreams": [
+        "The dreamers of old spoke of places they had not yet visited."
+      ],
+      "second_chance": [
+        "Fate has been known to hesitate, however briefly, before closing its hand."
+      ],
+      "foresight": [
+        "A glimpse of tomorrow can make the terrors of today seem strangely familiar."
+      ],
+      "cruel_destiny": [
+        "Misfortune sometimes merely prepares a harsher reckoning for another."
+      ],
+      "fortunes_veil": [
+        "Luck was said to linger longest among those the world had overlooked."
+      ],
+      "borrowed_luck": [
+        "The old diviners warned that borrowed fortune was never a gift."
+      ],
+      "tempting_fate": [
+        "Fortune has always taken a peculiar interest in those who stood nearest ruin."
+      ],
+      "twist_of_fate": [
+        "The old tales tell of calamities that changed hands at the very moment of their arrival."
+      ],
+      "patient_fortune": [
+        "Some blessings arrive only after the last hope of receiving them has faded."
+      ],
+      "tides_of_fate": [
+        "The seers compared destiny to a tide that carried both ruin and deliverance."
+      ],
+      "destinys_chosen": [
+        "Those marked by fate were said to outlive afflictions that brought lesser folk to their knees."
+      ],
+      "marked_by_fate": [
+        "The old oracles spoke of certain lives whose endings weighed more heavily upon the scales of fortune."
+      ],
+      "wheel_of_fortune": [
+        "No wise gambler ever mistook the turning of the wheel for a promise."
+      ],
+      "harbinger": [
+        "The first herald of disaster was rarely the disaster itself."
+      ],
+      "curseweaver": [
+        "The weavers of ill fortune made strange patterns from threads others wished to sever."
+      ],
+      "blessing_in_disguise": [
+        "The old faiths taught that even the bitterest trials could conceal a blessing."
+      ],
+      "cursed_reflection": [
+        "Ill wishes were once thought to have a habit of finding their way home."
+      ],
+      "chain_of_fate": [
+        "The diviners believed a fortunate moment could tug another into being."
+      ],
+      "defiance": [
+        "Even fate seemed reluctant to face those who refused to bow before it."
+      ],
+      "grim_bargain": [
+        "The debt owed to death is rarely forgotten and never freely forgiven."
+      ],
+      "divine_intervention": [
+        "The faithful carried small tokens for the hours when mortal strength could do no more."
+      ],
+      "soul_vessel": [
+        "The soulkeepers fashioned relics for the restless dead, though not all spirits accepted their captivity."
+      ],
+      "command": [
+        "The ancient spirit rites sought dominion over wills that were not one's own."
+      ],
+      "exorcism": [
+        "The rites of the old exorcists were spoken wherever the dead refused their rest."
+      ],
+      "ancestral_spirit": [
+        "The gifts of one's ancestors were thought to endure long after their names were lost."
+      ],
+      "soul_link": [
+        "The old spirit binders believed that two lives could share a single burden."
+      ],
+      "last_rites": [
+        "The dead have always been kinder to those who remember them."
+      ],
+      "time_shift": [
+        "Even the passage of time seems reluctant to disturb this relic."
+      ],
+      "soul_sacrifice": [
+        "The spirit callers knew that the deepest magic demanded something dearer than parchment."
+      ],
+      "tripwire": [
+        "The pranksters of the old halls had a particular fondness for embarrassing the proud."
+      ],
+      "false_alarm": [
+        "Many a tavern tale began with a dreadful commotion and ended with an empty passage."
+      ],
+      "arrow_catcher": [
+        "The old entertainers bragged of catching what more sensible folk would flee."
+      ],
+      "feast": [
+        "No dwarven feast was complete until even the last guest had forgotten the cold."
+      ],
+      "drunken_courage": [
+        "Dwarven ale has inspired more heroic boasts than sober battle plans."
+      ],
+      "playing_dead": [
+        "The old tricksters never lacked tales of warriors who survived by swallowing their pride."
+      ],
+      "impersonation": [
+        "The masquerades of the deep halls were famed for guests whose faces were never quite their own."
+      ],
+      "chameleon": [
+        "A favorite tale of the old fools concerned a guest so unremarkable that nobody remembered seeing them."
+      ],
+      "grease": [
+        "The cooks and pranksters of the old halls shared a long and uneasy friendship."
+      ],
+      "kleptomania": [
+        "The old tavern thieves delighted in temptations that sensible folk knew better than to touch."
+      ],
+      "leaky_quiver": [
+        "No pursuit entertained the old tricksters quite like an angry archer's futile curses."
+      ],
+      "sleep": [
+        "The lullabies of the deep halls were once credited with extraordinary power."
+      ],
+      "unbuckle": [
+        "The vanity of the most splendidly armored captains furnished the old jesters with endless material."
+      ],
+      "mischief": [
+        "One good prank was never enough for the merriest fools of the deep halls."
+      ],
+      "juggler": [
+        "The old court performers made a spectacle of the very blades that frightened other folk."
+      ],
+      "call_to_arms": [
+        "The armories of legend were said to answer a call no living soldier could hear."
+      ],
+      "shields_up": [
+        "The shieldsmiths dreamed of defenses that needed neither arms nor shoulders to bear them."
+      ],
+      "makers_mark": [
+        "A true smith's mark was a promise carved in steel rather than spoken aloud."
+      ],
+      "salvage": [
+        "The old smiths saw new beginnings in every broken piece of iron."
+      ],
+      "makers_madness": [
+        "Genius and madness are separated by little more than the width of a chisel."
+      ],
+      "crystal_inlay": [
+        "The ancient jewelwrights learned to wed the patient strength of stone to the work of iron."
+      ],
+      "anvil_echo": [
+        "The ringing of a master smith's anvil was said to carry farther than any ordinary hammer blow."
+      ],
+      "forked_shot": [
+        "The master fletchers took pride in arrows made to fly together like a pair of hunting birds."
+      ],
+      "masterwork": [
+        "The masters of the forge considered a flawless creation merely the beginning of their work."
+      ],
+      "reforge": [
+        "The old craftsmen learned to draw inspiration even from the blows that battered their finest work."
+      ]
+    },
+    "domain": {
+      "cunning": [
+        "The old tacticians prized patience and cunning above the strength of arms.",
+        "In the deep halls, the cleverest victories were seldom the ones that earned the loudest songs."
+      ],
+      "wayfaring": [
+        "The road remembers those whose names have been forgotten by the towns behind them.",
+        "Such things passed from hand to hand among wanderers, far from the hearths of their birth."
+      ],
+      "martial": [
+        "The battlefields of old left behind more than graves and broken steel.",
+        "Among the warrior clans, a weapon's history was often spoken of with greater reverence than its maker's name."
+      ],
+      "archery": [
+        "The bow schools of the old kingdoms valued patience as dearly as a steady hand.",
+        "Old hunters believed the flight of an arrow told a story about the soul that sent it."
+      ],
+      "bulwark": [
+        "The defenders of the ancient fortresses measured victory by what remained standing.",
+        "The old wardens carried the hopes of entire halls upon their shoulders."
+      ],
+      "armors": [
+        "The armorers of old spoke of the bond between a warrior and the harness that had seen them through battle.",
+        "Every dent in a veteran's harness was once a matter of life and death."
+      ],
+      "shields": [
+        "Ancient shieldmakers took pride in the lives their work had spared rather than the foes it had slain.",
+        "The shield-bearers of old swore that courage began behind the rim of a shield."
+      ],
+      "geomancy": [
+        "The mountain remembers what mortal minds have long forgotten.",
+        "The ancient geomancers sought wisdom in the veins and fractures of the living earth."
+      ],
+      "omens": [
+        "Those who sought to read their fate often found themselves hastening it.",
+        "The old diviners believed that chance was merely destiny seen through mortal eyes."
+      ],
+      "spirits": [
+        "Not all who perish are willing to depart.",
+        "The keepers of the old rites treated the boundary between life and death with quiet reverence."
+      ],
+      "profanum": [
+        "Not every treasure of the deep halls was fashioned for kings, temples or war.",
+        "The smallest pleasures of dwarven life furnished the old storytellers with their finest tales."
+      ],
+      "craftwork": [
+        "To the ancient dwarven artisans, the making of a thing was an act of devotion.",
+        "The master craftsmen of the deep halls measured their lives in the work they left behind."
+      ]
+    },
+    "owner": {
+      "famous": [
+        "The name of {possessor} was once familiar even in distant halls.",
+        "Travelers carried stories of {possessor} far beyond the borders of the old settlements."
+      ],
+      "scandalous": [
+        "The mere mention of {possessor} was enough to set tongues wagging in respectable company.",
+        "The stories told of {possessor} were seldom considered suitable for the ears of children."
+      ],
+      "notorious": [
+        "Few spoke kindly of {possessor}, though nearly everyone had a story to tell.",
+        "The name of {possessor} was more often spoken in warning than in praise."
+      ],
+      "shady": [
+        "The dealings of {possessor} were said to be best left unexamined.",
+        "There were many who knew {possessor}, and remarkably few who claimed to know the whole truth."
+      ],
+      "dreaded": [
+        "The name of {possessor} was enough to silence even the liveliest gathering.",
+        "Those who had cause to fear {possessor} rarely spoke of the reason aloud."
+      ],
+      "disreputable": [
+        "Respectable folk were seldom eager to be seen in the company of {possessor}.",
+        "The reputation of {possessor} was far better preserved than any account of their virtues."
+      ],
+      "disgraced": [
+        "The old songs fell silent when they reached the name of {possessor}.",
+        "In the halls where {possessor} was once welcomed, the name eventually became a source of shame."
+      ],
+      "dubious": [
+        "Accounts of {possessor} disagree on nearly everything except the doubts that surrounded them.",
+        "Whether {possessor} deserved the trust of others was a matter of considerable debate."
+      ],
+      "legendary": [
+        "The deeds of {possessor} were preserved in tales long after their witnesses had passed away.",
+        "Generations of storytellers kept the name of {possessor} alive beneath the mountains."
+      ],
+      "cursed": [
+        "The old tales speak of a cruel fate that followed {possessor} wherever they went.",
+        "Even those who pitied {possessor} were reluctant to share their destiny."
+      ]
+    }
+  }
 }

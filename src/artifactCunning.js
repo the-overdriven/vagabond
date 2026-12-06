@@ -1,15 +1,15 @@
 'use strict'
 
 const ArtifactCunning = (() => {
-  const shuttle = 'razor_shuttle', plate = 'springplate', trail = 'backtrail'
-  const fresh = () => ({shuttle:null,plate:null,trail:null})
-  const bladeView = document.getElementById('razorShuttleView')
-  const bladeSprite = document.getElementById('razorShuttleSprite')
+  const razor = 'whirling_razor', plate = 'springplate', trail = 'backtrail'
+  const fresh = () => ({razor:null,plate:null,trail:null})
+  const bladeView = document.getElementById('whirlingRazorView')
+  const bladeSprite = document.getElementById('whirlingRazorSprite')
   let bladeAnchor = null
   const hideBladeSprite = () => {if (!bladeView.hidden) bladeView.hidden = true}
   const reset = () => {player.cunning = fresh();hideBladeSprite()}
   bladeSprite.addEventListener('load', () => {
-    if (player.cunning.shuttle) render()
+    if (player.cunning.razor) render()
   })
   const cell = (x,y) => ({x,y})
   const levelCell = (x,y) => ({x,y,level:currentZ,levelKind:currentLevelKind()})
@@ -20,7 +20,7 @@ const ArtifactCunning = (() => {
     !['water','lava'].includes(map[y]?.[x]) && !(currentZ === 0 && isTempleGround(map[y][x]))
 
   function activeItem(item) {
-    return item?.artifactSlot === 'trinket' && [shuttle,plate].includes(item.abilityId) &&
+    return item?.artifactSlot === 'trinket' && [razor,plate].includes(item.abilityId) &&
       artifactAbilityUsesButton(artifactAbilityDefinition(item))
   }
 
@@ -32,7 +32,7 @@ const ArtifactCunning = (() => {
   }
 
   function currentDevice(id) {
-    return id === shuttle ? player.cunning.shuttle : player.cunning.plate
+    return id === razor ? player.cunning.razor : player.cunning.plate
   }
 
   function laneStep(from,to) {
@@ -44,7 +44,7 @@ const ArtifactCunning = (() => {
 
   function targetCells(id,x,y) {
     const target = cell(x,y)
-    if (![shuttle,plate].includes(id) || !Number.isInteger(x) || !Number.isInteger(y) ||
+    if (![razor,plate].includes(id) || !Number.isInteger(x) || !Number.isInteger(y) ||
         !map[y]?.[x] || distance(player,target) > artifactRule(id,'range') ||
         !distance(player,target) || !visible(x,y)) return []
     if (id === plate) return ground(x,y) && !occupied.has(keyXY(x,y)) ? [target] : []
@@ -69,8 +69,8 @@ const ArtifactCunning = (() => {
       ArtifactWayfaring.startCooldown(id)
       clearAutoPath(); pendingMove=null; bowAimTarget=null; toggleInv(false)
       const until = turnCount + artifactRule(id,'duration') + 1
-      if (id === shuttle) {
-        player.cunning.shuttle = {...levelCell(player.x,player.y),until,line:[cell(player.x,player.y),...points],
+      if (id === razor) {
+        player.cunning.razor = {...levelCell(player.x,player.y),until,line:[cell(player.x,player.y),...points],
           index:0,direction:1,legs:artifactRule(id,'legs'),damage:strength(id)}
         log('A razor starts cutting along the marked lane.','good')
       } else {
@@ -101,20 +101,20 @@ const ArtifactCunning = (() => {
 
   function tick() {
     const state = player.cunning
-    for (const key of ['shuttle','plate','trail'])
+    for (const key of ['razor','plate','trail'])
       if (state[key]?.until <= turnCount) state[key] = null
-    const blade = state.shuttle
+    const blade = state.razor
     if (!blade || !onCurrentLevel(blade) || ArtifactSpirits.blocksEnemyActions()) return
     const index = blade.index + blade.direction
     const next = blade.line[index]
-    if (!laneStep(blade.line[blade.index],next)) {state.shuttle = null;return}
+    if (!laneStep(blade.line[blade.index],next)) {state.razor = null;return}
     blade.index = index
     const enemy = enemies.find(e=>e.x===next.x && e.y===next.y && hostile(e))
-    if (enemy) harm(enemy,shuttle,blade.damage)
+    if (enemy) harm(enemy,razor,blade.damage)
     if (index === 0 || index === blade.line.length-1) {
       blade.legs--
       blade.direction *= -1
-      if (!blade.legs) state.shuttle = null
+      if (!blade.legs) state.razor = null
     }
   }
 
@@ -131,13 +131,13 @@ const ArtifactCunning = (() => {
   // Call after the built-in entry hazards so forced movement never applies
   // the original tile's hazards twice. Consume before entering another tile.
   function enemyEntered(e,fromX,fromY) {
-    if (!player.cunning.shuttle && !player.cunning.trail && !player.cunning.plate) return false
+    if (!player.cunning.razor && !player.cunning.trail && !player.cunning.plate) return false
     if (ArtifactSpirits.blocksEnemyActions() || Math.max(Math.abs(e.x-fromX),Math.abs(e.y-fromY)) !== 1 ||
         !hostile(e) || ArtifactSpirits.etherealBlocksWeapon(e,null,false)) return false
     const state = player.cunning
-    const blade = state.shuttle
+    const blade = state.razor
     if (blade && blade.until > turnCount && onCurrentLevel(blade) && distance(e,blade.line[blade.index]) === 0)
-      harm(e,shuttle,blade.damage)
+      harm(e,razor,blade.damage)
     if (!e.alive || e.hp<=0 || player.hp<=0 || deathTransition || ArtifactSpirits.linkDeathPending() ||
         enemyHasAbility(e,'fly')) return false
     const matches = device => device && device.until > turnCount && onCurrentLevel(device) &&
@@ -207,7 +207,7 @@ const ArtifactCunning = (() => {
   }
 
   function draw() {
-    const {shuttle:blade,plate:pad,trail:barb}=player.cunning
+    const {razor:blade,plate:pad,trail:barb}=player.cunning
     if (blade && blade.until > turnCount && onCurrentLevel(blade)) {
       ctx.save()
       ctx.fillStyle = 'rgba(225,213,180,.19)'
@@ -250,14 +250,14 @@ const ArtifactCunning = (() => {
       (p.level===0 ? p.levelKind==='surface' : p.level>0 ? p.levelKind==='tower' :
         p.levelKind==='chain' || (p.level===-2 && p.levelKind==='crypt2')) &&
       Number.isSafeInteger(p.until) && p.until>=0 && Number.isSafeInteger(p.damage) && p.damage>0
-    if (!state || !['shuttle','plate','trail'].every(key=>state[key]===null || device(state[key])))
+    if (!state || !['razor','plate','trail'].every(key=>state[key]===null || device(state[key])))
       throw Error('Invalid saved Cunning devices')
-    const b=state.shuttle
-    if (b && (!Array.isArray(b.line) || b.line.length<3 || b.line.length>artifactRule(shuttle,'range')+1 ||
+    const b=state.razor
+    if (b && (!Array.isArray(b.line) || b.line.length<3 || b.line.length>artifactRule(razor,'range')+1 ||
         !b.line.every((p,i)=>point(p) && (!i || distance(p,b.line[i-1])===1)) ||
         b.line[0].x!==b.x || b.line[0].y!==b.y || !Number.isInteger(b.index) ||
         !b.line[b.index] || ![-1,1].includes(b.direction) || !b.line[b.index+b.direction] ||
-        !Number.isInteger(b.legs) || b.legs<1 || b.legs>artifactRule(shuttle,'legs')))
+        !Number.isInteger(b.legs) || b.legs<1 || b.legs>artifactRule(razor,'legs')))
       throw Error('Invalid saved Whirling Razor route')
   }
 

@@ -7286,6 +7286,29 @@ or item logs until the artifact is identified. Identified artifacts display
 their ordinary tier and color. Owner-related lore refers to the dwarf rather
 than the artifact itself; unnamed artifacts use a generic former owner.
 
+**Artifact descriptions.** Each normally generated artifact retains a fixed
+piece of lore, selected at creation from the JSON description pools. Named
+artifacts also retain their owner's biographical sentence (name, reputation,
+vocation and lifespan). Lore is hidden until identification and does not
+replace the mechanical ability or curse information.
+
+| Lore source | Named artifact | Artifact without a named owner |
+|---|---:|---:|
+| Ability-specific | 45% | 56.25% |
+| Domain-specific | 27% | 33.75% |
+| Owner reputation | 18% | 0% |
+| Original description fragments | 10% | 10% |
+
+The domain must contain the rolled power and be applicable to that item,
+using the same domain as its identified power label. Owner-specific lore
+must match the generated reputation; a cursed reputation does not imply
+a mechanical curse. If there is no named owner, only the non-owner
+contextual pools are eligible. Original descriptions retain their existing
+intro, effect flavor and applicable curse/loss fragments. The selected
+description is saved with the item and never rerolled by identification
+or inspection. Lore selection reuses the previous description RNG draws,
+without changing the sequence of gameplay rolls.
+
 ---
 
 # 40. Artifact Identification
@@ -8075,7 +8098,8 @@ These indirect hits award ordinary XP and loot and do not trigger weapon or
 kill powers. Allied, passive, ethereal, protected and buried targets are
 treated according to the ordinary restrictions on physical combat. The blade
 and traps never advance during stopped enemy actions. Devices retain their
-floor and absolute expiry across save and replay, and are cleared at death.
+floor and absolute expiry across save and replay, and are cleared at death. The blade's
+absolute expiry applies even while the hero is on another floor.
 
 ### Omens — signs and prophetic visions
 

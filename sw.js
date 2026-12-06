@@ -12,7 +12,7 @@
 importScripts('./src/version.js');
 const CACHE_PREFIX = 'vagabond-';
 // Independent from the displayed game version; increment for cache refreshes.
-const CACHE_REVISION = 116;
+const CACHE_REVISION = 117;
 const CACHE_VERSION = `${CACHE_PREFIX}${self.VAGABOND_GAME_VERSION}-cache-${CACHE_REVISION}`;
 const PRECACHE = CACHE_VERSION + '-precache';
 const RUNTIME = CACHE_VERSION + '-runtime';
@@ -103,7 +103,7 @@ const PRECACHE_URLS = [
   './src/waterskins.js',
   './content/crafting.json',
   './img/tiles/workshop.png',
-  './img/tiles/razor-shuttle.png',
+  './img/tiles/whirling-razor.png',
   './img/tiles/cunning-springplate.png',
   './img/tiles/cunning-backtrail.png',
   './img/tiles/alcohol-barrel.png',
@@ -127,6 +127,7 @@ const PRECACHE_URLS = [
   './content/starting_weapons.json',
   './content/gear_weapons.json',
   './content/artifact_abilities.json',
+  './content/artifact_desc_fragments.json',
   './content/ranged_weapons.json',
   './content/gear_shields.json',
   './content/gear_armors.json',

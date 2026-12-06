@@ -826,6 +826,47 @@ describe('Gear bases on procedural artifacts', () => {
         pick=pool=>pool.includes('Feather')?'Feather':pool.includes('highlander')?'highlander':previousPick(pool)
         check(/^The Feather of /.test(makeArtifactItem(3).name),'non-gear artifacts keep The')
       } finally {pick=previousPick;rng=previousRng}
+      // Lore uses the rolled ability's domain and the actual owner's reputation.
+      const lore=ARTIFACT_DESC.contextual
+      validateArtifactDescriptions(ARTIFACT_DESC)
+      const ownerLore={reputation:'notorious',text:'Borin was a notorious dwarven scout.'}
+      const sample={kind:'artifact',artifactSlot:'weapon',noun:'Dagger',base:'Dagger',
+        abilityId:'ambusher',name:'Dagger of Borin',possessor:'Borin',ownerLore}
+      const description=(roll,item=sample)=>generateArtifactDescription(item,{roll,legacy:'Original lore'})
+      const abilityText=lore.ability.ambusher[0]
+      check(description(.0999)==='Original lore','legacy branch below 10%')
+      check(description(.1).includes(abilityText),'ability branch starts at 10%')
+      check(description(.56).includes(lore.domain.martial[0]),'domain matches the rolled power on a melee weapon')
+      const bow={...sample,rangedAtk:3,noun:'Short Bow',base:'Short Bow'}
+      check(description(.56,bow).includes(lore.domain.archery[0]),'shared power uses bow domain')
+      const ownerText=lore.owner.notorious[0].replace('{possessor}','Borin')
+      check(description(.83).includes(ownerText),'owner lore matches reputation')
+      check(description(.99).includes(lore.owner.notorious[1].replace('{possessor}','Borin')),
+        'both owner variants are reachable')
+      const unnamed={...sample,possessor:null,ownerLore:null}
+      check(description(.0999,unnamed)==='Original lore','nameless artifacts retain 10% legacy chance')
+      check(description(.99,unnamed)===lore.domain.martial[1],'nameless artifacts redistribute owner weight')
+      const oldLoreRng=rng
+      try {
+        rng=()=>.2
+        const effect=ARTIFACT_EFFECTS.find(e=>e.tier===3&&e.maxHpPct>=0)
+        const dagger=WEAPONS.find(w=>w.name==='Dagger')
+        const generated=[makeArtifactItem(5,0,{gearOnly:true}),
+          makeArtifactTrinket('Spoon',effect),convertEquipmentToArtifact(baseWeaponItem(dagger)),
+          makeAdaptiveGearArtifact('Dagger',effect.id)]
+        for(const item of generated){
+          check(item.description.includes(lore.ability[item.abilityId][0]),'generated lore matches actual power')
+          check(!item.identified&&artifactDisplayName(item)==='Unidentified '+item.noun,'identity stays hidden')
+          const saved=JSON.parse(JSON.stringify(item))
+          const previousRng=rng
+          try {
+            rng=()=>{throw Error('inspection must not roll RNG')}
+            saved.identified=true
+            ensureArtifactOwnerLore(saved)
+            check(saved.description===item.description,'saved lore survives identification')
+          } finally {rng=previousRng}
+        }
+      } finally {rng=oldLoreRng}
       const eligible=[...WEAPONS,...SHIELDS,...ARMORS].filter(base=>base.tier<=3).map(base=>base.name)
       check(!eligible.includes('Titan Warpick') && eligible.includes('Brigandine'),'tier limit')
     })()`))

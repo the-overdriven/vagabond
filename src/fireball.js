@@ -157,7 +157,7 @@ function setFireballTarget(x, y) {
   if (fireballAim.cunning) {
     cast.disabled = !ArtifactCunning.targetCells(fireballAim.cunning,x,y).length
     cast.textContent = 'Use'
-    hint.textContent = fireballAim.cunning === 'razor_shuttle' ? 'Choose the end of the lane.' : 'Choose a free tile.'
+    hint.textContent = fireballAim.cunning === 'whirling_razor' ? 'Choose the end of the lane.' : 'Choose a free tile.'
     render()
     return
   }

@@ -34,8 +34,8 @@ test('Cunning adds all its powers to the twelve existing trinket domains', async
     const pool=artifactAbilityPool({kind:'artifact',artifactSlot:'trinket',noun,tier:1})
     return ARTIFACT_ABILITIES.domains.cunning.every(id=>pool.includes(id))
   })`),true)
-  assert.equal(run(`artifactAbilityDomain(cunningItem('razor_shuttle'))`),'cunning')
-  assert.equal(run(`artifactAbilityDomain({...cunningItem('razor_shuttle'),identified:false})`),null)
+  assert.equal(run(`artifactAbilityDomain(cunningItem('whirling_razor'))`),'cunning')
+  assert.equal(run(`artifactAbilityDomain({...cunningItem('whirling_razor'),identified:false})`),null)
   assert.equal(run(`artifactAbilityPool({kind:'artifact',artifactSlot:'weapon',base:'Dagger',tier:1})
     .some(id=>ARTIFACT_ABILITIES.domains.cunning.includes(id))`),false)
 })
@@ -44,22 +44,22 @@ test('the aimed powers share targeting, save physical devices, and replay the ex
   await setup()
   await run(`(async () => {
     const check=(ok,desc)=>{if(!ok)throw Error(desc)}
-    player.inventory=[cunningItem('razor_shuttle'),cunningItem('springplate','Seal')]
+    player.inventory=[cunningItem('whirling_razor'),cunningItem('springplate','Seal')]
     const before=turnCount
     map[40][42]='mountain'
     check(!ArtifactCunning.activate(0,{x:44,y:40})&&turnCount===before,'a blocked lane costs no turn')
     map[40][42]='grass'
     startReplayRecording()
-    check(ITEM_ACTION_HANDLERS.cunningPower(0)&&fireballAim.cunning==='razor_shuttle','Use opens the aim interface')
+    check(ITEM_ACTION_HANDLERS.cunningPower(0)&&fireballAim.cunning==='whirling_razor','Use opens the aim interface')
     setFireballTarget(44,40)
     check(await castAimedFireball(),'chosen lane activates')
-    check(player.cunning.shuttle.index===1&&turnCount===before+1,'moves immediately and spends one turn')
+    check(player.cunning.razor.index===1&&turnCount===before+1,'moves immediately and spends one turn')
     check(ArtifactCunning.activate(1,{x:43,y:40}),'can put a plate directly in the lane')
     const record=structuredClone(replayData)
     const expected=JSON.stringify(player.cunning)
     const saved=structuredClone(buildSaveObject())
     const corrupt=structuredClone(saved)
-    corrupt.player.cunning.shuttle.index=500
+    corrupt.player.cunning.razor.index=500
     let rejected=false
     try {ArtifactCunning.validate(corrupt)} catch {rejected=true}
     check(rejected,'invalid blade location is rejected')
@@ -80,12 +80,12 @@ test('the aimed powers share targeting, save physical devices, and replay the ex
       check(victim.x===42&&victim.hp===69&&!player.cunning.plate,'plate pushes the enemy into the live blade')
       check(occupied.has(keyXY(42,40))&&!occupied.has(keyXY(43,40)),'only the destination stays occupied')
     } finally {damageRoll=oldRoll}
-    const blade=player.cunning.shuttle
+    const blade=player.cunning.razor
     player.spirits.timeShift={remainingActions:1}
     ArtifactCunning.tick()
     check(blade.index===2,'stopped time freezes the blade')
-    const view=document.getElementById('razorShuttleView')
-    const sprite=document.getElementById('razorShuttleSprite')
+    const view=document.getElementById('whirlingRazorView')
+    const sprite=document.getElementById('whirlingRazorSprite')
     sprite.complete=true;sprite.naturalWidth=100;sprite.naturalHeight=100
     const originalTileMode=USE_TILE_IMAGES,originalDraw=drawCreature
     try {
@@ -112,7 +112,19 @@ test('the aimed powers share targeting, save physical devices, and replay the ex
     check(blade.index===4&&blade.direction===-1,'the blade reverses at the far end')
     map[40][43]='mountain'
     ArtifactCunning.tick()
-    check(!player.cunning.shuttle,'new obstruction destroys the blade without crossing it')
+    check(!player.cunning.razor,'new obstruction destroys the blade without crossing it')
+    map[40][43]='grass'
+    player.cunning.razor={...blade,until:turnCount+1}
+    currentZ=1
+    try {
+      ArtifactCunning.tick()
+      check(player.cunning.razor,'off-floor blade remains until expiry')
+      turnCount++
+      ArtifactCunning.tick()
+      check(player.cunning.razor===null,'off-floor blade expires at its absolute deadline')
+    } finally {currentZ=0}
+    check(Object.keys(ArtifactCunning.fresh()).sort().join(',')==='plate,razor,trail',
+      'fresh state uses the same device keys as activation and save validation')
   })()`)
 })
 

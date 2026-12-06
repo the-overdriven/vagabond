@@ -15,7 +15,7 @@ describe('Cunning artifact targeting', () => {
           for(let y=33;y<=47;y++)for(let x=33;x<=47;x++){
             map[y][x]='grass';grasslandTrees.delete(keyXY(x,y));discovered[y][x]=true
           }
-          player.inventory=[makeArtifactTrinket('Mask',ARTIFACT_EFFECTS[0],0,'razor_shuttle')]
+          player.inventory=[makeArtifactTrinket('Mask',ARTIFACT_EFFECTS[0],0,'whirling_razor')]
           snapCameraToPlayer()
           toggleInv(true)
         })()`)
@@ -27,7 +27,7 @@ describe('Cunning artifact targeting', () => {
     cy.window().then(win=>win.eval(`(async () => {
       const check=(ok,msg)=>{if(!ok)throw Error(msg)}
       const before=turnCount
-      check(fireballAim?.cunning==='razor_shuttle','the inventory Use button opens lane targeting')
+      check(fireballAim?.cunning==='whirling_razor','the inventory Use button opens lane targeting')
       map[40][42]='mountain'
       setFireballTarget(44,40)
       check(document.getElementById('fireballCast').disabled,'a wall invalidates the preview')
@@ -36,7 +36,7 @@ describe('Cunning artifact targeting', () => {
       setFireballTarget(44,40)
       check(!document.getElementById('fireballCast').disabled,'the clear lane is available')
       check(await castAimedFireball(),'the chosen lane activates')
-      check(!fireballAim&&player.cunning.shuttle.index===1&&turnCount===before+1,
+      check(!fireballAim&&player.cunning.razor.index===1&&turnCount===before+1,
         'the blade starts progressing in the same committed turn')
     })()`))
     cy.window().should(win => {
@@ -45,13 +45,13 @@ describe('Cunning artifact targeting', () => {
         return image?.naturalWidth===100&&image.naturalHeight===100
       })`)).to.equal(true)
     })
-    cy.get('#razorShuttleSprite').should('be.visible').and($sprite=>{
+    cy.get('#whirlingRazorSprite').should('be.visible').and($sprite=>{
       const sprite=$sprite[0],win=sprite.ownerDocument.defaultView
       expect([sprite.naturalWidth,sprite.naturalHeight]).to.deep.equal([100,100])
       if (!win.matchMedia('(prefers-reduced-motion: reduce)').matches)
-        expect(win.getComputedStyle(sprite).animationName).to.equal('razor-shuttle-spin')
+        expect(win.getComputedStyle(sprite).animationName).to.equal('whirling-razor-spin')
     })
     cy.window().then(win=>win.eval('USE_TILE_IMAGES=false;render()'))
-    cy.get('#razorShuttleView').should('not.be.visible')
+    cy.get('#whirlingRazorView').should('not.be.visible')
   })
 })
