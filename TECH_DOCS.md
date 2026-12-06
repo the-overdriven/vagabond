@@ -807,8 +807,8 @@ joins the stack only when its impact is displayed. Each label remains fully
 opaque and stationary for **280 ms** before drifting and fading over the rest of
 its existing lifetime (850 ms for ordinary combat text, 1,000 ms for summoning).
 New messages still push older ones up immediately. Popups never delay input or
-affect combat resolution, saves, or replay RNG. The foraging **found!** label
-starts closer to its tile, remains fully visible for 320 ms and then rises/fades
+affect combat resolution, saves, or replay RNG. The discovery **found!** label appears for successful foraging,
+digging discoveries and successful corpse searches. It starts closer to its tile, remains fully visible for 320 ms and then rises/fades
 across the rest of a 1,150 ms lifetime. Confirmed forest and cave-exit ambushes
 show a **red Ambush!** banner over the player's tile with the same hold, rise
 and fade. No warning appears for an ambush that fails its roll or cannot spawn,
@@ -7872,7 +7872,7 @@ power and access to a Dwarven Workshop.
   substantial metal component qualify. Bows, spears, lances, Kanabo Club,
   and gear made chiefly from cloth, leather, bone or chitin are excluded.
   The selected item's tier determines the number of Iron Pieces. Each
-  piece sells for 10g. An inlaid crystal can be recovered with the metal.
+  piece sells for 10g and has its own inventory icon. An inlaid crystal can be recovered with the metal.
   Price bonus is 100g.
 - **Maker’s Mark** permanently gives a non-artifact melee weapon in the
   backpack +2 ATK and +1 GRACE and makes it magical. Each weapon can be
@@ -8075,8 +8075,11 @@ follow the ordinary stock order. Bought samples are never replenished.
   Cooldown 80 turns, price bonus 325g.
 - **Backtrail** arms a barb on the tile the hero leaves with a voluntary
   turn-consuming step, if this takes the hero out of reach of a visible adjacent
-  enemy. The next grounded, corporeal enemy to step on that tile during the
-  response takes damage. Five-turn cooldown, price bonus 450g.
+  enemy. The first grounded, corporeal enemy to step on that tile during the
+  next five turn responses takes damage and consumes the barb. Untriggered
+  barbs expire after those responses. The damage popup and hit effect appear
+  at the impact without changing when damage resolves.
+  Five-turn cooldown, price bonus 450g.
   Tile mode shows Springplate as a bronze pressure plate and Backtrail as
   a cluster of spikes on the ground. ASCII uses ◆ and × respectively.
 - **Crossfire** extends an ordinary dodged arrow or stone along its original
@@ -10291,7 +10294,9 @@ After the treasure-map check, digging checks for a hidden world-generated
 predetermined item is recovered and the ordinary digging roll is skipped.
 
 For normal sand, digging uses a separate 1–100 roll. Current results are listed
-under "Normal digging loot" section.
+under "Normal digging loot" section. The rising **found!** label accompanies
+recovered items and named incidental discoveries, but not empty digs,
+repeat attempts or Scarab encounters.
 
 See section 79 for the full digging rules and treasure-map interaction.
 
@@ -10334,6 +10339,10 @@ village merely because the two positions share map coordinates.
 ---
 
 # 49. Skeletons
+
+Successful manual searches of skeletal, dwarven, explorer, player or other
+corpse remains display the cosmetic **found!** label. Empty and repeated
+searches do not.
 
 Skeleton ground objects (dead bodies) occur mostly in caves and can be searched.
 Once searched, their `looted` state gives their tile image the same dimmed,
@@ -12262,7 +12271,11 @@ scrolling list and close control on touch layouts. The backpack opens the
 inventory, the magnifier runs the normal inspect action (including village
 huts), and the hand button uses the normal forage/loot action on a short tap
 or toggles Auto-Forage (§48) on a long press. A long press does not also perform
-a manual search. Touch controls suppress duplicate clicks after a touch.
+a manual search. The hand icon is dimmed when no ordinary forage, search,
+dig, pickup or nearby station action is available. An unsearched corpse
+or forest tile is eligible regardless of its hidden reward. The dimming
+never reveals puzzle solutions and does not disable taps or long presses.
+Touch controls suppress duplicate clicks after a touch.
 
 Mobile supports:
 

@@ -103,10 +103,12 @@ async function main() {
     player.inventory.find(i=>i.kind==='brushwood').count=4;lootSkeletonOrForage();`)
   check('Campfires.count("brushwood")===5 && groundItems.find(g=>g.kind==="droppeditem").item.count===2','partial fuel pickup leaves excess on the ground')
   run(`groundItems=groundItems.filter(g=>g.kind!=='droppeditem');map[player.y][player.x]='sand';
-    addInventoryItem('shovel');dugSandTiles=new Set();rng=()=>0.172;tryDig();window.digTurn=turnCount;tryDig();`)
+    addInventoryItem('shovel');dugSandTiles=new Set();rng=()=>0.172;replayAnimationsDisabled=false;fxAnims=[];tryDig();window.digTurn=turnCount;tryDig();`)
   check('Campfires.count("flint")===1 && turnCount===digTurn','flint sand find can be claimed only once')
+  check('fxAnims.filter(p=>p.ch==="found!").length===1','discovered flint shows one found label')
   run(`dugSandTiles=new Set();rng=()=>0.177;tryDig();`)
-  check('Campfires.count("flint")===1','second half of former sand flint bucket is empty')
+  check('Campfires.count("flint")===1 && fxAnims.filter(p=>p.ch==="found!").length===1','empty dig adds neither flint nor found label')
+  run('replayAnimationsDisabled=true')
   run(`rng=()=>0;map[player.y][player.x]='grass';addInventoryItem('pickaxe');player.miningTutorialSeen=true;
     tileUnderlays[tileUnderlayKey(62,50,currentZ)]='grass';map[50][62]='boulder';for(let n=0;n<10&&map[50][62]==='boulder';n++)Mining.strike(62,50);`)
   check('Campfires.count("flint")===2 && !Mining.strike(62,50)','completed boulder grants one flint roll, never repeat strikes')
@@ -190,6 +192,48 @@ async function main() {
     chance=inspectionChance;log=oldInspectionLog;`)
   check('groundItems[0].searched && Campfires.count("potato")===potatoesBefore+1',
     'Inspect searches nearby ashes exactly once and cannot farm potatoes')
+  // Search affordances and discovery effects are based on the search, not
+  // its hidden outcome; the label itself is queued only after success.
+  run(`currentZ=0;map=surfaceMap;player.x=60;player.y=50;player.godMode=false;
+    enemies=[];npcs=[];groundItems=[];map[50][60]='grass';fxAnims=[];
+    player.inventory=[];replayAnimationsDisabled=false;
+    window.foundCount=()=>fxAnims.filter(p=>p.ch==='found!').length;
+    window.searchCorpse=(kind,fields={})=>{groundItems=[{kind,x:60,y:50,level:0,...fields}];};`)
+  check('!manualForageAvailable()','empty grass has no search')
+  run("map[50][60]='forest';foragedTiles=new Set()")
+  check('manualForageAvailable()','unsearched forest is eligible')
+  run('foragedTiles.add(keyXY(player.x,player.y))')
+  check('!manualForageAvailable()','searched forest has no search')
+  run("map[50][60]='sand';dugSandTiles=new Set()")
+  check('!manualForageAvailable()','sand without shovel is unavailable')
+  run("addInventoryItem('shovel')")
+  check('manualForageAvailable()','undug sand with shovel is eligible')
+  run('dugSandTiles.add(keyXY(player.x,player.y))')
+  check('!manualForageAvailable()','dug sand has no search')
+  run("map[50][60]='grass';searchCorpse('skeleton',{hasLoot:false})")
+  check('manualForageAvailable()','unknown empty skeleton can still be searched')
+  run('lootSkeletonOrForage();lootSkeletonOrForage()')
+  check('!manualForageAvailable() && foundCount()===0','empty and repeated skeletal searches do not show found')
+  run("searchCorpse('skeleton',{hasLoot:true})")
+  check('manualForageAvailable()','unknown skeleton containing loot is equally eligible')
+  run("searchCorpse('skeleton',{dungeonKey:{keyId:'test'}});lootSkeletonOrForage()")
+  check('foundCount()===1 && !manualForageAvailable()','successful skeletal search shows found once')
+  run("searchCorpse('deadbody',{gold:3});lootSkeletonOrForage();lootSkeletonOrForage()")
+  check('foundCount()===2 && !manualForageAvailable()','dead body gold shows found once')
+  run("searchCorpse('deadbody',{gold:0});lootSkeletonOrForage()")
+  check('foundCount()===2','empty body adds no label')
+  run("searchCorpse('explorerremains');lootSkeletonOrForage();lootSkeletonOrForage()")
+  check('foundCount()===3','explorer discovery shows found once')
+  run("searchCorpse('playerremains',{item:createItem('potato')});lootSkeletonOrForage()")
+  check('foundCount()===4 && !manualForageAvailable()','recovered item shows found')
+  run("searchCorpse('dwarvenremains');window.savedCorpseRng=rng;rng=()=>0.1;lootSkeletonOrForage();rng=savedCorpseRng")
+  check('foundCount()===5','dwarven corpse loot shows found')
+  run("searchCorpse('skeleton',{level:-1})")
+  check('!manualForageAvailable()','another level cannot enable forage')
+  run("groundItems=[];map[50][60]='crypttrap'")
+  check('!manualForageAvailable()','puzzle tile does not reveal an interaction')
+  run('replayAnimationsDisabled=true;spawnForageFoundAnim()')
+  check('foundCount()===5','fast replay skips discovery effects')
   console.log('PASS campfires and stoves: recipes, scaling, fuel, quieter ignition, Trolls, warmth, concealment, save and replay')
 }
 main().catch(error=>{console.error(error);process.exitCode=1})

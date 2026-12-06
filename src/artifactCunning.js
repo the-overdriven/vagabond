@@ -125,7 +125,7 @@ const ArtifactCunning = (() => {
     if (!enemies.some(e=>hostile(e) && distance(e,from)===1 && distance(e,player)>1 &&
         visible(e.x,e.y) && enemyCanBeSeen(e))) return
     ArtifactWayfaring.startCooldown(trail)
-    player.cunning.trail = {...levelCell(from.x,from.y),until:turnCount+2,damage:strength(trail)}
+    player.cunning.trail = {...levelCell(from.x,from.y),until:turnCount+artifactRule(trail,'duration')+1,damage:strength(trail)}
   }
 
   // Call after the built-in entry hazards so forced movement never applies
@@ -145,8 +145,14 @@ const ArtifactCunning = (() => {
     if (matches(state.trail)) {
       const {damage} = state.trail
       state.trail = null
-      if (harm(e,trail,damage) > 0)
-        artifactAbilityMessage(trail,'Backtrail punishes your pursuer!','Your pursuer is cut by a hidden barb!')
+      // The damage resolves immediately, but its feedback lands when the
+      // moving pursuer arrives at the barb (including queued fireball motion).
+      const animate = !replayAnimationsDisabled && !replaySimulationMode
+      const delay = animate ? Math.max(0,actorMoveStart()-performance.now()) + MOVE_ANIM_MS : 0
+      if (harm(e,trail,damage,delay) > 0) {
+        if (animate) spawnFxAnim(e.x,e.y,'✶','#efb477',-1,delay)
+        artifactAbilityMessage(trail,'Backtrail punishes your pursuer!','Your pursuer is cut by a hidden barb!','good',delay)
+      }
     }
     if (!e.alive || player.hp<=0 || deathTransition || ArtifactSpirits.linkDeathPending() ||
         !matches(state.plate)) return false
@@ -263,3 +269,4 @@ const ArtifactCunning = (() => {
 
   return {fresh,reset,activeItem,canActivate,targetCells,activate,tick,playerStepped,enemyEntered,crossfire,directHit,draw,hideBladeSprite,validate}
 })()
+

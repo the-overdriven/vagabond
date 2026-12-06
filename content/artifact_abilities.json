@@ -585,9 +585,10 @@
     },
     "backtrail": {
       "name": "Backtrail",
-      "description": "Step out of reach of an adjacent visible foe to leave a barb under your old tile. A grounded enemy stepping onto it during the response takes damage.",
+      "description": "Step out of reach of an adjacent visible foe to leave a barb under your old tile. The first grounded enemy stepping onto it within 5 turns takes damage.",
       "passive": true,
       "cooldown": 5,
+      "duration": 5,
       "damage": 10,
       "levelsPerDamage": 5,
       "priceBonus": 450,
@@ -2219,3 +2220,4 @@
     "maxBuyPrice": 1000
   }
 }
+

@@ -140,9 +140,20 @@ test('Backtrail punishes pursuit and Break Tempo interrupts or knocks down once 
       damageRoll=atk=>atk;chance=()=>false
       check(finishPlayerStep(39,40),'ordinary retreat succeeds')
       check(player.cunning.trail?.x===40,'the unidentified passive leaves a barb')
-      turnCount++
+      const armed=turnCount,barb={...player.cunning.trail}
+      check(barb.until===armed+6,'barb lasts through five response turns')
+      for(let i=1;i<=5;i++){
+        turnCount=armed+i;ArtifactCunning.tick()
+        check(player.cunning.trail,'barb remains armed on response '+i)
+      }
+      replayAnimationsDisabled=false;damageAnims=[];fxAnims=[]
       forceEnemyPosition(victim,40,40)
-      check(victim.hp===90&&!player.cunning.trail,'pursuer takes damage once')
+      replayAnimationsDisabled=true
+      check(victim.hp===90&&!player.cunning.trail,'pursuer takes damage once on fifth turn')
+      check(damageAnims.some(p=>p.x===40&&p.y===40&&p.amount===10&&p.delay>=MOVE_ANIM_MS),'damage popup follows movement')
+      check(fxAnims.some(p=>p.x===40&&p.y===40&&p.ch==='✶'),'barb plays hit effect')
+      player.cunning.trail=barb;turnCount=armed+6;ArtifactCunning.tick()
+      check(!player.cunning.trail,'untouched barb expires after fifth response')
       player.equip.weapon=makeBowItem('Short Bow')
       player.inventory.push(createItem('arrows',{count:2}))
       const oldTurn=enemyTurn

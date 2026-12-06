@@ -180,7 +180,7 @@
     "description": "A piece of metal recovered from worn equipment at a dwarven workshop.",
     "category": "other",
     "stackable": true,
-    "icon": null,
+    "icon": "img/icons/ironPiece.svg",
     "sellValue": 10,
     "baseValue": 20,
     "actions": []
@@ -879,3 +879,4 @@
     "droppable": false
   }
 }
+

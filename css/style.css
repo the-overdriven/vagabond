@@ -2783,3 +2783,13 @@ body:has(#raceOverlay.show) #hud .stat:not(.stat-actions) {
   box-shadow: inset 0 0 0 2px #a7d19a;
   background: #29422a;
 }
+
+
+/* Dim only the hand, not the Auto-Forage mode indicator or its hit target. */
+@media (pointer: coarse) {
+  #touchActions #touchForage.forage-unavailable > span {
+    display: inline-block;
+    filter: grayscale(1);
+    opacity: 0.4;
+  }
+}

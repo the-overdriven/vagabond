@@ -649,7 +649,7 @@ more difficult:
     </div>
     <div id="touchActions">
       <button id="touchSpace" aria-label="Inspect">🔍 &#x20;</button>
-      <button id="touchForage" aria-label="Forage (hold to toggle Auto-Forage)" aria-pressed="false" title="Hold to toggle Auto-Forage">🤏</button>
+      <button id="touchForage" aria-label="Forage (hold to toggle Auto-Forage)" aria-pressed="false" title="Hold to toggle Auto-Forage"><span aria-hidden="true">🤏</span></button>
     </div>
   </div>
   <div id="hint">
@@ -10686,7 +10686,8 @@ more difficult:
       log('You can only dig in sand.', 'info')
       return
     }
-    const key = keyXY(player.x, player.y)
+    const digX = player.x, digY = player.y, digZ = currentZ, digKind = currentLevelKind()
+    const key = keyXY(digX, digY)
     if (dugSandTiles.has(key)) {
       log('You have already dug here.', 'info')
       return
@@ -10724,6 +10725,7 @@ more difficult:
       addInventoryItem('treasurecasket')
       completeTreasureMapBurial()
       log('Your shovel strikes something hard. Beneath the sand lies an old rotten casket.', 'loot')
+      spawnForageFoundAnim(digX,digY,digZ,digKind)
       render()
       return
     }
@@ -10739,6 +10741,7 @@ more difficult:
         const displayName = item.kind === 'artifact' ? artifactDisplayName(item) : item.name
         lootLog(`Your shovel strikes something buried. You unearth ${displayName}.`, item, displayName)
         if (!(item.kind === 'weapon' && maybeAutoEquipWeapon(item, true))) carryItem(item)
+        spawnForageFoundAnim(digX,digY,digZ,digKind)
       } else {
         log('Your shovel finds the outline of something long since ruined.', 'loot')
       }
@@ -10749,6 +10752,7 @@ more difficult:
     if (chance(0.005)) {
       addPotato()
       log('You dig up a Potato!', 'loot')
+      spawnForageFoundAnim(digX,digY,digZ,digKind)
       updateHud()
       return
     }
@@ -10808,6 +10812,9 @@ more difficult:
     } else if (roll === 17) log('You dig up a silver spoon. Someone threw away a good spoon.', 'loot')
     else if (fineRoll === 35) { addInventoryItem('flint'); log('You dig up a Flint Stone.', 'loot') }
     else log('You dig carefully, but find nothing.', 'info')
+    // Both recoverable loot and named, flavour-only finds count; an empty
+    // search or emerging creature is not a discovery label.
+    if (roll <= 14 || roll === 17 || fineRoll === 35) spawnForageFoundAnim(digX,digY,digZ,digKind)
     render()
     updateHud()
   }
@@ -10853,7 +10860,55 @@ more difficult:
     renderInventory()
   }
 
+  // Mobile availability is a presentation hint about a known search/action,
+  // not a prediction of its reward. Never consult buried loot, hasLoot, or
+  // hidden puzzle flags to decide whether to tint the hand.
+  function manualForageAvailable() {
+    const {x,y} = player
+    const tile = map?.[y]?.[x]
+    if (!tile) return false
+    const here = groundItems.filter(g => g.x===x && g.y===y && onCurrentLevel(g))
+    const item = kind => here.find(g => g.kind===kind)
+    const dropped = item('droppeditem')
+    if (!dropped) {
+      const guest = AdaptivePlayerTrolling.friendlyUninvitedGuestNearby()
+      if (guest && enemyCanBeSeen(guest) && undergroundTileVisible(guest.x,guest.y)) return true
+    }
+    if (dropped) return dropped.item.kind!=='brushwood' || Campfires.count('brushwood')<Campfires.FUEL_LIMIT
+    if (here.some(g => Mining.isMineralKind(g.kind))) return true
+    // A workshop can be used from an adjacent cell. Its real precedence is
+    // above other empty-tile actions, but not above a ground object's search.
+    const workshop = Crafting.nearby()
+    if (!here.length && workshop) return true
+    // Do not indicate special puzzle interactions, even if the same key can
+    // activate them. The button still works normally when dimmed.
+    if (['crypttrap','crypttrapsprung','sarcophagus','bigbell'].includes(tile)) return false
+    if (item('wheelbarrow')) return true
+    const explorer = item('explorerremains')
+    if (explorer) return !explorer.looted
+    if (item('stolenloot') || item('playerremains')) return true
+    const body = item('deadbody')
+    if (body) return !body.looted
+    const remains = here.find(g => g.kind==='dwarvenremains' || g.kind==='ruinprop')
+    if (remains) return !remains.looted
+    const skeleton = item('skeleton')
+    if (skeleton) return !skeleton.looted
+    if (Campfires.nearby() || workshop) return true
+    if (tile==='sand') return !dugSandTiles.has(keyXY(x,y)) && player.inventory.some(i=>i.kind==='shovel')
+    return tile===(FORAGE_TABLE?.terrain || 'forest') && !foragedTiles.has(keyXY(x,y))
+  }
+
+  function updateMobileForageAvailability(touch = IS_COARSE_POINTER) {
+    if (!touch || replaySimulationMode) return
+    document.getElementById('touchForage').classList.toggle('forage-unavailable', !manualForageAvailable())
+  }
+
   function lootSkeletonOrForage() {
+    try { return performManualForage() }
+    finally { updateMobileForageAvailability() }
+  }
+
+  function performManualForage() {
     if (ArtifactProfanum.prone(player) || enemyAttackPresentationPending()) return
     const tomb = cemeteryTombstones[keyXY(player.x, player.y)]
     const crystal = groundItems.find(g => onCurrentLevel(g) && g.x === player.x && g.y === player.y && Mining.isMineralKind(g.kind))
@@ -10966,6 +11021,7 @@ more difficult:
       explorer.looted = true
       addInventoryItem('treasuremap')
       log('Tucked beneath the ribs, you find a weathered, folded map.', 'loot')
+      spawnForageFoundAnim(explorer.x,explorer.y)
       return
     }
     const skeleton = groundItems.find(g => onCurrentLevel(g) && g.kind === 'skeleton' && g.x === player.x && g.y === player.y)
@@ -10991,8 +11047,10 @@ more difficult:
     }
     if (playerRemains) {
       if (playerRemains.item) carryItem(playerRemains.item)
-      if (playerRemains.item) lootLog(`You recover ${artifactDisplayName(playerRemains.item)} from your remains.`, playerRemains.item)
-      else log('Nothing remains to recover.', 'loot')
+      if (playerRemains.item) {
+        lootLog(`You recover ${artifactDisplayName(playerRemains.item)} from your remains.`, playerRemains.item)
+        spawnForageFoundAnim(playerRemains.x,playerRemains.y)
+      } else log('Nothing remains to recover.', 'loot')
       spawnPickupAnim(playerRemains)
       groundItems.splice(groundItems.indexOf(playerRemains), 1)
       minimapDirty = true
@@ -11012,6 +11070,7 @@ more difficult:
       else if (deadBody.gear) lootLog(`You retrieve ${deadBody.gear.name}.`, deadBody.gear)
       else if (deadBody.gold) log(`You retrieve ${deadBody.gold} gold.`, 'loot')
       else log('You retrieve nothing.', 'loot')
+      if (deadBody.gear || deadBody.gold > 0) spawnForageFoundAnim(deadBody.x,deadBody.y)
       updateHud()
       return
     }
@@ -11056,7 +11115,10 @@ more difficult:
         player.inventory.push(equipment)
         lootLog(`You search the dwarven remains and recover ${equipment.name}.`, equipment)
       } else log('You search the dwarven remains, but find nothing.', 'info')
-      if (roll < 0.31) AdaptivePlayerTrolling.onDwarvenRemainsSearched()
+      if (roll < 0.31) {
+        AdaptivePlayerTrolling.onDwarvenRemainsSearched()
+        spawnForageFoundAnim(dwarvenRemains.x,dwarvenRemains.y)
+      }
       consumeItemTurn()
       return
     }
@@ -11075,6 +11137,7 @@ more difficult:
         skeleton.dungeonKey = null
         if (qualifyingDwarvenSkeleton) AdaptivePlayerTrolling.onDwarvenRemainsSearched()
         log('Beneath the dead dwarf’s ribs, you find a Dwarven Key.', 'loot')
+        spawnForageFoundAnim(skeleton.x,skeleton.y)
         updateHud()
         return
       }
@@ -11102,6 +11165,7 @@ more difficult:
       try {
         checkGroundAt(player.x, player.y)
         log(`You search the skeletal remains and take what you can find: ${lastLootResult}`, 'loot', lastLootHighlights)
+        spawnForageFoundAnim(skeleton.x,skeleton.y)
         if (deferredLootEquipMessage) equipmentLog(deferredLootEquipMessage.message, [deferredLootEquipMessage.item])
       } finally {
         suppressLootLog = false
@@ -14494,14 +14558,14 @@ more difficult:
     shieldOrbitFrame = requestAnimationFrame(animateShieldOrbit)
   }
 
-  function spawnFxAnim(x, y, ch, color, dir) {
-    fxAnims.push({x: x, y: y, ch: ch, color: color, dir: dir, start: performance.now(), duration: FX_ANIM_MS})
+  function spawnFxAnim(x, y, ch, color, dir, delay = 0) {
+    fxAnims.push({x: x, y: y, ch: ch, color: color, dir: dir, start: performance.now() + delay, duration: FX_ANIM_MS})
     runAnimationLoop()
   }
 
-  function spawnForageFoundAnim() {
+  function spawnForageFoundAnim(x = player.x, y = player.y, level = currentZ, levelKind = currentLevelKind()) {
     if (replayAnimationsDisabled || replaySimulationMode) return
-    fxAnims.push({x: player.x, y: player.y, ch: 'found!', color: '#ddc9a3',
+    fxAnims.push({x, y, level, levelKind, ch: 'found!', color: '#ddc9a3',
       label: true, dir: -1, start: performance.now(), duration: FORAGE_FOUND_ANIM_MS})
     runAnimationLoop()
   }
@@ -16252,6 +16316,7 @@ more difficult:
           fxAnims.splice(i, 1)
           continue
         }
+        if (p.levelKind && !onCurrentLevel(p)) continue
         if (!undergroundTileVisible(p.x, p.y)) continue
         const vx = Math.round((p.x - camX) * TILE_PX)
         const vy = Math.round((p.y - camY) * TILE_PX)
@@ -18337,6 +18402,7 @@ more difficult:
     document.getElementById('hGold').textContent = player.gold
     document.getElementById('hDeaths').textContent = player.deaths
     updatePlayerStatuses()
+    updateMobileForageAvailability()
     if (invOpen) renderInventory()
   }
 
@@ -20353,6 +20419,7 @@ more difficult:
     tc.style.display = overlayOpen ? 'none' : ''
     document.body.classList.toggle('overlay-open', overlayOpen)
     document.body.classList.toggle('npc-dialogue-open', npcMenuOpen || debtPending)
+    if (!overlayOpen) updateMobileForageAvailability()
     requestAnimationFrame(updateMobileSafeAreas)
   }
 
@@ -21297,6 +21364,7 @@ more difficult:
     raceOpen = false
     document.getElementById('btnSave').style.display = ''
     document.getElementById('raceOverlay').classList.remove('show')
+    updateMobileForageAvailability()
   }
 
   async function confirmRaceSelect() {

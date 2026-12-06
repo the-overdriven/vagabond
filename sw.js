@@ -12,7 +12,7 @@
 importScripts('./src/version.js');
 const CACHE_PREFIX = 'vagabond-';
 // Independent from the displayed game version; increment for cache refreshes.
-const CACHE_REVISION = 119;
+const CACHE_REVISION = 120;
 const CACHE_VERSION = `${CACHE_PREFIX}${self.VAGABOND_GAME_VERSION}-cache-${CACHE_REVISION}`;
 const PRECACHE = CACHE_VERSION + '-precache';
 const RUNTIME = CACHE_VERSION + '-runtime';
@@ -108,6 +108,7 @@ const PRECACHE_URLS = [
   './img/tiles/cunning-backtrail.png',
   './img/tiles/alcohol-barrel.png',
   './img/icons/waspWax.svg',
+  './img/icons/ironPiece.svg',
   './img/icons/waterskin.svg',
   './img/icons/waterskinWater.svg',
   './img/icons/waterskinAle.svg',
