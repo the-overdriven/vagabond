@@ -282,9 +282,7 @@ canvas {
   to { transform: rotate(1turn); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  #razorShuttleSprite { animation: none; }
-}
+/* The spin is gameplay feedback and is intentionally not disabled by prefers-reduced-motion. */
 
 #logpanel {
   width: 640px;
