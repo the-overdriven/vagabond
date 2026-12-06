@@ -112,7 +112,7 @@ function drowningShore(safe = false) {
       if (deepSwimmingWater(x, y)) {
         if (!safe || !occupied.has(key)) queue.push({x, y})
       }
-      else if (isWalkable(x, y) && map[y][x] !== 'river' &&
+      else if (isWalkable(x, y) && map[y][x] !== 'river' && !ArtifactCraftwork.weaponAt(x,y) &&
         (!safe || (!['lava','frozenriver'].includes(map[y][x]) && !isLakeIce(map[y][x]) &&
           !grasslandTrees.has(keyXY(x,y)) && !DungeonTraps.isTrigger(map[y][x]) && !DungeonHazards.knownDanger(x,y) && !DungeonHazards.gasAt(x,y) &&
           !occupied.has(keyXY(x,y)) && !Mimics.hiddenAt(x,y))) &&

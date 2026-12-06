@@ -448,7 +448,8 @@ const DungeonHazards = (() => {
       if(!dir)return false
       const nx=actor.x+(alongX?dir:0),ny=actor.y+(alongX?0:dir)
       if(!inFootprint(nx,ny) || Math.abs((alongX?nx:ny)-middle)>=Math.abs(coord(actor)-middle))return false
-      if(!['marble','dwarvencrusherplate','dwarvencrushertrack'].includes(level.map[ny]?.[nx]))return false
+      if(!['marble','dwarvencrusherplate','dwarvencrushertrack'].includes(level.map[ny]?.[nx]) ||
+          ArtifactCraftwork.weaponAt(nx,ny))return false
       const blocker=actorAt(nx,ny,actor)
       if(blocker && !push(blocker,chain))return false
       // An ethereal creature can share this space; it never blocks stone.

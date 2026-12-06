@@ -175,6 +175,16 @@
     "description": "A lump of wax suitable for sealing leather vessels.",
     "baseValue": 20
   },
+  "ironPiece": {
+    "name": "Iron Piece",
+    "description": "A piece of metal recovered from worn equipment at a dwarven workshop.",
+    "category": "other",
+    "stackable": true,
+    "icon": null,
+    "sellValue": 10,
+    "baseValue": 20,
+    "actions": []
+  },
   "waterskin": {
     "name": "Waterskin",
     "description": "A reusable leather vessel that holds three portions of one liquid.",

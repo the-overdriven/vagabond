@@ -548,7 +548,7 @@ const ArtifactOmens = (() => {
   }
   function activeItem(item) {
     return item?.kind==='artifact' && item.artifactSlot==='trinket' && ['borrowed_luck','twist_of_fate','patient_fortune','destinys_chosen','marked_by_fate','wheel_of_fortune'].includes(item.abilityId) &&
-      !!artifactAbilityDefinition(item) && ARTIFACT_ABILITIES.abilities[item.abilityId].active===true
+      artifactAbilityUsesButton(artifactAbilityDefinition(item))
   }
   function canActivate(idx) {
     const item=player.inventory[idx]

@@ -9,8 +9,27 @@ const {run,context} = require('./helpers/node-game-runtime.cjs')
   context.fixture = require('./saves/Tester_start.json')
   run('loadGameFromObject(fixture,{isReplayInit:true});log=()=>{}')
 
+  const setCooldowns = () => run(`for (const id of ['call_to_arms','shields_up','makers_mark',
+      'divine_intervention','sleep','spell_cairn','soul:healing'])
+      ArtifactWayfaring.startCooldown(id,90)
+    player.artifactLastStandCooldownUntil=turnCount+90
+    player.artifactSacredReadyTurn=turnCount+90`)
+  const cooldownsCleared = () => run('Object.keys(player.wayfaring.cooldowns).length===0 && '+
+    'player.artifactLastStandCooldownUntil===0 && player.artifactSacredReadyTurn===0')
+  setCooldowns()
+  const originalConfirm = context.confirm
+  try {
+    context.confirm=()=>false
+    run('useGodModeKey()')
+    assert.equal(run('player.godMode'),false)
+    assert.equal(run("ArtifactWayfaring.cooldownRemaining('call_to_arms')"),90)
+    assert.equal(run('player.artifactSacredReadyTurn-turnCount'),90)
+    assert.equal(run('player.artifactLastStandCooldownUntil-turnCount'),90)
+  } finally {context.confirm=originalConfirm}
+
   const before = run('({x:player.x,y:player.y,turn:turnCount,rng:rngState})')
   run(`replayRecording=false;startReplayRecording();useGodModeKey()`)
+  assert.equal(cooldownsCleared(),true,'activating clears shared and dedicated cooldowns')
   const stock = () => JSON.parse(run('JSON.stringify(merchantStock.filter(i=>i.godTestArtifact))'))
   const fullStock = stock()
   const expected = run(`[...new Set([['weapon',WEAPONS],['shield',SHIELDS],['armor',ARMORS]].flatMap(([slot,catalog])=>
@@ -52,6 +71,7 @@ const {run,context} = require('./helpers/node-game-runtime.cjs')
   assert.equal(run('currentZ'),-1)
   assert.equal(run('map===undergroundMap'),true)
   assert.equal(run('player.godMode'),true)
+  assert.equal(cooldownsCleared(),true,'playback applies the same cooldown reset')
   assert.deepEqual(stock(),afterStock,'replay reconstructs identical stock and purchase')
   assert.ok(run(`player.inventory.some(i=>i.replayId===${JSON.stringify(purchase)})`))
   assert.deepEqual(JSON.parse(JSON.stringify(run('({x:player.x,y:player.y,turn:turnCount,rng:rngState})'))),
@@ -59,7 +79,11 @@ const {run,context} = require('./helpers/node-game-runtime.cjs')
 
   run('globalThis.testStockSave=structuredClone(buildSaveObject());loadGameFromObject(testStockSave,{isReplayInit:true})')
   assert.equal(run('player.godArtifactStockGranted'),true)
-  run('useGodModeKey(true);useGodModeKey()')
+  setCooldowns()
+  run('useGodModeKey(true)')
+  assert.equal(run("ArtifactSpirits.soulCooldown('healing')"),90,'disabling keeps cooldowns spent during God Mode')
+  run('useGodModeKey()')
+  assert.equal(cooldownsCleared(),true)
   assert.deepEqual(stock(),afterStock,'save/load and toggles do not replenish purchased items')
 
   // A chain hole must not become a visitable level, even in god mode.

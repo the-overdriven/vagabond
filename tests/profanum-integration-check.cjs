@@ -21,14 +21,15 @@ context.fixture=require('./saves/Tester_start.json')
     stopCameraAnimation()
     globalThis.mischiefLogs=()=>messages.filter(m=>m==='Mischief hastens your other tricks.'||m==='Your tricks recover more quickly.')`)
   assert.equal(run("ARTIFACT_ABILITIES.domains.profanum.every(id=>ARTIFACT_ABILITIES.abilities[id].enabled)"),true)
-  assert.equal(run("ARTIFACT_ABILITIES.domains.profanum.filter(id=>ARTIFACT_ABILITIES.abilities[id].active).length"),10)
+  assert.equal(run("ARTIFACT_ABILITIES.domains.profanum.filter(id=>artifactAbilityUsesButton(ARTIFACT_ABILITIES.abilities[id])).length"),10)
   assert.equal(run("artifactRule('mischief','priceBonus')"),75)
-  // The complete pool is tested for all 40 bases and each trinket tier.
-  // Confirm its shared icon fallback and that gear or other exclusive
-  // trinkets did not acquire the new domain as a side effect.
+  // Every Profanum base keeps all Profanum powers even when its pool also
+  // includes Craftwork. Gear and exclusive trinkets still exclude Mischief.
   assert.equal(run(`Object.keys(ARTIFACT_ABILITIES.baseDomains).filter(n=>ARTIFACT_ABILITIES.baseDomains[n].includes('profanum'))
-    .every(noun=>ARTIFACT_NOUNS.includes(noun)&&[1,2,3,4,5].every(tier=>
-      artifactAbilityPool({kind:'artifact',artifactSlot:'trinket',noun,tier}).length===15))`),true)
+    .every(noun=>ARTIFACT_NOUNS.includes(noun)&&[1,2,3,4,5].every(tier=>{
+      const pool = artifactAbilityPool({kind:'artifact',artifactSlot:'trinket',noun,tier})
+      return ARTIFACT_ABILITIES.domains.profanum.every(id=>pool.includes(id))
+    }))`),true)
   assert.equal(run("artifactAbilityPool({kind:'artifact',artifactSlot:'trinket',noun:'Feather',tier:3}).includes('mischief')"),false)
   assert.equal(run("artifactAbilityPool({kind:'artifact',artifactSlot:'weapon',base:'Club',tier:3}).includes('mischief')"),false)
   assert.equal(run("itemIconPath('artifact').length>0"),true)

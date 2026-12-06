@@ -462,6 +462,7 @@ const TowerMaze = (() => {
       occupant.homeX=free.x;occupant.homeY=free.y
       occupant.animStart=undefined;occupant.attackStart=undefined;occupant.farPath=null
     }
+    ArtifactCraftwork.releaseWeapons()
     currentZ=target;markPlayerPositionChanged();currentCave=-1;map=terrain
     undergroundDiscovered=target===0?undergroundDiscoveredL1:
       target===-1?undergroundDiscoveredL1:deepLevels[0].discovered

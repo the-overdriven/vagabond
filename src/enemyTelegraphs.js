@@ -68,7 +68,7 @@ function enemyAbilityTerrainOpen(x, y) {
 }
 
 function enemyAbilityLandingOpen(e, x, y) {
-  return enemyAbilityTerrainOpen(x,y) &&
+  return enemyAbilityTerrainOpen(x,y) && !ArtifactCraftwork.weaponAt(x,y) &&
     !(ENEMY_TELEGRAPH_CONFIG.forbiddenLandingTiles || []).includes(map[y][x]) &&
     !(player.x===x && player.y===y) &&
     !(currentZ===0 && npcs.some(n=>n.x===x && n.y===y)) &&
@@ -162,6 +162,7 @@ function resolveEnemyBurrow(e,pending) {
   const collision=[pending.origin,destination].find(tile=>tile &&
     player.x===tile.x && player.y===tile.y && enemyAbilityTerrainOpen(tile.x,tile.y) &&
     !(ENEMY_TELEGRAPH_CONFIG.forbiddenLandingTiles || []).includes(map[tile.y][tile.x]) &&
+    !ArtifactCraftwork.weaponAt(tile.x,tile.y) &&
     !enemies.some(other=>other!==e && other.alive && onCurrentLevel(other) &&
       other.x===tile.x && other.y===tile.y))
   let triedCollision=false
@@ -418,7 +419,8 @@ function resolveRuptureDamage(tiles,attack,source=null) {
     if (source && enemyIsVisibleOnMainView(source))log(cfg.missMessage.replace(/<enemy>/g,source.name),'good')
     return false
   }
-  const damage=damageRoll(attack,playerDef())
+  let damage=damageRoll(attack,playerDef())
+  if (source) damage=Math.round(damage*(1-ArtifactCraftwork.incomingReduction('direct')))
   artifactLosePlayerHp(damage)
   spawnDamageNumber(player.x,player.y,damage,RENDER_STYLE.damage.playerHit)
   log(source?cfg.hitMessage.replace(/<enemy>/g,source.name).replace(/<damage>/g,String(damage)):`Your eruption hits you for ${damage}!`,'bad')

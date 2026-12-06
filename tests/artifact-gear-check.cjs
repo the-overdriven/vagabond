@@ -436,17 +436,22 @@ test('domain powers are guaranteed on gear, unique across overlapping domains, a
     assert.equal(new Set(pool).size, pool.length, `${base.name} duplicate domain powers are unique`)
     assert.equal(run(`artifactAbilityDefinition(${JSON.stringify(item)})?.name`),
       loadJson('artifact_abilities.json').abilities[item.abilityId].name)
-    if (base.rangedAtk) assert.deepEqual(pool, ['long_shot','deadeye','crippling_shot','ambusher'], 'bows allow shared Ambusher, not unrelated martial powers')
+    if (base.rangedAtk) assert.deepEqual(pool, ['long_shot','deadeye','crippling_shot','ambusher','forked_shot','masterwork'], 'bows roll Archery and eligible Craftwork powers')
   }
   assert.ok(run('eligibleArtifactTrinketNouns(3).includes("Feather")'))
   assert.ok(run('eligibleArtifactTrinketNouns(3).includes("Amulet")'))
   assert.ok(run('artifactAbilityPool({kind:"artifact",artifactSlot:"trinket",noun:"Orb"}).includes("premonition")'))
-  assert.ok(run('artifactAbilityPool({kind:"artifact",artifactSlot:"trinket",noun:"Feather"}).length===23'))
+  const {domains, abilities} = loadJson('artifact_abilities.json')
+  assert.deepEqual(clone(run('artifactAbilityPool({kind:"artifact",artifactSlot:"trinket",noun:"Feather"})')),
+    domains.wayfaring.filter(id => abilities[id].enabled))
   assert.deepEqual(clone(run(`(() => {
-    ARTIFACT_ABILITIES.domains.shields=['brace','fleetfoot'];
-    const pool=artifactAbilityPool({kind:'artifact',artifactSlot:'shield',base:'Buckler'})
-    ARTIFACT_ABILITIES.domains.shields=[];
-    return pool
+    const shields=ARTIFACT_ABILITIES.domains.shields
+    try {
+      ARTIFACT_ABILITIES.domains.shields=['brace','fleetfoot']
+      return artifactAbilityPool({kind:'artifact',artifactSlot:'shield',base:'Buckler'})
+    } finally {
+      ARTIFACT_ABILITIES.domains.shields=shields
+    }
   })()`)).filter(x => ['brace','fleetfoot'].includes(x)), ['fleetfoot','brace'],
   'abilities shared by shield and bulwark domains appear once')
 
@@ -1719,7 +1724,7 @@ test('ability selection follows domains and filters weapon classes before rollin
   const result = run(`(() => {
     const config = ARTIFACT_ABILITIES
     const abilityId = '__restricted_test__'
-    config.abilities[abilityId]={enabled:true,priceBonus:100,weaponTypes:['twoHandedMelee']}
+    config.abilities[abilityId]={enabled:true,passive:true,priceBonus:100,itemCategories:['twoHandedMelee']}
     config.domains.martial.push(abilityId,abilityId)
     const artifact = values => ({kind:'artifact',base:'Test Base',...values})
     try {
@@ -1743,7 +1748,7 @@ test('ability selection follows domains and filters weapon classes before rollin
   })
 })
 
-test('armor domain contains exclusive powers without changing either equipment pool', async () => {
+test('armor remains unchanged while shields also roll eligible Craftwork powers', async () => {
   await ready()
   const result=clone(run(`(() => {
     const domains=ARTIFACT_ABILITIES.domains
@@ -1753,15 +1758,15 @@ test('armor domain contains exclusive powers without changing either equipment p
     return {armorDomains:artifactDomains(armor),shieldDomains:artifactDomains(shield),
       armorPool:artifactAbilityPool(armor),shieldPool:artifactAbilityPool(shield),
       bulwark:domains.bulwark,armors:domains.armors,shields:domains.shields,
-      hasSlotOverrides:powerList.some(power=>'slots' in power)}
+      hasLegacySlotOverrides:powerList.some(power=>Array.isArray(power.slots))}
   })()`))
   assert.deepEqual(result.armorDomains,['bulwark','armors'])
-  assert.deepEqual(result.shieldDomains,['bulwark','shields'])
+  assert.deepEqual(result.shieldDomains,['bulwark','shields','craftwork'])
   assert.deepEqual(result.armorPool,[...result.bulwark,...result.armors],
     'armor receives shared and exclusive powers once, in the original selection order')
-  assert.deepEqual(result.shieldPool,[...result.bulwark,...result.shields],
-    'shields receive only shared and shield-exclusive powers')
-  assert.equal(result.hasSlotOverrides,false,'equipment eligibility must be domain-driven')
+  assert.deepEqual(result.shieldPool,[...result.bulwark,...result.shields,'anvil_echo','masterwork','reforge'],
+    'shields receive shared, shield-exclusive and eligible Craftwork powers')
+  assert.equal(result.hasLegacySlotOverrides,false,'equipment eligibility uses domains and item categories')
   assert.deepEqual(result.armors, ['veteran_xp','veteran_level','berserkers_oath',
     'duelist','weaponmaster','dancer','alchemists_vest_hp','alchemists_vest_guard'])
   assert(result.armors.every(id=>!result.bulwark.includes(id)))
@@ -2535,10 +2540,10 @@ test('converted equipment preserves physical stats, modifiers, tiers, identity, 
       cursed.identified=true
       check(itemSellValue(cursed)===Math.floor(SELL_VALUE_BY_TIER[1]/4)+Math.floor(artifactPriceBonus(cursed)*.25),'curse and explicit bow sellValue')
       const noPool={kind:'weapon',base:'Dagger',name:'Dagger',tier:1,baseValue:30,atk:2,grace:5}
-      const original=JSON.stringify(noPool), domain=ARTIFACT_ABILITIES.domains.martial
-      ARTIFACT_ABILITIES.domains.martial=[]
+      const original=JSON.stringify(noPool), domains=ARTIFACT_ABILITIES.itemDomains.meleeWeapon
+      ARTIFACT_ABILITIES.itemDomains.meleeWeapon=[]
       try {check(convertEquipmentToArtifact(noPool)===null&&JSON.stringify(noPool)===original,'missing ability pool is atomic')}
-      finally {ARTIFACT_ABILITIES.domains.martial=domain}
+      finally {ARTIFACT_ABILITIES.itemDomains.meleeWeapon=domains}
     } finally {rng=old.rng;pick=old.pick;rollArtifactBonuses=old.rollArtifactBonuses;makeArtifactItem=old.makeArtifactItem;
       player.equip=old.equip;player.inventory=old.inventory}
   })()`)

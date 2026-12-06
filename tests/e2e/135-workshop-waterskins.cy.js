@@ -38,6 +38,74 @@ describe('Workshop crafting and Waterskins', () => {
       expect(win.eval('player.inventory.some(i=>i.kind==="shedSkin"||i.kind==="waspWax")')).to.eq(false)
     })
   })
+  it('shows the result of Salvage before dismantling the selected item', () => {
+    cy.window().then(win=>win.eval(`(() => {
+      const brass = {...artifactGearBase('Brass Armor').base, kind:'armor', base:'Brass Armor'}
+      const spear = {...artifactGearBase('Spear').base, kind:'weapon', base:'Spear'}
+      const source = makeArtifactTrinket('Mallet',ARTIFACT_EFFECTS[0],0,'salvage')
+      player.inventory.push(brass,spear,source)
+      window.started=turnCount
+      lootSkeletonOrForage()
+    })()`))
+    cy.get('#campOverlay select[aria-label="Salvage equipment"]').as('salvageEquipment')
+    cy.get('@salvageEquipment').find('option').should('have.length',2)
+    cy.get('@salvageEquipment').select('Brass Armor [T2]')
+    cy.get('#campOverlay').should('contain.text','2 × Iron Piece')
+    cy.contains('#campOverlay button','Salvage · 5 turns').click()
+    cy.window().should(win=>{
+      expect(win.eval("Campfires.count('ironPiece')")).to.eq(2)
+      expect(win.eval("player.inventory.some(item=>item.base==='Spear')")).to.eq(true)
+      expect(win.eval("player.inventory.some(item=>item.base==='Brass Armor')")).to.eq(false)
+      expect(win.eval('turnCount-started')).to.eq(5)
+    })
+  })
+
+  it('previews a crystal effect and equips the upgraded bow', () => {
+    cy.window().then(win=>win.eval(`(() => {
+      window.inlayBow=makeBowItem('Short Bow')
+      player.inventory=[inlayBow,createItem('quartz',{count:2}),
+        makeArtifactTrinket('Mallet',ARTIFACT_EFFECTS[0],0,'crystal_inlay')]
+      lootSkeletonOrForage()
+    })()`))
+    cy.get('#campOverlay select[aria-label="Crystal Inlay equipment"]').select('Short Bow [T1]')
+    cy.get('#campOverlay select[aria-label="Crystal Inlay material"]').select('quartz')
+    cy.get('#campOverlay').should('contain.text','+1 Ranged ATK')
+    cy.contains('#campOverlay button','Crystal Inlay · 5 turns').click()
+    cy.window().should(win=>{
+      expect(win.eval("Campfires.count('quartz')")).to.eq(1)
+      expect(win.eval('bowRangedAtk(inlayBow)')).to.eq(6)
+      expect(win.eval('inlayBow.inlaidCrystal')).to.eq('quartz')
+    })
+    cy.contains('#campOverlay button','Close').click()
+    cy.window().then(win=>win.eval('equipItem(player.inventory.indexOf(inlayBow))'))
+    cy.window().should(win=>{
+      expect(win.eval('player.equip.weapon === inlayBow')).to.eq(true)
+      expect(win.eval('ArtifactCraftwork.isMagicalGear(equippedShortBow())')).to.eq(true)
+    })
+  })
+
+  it('forges, reforges and collects a Maker’s Madness weapon at the anvil', () => {
+    cy.window().then(win=>win.eval(`(() => {
+      const offering = {...artifactGearBase('Pelt Shield').base,kind:'shield',base:'Pelt Shield'}
+      player.inventory=[offering,createItem('ironPiece'),
+        makeArtifactTrinket('Mallet',ARTIFACT_EFFECTS[0],0,'makers_madness')]
+      player.makersMadness={stage:'awake',until:turnCount+250}
+      window.forgeStart=turnCount
+      lootSkeletonOrForage()
+    })()`))
+    cy.get('#campOverlay select[aria-label="Maker’s Madness equipment"]').select('Pelt Shield [T2]')
+    cy.contains('#campOverlay','Forge a tier 3 melee weapon')
+    cy.contains('#campOverlay button','Maker’s Madness · 5 turns').click()
+    cy.contains('#campOverlay button','Reforge weapon · 5 turns').should('be.enabled').click()
+    cy.contains('#campOverlay button','Take weapon').should('be.enabled').click()
+    cy.window().should(win=>{
+      expect(win.eval('turnCount-forgeStart')).to.eq(10)
+      expect(win.eval("Campfires.count('ironPiece')")).to.eq(0)
+      expect(win.eval("player.inventory.filter(item=>item.kind==='weapon'&&item.tier===3&&item.mod).length")).to.eq(1)
+      expect(win.eval('player.makersMadness')).to.eq(undefined)
+    })
+  })
+
   it('interrupts work without consuming ingredients and forbids cross-floor interaction',()=>{
     cy.window().then(win=>win.eval(`(() => {
       addInventoryItem('waspWax')

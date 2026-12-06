@@ -52,6 +52,110 @@ function beginShooterGame() {
 describe('Ranged shooter monster variants', () => {
   beforeEach(beginShooterGame)
 
+  it('raises and recalls shields from inventory and intercepts a thrown boulder', () => {
+    cy.window().then(win => win.eval(`(() => {
+      const shield = (name,def,inlaidCrystal) => ({kind:'shield',base:name,name,def,tier:
+        SHIELDS.find(base=>base.name===name).tier,...(inlaidCrystal ? {inlaidCrystal} : {})})
+      player.inventory=[makeArtifactTrinket('Mallet',ARTIFACT_EFFECTS[0],0,'shields_up'),
+        shield('Tower Shield',8,'aquamarine'),shield('Buckler',2)]
+      toggleInv(true)
+    })()`))
+    cy.contains('#invList .invitem', 'Mallet of Shields Up').contains('button', /^Use$/).click()
+    cy.get('#invOverlay').should('not.have.class','show')
+    cy.window().then(win => win.eval(`(() => {
+      window.checkShieldOrbitLayout=()=>{
+        const game=canvas.getBoundingClientRect(), orbit=shieldOrbitView.getBoundingClientRect()
+        rangedAssert(['left','top','width','height'].every(key=>Math.abs(game[key]-orbit[key])<1),
+          'the shield overlay lines up with the game canvas')
+        rangedAssert(getComputedStyle(shieldOrbitView).pointerEvents==='none',
+          'the shield overlay does not intercept game input')
+      }
+      checkShieldOrbitLayout()
+    })()`))
+    cy.viewport(390,844)
+    cy.window().should(win => win.eval('checkShieldOrbitLayout()'))
+    cy.viewport(1440,900)
+    cy.window().then(win => win.eval(`(async () => {
+      const originalDraw=shieldOrbitCtx.fillText
+      const originalMode=USE_TILE_IMAGES, originalInvisibility=player.invisibleTurns
+      const paints=[]
+      try {
+        USE_TILE_IMAGES=false;player.invisibleTurns=10
+        shieldOrbitCtx.fillText=function(text,x,y,...rest) {
+          if(text==='⬟') paints.push({x,y,alpha:this.globalAlpha})
+          return originalDraw.call(this,text,x,y,...rest)
+        }
+        render()
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+        rangedAssert(paints.length>=4 && paints.every(p=>p.alpha===1),
+          'idle shields are repainted at full opacity even while the hero is invisible')
+        rangedAssert(paints[0].x!==paints[2].x || paints[0].y!==paints[2].y,
+          'the shield orbit keeps moving without player or mouse input')
+      } finally {
+        shieldOrbitCtx.fillText=originalDraw
+        USE_TILE_IMAGES=originalMode;player.invisibleTurns=originalInvisibility
+      }
+      const cyclops=makeShooter('Cyclops')
+      const originalDamage=damageRoll, originalChance=chance, originalPick=pick
+      try {
+        damageRoll=()=>9;chance=()=>false
+        pick=choices=>choices.find(item=>item.inlaidCrystal==='aquamarine') || choices[0]
+        enemyRangedAttackPlayer(cyclops,clearProjectilePath(cyclops))
+      } finally { damageRoll=originalDamage;chance=originalChance;pick=originalPick }
+      rangedAssert(cyclops.shotsRemaining===9&&player.hp===1000,'the orbit absorbs the entire boulder')
+      rangedAssert(player.orbitingShields.length===2,'fractional reduction keeps the aquamarine shield intact')
+      toggleInv(true)
+    })()`))
+    cy.contains('#invList .orbiting-shield','Tower Shield').find('button').click()
+    cy.window().then(win => win.eval(`rangedAssert(
+      player.inventory.some(item=>item.base==='Tower Shield'&&item.inlaidCrystal==='aquamarine'),
+      'recalling restores the same shield with its crystal')`))
+  })
+
+  it('activates Call to Arms, recovers a weapon and animates the remaining weapon', () => {
+    cy.window().then(win => win.eval(`(() => {
+      for (const [dx,dy] of DIRS8) map[player.y+dy][player.x+dx]='cavewall'
+      map[40][41]=map[40][39]='grass'
+      const dagger=()=>baseWeaponItem(WEAPONS.find(w=>w.name==='Dagger'))
+      player.inventory=[makeArtifactTrinket('Mallet',ARTIFACT_EFFECTS[0],0,'call_to_arms'),dagger(),dagger()]
+      toggleInv(true)
+    })()`))
+    cy.contains('#invList .invitem','Mallet of Call to Arms').contains('button',/^Use$/).click()
+    cy.get('#invOverlay').should('not.have.class','show')
+    cy.window().then(win => win.eval(`(() => {
+      rangedAssert(ArtifactCraftwork.weaponAt(41,40)&&ArtifactCraftwork.weaponAt(39,40),'both daggers rise')
+      rangedAssert(tileInspectInfo(41,40).html.includes('Animated Weapon'),'the weapon is inspectable')
+    })()`))
+    cy.get('body').trigger('keydown',{key:'d',code:'KeyD',eventConstructor:'KeyboardEvent'})
+    cy.window().should(win => win.eval(`rangedAssert(player.x===40 && turnCount===2 &&
+      player.inventory.some(item=>item.base==='Dagger') && !ArtifactCraftwork.weaponAt(41,40),
+      'bumping recovers the exact weapon without moving the player')`))
+    cy.window().then(win => win.eval(`(async () => {
+      replayAnimationsDisabled=false
+      map[40][38]=map[40][37]='grass'
+      window.flyingPrey=makeShooter('Giant Rat',-3,{hp:1,omensRootUntil:turnCount+10})
+      window.spareDagger=ArtifactCraftwork.weaponAt(39,40)
+      await skipTurn()
+      const step=flyingWeaponAnims.get(spareDagger)
+      rangedAssert(spareDagger.x===38 && step?.fromX===39 && step.toX===38,
+        'walking commits the next tile and queues a smooth step')
+    })()`))
+    cy.window().should(win => win.eval(`rangedAssert(!flyingWeaponAnims.has(spareDagger),
+      'the shared frame loop finishes the step')`))
+    cy.window().then(win => win.eval(`(async () => {
+      const originalChance=chance
+      try {
+        chance=p=>p===0.6
+        await skipTurn()
+      } finally {chance=originalChance}
+      const swing=flyingWeaponAnims.get(spareDagger)
+      rangedAssert(!flyingPrey.alive && !ArtifactCraftwork.weaponAt(38,40) && swing?.attack,
+        'lethal damage resolves immediately and the swing keeps its sprite')
+      rangedAssert(damageAnims.some(p=>p.x===37 && p.y===40 && p.color===RENDER_STYLE.damage.enemyHit && p.delay>0),
+        'the ordinary damage number waits for impact')
+    })()`))
+  })
+
   it('uses configured eligibility, rolls once, and preserves exact ammo in save/replay state', () => {
     cy.window().then(win => win.eval(`(() => {
       resetRangedArena()

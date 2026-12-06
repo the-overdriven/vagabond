@@ -230,6 +230,7 @@ const DungeonTraps = (() => {
     else if (critical) damage *= 2
     const wasEnraged = !isPlayer && enemyIsEnraged(target)
     if (isPlayer) {
+      damage = Math.round(damage * (1 - ArtifactCraftwork.incomingReduction(trap.type === 'projectile' ? 'projectile' : 'direct')))
       artifactLosePlayerHp(damage)
       absorbPlayerFatalDamage()
       checkPlayerHealthWarning()

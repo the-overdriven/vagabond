@@ -296,10 +296,10 @@ const Campfires = (() => {
     if (event.key === 'Escape') { event.preventDefault(); close(); return }
     if (event.key === 'Tab') {
       event.preventDefault()
-      const controls = [...document.querySelectorAll('#campOverlay button:not(:disabled)')]
+      const controls = [...document.querySelectorAll('#campOverlay button:not(:disabled), #campOverlay select:not(:disabled)')]
       const index = controls.indexOf(document.activeElement)
       controls[(index+(event.shiftKey?controls.length-1:1))%controls.length]?.focus()
-    } else if (!['Enter',' '].includes(event.key)) event.preventDefault()
+    } else if (event.target?.tagName !== 'SELECT' && !['Enter',' '].includes(event.key)) event.preventDefault()
   }
   function draw(fire,vx,vy) {
     if (!burning(fire)) return false

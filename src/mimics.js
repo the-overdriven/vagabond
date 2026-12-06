@@ -161,7 +161,7 @@ const Mimics = (() => {
   function onLoad() {lastLevel=levelKey()}
 
   function reveal(chest, surprise=true) {
-    if(!chest?.isMimic || !onCurrentLevel(chest))return false
+    if(!chest?.isMimic || !onCurrentLevel(chest) || ArtifactCraftwork.weaponAt(chest.x,chest.y))return false
     const template=ENEMY_TEMPLATE_BY_NAME.Mimic
     if(!template)throw new Error('Mimic monster template missing')
     // Reuse the Ruins' progression interpolation rather than frame/turn timing.
@@ -199,8 +199,7 @@ const Mimics = (() => {
   function revealBySpell(affects) {
     const targets=groundItems.filter(g => g.isMimic && !g.opened &&
       onCurrentLevel(g) && affects(g.x,g.y))
-    for (const chest of targets) reveal(chest,false)
-    return targets.length
+    return targets.filter(chest=>reveal(chest,false)).length
   }
   function revealAdjacent() {
     if (playerIsInvisible()) return false

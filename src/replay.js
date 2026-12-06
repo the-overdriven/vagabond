@@ -99,7 +99,7 @@ let replayRngCallers = []
        path (movement/combat/loot/etc.) reproduces the exact same run. */
 // v2 records non-turn NPC service interactions (e.g. opening the Herbalist)
 // because they mutate talkFreezeTurns and therefore affect future RNG consumption.
-const REPLAY_VERSION = 37
+const REPLAY_VERSION = 47
 const REPLAY_ACTION_DELAY_MS = 99
 // const REPLAY_ACTION_DELAY_MS = 169
 
@@ -146,6 +146,8 @@ function ensureReplayItemIds() {
   if (replayPlaying) return
   const seen = new Set()
   const containers = [
+    player?.orbitingShields || [],
+    player?.animatedWeapons?.map(weapon=>weapon.item) || [],
     player?.inventory || [],
     merchantStock || [],
     groundItems || [],
@@ -359,7 +361,7 @@ async function resolveReplayAction(action) {
       if(!ArtifactWayfaring.finishRush())return replayDesync('Replay desynchronized: no active Rush.')
       break
     case 'move':
-      await tryMove(action.dx, action.dy, false, action.autoForage === true)
+      await tryMove(action.dx, action.dy, false, action.autoForage === true, action.blockWeaponRecall === true)
       break
     case 'castFireball': {
       const idx = player.inventory.findIndex(item => item.replayId === action.replayId && item.kind === 'scrollOfFireball')
@@ -386,15 +388,29 @@ async function resolveReplayAction(action) {
     case 'forage':
       lootSkeletonOrForage()
       break
-    case 'craft': {
+    case 'craft':
+    case 'takeForgedWeapon': {
       const station=caveDecorations.find(p=>Crafting.isWorkshop(p) && onCurrentLevel(p) &&
         p.x===action.x && p.y===action.y && p.level===action.z && p.levelKind===action.levelKind)
-      if (!Crafting.perform(station,action.recipe)) return replayDesync('Replay desynchronized: invalid crafting action.')
+      const accepted = action.type==='craft' ? Crafting.performReplay(station,action)
+        : ArtifactCraftwork.takeMadnessResult(station)
+      if (!accepted) return replayDesync('Replay desynchronized: invalid workshop action.')
       break
     }
     case 'craftCancel':
       if (!Crafting.cancel()) return replayDesync('Replay desynchronized: no crafting progress to cancel.')
       break
+    case 'shieldsUp':
+    case 'callToArms':
+      if (!ArtifactCraftwork.replayActivation(action))
+        return replayDesync('Replay desynchronized: invalid Craftwork activation.')
+      break
+    case 'recallOrbitShield': {
+      const shield = ArtifactCraftwork.orbitingShields().find(item => item.replayId === action.shieldId)
+      if (!ArtifactCraftwork.recallShield(shield))
+        return replayDesync('Replay desynchronized: could not recall shield.')
+      break
+    }
     case 'camp': {
       const fire = groundItems.find(g => Campfires.isFire(g) && onCurrentLevel(g) && g.x === action.x && g.y === action.y)
       if (!Campfires.perform(fire,action.action,action.ingredient)) return replayDesync('Replay desynchronized: invalid camp action.')

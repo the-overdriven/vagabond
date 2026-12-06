@@ -11,12 +11,13 @@ describe('God Mode Highscores confirmation', () => {
   it('rejecting G preserves the current character, eligibility, turns and replay actions', () => {
     cy.window().then(win => {
       const prompt = cy.stub(win, 'confirm').returns(false)
+      win.eval("ArtifactWayfaring.startCooldown('call_to_arms')")
       const hintsBefore = win.document.body.classList.contains('hint-collapsed')
       const storedHintsBefore = win.localStorage.getItem('vagabond_keyboard_hints_collapsed')
       const before = win.eval(`JSON.stringify({godMode:player.godMode,
         trackingLearned:player.trackingLearned,
         excluded:player.highscoresDisqualified, hp:player.hp, maxHp:player.maxHp,
-        gold:player.gold, turnCount, rngState,
+        gold:player.gold, turnCount, rngState, cooldowns:player.wayfaring.cooldowns,
         replayActions:replayData?.actions?.length || 0})`)
       win.dispatchEvent(new win.KeyboardEvent('keydown', {key:'G',shiftKey:true,bubbles:true,cancelable:true}))
       win.dispatchEvent(new win.KeyboardEvent('keydown', {key:'g',repeat:true,bubbles:true,cancelable:true}))
@@ -28,7 +29,7 @@ describe('God Mode Highscores confirmation', () => {
       const after = win.eval(`JSON.stringify({godMode:player.godMode,
         trackingLearned:player.trackingLearned,
         excluded:player.highscoresDisqualified, hp:player.hp, maxHp:player.maxHp,
-        gold:player.gold, turnCount, rngState,
+        gold:player.gold, turnCount, rngState, cooldowns:player.wayfaring.cooldowns,
         replayActions:replayData?.actions?.length || 0})`)
       expect(after).to.equal(before)
       expect(win.document.body.classList.contains('hint-collapsed')).to.equal(hintsBefore)
@@ -41,12 +42,18 @@ describe('God Mode Highscores confirmation', () => {
   it('accepting G persists exclusion through an earlier live save and allows disabling without a prompt', () => {
     cy.window().then(win => {
       const prompt = cy.stub(win, 'confirm').returns(true)
+      win.eval(`ArtifactWayfaring.startCooldown('call_to_arms')
+        ArtifactWayfaring.startCooldown('soul:healing',90)
+        player.artifactLastStandCooldownUntil=turnCount+90
+        player.artifactSacredReadyTurn=turnCount+90`)
       const save = win.eval('JSON.parse(JSON.stringify(buildSaveObject()))')
       const characterId = win.eval('player.characterId')
       const originalFog=win.eval('JSON.stringify([discovered,undergroundDiscoveredL1])')
       win.dispatchEvent(new win.KeyboardEvent('keydown', {key:'g',bubbles:true,cancelable:true}))
       expect(prompt).to.have.been.calledOnce
       expect(win.eval('player.godMode && player.highscoresDisqualified')).to.equal(true)
+      expect(win.eval(`Object.keys(player.wayfaring.cooldowns).length === 0 &&
+        player.artifactLastStandCooldownUntil === 0 && player.artifactSacredReadyTurn === 0`)).to.equal(true)
       expect(win.eval('JSON.stringify([discovered,undergroundDiscoveredL1])')).to.equal(originalFog)
       expect(win.eval('exploredMapLevels().some(level=>level.key==="chain:1")')).to.equal(true)
       expect(win.eval('player.trackingLearned')).to.equal(false)

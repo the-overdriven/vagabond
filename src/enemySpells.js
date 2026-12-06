@@ -139,7 +139,8 @@ function tryEnemySpell(e) {
     log(`The ${e.name} weakens you! Your maximum HP falls by ${lost} for ${ENEMY_DEBUFF_TURNS} turns.`, 'bad')
     spawnDamageNumber(player.x, player.y, 'Weakened!', '#c7a5f6')
   } else if (spell === 'slow') {
-    if (!playerHasArtifactAbility('fleetfoot') && ArtifactOmens.reflect(e,'slowTurns',ENEMY_DEBUFF_TURNS)) return true
+    if (!playerHasArtifactAbility('fleetfoot') &&
+        (ArtifactOmens.reflect(e,'slowTurns',ENEMY_DEBUFF_TURNS) || ArtifactCraftwork.resists('slow'))) return true
     const before = playerSpd()
     player.slowTurns = ENEMY_DEBUFF_TURNS
     const lost = before - playerSpd()

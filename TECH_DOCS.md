@@ -7345,30 +7345,36 @@ The domain catalog lives in `content/artifact_abilities.json`:
 
 | Equipment | Eligible domains |
 |---|---|
-| Melee weapon | `martial` |
-| Bow | `archery` (never `martial`) |
+| Melee weapon | `martial`, `craftwork` |
+| Bow | `archery`, `craftwork` |
 | Armor | `bulwark`, `armors` |
-| Shield | `bulwark`, `shields` |
+| Shield | `bulwark`, `shields`, `craftwork` |
 | Feather, Girdle, Tippet, Scarf, Anklet, Flint, Sextant, Shoehorn, Adze, Amphora, Jug, Rope, Bridle, Saddle | `wayfaring` |
 | Tome, Orb, Grimoire, Rune, Hexagram, Circlet, Sealstone, Diadem, Bangle, Flint, Muddler, Bonefolder, Scriber, Cauldron, Stone, Chisel, Gong, Seal, Idol, Crozier, Grindstone, Mallet, Trowel | `geomancy` |
 | Amulet, Ring, Skull, Mirror, Mask, Token, Chalice, Effigy, Relic, Talisman, Fetish, Icon, Locket, Reliquary, Bone, Hourglass, Tooth, Veil, Censer, Emblem, Urn, Orb, Rune, Hexagram, Idol | `omens` |
 | Spoon, Crown, Horn, Crest, Trumpet, Flute, Harp, Bagpipe, Goblet, Pipe, Haircomb, Cup, Hairpin, Badge, Abacus, Theodolite, Colander, Bowl, Platter, Tongs, Teapot, Sifter, Nutcracker, Keg, Tea Strainer, Gouge, Awl, Creaser, Whip, Collar, Gag, Handcuffs, Shackle, Chain, Hood, Yoke, Knot, Nightgown, Hairbow, Whisk | `profanum` |
+| Grindstone, Mallet, Chisel, Scriber, Trowel, Bonefolder, Adze, Gouge, Awl, Creaser, Tongs, Theodolite, Cauldron, Muddler, Sifter | `craftwork` |
 
 Specific item bases can add more domains. The eligible pool is the **union of
 all enabled, unique ability IDs** in the item's domains: every power in that
 union has equal probability, regardless of its domain's size. A power listed in
 several domains is included only once. Identified power names in the backpack,
-equipment and trading lists use their domain color, independently of item tier.
+equipment and trading lists, the message log, and Workshop headings use their
+domain color, independently of item tier. Bulwark uses vivid orange,
+Armors uses ivory, Craftwork uses lime, and Profanum uses bright pink.
 For a shared power, the first matching domain in the item's eligible domain
 list determines its color. Unidentified artifacts expose neither name nor color
 of their power. Only fully implemented powers are
 eligible to roll. Adding a future trinket or other equipment domain uses the
 same assignment and selection system. `bulwark` powers are shared between armor
 and shields; `armors` and `shields` contain their respective slot-exclusive
-powers. Slot eligibility follows domain membership, not individual slot checks.
-For weapon-class-specific powers, a further one-handed/two-handed melee filter
-is applied before uniform selection. Membership in multiple domains never adds
-extra copies or increases selection weight.
+powers. In every domain, gear rolls only powers declared with `passive: true`.
+Workshop powers use `workshop: true`. Other powers use the inventory button.
+Use and Workshop powers require a trinket. A power can restrict its gear
+categories further. For example, Forked Shot can roll on a bow or a Craftwork
+trinket.
+Membership in multiple domains never adds extra copies or increases selection
+weight.
 
 An artifact ability is active while its weapon, armor or shield is equipped, or
 its passive trinket is carried. Identical abilities on several active artifacts
@@ -7739,6 +7745,169 @@ animation never determine expiration or consume game RNG. Each global chain
 level and its matching cave masks share the same terrain mutation; legacy
 Crypt 2 remains a separate map exception. Stone colors and popup presentation
 do not affect gameplay determinism.
+
+### Craftwork — dwarven artifact powers
+
+A carried Craftwork trinket or an equipped Craftwork weapon, bow or shield
+grants its passive power even before identification. Extra copies of the same
+power do not stack. Anvil Echo and Reforge can roll on shields and Craftwork
+trinkets. Forked Shot can roll on bows and Craftwork trinkets.
+
+- **Anvil Echo** carries the final damage of a damaging GRACE follow-up to the
+  other visible enemy nearest the initial target, with random tie-breaking.
+  Overkill carries the full damage. The echo bypasses the second enemy's DEF,
+  avoidance and damage immunity. A kill grants ordinary XP and loot and skips
+  additional kill powers. Price bonus is 475g.
+- **Forked Shot** spends two arrows in one action when available. A random
+  visible enemy adjacent to the primary target gets the second arrow if it is
+  within bow range and has a clear shot from the player. Both arrows launch
+  together, and each target resolves a separate attack with its own bow
+  effects. Against one target, the arrows share the accuracy, glancing and
+  critical checks. On a hit, each arrow rolls its own damage and shows a
+  separate damage number. Bow effects resolve once against that target.
+  Venom Gland coats the primary arrow only. The last arrow in the backpack
+  fires normally. Price bonus is 525g.
+- **Masterwork** maximizes the ordinary damage roll of a primary strike with
+  a melee weapon or a primary bow shot against an enemy at full HP. It bypasses
+  accuracy rolls, dodges and blocks. DEF, immunity and the ordinary critical
+  rules still apply. Bare fists, GRACE follow-ups and secondary shots use
+  ordinary damage rolls, including a second arrow against the same target.
+  Price bonus is 650g.
+- **Reforge** reduces running Craftwork ability cooldowns by five turns after
+  an ordinary block with the equipped shield, with a floor of zero. Shields Up
+  interceptions do not trigger Reforge. Price bonus is 575g.
+
+**Call to Arms** spends one turn and starts a shared 400-turn cooldown.
+An identified trinket requires at least two spare non-artifact melee weapons
+in the backpack. Weapons from the backpack rise onto free neighboring tiles,
+then visible weapons on the current floor fill any remaining places, up to four
+active weapons total. A weapon under an enemy needs a free neighboring tile.
+The power raises the largest group that fits. If fewer than two can rise,
+activation spends nothing. Price bonus is 400g.
+
+From the player's next turn, each weapon takes one step or makes one attack.
+Weapons are opaque as they glide between tiles and lunge in melee, with combat
+feedback timed to the impact. Movement and damage resolve immediately in the turn.
+It chooses a visible enemy with the shortest route to an attack tile, using
+a seeded roll to break ties, or follows the hero if no enemy is reachable.
+On the surface, targeting uses the fixed sight radius and line of sight.
+Time Shift freezes the weapons. They block movement and let projectiles and
+magic pass. They can fly over water, over the grotto's Fort shaft, and beyond
+the edge of the tower roof. Walls and closed doors stop them. Bump an
+adjacent weapon to return it to the backpack
+in one turn. The active group has no duration limit and survives loss of the
+trinket.
+
+| Weapon tier | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Base hit chance | 60% | 70% | 80% | 90% | 100% |
+
+An improvised starting weapon without a tier uses tier 1. After the tier
+roll, enemies can still evade or be protected by immunity.
+A damaging hit deals `10 + 1.5 × weapon ATK` before the weapon's own crystal
+bonuses, ignoring DEF. Round the final value to the nearest integer.
+A miss or a hit for zero leaves the weapon active. After a zero, it tries
+another reachable enemy first. A damaging hit consumes the weapon unless
+Maker’s Mark returns that instance to the backpack. Kills grant the usual
+XP and loot and skip additional on-kill powers.
+
+When the hero changes floors or dies in non-permadeath, the weapons drop at
+their own positions. A weapon over deep water sinks. A weapon above the Fort
+shaft in the grotto drops directly to its Fort landing at the same X/Y.
+Outside the tower, a weapon falls through open air to the first tile below
+at the same X/Y, as far as the surface. Deep water sinks the weapon, and
+solid walls or other impassable landings leave no weapon to collect.
+
+**Shields Up** requires an identified trinket and at least two non-artifact
+shields in the backpack. It spends a turn and randomly raises as many of those
+shields as will fit, up to four total. The equipped shield stays in hand. Copies
+share a 400-turn cooldown. Raising more shields requires at least two free
+positions and two spare shields. Price bonus is 450g.
+
+Each direct physical enemy attack, including arrows and thrown stones, is
+intercepted by one randomly chosen orbiting shield before dodge, block or
+personal DEF. The shield absorbs the entire blow and any effect carried by
+it. Compare the damage roll before personal defenses, including any critical
+bonus, with the chosen shield's own DEF. That shield's inlaid crystal can reduce
+the damage before the comparison, without intermediate rounding. Damage equal
+to or greater than its DEF shatters the shield. A shield's Amethyst can react
+to the melee attack it intercepted. Attacks redirected to a phantom and
+nonphysical damage leave the orbit untouched.
+
+The shields stay opaque even while the player is invisible. They keep orbiting
+while the player stands still. The orbit follows the display's frame timing
+and can advance without repainting the world. The shields follow the hero between
+floors without a duration limit, even after the trinket is lost. A specific shield
+can be recalled to the backpack from the inventory in one turn. On non-permadeath,
+the shields drop at the player's death coordinates and can be picked up.
+
+Craftwork services require an identified trinket with the appropriate
+power and access to a Dwarven Workshop.
+
+- **Salvage** dismantles a qualifying non-artifact weapon, shield or armor
+  from the backpack. Metal armor, including Brass Armor, and gear with a
+  substantial metal component qualify. Bows, spears, lances, Kanabo Club,
+  and gear made chiefly from cloth, leather, bone or chitin are excluded.
+  The selected item's tier determines the number of Iron Pieces. Each
+  piece sells for 10g. An inlaid crystal can be recovered with the metal.
+  Price bonus is 100g.
+- **Maker’s Mark** permanently gives a non-artifact melee weapon in the
+  backpack +2 ATK and +1 GRACE and makes it magical. Each weapon can be
+  marked once. It returns to the backpack after dealing damage through
+  Call to Arms. An unowned weapon gains the suffix `of <player name>`.
+  A weapon with an existing owner retains that name. The shared cooldown
+  starts at 1000 turns when the mark is completed. The mark adds no separate
+  trade premium to the weapon. The trinket power's price bonus is 300g.
+- **Crystal Inlay** consumes one crystal and sets it permanently into a
+  nonmagical weapon, bow, shield or armor from the backpack. The equipment
+  becomes magical. A melee weapon can receive Maker’s Mark after an inlay.
+  Each inlay adds the loose crystal’s sale value to the equipment’s trade
+  value. Price bonus is 350g.
+
+| Crystal | Melee weapon or bow | Equipped shield or armor |
+|---|---|---|
+| Quartz | +1 ATK for melee or +1 Ranged ATK for a bow | +1 DEF |
+| Amethyst | 20% on a damaging hit to confuse for 3 turns | 10% when struck in melee to confuse the attacker for 3 turns |
+| Topaz | 15% on a damaging hit to slow for 4 turns | 50% to resist Slow |
+| Aquamarine | +25% damage when the player or target is in unfrozen water | 15% less physical projectile damage |
+| Emerald | +25% damage against an already poisoned target | 25% to resist a new poisoning |
+| Sapphire | Ignore 25% of the target’s DEF | 15% less damage from a direct magical attack |
+| Ruby | +25% damage at or below 30% of the player’s maximum HP | 10% less direct damage at the same HP threshold |
+| Amber | 15% on a damaging hit to root for 1 turn | 50% to resist rooting |
+
+Armor and shield inlays contribute separately. Their reductions against a
+given hit add together. Resistance chances are independent, so two Emeralds
+resist 43.75% of new poison applications. Amber uses ordinary rooting, which
+leaves attacks available. The Ruby threshold is evaluated before the hit.
+A bow’s inlay acts on its arrows. With Forked Shot, each independently hit
+target can receive the inlay’s effect. Two arrows concentrated on one target
+resolve the crystal effect once. Quartz modifies the equipment’s own stat.
+
+**Maker’s Madness** tracks one forging urge for the character. It awakens
+after 600–1000 turns carrying any copies, including unidentified ones.
+Each world turn counts once while carrying at least one copy. The count
+pauses when the last copy leaves the backpack. After awakening, 250 world
+turns are available to start at a Workshop, even while the trinket is out of
+the backpack. An unidentified trinket gives a neutral warning. Reforge's
+cooldown reduction does not affect this cycle. Price bonus is 325g.
+
+Choose a non-artifact weapon, bow, shield or armor from the backpack.
+The first forge takes five turns and trades the equipment and its
+modifications for a random prefixed melee weapon one tier higher, up to
+tier 5. Untiered improvised weapons count as tier 1. The weapon waits on
+the anvil. Taking it ends the session without spending a turn. A reforge
+takes five turns, keeps the tier and changes the weapon base, the prefix
+or both. Successive reforges cost 1, 2, 3 and so on Iron Pieces per
+operation. The anvil holds a single weapon.
+
+Beginning the first forge in time binds the session to that Workshop.
+After an interrupted first forge, the source equipment is intact and the
+player can retry while still within reach. Taking damage during a reforge
+ends the session, returns the previous weapon to the backpack and leaves
+the Iron Pieces intact. Leaving the Workshop also ends the session and
+returns any ready weapon. Closing the panel leaves the session available
+while the player remains within reach.
+
 
 ### Profanum — mundane tricks
 
@@ -9789,6 +9958,15 @@ work without consuming materials. Crafting grants no XP; the backpack
 continues to have no slot limit. Recipe definitions live in
 `content/crafting.json`. Progress and station identity survive a saved game;
 each executed work turn and explicit cancellation are replayable decisions.
+
+Salvage, Maker’s Mark and Crystal Inlay each take five work turns at the
+same Workshop. Choose an eligible item from the backpack. Crystal Inlay
+also requires a crystal from the backpack. Completed
+work applies to the selected item instance. An interrupted operation leaves
+the item intact and costs no ability cooldown. Saved progress retains the
+selected item, chosen crystal and Workshop position. Maker’s Madness uses
+the same five-turn process and preserves the session and the anvil’s
+weapon across saves and replays.
 
 A Waterskin is reusable and nonstackable, holding up to **3 portions**.
 The Merchant starts with one empty Waterskin for **500g**; it sells for
@@ -12051,8 +12229,10 @@ writes. Disabling an active God Mode needs no confirmation and cannot undo the
 exclusion. Once enabled, God Mode makes the player invisible. Pressing `G` again
 turns god mode and its invisibility off, restoring normal movement restrictions
 and drowning. Activating God Mode sets the character's gold to **5000g**, along
-with its normal debug stat grants. Granted stats/gold remain. God Mode shows a
-visual reveal overlay for all generated floors, including maps not yet visited,
+with its normal debug stat grants. Activation clears all player cooldowns,
+including Soul Vessel powers, Last Stand, and Sacred Aegis. Other readiness
+conditions, such as Time Shift's Temporal Debt, still apply. Granted stats/gold
+remain. God Mode shows a visual reveal overlay for all generated floors, including maps not yet visited,
 and allows debug map navigation on that overlay. The underlying discovery grids
 are not filled or cleared on either toggle. Real movement still discovers
 terrain with the ordinary rules, so exploration-dependent powers remain

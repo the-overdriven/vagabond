@@ -3025,15 +3025,17 @@ const AdaptivePlayerTrolling = (() => {
 
   // Only landed arrows wear the shield down; positioning and monster facing
   // never affect the guard. Normal melee, spell and environmental damage bypass it.
-  function shieldHunterArrowHit(enemy, damage) {
+  function shieldHunterArrowHit(enemy, damage, ...extraDamages) {
+    const damages = [damage, ...extraDamages]
     if (!active() || enemy?.adaptiveEventId !== 'undead_shield_hunter' || enemy.shieldGuardBroken)
-      return {damage, absorbed:false, broken:false}
+      return {damage,damages,absorbed:false,broken:false}
     const cfg = config.events.undead_shield_hunter
     enemy.shieldGuardHits++
     const broken = enemy.shieldGuardHits >= cfg.shieldHits
     if (broken) enemy.shieldGuardBroken = true
-    return {damage:damage > 0 ? Math.max(1,Math.floor(damage*cfg.shieldDamageMultiplier)) : 0,
-      absorbed:true,broken}
+    const absorbedDamages = damages.map(value =>
+      value > 0 ? Math.max(1,Math.floor(value*cfg.shieldDamageMultiplier)) : 0)
+    return {damage:absorbedDamages[0],damages:absorbedDamages,absorbed:true,broken}
   }
 
   function spawnShieldHunter(sites) {

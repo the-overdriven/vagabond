@@ -181,6 +181,29 @@ describe('Player Short Bow', () => {
         await runReplayAction(recorded.actions[0])
         check(target.hp===afterHp && player.inventory.find(i=>i.kind==='arrows')?.count===2,
           'replaying the shot preserves damage and ammunition')
+
+        replayPlaying=false;replaySimulationMode=false;replayAnimationsDisabled=false
+        enemyAttackVisualEnd=0;projectileAnims=[];damageAnims=[]
+        player.equip.weapon=convertEquipmentToArtifact(makeShortBowItem(),0,{testAbilityId:'forked_shot'})
+        player.inventory=[createItem('arrows',{count:4})]
+        const neighbor=addEnemy({...t,id:'forked-neighbor',name:'Goblin',baseName:'Goblin',
+          x:44,y:41,level:0,alive:true,hp:100,maxHp:100,equipment:null})
+        occupied.add(keyXY(neighbor.x,neighbor.y))
+        const rolls=[3,6,4,7]
+        damageRoll=()=>rolls.shift()
+        check(shootEnemy(target),'fires a split volley')
+        check(projectileAnims.length===2 && projectileAnims[0].start===projectileAnims[1].start &&
+          projectileAnims[0].path.at(-1).y!==projectileAnims[1].path.at(-1).y,
+          'both arrows launch at the same time along different paths')
+        neighbor.alive=false;occupied.delete(keyXY(neighbor.x,neighbor.y))
+        enemyAttackVisualEnd=0;projectileAnims=[];damageAnims=[]
+        const beforePair=target.hp
+        check(shootEnemy(target)&&target.hp===beforePair-11,'focused volley deals both independent damage rolls')
+        const numbers=damageAnims.filter(p=>p.color===RENDER_STYLE.damage.enemyHit)
+        check(numbers.map(p=>p.amount).join()==='4,7','focused volley queues two separate damage numbers')
+        layoutDamageNumbers(Math.max(...numbers.map(p=>p.start+p.delay)))
+        check(Math.abs(numbers[0].displayY-numbers[1].displayY)>=DAMAGE_LINE_PX,
+          'the two numbers never occupy the same line')
       } finally {
         enemyTurn=oldEnemyTurn;npcTurn=oldNpcTurn;chance=oldChance;damageRoll=oldDamage
         replayPlaying=false;replaySimulationMode=false;replayRecording=false

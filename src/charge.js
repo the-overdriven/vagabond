@@ -9,7 +9,7 @@ const PULL_LINE_TILES = new Set([...CHARGE_LINE_TILES, 'sand'])
 function enemyChargeLine(e, charge = enemyHasAbility(e, 'charge')) {
   const cornerOpen = (x, y) => isWalkable(x, y) && !grasslandTrees.has(keyXY(x, y))
   const clear = (x, y) => (charge ? CHARGE_LINE_TILES : PULL_LINE_TILES).has(map[y]?.[x]) &&
-    !enemySanctuaryTileForbidden(e, x, y) && cornerOpen(x, y) &&
+    !enemySanctuaryTileForbidden(e, x, y) && cornerOpen(x, y) && !ArtifactCraftwork.weaponAt(x,y) &&
     !enemies.some(other => other !== e && other.alive && onCurrentLevel(other) && other.x === x && other.y === y) &&
     !(currentZ === 0 && npcs.some(n => n.x === x && n.y === y))
   return straightRushLine(e,player,charge ? 3 : 2,effectiveAggroRange(e),clear,cornerOpen)
@@ -29,6 +29,7 @@ function straightRushLine(from,to,min,max,clear,cornerOpen) {
 }
 
 function forcePlayerPosition(x, y, presentation, fromPosition = null) {
+  if (ArtifactCraftwork.weaponAt(x,y)) return
   const from = fromPosition || {x: player.x, y: player.y}
   clearAutoPath()
   if (x !== player.x || y !== player.y) clearSpiderWeb()
@@ -52,7 +53,8 @@ function forcePlayerPosition(x, y, presentation, fromPosition = null) {
 }
 
 function playerForcedTerrainOpen(x,y) {
-  return isWalkable(x,y) || deepSwimmingWater(x,y) || (map[y]?.[x]==='lava' && ArtifactWayfaring.lavaWalk())
+  return !ArtifactCraftwork.weaponAt(x,y) &&
+    (isWalkable(x,y) || deepSwimmingWater(x,y) || (map[y]?.[x]==='lava' && ArtifactWayfaring.lavaWalk()))
 }
 
 function enemyKnockback(e, line, charge = false) {

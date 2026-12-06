@@ -293,6 +293,7 @@ function travelTowerStairs() {
       beginEnemyMoveAnim(occupant,from.x,from.y)
     }
   }
+  ArtifactCraftwork.releaseWeapons()
   currentZ=destination;markPlayerPositionChanged();currentCave=-1;map=terrain
   undergroundDiscovered=destination===0?undergroundDiscoveredL1:towerLevels[destination-1].discovered
   resetSwimming();clearAutoPath();pendingMove=null;hoveredEnemy=null;stopCameraAnimation()

@@ -166,6 +166,7 @@ const ArtifactWayfaring = (() => {
     }
   }
   function cooldownRemaining(id) { return Math.max(0,(state().cooldowns[id] || 0)-turnCount) }
+  function resetCooldowns() { state().cooldowns={} }
   function startCooldown(id,duration=rule(id,'cooldown')) {
     if(!Number.isInteger(duration) || duration<=0 || cooldownRemaining(id)) return false
     state().cooldowns[id]=turnCount+duration
@@ -613,7 +614,7 @@ const ArtifactWayfaring = (() => {
   }
   function activeItem(item) { return item?.kind==='artifact' && item.artifactSlot==='trinket' &&
     ARTIFACT_ABILITIES.domains.wayfaring.includes(item.abilityId) &&
-    ARTIFACT_ABILITIES.abilities[item.abilityId]?.enabled && rule(item.abilityId,'active')===true }
+    ARTIFACT_ABILITIES.abilities[item.abilityId]?.enabled && artifactAbilityUsesButton(ARTIFACT_ABILITIES.abilities[item.abilityId]) }
   function activationTargets(id) {
     return id==='farsight'?farsightTargets():id==='blink'?blinkTargets():id==='backtrack'?[backtrackTarget()].filter(Boolean):id==='phantom_trail'?[position()]:DIRS8.map(([dx,dy])=>({x:player.x+dx,y:player.y+dy})).filter(p=>rushOpen(p.x,p.y))
   }
@@ -753,6 +754,6 @@ const ArtifactWayfaring = (() => {
   function forgetEnemy(e) {state().stealth.observers=state().stealth.observers.filter(o=>o.id!==e.id);const i=state().phantomSurprise.indexOf(e.id);if(i>=0)state().phantomSurprise.splice(i,1)}
   return {farsightSize,farsightTargets,surveyTargets,surveyComponent,farsightRegion,farsightEnemies,caveSurvey,describeCave,moved,reconcileTruce,stopTrucePursuit,exposedTo,beginStealthTurn,fighting,coverAvailable,forestGap,unseenActive,ignoresCover,cachedUnseen,rememberUnseen,forestBonus,ambushChance,preventsBeastAmbush,forestSuccess,takeForestDodge,truce,playerAggression,peace,exhaustWaterWalking,ruleWaterDuration,waterRemaining,walkingOnWater,waterLand,lavaEntry,lavaWalk,lavaImmune,environmentalTurn,rechargeCastaway,castawayShore,rescueCastaway,baselinePosition,rememberPosition,activeItem,canActivate,activate,rushStep,finishRush,rushRemaining,phantomPosition,divert,distractPursuer,attackPhantomMelee,attackPhantomRanged,takeSurprise,forgetEnemy,blinkTargets,backtrackTarget,freshState, validate, templeCap, discover, visitDepth, effectiveMining, restEvery,
     rootImmune, clearRoot, webPullDistance, countOrdinaryStep, enemyPhases, onDodge, clearFreeStep, clearCombat, stepContext, onStep, takeCritBonus,
-    cooldownRemaining, startCooldown, reduceCooldowns, regenAmount, healRegeneration, damage, ordinaryStep, finishTurn, resetEndurance, coldTerrain, positionStats, maxHpPct, adrenalineSpeed, homecomingBlocker, drifterMagicFind,
+    cooldownRemaining, startCooldown, reduceCooldowns, resetCooldowns, regenAmount, healRegeneration, damage, ordinaryStep, finishTurn, resetEndurance, coldTerrain, positionStats, maxHpPct, adrenalineSpeed, homecomingBlocker, drifterMagicFind,
     terrainDefense, terrainSpeed, extraDownhillPush, syncHealth, clearFreezing, inventoryChanged}
 })()

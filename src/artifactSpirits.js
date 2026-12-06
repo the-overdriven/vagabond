@@ -153,7 +153,8 @@ const ArtifactSpirits = (() => {
       absorbEnemyFatalHit(other,!knownEndpoint(other))
       if (knownEndpoint(other) && enemyIsVisibleOnMainView(other))
         spawnDamageNumber(other.x,other.y,`-${Math.max(0,before-Math.max(0,other.hp))}`,'#B4D7FF')
-      if (other.hp<=0) killEnemy(other,!!context.playerCredit,context.command?'command_link':'soul_link')
+      if (other.hp<=0) killEnemy(other,!!context.playerCredit,context.command?'command_link':'soul_link',
+        0,null,{onKillPowers:context.onKillPowers})
       else {breakEnemyFear(other);triggerEnemyShellRetreat(other);if(context.playerCredit) alarmEnemy(other)}
     }
   }
@@ -235,7 +236,7 @@ const ArtifactSpirits = (() => {
     }
     // A commanded ethereal creature is vulnerable to mundane monster attacks.
     const weapon=isWeaponItem(actor.equipment)?actor.equipment:null
-    if (enemyImmunityActive(target) || (enemyHasAbility(target,'ethereal') && !isCommanded(target) && !weapon?.mod && weapon?.kind!=='artifact')) {
+    if (enemyImmunityActive(target) || (enemyHasAbility(target,'ethereal') && !isCommanded(target) && !ArtifactCraftwork.isMagicalGear(weapon))) {
       if (visible) spawnDamageNumber(target.x,target.y,'Immune!','#B4D7FF')
       return
     }
@@ -385,7 +386,7 @@ const ArtifactSpirits = (() => {
   }
   function dist(a,b) { return Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y)) }
   function freeOfActors(x,y,except=null) {
-    return !Mimics.hiddenAt(x,y) && !enemies.some(e=>e!==except && e.alive && onCurrentLevel(e) && e.x===x && e.y===y) &&
+    return !ArtifactCraftwork.weaponAt(x,y) && !Mimics.hiddenAt(x,y) && !enemies.some(e=>e!==except && e.alive && onCurrentLevel(e) && e.x===x && e.y===y) &&
       !(currentZ===0 && npcs.some(n=>n.x===x && n.y===y))
   }
   function ordinaryFloor(x,y) {
@@ -614,8 +615,8 @@ const ArtifactSpirits = (() => {
   }
   function racialMultiplier() { return has('ancestral_spirit') ? artifactRule('ancestral_spirit','racialMultiplier') : 1 }
   function hasExorcism() { return has('exorcism') }
-  function etherealBlocksWeapon(enemy, weapon) {
-    return enemyHasAbility(enemy,'ethereal') && !weapon?.mod && weapon?.kind!=='artifact' && !hasExorcism()
+  function etherealBlocksWeapon(enemy, weapon, useExorcism = true) {
+    return enemyHasAbility(enemy,'ethereal') && !ArtifactCraftwork.isMagicalGear(weapon) && !(useExorcism && hasExorcism())
   }
   function merlingSwimming() { return player.race==='merling' && has('ancestral_spirit') && isActuallySwimming() }
   function swimDefense() { return merlingSwimming() ? artifactRule('ancestral_spirit','swimDefense') : 0 }

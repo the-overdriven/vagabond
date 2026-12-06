@@ -72,5 +72,19 @@ const plain = value => JSON.parse(JSON.stringify(value))
   run('placeDwarvenFortHole()')
   assert.equal(run(`deepLevels[0].map.flat().filter(t=>t==='dwarvenhole').length`),0,
     'occupied landing sites are rejected rather than displacing occupants')
+
+  run(`setUpFortHoleGeometry();enemies=[];groundItems=[];rngState=12345
+    placeDwarvenFortHole()
+    currentZ=-2;map=deepLevels[0].map
+    const y=15,x=map[y].indexOf('dwarvenhole')
+    if(!ensureDwarvenFortHoleLanding(x,y))throw Error('Missing generated shaft')
+    const item=baseWeaponItem(WEAPONS.find(weapon=>weapon.name==='Dagger'))
+    player.animatedWeapons=[{item,x,y,firstTurn:turnCount}]
+    rebuildActiveLevelOccupancy()
+    ArtifactCraftwork.releaseWeapons()
+  `)
+  assert.deepEqual(plain(run(`groundItems.map(({x,y,level,levelKind})=>({x,y,level,levelKind}))`)),
+    [{x:run("map[15].indexOf('dwarvenhole')"),y:15,level:-3,levelKind:'chain'}],
+    'an animated weapon above the generated shaft falls onto its actual Fort landing')
   console.log('PASS fixed seeds 12345, 17632, 42618: aligned shafts; no corridors; blocked/occupied locations')
 })().catch(error => {console.error(error.stack);process.exitCode=1})

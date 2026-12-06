@@ -24,14 +24,35 @@ const Crafting = (() => {
     Math.max(Math.abs(p.x-player.x),Math.abs(p.y-player.y))<=1 &&
     Mining.lightCanReach(map,p.x,p.y,player.x,player.y,player.x,player.y)
   const nearby = () => caveDecorations.find(reachable)
-  const hasIngredients = r => Object.entries(r.ingredients).every(([kind,count])=>Campfires.count(kind)>=count)
-  const sameJob = (p,station,id) => p && p.recipe===id && p.x===station.x && p.y===station.y &&
-    p.z===currentZ && p.levelKind===currentLevelKind() &&
+  const hasIngredients = ingredients => Object.entries(ingredients).every(([kind,count])=>Campfires.count(kind)>=count)
+  const sameJob = (p,station,id,itemId,material) => p && p.recipe===id && p.itemId===itemId && p.material===material &&
+    p.x===station.x && p.y===station.y && p.z===currentZ && p.levelKind===currentLevelKind() &&
     p.playerX===player.x && p.playerY===player.y
-  const available = (station,id) => reachable(station) && !Campfires.unsafe() &&
-    !ArtifactProfanum.prone(player) && !player.wayfaring?.rush &&
-    (!isActuallySwimming() || raceHas('swims')) && Object.hasOwn(recipes(),id) && hasIngredients(recipes()[id])
-  function interrupt() {player.crafting=null}
+  const getRecipe = id => Object.hasOwn(recipes(),id) ? recipes()[id] : null
+  const operation = id => Object.hasOwn(ArtifactCraftwork.workshopOperations,id)
+    ? ArtifactCraftwork.workshopOperations[id] : null
+  const workTurns = id => getRecipe(id)?.turns ?? (operation(id) && artifactRule(id,'workTurns'))
+  const needsItem = (op,owner=player) => op.needsItem?.(owner) ?? true
+  const operationIngredients = (op,material) => material ? {[material]:1} : op.ingredients?.() || {}
+  const workshopPowerAvailable = id => ARTIFACT_ABILITIES.abilities[id]?.enabled === true &&
+    player.inventory.some(item => item.kind === 'artifact' && item.artifactSlot === 'trinket' &&
+      item.abilityId === id && item.identified)
+  function available(station,id,item,material) {
+    if (!reachable(station) || Campfires.unsafe() || ArtifactProfanum.prone(player) ||
+        player.wayfaring?.rush || (isActuallySwimming() && !raceHas('swims'))) return false
+    const recipe = getRecipe(id)
+    if (recipe) return !item && material===undefined && hasIngredients(recipe.ingredients)
+    const op = operation(id)
+    if (!op || !workshopPowerAvailable(id) || op.visible?.(station) === false || op.remaining?.()) return false
+    return (needsItem(op) ? !!item && player.inventory.includes(item) && op.eligible(item) : !item) &&
+      (op.materials ? op.materials().includes(material) : material===undefined) &&
+      hasIngredients(operationIngredients(op,material))
+  }
+  function interrupt(cause) {
+    const job = player.crafting
+    player.crafting=null
+    if (cause==='damage') ArtifactCraftwork.interruptMadness(job)
+  }
   function onAction(action) {
     if (action.type!=='craft') interrupt()
   }
@@ -43,8 +64,8 @@ const Crafting = (() => {
     finishRecordedReplayAction(scope)
     return true
   }
-  function ingredientConsumption(r) {
-    for (const [kind,count] of Object.entries(r.ingredients)) {
+  function consumeMaterials(ingredients) {
+    for (const [kind,count] of Object.entries(ingredients)) {
       let remaining=count
       for (let i=0;i<player.inventory.length && remaining>0;i++) {
         const it=player.inventory[i]
@@ -58,32 +79,64 @@ const Crafting = (() => {
     }
     AdaptivePlayerTrolling.onScrollInventoryChanged()
   }
-  function perform(station,id) {
-    if (!available(station,id) || !canUseItemsWhileSwimming()) return false
-    const recipe=recipes()[id]
+  function finishJob(job,item) {
+    const outputId = `craft_${job.z}_${job.x}_${job.y}_${turnCount}_${job.recipe}`
+    const op = operation(job.recipe)
+    if (op) {
+      const ingredients = operationIngredients(op,job.material)
+      if (Object.keys(ingredients).length) consumeMaterials(ingredients)
+      op.commit(item,outputId,job.material)
+      return
+    }
+    const recipe = getRecipe(job.recipe)
+    consumeMaterials(recipe.ingredients)
+    addInventoryItem(recipe.result,{replayId:outputId})
+    log(`You craft a ${itemDefinition(recipe.result).name.toLowerCase()}.`,'good')
+  }
+  function perform(station,id,item,material,replayItemId) {
+    if (!available(station,id,item,material) || !canUseItemsWhileSwimming()) return false
+    let itemRef
+    if (item) {
+      if (replayItemId && !item.replayId) item.replayId = replayItemId
+      ensureReplayItemIds()
+      if (!item.replayId) return false
+      itemRef = {id:item.replayId, index:player.inventory.indexOf(item),
+        kind:item.kind, base:item.base, name:item.name, tier:item.tier}
+    }
+    const itemId = itemRef?.id
     const scope=recordReplayAction({type:'craft',recipe:id,x:station.x,y:station.y,z:currentZ,
-      levelKind:currentLevelKind()})
+      levelKind:currentLevelKind(),...(itemRef ? {itemRef} : {}),...(material ? {material} : {})})
     try {
-      if (!sameJob(player.crafting,station,id)) player.crafting={recipe:id,x:station.x,y:station.y,
-        z:currentZ,levelKind:currentLevelKind(),playerX:player.x,playerY:player.y,progress:0}
+      operation(id)?.start?.(station)
+      if (!sameJob(player.crafting,station,id,itemId,material)) player.crafting={recipe:id,x:station.x,y:station.y,
+        z:currentZ,levelKind:currentLevelKind(),playerX:player.x,playerY:player.y,progress:0,
+        ...(itemId ? {itemId} : {}),...(material ? {material} : {})}
       const job=player.crafting, before=turnCount, world=map
       clearAutoPath();pendingMove=null
       working=true
       try {enemyTurn();npcTurn()} finally {working=false}
-      if (player.crafting!==job || world!==map || !sameJob(job,station,id) ||
-          turnCount!==before+1 || !available(station,id)) {
+      if (player.crafting!==job || world!==map || !sameJob(job,station,id,itemId,material) ||
+          turnCount!==before+1 || !available(station,id,item,material)) {
         interrupt();log('Crafting is interrupted. Your materials are intact.','info')
-      } else if (++job.progress===recipe.turns) {
-        ingredientConsumption(recipe)
-        // A completing turn is unique; the crafted instance has a stable
-        // identity immediately in both recording and playback.
-        addInventoryItem(recipe.result,{replayId:`craft_${job.z}_${job.x}_${job.y}_${turnCount}_${id}`})
+      } else if (++job.progress===workTurns(id)) {
+        finishJob(job,item)
         interrupt()
-        log(`You craft a ${itemDefinition(recipe.result).name.toLowerCase()}.`,'good')
       }
       updateHud();render();runAnimationLoop()
       return true
     } finally {finishRecordedReplayAction(scope)}
+  }
+  function performReplay(station,action) {
+    const ref = action.itemRef
+    if (!ref) return perform(station,action.recipe,undefined,action.material)
+    if (typeof ref.id !== 'string' || !ref.id || !Number.isSafeInteger(ref.index)) return false
+    // Fresh loot may have no ID in playback until its first recorded use.
+    // Only attach the recorded ID to an unbound item at the expected slot.
+    const byId = player.inventory.find(item => item.replayId === ref.id)
+    const item = byId ?? player.inventory[ref.index]
+    if (!item || (!byId && item.replayId) || item.kind!==ref.kind || item.base!==ref.base ||
+        item.name!==ref.name || item.tier!==ref.tier) return false
+    return perform(station,action.recipe,item,action.material,ref.id)
   }
   function close(preserve=false) {
     if (!preserve && player.crafting) cancel()
@@ -101,15 +154,15 @@ const Crafting = (() => {
     overlay.setAttribute('aria-label','Dwarven Workshop')
     document.body.appendChild(overlay)
     renderPanel();updateTouchControlsVisibility()
-    overlay.querySelector('button:not(:disabled)')?.focus()
+    overlay.querySelector('button:not(:disabled), select:not(:disabled)')?.focus()
     return true
   }
-  async function queue(id) {
+  async function queue(id,item,material) {
     if (queued || enemyAttackPresentationPending()) return
     const token=++queueToken
     queued=true
     while (queued && token===queueToken && craftingOpen) {
-      if (!perform(selected,id)) break
+      if (!perform(selected,id,item,material)) break
       renderPanel()
       if (!player.crafting) break // finished or interrupted
       await new Promise(resolve=>setTimeout(resolve,100))
@@ -147,10 +200,103 @@ const Crafting = (() => {
       button.disabled=queued || !available(selected,id)
       button.onclick=()=>queue(id);box.appendChild(button)
     }
+    for (const [id,op] of Object.entries(ArtifactCraftwork.workshopOperations)) {
+      if (op.visible?.(selected) === false) continue
+      if (!needsItem(op)) renderForgedWeapon(box,id,op)
+      else if (workshopPowerAvailable(id)) renderGearOperation(box,id,op)
+    }
     const stop=document.createElement('button');stop.type='button';stop.className='camp-button camp-button-quiet'
     stop.textContent=queued?'Stop':'Close'
     stop.onclick=()=>{if(queued){queued=false;queueToken++;cancel();renderPanel()}else close()}
     box.appendChild(stop);overlay.appendChild(box)
+  }
+  function renderForgedWeapon(box,id,op) {
+    const result = ArtifactCraftwork.madnessResult()
+    const heading = document.createElement('p')
+    heading.className = 'camp-status'
+    heading.textContent = result.name + visibleItemTierTag(result)
+    box.appendChild(heading)
+    const info = document.createElement('p')
+    info.className = 'camp-info'
+    const {ironPiece} = operationIngredients(op)
+    info.textContent = itemStatLine(result) + ' · Iron Pieces for the next reforge: ' +
+      Campfires.count('ironPiece') + '/' + ironPiece
+    box.appendChild(info)
+    const take = document.createElement('button')
+    take.type = 'button'
+    take.className = 'camp-button camp-button-secondary'
+    take.textContent = 'Take weapon'
+    take.disabled = queued
+    take.onclick = () => {ArtifactCraftwork.takeMadnessResult(selected);renderPanel()}
+    box.appendChild(take)
+    const reforge = document.createElement('button')
+    reforge.type = 'button'
+    reforge.className = 'camp-button camp-button-primary'
+    const progress = sameJob(player.crafting,selected,id) ? player.crafting.progress : 0
+    reforge.textContent = 'Reforge weapon · ' + (progress ? progress+'/' : '') + workTurns(id) + ' turns'
+    reforge.disabled = queued || !available(selected,id)
+    reforge.onclick = () => queue(id)
+    box.appendChild(reforge)
+  }
+  function renderGearOperation(box,id,op) {
+    const name = artifactRule(id,'name')
+    const heading = document.createElement('p')
+    heading.className = 'camp-status'
+    heading.textContent = name
+    box.appendChild(heading)
+    const info = document.createElement('p')
+    info.className = 'camp-info'
+    const remaining = op.remaining?.() ?? 0
+    const items = player.inventory.filter(op.eligible)
+    const materials = op.materials?.() || []
+    const job = player.crafting
+    const activeJob = job?.recipe===id ? job : null
+    const selectedGearIndex = activeJob?.itemId ? items.findIndex(item => item.replayId===activeJob.itemId &&
+      sameJob(activeJob,selected,id,item.replayId,activeJob.material)) : -1
+    const select = workSelect(name + ' equipment','Choose equipment',
+      items.map((item,index) => [String(index),item.name+visibleItemTierTag(item)]),
+      selectedGearIndex < 0 ? '' : String(selectedGearIndex),queued || remaining>0)
+    const materialSelect = op.materials ? workSelect(name + ' material','Choose crystal',
+      materials.map(kind => [kind,itemDefinition(kind).name+' ×'+Campfires.count(kind)]),
+      selectedGearIndex < 0 ? '' : activeJob.material,queued || remaining>0) : null
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'camp-button camp-button-primary'
+    const selectedItem = () => select.value === '' ? null : items[Number(select.value)]
+    const selectedMaterial = () => materialSelect?.value || undefined
+    const refresh = () => {
+      const item = selectedItem()
+      const material = selectedMaterial()
+      info.textContent = remaining ? `Ready in ${remaining} turns` :
+        !items.length ? 'No eligible equipment in your backpack.' :
+        op.materials && !materials.length ? 'No crystals in your backpack.' :
+        item && (!op.materials || material) ? op.preview(item,material) : ''
+      const progress = item?.replayId && sameJob(job,selected,id,item.replayId,material) ? job.progress : 0
+      button.textContent = `${name} · ${progress ? progress + '/' : ''}${workTurns(id)} turns`
+      button.disabled = queued || !available(selected,id,item,material)
+    }
+    select.onchange = refresh
+    if (materialSelect) materialSelect.onchange = refresh
+    button.onclick = () => queue(id,selectedItem(),selectedMaterial())
+    refresh()
+    box.appendChild(select)
+    if (materialSelect) box.appendChild(materialSelect)
+    box.appendChild(info)
+    box.appendChild(button)
+  }
+  function workSelect(label,placeholder,options,chosen,disabled) {
+    const select = document.createElement('select')
+    select.className = 'workshop-item-select'
+    select.setAttribute('aria-label',label)
+    for (const [value,text] of [['',placeholder],...options]) {
+      const option = document.createElement('option')
+      option.value = value
+      option.textContent = text
+      option.selected = value===chosen
+      select.appendChild(option)
+    }
+    select.disabled = disabled || !options.length
+    return select
   }
   function keydown(event) {
     if(event.key==='Escape'){event.preventDefault();close();return}
@@ -159,14 +305,24 @@ const Crafting = (() => {
   function validateSaved(data) {
     const job=data.player.crafting
     if(job===null)return
-    if(!job || !Object.hasOwn(recipes(),job.recipe) || !Number.isInteger(job.progress) ||
-        job.progress<1 || job.progress>=recipes()[job.recipe].turns ||
+    const turns = job && workTurns(job.recipe)
+    const op = job && operation(job.recipe)
+    const items = typeof job?.itemId === 'string'
+      ? (data.player.inventory || []).filter(item => item.replayId === job.itemId) : []
+    const validMaterial = op?.materials
+      ? ArtifactCraftwork.isInlayCrystal(job?.material) &&
+        data.player.inventory?.some(item => item.kind===job.material && (item.count ?? 1)>0)
+      : job?.material===undefined
+    if(!turns || !validMaterial || !Number.isInteger(job.progress) ||
+        job.progress<1 || job.progress>=turns ||
+        (op && needsItem(op,data.player)
+          ? (!job.itemId || items.length!==1 || !op.eligible(items[0])) : job.itemId!==undefined) ||
         ![job.x,job.y,job.playerX,job.playerY,job.z].every(Number.isInteger) ||
         job.playerX!==data.player.x || job.playerY!==data.player.y ||
         job.z!==data.currentZ || job.z>=0 || job.levelKind!==data.currentLevelKind || !data.caveDecorations?.some(p=>isWorkshop(p) &&
           p.x===job.x && p.y===job.y && p.level===job.z && p.levelKind===job.levelKind))
       throw Error('Invalid saved crafting progress')
   }
-  return {configure,clearance,isWorkshop,nearby,reachable,available,perform,open,close,keydown,
+  return {configure,clearance,isWorkshop,nearby,reachable,available,perform,performReplay,open,close,keydown,
     interrupt,onAction,onTurn,cancel,validateSaved}
 })()

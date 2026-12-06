@@ -561,12 +561,12 @@ const ArtifactProfanum = (() => {
   function commitCooldown(id, mischief = playerHasArtifactAbility('mischief')) {
     if (!ARTIFACT_ABILITIES.domains.profanum.includes(id) ||
         !ARTIFACT_ABILITIES.abilities[id]?.enabled ||
-        !ARTIFACT_ABILITIES.abilities[id]?.active ||
+        !artifactAbilityUsesButton(ARTIFACT_ABILITIES.abilities[id]) ||
         !ArtifactWayfaring.startCooldown(id)) return false
     if (mischief) {
       const changed = ArtifactWayfaring.reduceCooldowns(other =>
         other !== id && ARTIFACT_ABILITIES.domains.profanum.includes(other) &&
-        ARTIFACT_ABILITIES.abilities[other]?.enabled && ARTIFACT_ABILITIES.abilities[other]?.active, artifactRule('mischief', 'reduction'))
+        ARTIFACT_ABILITIES.abilities[other]?.enabled && artifactAbilityUsesButton(ARTIFACT_ABILITIES.abilities[other]), artifactRule('mischief', 'reduction'))
       if (changed) artifactAbilityMessage('mischief', 'Mischief hastens your other tricks.',
         'Your tricks recover more quickly.')
     }
@@ -601,7 +601,7 @@ const ArtifactProfanum = (() => {
   function activeItem(item) {
     return item?.kind === 'artifact' && item.artifactSlot === 'trinket' &&
       ARTIFACT_ABILITIES.domains.profanum.includes(item.abilityId) &&
-      artifactAbilityDefinition(item)?.active === true
+      artifactAbilityUsesButton(artifactAbilityDefinition(item))
   }
 
   function quiverTargets() {

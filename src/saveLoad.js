@@ -241,6 +241,9 @@ function buildSaveObject() {
       berryRegenTurns: player.berryRegenTurns,
       campRestProgress: player.campRestProgress,
       crafting: player.crafting ? structuredClone(player.crafting) : null,
+      makersMadness: structuredClone(player.makersMadness),
+      orbitingShields: structuredClone(player.orbitingShields),
+      animatedWeapons: structuredClone(player.animatedWeapons),
       poisonTurns: player.poisonTurns,
       lowHpWarningActive: player.lowHpWarningActive,
       swimming: player.swimming,
@@ -611,6 +614,9 @@ function loadGameFromObject(data, opts = {}) {
   ArtifactProfanum.restore(data.tripwire,data.mapWidth,data.mapHeight)
   ArtifactProfanum.restoreGrease(data.grease,data.mapWidth,data.mapHeight)
   ArtifactProfanum.validatePersona(data.player)
+  ArtifactCraftwork.validateMadness(data)
+  ArtifactCraftwork.validateShields(data)
+  ArtifactCraftwork.validateWeapons(data)
   Crafting.validateSaved(data)
   Waterskins.validateSaved(data)
   if (!Array.isArray(data.enemies) || data.enemies.some(e=>
@@ -1165,6 +1171,9 @@ function loadGameFromObject(data, opts = {}) {
   player.poisonTurns = Math.max(0, Math.floor(player.poisonTurns))
   player.campRestProgress = data.player.campRestProgress
   player.crafting = structuredClone(data.player.crafting)
+  player.makersMadness = structuredClone(data.player.makersMadness)
+  player.orbitingShields = structuredClone(data.player.orbitingShields)
+  player.animatedWeapons = structuredClone(data.player.animatedWeapons)
   player.berryRegenTurns = Number.isFinite(player.berryRegenTurns) ? Math.max(0, player.berryRegenTurns | 0) : 0
   player.curseDebuffs = Array.isArray(player.curseDebuffs) ? player.curseDebuffs : []
   player.weakenTurns = data.player.weakenTurns

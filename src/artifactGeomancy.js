@@ -1038,7 +1038,7 @@ const ArtifactGeomancy = (() => {
   function commitCooldown(id) {
     if (!ARTIFACT_ABILITIES?.domains?.geomancy?.includes(id) ||
         !ARTIFACT_ABILITIES.abilities[id]?.enabled ||
-        ARTIFACT_ABILITIES.abilities[id]?.active !== true ||
+        !artifactAbilityUsesButton(ARTIFACT_ABILITIES.abilities[id]) ||
         !ArtifactWayfaring.startCooldown(id)) return false
     if (playerHasArtifactAbility('resonance')) {
       const reduction = rule('resonance', 'baseReduction') +

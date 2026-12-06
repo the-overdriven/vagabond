@@ -15,6 +15,35 @@ function loadedGame() {
 describe('Gear bases on procedural artifacts', () => {
   beforeEach(loadedGame)
 
+  it('rolls Craftwork powers on compatible gear and trinkets', () => {
+    cy.window().then(win => win.eval(`(() => {
+      const bow = convertEquipmentToArtifact(makeBowItem('Short Bow'), 0, {testAbilityId:'forked_shot'})
+      const shield = {kind:'artifact', artifactSlot:'shield', base:'Buckler', tier:1}
+      const blade = {kind:'artifact', artifactSlot:'weapon', base:'Dagger', tier:1}
+      const trinket = {kind:'artifact', artifactSlot:'trinket', noun:'Mallet', tier:1}
+      if (bow?.abilityId !== 'forked_shot' || !artifactAbilityPool(trinket).includes('forked_shot'))
+        throw Error('Forked Shot must be available for bows and Craftwork trinkets')
+      for (const gear of [shield, blade, bow]) {
+        const pool = artifactAbilityPool(gear)
+        if (pool.some(id=>ARTIFACT_ABILITIES.abilities[id].passive !== true ||
+            ARTIFACT_ABILITIES.abilities[id].workshop))
+          throw Error('gear must roll explicitly passive powers')
+        if ((gear !== bow && pool.includes('forked_shot')) || !pool.includes('masterwork'))
+          throw Error('the gear pool must exclude Forked Shot and retain compatible passive powers')
+      }
+      for (const power of ['anvil_echo','reforge']) {
+        if (artifactAbilityPool(bow).includes(power) || artifactAbilityPool(blade).includes(power) ||
+            !artifactAbilityPool(shield).includes(power) || !artifactAbilityPool(trinket).includes(power))
+          throw Error(power+' can only roll on shields and Craftwork trinkets')
+      }
+      player.equip.weapon = bow
+      if (!playerHasArtifactAbility('forked_shot')) throw Error('equipped bow grants the power')
+      player.inventory = [bow]
+      player.equip.weapon = null
+      if (playerHasArtifactAbility('forked_shot')) throw Error('carried bow cannot grant a gear power')
+    })()`))
+  })
+
   it('commits Tripwire only after two valid supports are confirmed', () => {
     cy.window().then(win => win.eval(`(async () => {
       currentZ=0;map=surfaceMap;player.x=40;player.y=40;spawnPoint={x:100,y:100};
@@ -134,7 +163,7 @@ describe('Gear bases on procedural artifacts', () => {
         definition.description.trim()),'every catalog item has a readable description')
       check(ARTIFACT_ABILITIES.domains.geomancy.includes('earthmaw') &&
         ARTIFACT_ABILITIES.abilities.earthmaw.enabled &&
-        ARTIFACT_ABILITIES.abilities.earthmaw.active,
+        artifactAbilityUsesButton(ARTIFACT_ABILITIES.abilities.earthmaw),
         'Earthmaw is an identified-only active Geomancy artifact power')
       check(ARTIFACT_ABILITIES.abilities.earthmaw.description.includes('within 3 tiles') &&
         ARTIFACT_ABILITIES.abilities.earthmaw.description.includes('including diagonals'),
@@ -162,11 +191,27 @@ describe('Gear bases on procedural artifacts', () => {
       const flint={kind:'artifact',artifactSlot:'trinket',noun:'Flint',
         name:'Test Flint',identified:true,abilityId:'earthmaw'}
       const orb={kind:'artifact',artifactSlot:'trinket',noun:'Orb',name:'Test Orb',identified:true,abilityId:'premonition'}
-      for (const [item,domain] of [[feather,'wayfaring'],[flint,'geomancy'],[orb,'omens']]) {
+      const mallet={kind:'artifact',artifactSlot:'trinket',noun:'Mallet',name:'Test Mallet',identified:true,abilityId:'salvage'}
+      const buckler={kind:'artifact',artifactSlot:'shield',base:'Buckler',name:'Test Buckler',identified:true,abilityId:'boneplate'}
+      const tunic={kind:'artifact',artifactSlot:'armor',base:'Tunic',name:'Test Tunic',identified:true,abilityId:'fleetfoot'}
+      const fearAura={...tunic,abilityId:'fear_aura'}
+      const spoon={kind:'artifact',artifactSlot:'trinket',noun:'Spoon',name:'Test Spoon',identified:true,abilityId:'sleep'}
+      const alchemist={...tunic,abilityId:'alchemists_vest_hp'}
+      for (const [item,domain,color] of [[feather,'wayfaring'],[flint,'geomancy','rgb(224, 174, 120)'],
+          [orb,'omens','rgb(201, 160, 244)'],[mallet,'craftwork','rgb(226, 247, 91)'],
+          [spoon,'profanum','rgb(255, 122, 204)'],[alchemist,'armors','rgb(255, 246, 231)'],
+          [buckler,'bulwark','rgb(255, 123, 41)'],
+          [tunic,'bulwark','rgb(255, 123, 41)'],[fearAura,'bulwark','rgb(255, 123, 41)']]) {
         const el=document.createElement('span')
         appendItemStatLine(el,item,'',itemStatLine(item))
-        check(el.querySelector('.domain-'+domain)?.textContent===artifactAbilityDefinition(item).name,
+        const label=el.querySelector('.domain-'+domain)
+        check(label?.textContent===artifactAbilityDefinition(item).name,
           'identified ability uses its actual domain color')
+        if (color) {
+          document.body.appendChild(el)
+          check(getComputedStyle(label).color===color, 'the loaded stylesheet supplies the selected palette')
+          el.remove()
+        }
         item.identified=false
         appendItemStatLine(el,item,'',itemStatLine(item))
         check(el.textContent==='???' && !el.querySelector('.artifact-domain-power'),

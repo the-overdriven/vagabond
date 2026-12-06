@@ -29,7 +29,7 @@ function applyEnemyContactStatuses(e) {
   if (!ArtifactWayfaring.rootImmune() && enemyHasAbility(e, 'root') && turnCount >= e.rootReadyTurn && chance(ROOT_CONFIG.hitChance ?? 0.25)) {
     const duration = ROOT_CONFIG.durationTurns ?? 3
     e.rootReadyTurn = turnCount + (ROOT_CONFIG.cooldownTurns ?? 5) + 1
-    if (!ArtifactOmens.reflect(e,'rootTurns',duration)) {
+    if (!ArtifactOmens.reflect(e,'rootTurns',duration) && !ArtifactCraftwork.resists('root')) {
       player.rootTurns = duration
       player.rootSourceId = e.id
       player.rootFlavor = ENEMY_TEMPLATE_BY_NAME[e.baseName || e.name]?.rootFlavor || 'generic'

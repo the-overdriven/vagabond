@@ -1,10 +1,12 @@
 {
   "itemDomains": {
     "meleeWeapon": [
-      "martial"
+      "martial",
+      "craftwork"
     ],
     "bow": [
-      "archery"
+      "archery",
+      "craftwork"
     ],
     "armor": [
       "bulwark",
@@ -12,7 +14,8 @@
     ],
     "shield": [
       "bulwark",
-      "shields"
+      "shields",
+      "craftwork"
     ],
     "trinket": []
   },
@@ -43,7 +46,8 @@
       "wayfaring"
     ],
     "Adze": [
-      "wayfaring"
+      "wayfaring",
+      "craftwork"
     ],
     "Amphora": [
       "wayfaring"
@@ -91,22 +95,27 @@
       "geomancy"
     ],
     "Muddler": [
-      "geomancy"
+      "geomancy",
+      "craftwork"
     ],
     "Bonefolder": [
-      "geomancy"
+      "geomancy",
+      "craftwork"
     ],
     "Scriber": [
-      "geomancy"
+      "geomancy",
+      "craftwork"
     ],
     "Cauldron": [
-      "geomancy"
+      "geomancy",
+      "craftwork"
     ],
     "Stone": [
       "geomancy"
     ],
     "Chisel": [
-      "geomancy"
+      "geomancy",
+      "craftwork"
     ],
     "Gong": [
       "geomancy"
@@ -123,13 +132,16 @@
       "geomancy"
     ],
     "Grindstone": [
-      "geomancy"
+      "geomancy",
+      "craftwork"
     ],
     "Mallet": [
-      "geomancy"
+      "geomancy",
+      "craftwork"
     ],
     "Trowel": [
-      "geomancy"
+      "geomancy",
+      "craftwork"
     ],
     "Amulet": [
       "omens"
@@ -256,7 +268,8 @@
       "profanum"
     ],
     "Theodolite": [
-      "profanum"
+      "profanum",
+      "craftwork"
     ],
     "Colander": [
       "profanum"
@@ -268,13 +281,15 @@
       "profanum"
     ],
     "Tongs": [
-      "profanum"
+      "profanum",
+      "craftwork"
     ],
     "Teapot": [
       "profanum"
     ],
     "Sifter": [
-      "profanum"
+      "profanum",
+      "craftwork"
     ],
     "Nutcracker": [
       "profanum"
@@ -286,13 +301,16 @@
       "profanum"
     ],
     "Gouge": [
-      "profanum"
+      "profanum",
+      "craftwork"
     ],
     "Awl": [
-      "profanum"
+      "profanum",
+      "craftwork"
     ],
     "Creaser": [
-      "profanum"
+      "profanum",
+      "craftwork"
     ],
     "Whip": [
       "profanum"
@@ -514,10 +532,23 @@
       "unbuckle",
       "mischief",
       "juggler"
+    ],
+    "craftwork": [
+      "call_to_arms",
+      "shields_up",
+      "makers_mark",
+      "salvage",
+      "makers_madness",
+      "crystal_inlay",
+      "anvil_echo",
+      "forked_shot",
+      "masterwork",
+      "reforge"
     ]
   },
   "abilities": {
     "highlander": {
+      "passive": true,
       "name": "Highlander",
       "description": "Move freely on hills, gain extra defense there, and knock enemies farther downhill.",
       "hillDefBase": 2,
@@ -528,6 +559,7 @@
       "priceBonus": 360
     },
     "adrenaline": {
+      "passive": true,
       "name": "Adrenaline",
       "description": "While below 25% of maximum HP, gain 2 SPD plus 10% of your permanent SPD.",
       "hpThreshold": 0.25,
@@ -537,6 +569,7 @@
       "priceBonus": 250
     },
     "permafrost": {
+      "passive": true,
       "name": "Permafrost",
       "description": "Immune to environmental freezing. Gain 3 DEF on freezing terrain but lose 3 DEF on sand.",
       "coldDefense": 3,
@@ -545,6 +578,7 @@
       "priceBonus": 270
     },
     "exile": {
+      "passive": true,
       "name": "Exile",
       "description": "Gain ATK and DEF farther from the Temple, including at greater depths. The Temple no longer heals you, and you cannot read Scrolls of Homecoming.",
       "intrinsicCurse": true,
@@ -556,6 +590,7 @@
       "priceBonus": 500
     },
     "drifter": {
+      "passive": true,
       "name": "Drifter",
       "description": "Gain Magic Find but lose the ability to read Scrolls of Homecoming while carrying this artifact.",
       "intrinsicCurse": true,
@@ -565,6 +600,7 @@
       "priceBonus": 450
     },
     "troglodyte": {
+      "passive": true,
       "name": "Troglodyte",
       "description": "Lose maximum HP, ATK and DEF near the surface, but gain them in the deep underground.",
       "intrinsicCurse": true,
@@ -575,6 +611,7 @@
       "priceBonus": 400
     },
     "pilgrim": {
+      "passive": true,
       "name": "Pilgrim",
       "description": "The Temple can heal you up to 100 HP + 10% of your maximum HP. Every 700 newly discovered tiles restore 10% of your maximum HP and grant 30 XP per character level (before XP bonuses).",
       "templeBase": 100,
@@ -586,6 +623,7 @@
       "priceBonus": 450
     },
     "trailblazer": {
+      "passive": true,
       "name": "Trailblazer",
       "description": "Every 5 newly discovered tiles reduce all active cooldowns of Wayfaring artifacts by 1 turn. Your XP bonus determines the percentage chance of reducing them by an additional turn.",
       "tilesPerReduction": 5,
@@ -593,6 +631,7 @@
       "priceBonus": 100
     },
     "expedition": {
+      "passive": true,
       "name": "Expedition",
       "description": "Recover health and gain experience on your first visit to a new underground depth.",
       "healFraction": 0.25,
@@ -601,6 +640,7 @@
       "priceBonus": 300
     },
     "prospector": {
+      "passive": true,
       "name": "Prospector",
       "description": "Temporarily improve effective Mining upon first entering each mine floor while carrying this artifact.",
       "miningBonus": 25,
@@ -609,6 +649,7 @@
       "priceBonus": 250
     },
     "firekeeper": {
+      "passive": true,
       "name": "Firekeeper",
       "description": "Recover health twice as fast while resting at a burning campfire without food.",
       "restEvery": 2,
@@ -616,6 +657,7 @@
       "priceBonus": 150
     },
     "endurance": {
+      "passive": true,
       "name": "Endurance",
       "description": "Long uninterrupted walks without damage restore health and trigger additional natural recovery.",
       "steps": 20,
@@ -624,6 +666,7 @@
       "priceBonus": 400
     },
     "longstrider": {
+      "passive": true,
       "name": "Longstrider",
       "description": "Occasionally move without allowing enemies to act. Only ordinary successful steps count.",
       "priceBonus": 500,
@@ -632,6 +675,7 @@
       "enabled": true
     },
     "never_look_back": {
+      "passive": true,
       "name": "Never Look Back",
       "logOnly": true,
       "description": "After discovering terrain, enemies may miss their next phase. Without discovery, they may act twice.",
@@ -642,6 +686,7 @@
       "enabled": true
     },
     "windwalker": {
+      "passive": true,
       "name": "Windwalker",
       "description": "Dodging an attack may prepare a free step in a direction of your choice.",
       "priceBonus": 400,
@@ -649,6 +694,7 @@
       "enabled": true
     },
     "skirmisher": {
+      "passive": true,
       "name": "Skirmisher",
       "description": "Breaking adjacency with an enemy by stepping away prepares +20 percentage points critical chance on your next bow shot.",
       "priceBonus": 300,
@@ -656,6 +702,7 @@
       "enabled": true
     },
     "tidefang": {
+      "passive": true,
       "name": "Tidefang",
       "description": "Swimming ashore beside an enemy prepares +20 percentage points critical chance on your next melee strike.",
       "priceBonus": 200,
@@ -663,6 +710,7 @@
       "enabled": true
     },
     "escape_artist": {
+      "passive": true,
       "name": "Escape Artist",
       "description": "Immune to Rooted; webs pull you a shorter distance, further reduced by your ATK advantage.",
       "priceBonus": 300,
@@ -677,8 +725,7 @@
       "priceBonus": 450,
       "cooldown": 500,
       "maxSteps": 4,
-      "enabled": true,
-      "active": true
+      "enabled": true
     },
     "backtrack": {
       "name": "Backtrack",
@@ -686,8 +733,7 @@
       "priceBonus": 400,
       "cooldown": 500,
       "historyTurns": 3,
-      "enabled": true,
-      "active": true
+      "enabled": true
     },
     "blink": {
       "name": "Blink",
@@ -695,8 +741,7 @@
       "priceBonus": 500,
       "cooldown": 500,
       "range": 12,
-      "enabled": true,
-      "active": true
+      "enabled": true
     },
     "phantom_trail": {
       "name": "Phantom Trail",
@@ -707,10 +752,10 @@
       "decoyChance": 0.5,
       "surpriseCritPP": 10,
       "shadowDamageBonus": 0.25,
-      "enabled": true,
-      "active": true
+      "enabled": true
     },
     "nomads_curse": {
+      "passive": true,
       "name": "Nomad’s Curse",
       "description": "Racial and food regeneration heal twice as much after exploring new terrain, but provide no healing otherwise.",
       "intrinsicCurse": true,
@@ -719,6 +764,7 @@
       "priceBonus": 350
     },
     "water_walking": {
+      "passive": true,
       "name": "Water Walking",
       "description": "Walk on deep water and use items for eight world turns. Reach non-water terrain to renew the reserve.",
       "enabled": true,
@@ -726,6 +772,7 @@
       "priceBonus": 350
     },
     "emberwalker": {
+      "passive": true,
       "name": "Emberwalker",
       "description": "Walk across lava at the cost of 5% maximum HP per entered tile or stationary world turn.",
       "enabled": true,
@@ -733,6 +780,7 @@
       "priceBonus": 250
     },
     "ashen_wanderer": {
+      "passive": true,
       "name": "Ashen Wanderer",
       "description": "Walk on lava unharmed, but actual swimming deals 2% maximum HP each world turn.",
       "enabled": true,
@@ -741,6 +789,7 @@
       "priceBonus": 400
     },
     "castaway": {
+      "passive": true,
       "name": "Castaway",
       "description": "Survive a fatal hit while swimming by escaping to a reachable safe shore. Swimming skill improves the remaining HP. Recharge at the Temple.",
       "enabled": true,
@@ -750,6 +799,7 @@
       "priceBonus": 450
     },
     "frostwalker": {
+      "passive": true,
       "name": "Frostwalker",
       "description": "Freeze water underfoot into a temporary ice bridge. The entire crossing cracks after 10 turns and melts after 15. Cracking ice breaks under forced displacement.",
       "enabled": true,
@@ -759,6 +809,7 @@
       "priceBonus": 450
     },
     "forestwalker": {
+      "passive": true,
       "name": "Forestwalker",
       "description": "Improves forest concealment by 10 percentage points, retains it across one open tile and reduces forest ambush chance by 75%. Naturally woodland-adapted characters can prepare a guaranteed dodge every 30 turns.",
       "enabled": true,
@@ -769,6 +820,7 @@
       "priceBonus": 350
     },
     "unseen": {
+      "passive": true,
       "name": "Unseen",
       "description": "Spend a turn without moving or fighting beside cover to hide. Follow cover or cross up to two consecutive open tiles without rerolling each enemy's detection check.",
       "enabled": true,
@@ -776,6 +828,7 @@
       "priceBonus": 450
     },
     "one_with_the_wild": {
+      "passive": true,
       "name": "One with the Wild",
       "description": "Ordinary beasts stop pursuing you while you stand in a forest. Attacking a beast in the forest breaks the truce for 1000 turns. Exceptional beasts and forest spirit agitation ignore the truce.",
       "enabled": true,
@@ -786,7 +839,6 @@
       "name": "Farsight",
       "description": "Glimpse a completely unknown fragment of the current level without moving. Magic Find enlarges the vision; underground it briefly reveals creatures in the connected caves. Recovers after 1000 turns.",
       "enabled": true,
-      "active": true,
       "baseSize": 4,
       "maxSize": 6,
       "mfPerSize": 5,
@@ -796,6 +848,7 @@
       "priceBonus": 400
     },
     "spelunker": {
+      "passive": true,
       "name": "Spelunker",
       "description": "Sense the size of the cave beyond an entrance, whether it descends deeper, and whether there are other exits.",
       "enabled": true,
@@ -820,60 +873,70 @@
       "priceBonus": 200
     },
     "shadow_strike": {
+      "passive": true,
       "name": "Shadow Strike",
       "description": "Melee strikes made while invisible deal 50% more damage.",
       "enabled": true,
       "priceBonus": 290
     },
     "flurry": {
+      "passive": true,
       "name": "Flurry",
       "description": "The bonus melee hit from GRACE deals 50% more damage.",
       "enabled": true,
       "priceBonus": 540
     },
     "long_shot": {
+      "passive": true,
       "name": "Long Shot",
       "description": "Increases bow range by 1 tile without extending vision.",
       "enabled": true,
       "priceBonus": 200
     },
     "fleetfoot": {
+      "passive": true,
       "name": "Fleetfoot",
       "description": "Ignores equipment SPD penalties and makes you immune to Slow.",
       "enabled": true,
       "priceBonus": 400
     },
     "immovable": {
+      "passive": true,
       "name": "Immovable",
       "description": "Prevents involuntary displacement by knockback, pulls and wrestlers.",
       "enabled": true,
       "priceBonus": 130
     },
     "gods_chosen": {
+      "passive": true,
       "name": "God's Chosen",
       "description": "Enemy critical hits against you become ordinary hits.",
       "enabled": true,
       "priceBonus": 300
     },
     "brace": {
+      "passive": true,
       "name": "Brace",
       "description": "While stationary since the previous action, gain 20% DEF (at least +2).",
       "enabled": true,
       "priceBonus": 320
     },
     "vigorplate": {
+      "passive": true,
       "name": "Vigorplate",
       "description": "At 75% HP or higher, gain 30% DEF (at least +3).",
       "enabled": true,
       "priceBonus": 500
     },
     "hold_the_line": {
+      "passive": true,
       "name": "Hold the Line",
       "description": "Gain +1 DEF per adjacent enemy, up to +3.",
       "enabled": true,
       "priceBonus": 220
     },
     "dreadful_strike": {
+      "passive": true,
       "name": "Dreadful Strike",
       "description": "Damaging melee hits have a 20% chance to cause fear for 5 player turns.",
       "duration": 5,
@@ -882,6 +945,7 @@
       "priceBonus": 630
     },
     "enrage": {
+      "passive": true,
       "name": "Enrage",
       "description": "Below 30% maximum HP, your melee attacks gain 25% ATK.",
       "enabled": true,
@@ -890,12 +954,14 @@
       "priceBonus": 170
     },
     "knockback": {
+      "passive": true,
       "name": "Knockback",
       "description": "Damaging critical melee hits push surviving enemies one legal tile away.",
       "enabled": true,
       "priceBonus": 140
     },
     "lifesteal": {
+      "passive": true,
       "name": "Lifesteal",
       "description": "Damaging melee hits have a 30% chance to heal one third of actual damage dealt.",
       "enabled": true,
@@ -903,6 +969,7 @@
       "priceBonus": 580
     },
     "slow": {
+      "passive": true,
       "name": "Slow",
       "description": "Damaging melee hits have a 30% chance to slow enemies for 3 player turns.",
       "enabled": true,
@@ -911,6 +978,7 @@
       "priceBonus": 180
     },
     "poison": {
+      "passive": true,
       "name": "Poison",
       "description": "Damaging melee hits have a 20% chance to apply the normal venom effect.",
       "enabled": true,
@@ -918,6 +986,7 @@
       "priceBonus": 360
     },
     "sunder": {
+      "passive": true,
       "name": "Sunder",
       "description": "Each damaging melee hit permanently lowers the target DEF by 1, up to 10 (minimum DEF 0).",
       "enabled": true,
@@ -925,6 +994,7 @@
       "priceBonus": 680
     },
     "blindness": {
+      "passive": true,
       "name": "Blindness",
       "description": "Damaging melee hits have a 10% chance to permanently lower enemy ATK or, once, AGGRO.",
       "enabled": true,
@@ -933,6 +1003,7 @@
       "priceBonus": 160
     },
     "martial_bravery": {
+      "passive": true,
       "name": "Bravery",
       "description": "Melee damage +25% against a stronger enemy or when at least 3 enemies surround you.",
       "enabled": true,
@@ -940,6 +1011,7 @@
       "priceBonus": 510
     },
     "deadeye": {
+      "passive": true,
       "name": "Deadeye",
       "description": "After holding position since the preceding action, arrows gain +15 percentage points to hit and +50% damage.",
       "enabled": true,
@@ -948,6 +1020,7 @@
       "priceBonus": 660
     },
     "crippling_shot": {
+      "passive": true,
       "name": "Crippling Shot",
       "description": "Damaging bow shots have a 30% chance to slow enemies for 3 player turns.",
       "enabled": true,
@@ -956,6 +1029,7 @@
       "priceBonus": 210
     },
     "bulwark_bravery": {
+      "passive": true,
       "name": "Bravery",
       "description": "Damage from a stronger enemy empowers your next successful melee hit by 25%.",
       "enabled": true,
@@ -963,6 +1037,7 @@
       "priceBonus": 330
     },
     "riposte": {
+      "passive": true,
       "name": "Riposte",
       "description": "Blocking or receiving a glancing melee hit empowers your next damaging melee strike by 50%. Misses keep the charge.",
       "enabled": true,
@@ -970,6 +1045,7 @@
       "priceBonus": 450
     },
     "retribution": {
+      "passive": true,
       "name": "Retribution",
       "description": "Store all HP lost. Your next damaging melee hit adds 50% of that stored damage; misses do not consume it.",
       "enabled": true,
@@ -977,6 +1053,7 @@
       "priceBonus": 610
     },
     "blood_pact": {
+      "passive": true,
       "name": "Blood Pact",
       "description": "Each landed melee hit costs 1% of the greater of your and the target’s maximum HP and adds that much damage after defenses; each amount rounds up and can kill you.",
       "enabled": true,
@@ -985,6 +1062,7 @@
       "priceBonus": 250
     },
     "shield_mastery": {
+      "passive": true,
       "name": "Shield Mastery",
       "description": "Increases your existing shielding block chance by 10 percentage points.",
       "enabled": true,
@@ -992,6 +1070,7 @@
       "priceBonus": 430
     },
     "counterguard": {
+      "passive": true,
       "name": "Counterguard",
       "description": "Increases block chance by 15 percentage points against armed enemies.",
       "enabled": true,
@@ -999,6 +1078,7 @@
       "priceBonus": 260
     },
     "shield_bash": {
+      "passive": true,
       "name": "Shield Bash",
       "description": "After blocking an adjacent enemy, 50% chance to bash for 30% of your DEF (subject to target DEF), then push one legal tile.",
       "enabled": true,
@@ -1007,6 +1087,7 @@
       "priceBonus": 250
     },
     "last_stand": {
+      "passive": true,
       "name": "Last Stand",
       "description": "When HP drops from above 25% to 25% or less without killing you, reduce subsequent damage by 50% for 3 turns; 50-turn cooldown.",
       "enabled": true,
@@ -1017,6 +1098,7 @@
       "priceBonus": 420
     },
     "sacred_aegis": {
+      "passive": true,
       "name": "Sacred Aegis",
       "description": "Absorbs one damaging melee, projectile or direct spell hit. Recharge: 10 player turns.",
       "enabled": true,
@@ -1024,6 +1106,7 @@
       "priceBonus": 720
     },
     "rhythm_guard": {
+      "passive": true,
       "name": "Rhythm Guard",
       "description": "Two damaging direct strikes in one action prepare a guard that halves the next incoming hit.",
       "enabled": true,
@@ -1031,6 +1114,7 @@
       "priceBonus": 370
     },
     "bulwark_evasion": {
+      "passive": true,
       "name": "Evasion",
       "description": "Each attack you make prepares a 30% chance to dodge the next landed melee or projectile hit; preparing again never stacks.",
       "enabled": true,
@@ -1038,6 +1122,7 @@
       "priceBonus": 530
     },
     "boneplate": {
+      "passive": true,
       "name": "Boneplate",
       "description": "Each enemy death within 2 tiles grants +1 DEF for 5 turns, up to 5 independent stacks.",
       "enabled": true,
@@ -1047,6 +1132,7 @@
       "priceBonus": 280
     },
     "plague_mail": {
+      "passive": true,
       "name": "Plague Mail",
       "description": "Gain +1 DEF for every poisoned enemy within 2 tiles. Enemy attacks normally able to poison you always do, unless you are immune.",
       "enabled": true,
@@ -1054,6 +1140,7 @@
       "priceBonus": 240
     },
     "blood_reservoir": {
+      "passive": true,
       "name": "Blood Reservoir",
       "description": "Store 25% of HP lost, up to 25% of maximum HP. Add the stored damage to your next damaging melee hit.",
       "enabled": true,
@@ -1062,12 +1149,14 @@
       "priceBonus": 390
     },
     "pain_eater": {
+      "passive": true,
       "name": "Pain Eater",
       "description": "Each separate HP-loss event adds 1 damage to your next melee attack. A miss spends the charge.",
       "enabled": true,
       "priceBonus": 100
     },
     "executioner": {
+      "passive": true,
       "name": "Executioner",
       "description": "A melee strike that brings a living enemy from above 20% HP to 20% HP or below immediately grants one extra strike against it, once per enemy.",
       "enabled": true,
@@ -1075,6 +1164,7 @@
       "priceBonus": 480
     },
     "cleave": {
+      "passive": true,
       "name": "Cleave",
       "description": "Each landed melee strike also strikes enemies adjacent to both you and the target, at 60% power before their defenses. Extra targets do not trigger on-hit effects.",
       "enabled": true,
@@ -1082,6 +1172,7 @@
       "priceBonus": 560
     },
     "soulburst": {
+      "passive": true,
       "name": "Soulburst",
       "description": "A direct melee killing blow releases a blast across a 7×7 area around the victim. It deals 30% of the finishing blow, subject to each enemy’s DEF, and cannot pass walls or chain.",
       "enabled": true,
@@ -1090,6 +1181,7 @@
       "priceBonus": 310
     },
     "martial_evasion": {
+      "passive": true,
       "name": "Evasion",
       "description": "Damaging a surviving enemy grants a 30% chance to step onto a random legal adjacent tile after the attack sequence. At most one step per attack action.",
       "enabled": true,
@@ -1097,18 +1189,21 @@
       "priceBonus": 90
     },
     "binding": {
+      "passive": true,
       "name": "Binding",
       "description": "Every landed melee strike binds the surviving enemy, preventing its Flee and Thief abilities until you actually move.",
       "enabled": true,
       "priceBonus": 120
     },
     "elusive": {
+      "passive": true,
       "name": "Elusive",
       "description": "When an enemy misses you in melee, you may take one free step with your next movement action. An attack or another action forfeits it.",
       "enabled": true,
       "priceBonus": 150
     },
     "death_veil": {
+      "passive": true,
       "name": "Death Veil",
       "description": "Killing an enemy with a direct melee strike while invisible adds 5 turns to your existing invisibility without breaking it.",
       "enabled": true,
@@ -1116,6 +1211,7 @@
       "priceBonus": 700
     },
     "petrifying_strike": {
+      "passive": true,
       "name": "Petrifying Strike",
       "description": "Damaging melee hits have a 15% chance to make a foe lose its next action.",
       "enabled": true,
@@ -1123,6 +1219,7 @@
       "priceBonus": 600
     },
     "silence": {
+      "passive": true,
       "name": "Silence",
       "description": "Damaging melee hits have a 30% chance to prevent enemy spellcasting for 3 player turns.",
       "enabled": true,
@@ -1131,6 +1228,7 @@
       "priceBonus": 190
     },
     "confusion": {
+      "passive": true,
       "name": "Confusion",
       "description": "Damaging melee hits have a 20% chance to confuse a foe for 3 turns; it may move randomly or attack another creature.",
       "enabled": true,
@@ -1139,6 +1237,7 @@
       "priceBonus": 270
     },
     "disarm": {
+      "passive": true,
       "name": "Disarm",
       "description": "Damaging melee hits have a 10% chance to knock a weapon or shield from an equipped enemy. The dropped item can be picked up.",
       "enabled": true,
@@ -1146,6 +1245,7 @@
       "priceBonus": 460
     },
     "taunt": {
+      "passive": true,
       "name": "Taunt",
       "description": "Enemies detect you from 3 tiles farther away and do not retreat solely because of your strength or bow.",
       "enabled": true,
@@ -1153,6 +1253,7 @@
       "priceBonus": 70
     },
     "fear_aura": {
+      "passive": true,
       "name": "Fear Aura",
       "description": "A frightened foe fleeing can spread fear to nearby enemies (20% per target, once per turn).",
       "enabled": true,
@@ -1161,6 +1262,7 @@
       "priceBonus": 110
     },
     "fear_eater": {
+      "passive": true,
       "name": "Fear Eater",
       "description": "Gain +1 ATK per visible frightened enemy within 10 tiles, up to +5.",
       "enabled": true,
@@ -1169,6 +1271,7 @@
       "priceBonus": 340
     },
     "executioners_aura": {
+      "passive": true,
       "name": "Executioner's Aura",
       "description": "Killing an unharmed enemy with one direct melee strike can frighten nearby foes for 3 turns (50% chance).",
       "enabled": true,
@@ -1178,6 +1281,7 @@
       "priceBonus": 230
     },
     "soul_eater": {
+      "passive": true,
       "name": "Soul Eater",
       "description": "Killing a non-ghost humanoid has a 50% chance to summon its hostile ghost. Killing it grants +1 ATK for 300 turns; each bonus expires separately.",
       "enabled": true,
@@ -1186,6 +1290,7 @@
       "priceBonus": 650
     },
     "ambusher": {
+      "passive": true,
       "name": "Ambusher",
       "description": "Unaware targets take up to 50% extra melee or bow damage based on their effective AGGRO. Alarmed but unaware targets receive half the bonus; aware targets receive none.",
       "enabled": true,
@@ -1196,6 +1301,7 @@
       "priceBonus": 480
     },
     "tideguard": {
+      "passive": true,
       "name": "Tideguard",
       "description": "On water or an unfrozen river: armor grants 20% DEF; a shield adds 15 percentage points to melee block chance.",
       "enabled": true,
@@ -1204,6 +1310,7 @@
       "priceBonus": 260
     },
     "fortunes_fang": {
+      "passive": true,
       "name": "Fortune's Fang",
       "description": "Melee critical chance gains +1 percentage point per complete 3 Magic Find, up to +8 points.",
       "enabled": true,
@@ -1212,6 +1319,7 @@
       "priceBonus": 430
     },
     "veteran_xp": {
+      "passive": true,
       "name": "Veteran",
       "description": "Melee weapon: +5% damage per 10 percentage points of XP bonus. Armor: +1 DEF per complete 15 percentage points of XP bonus.",
       "enabled": true,
@@ -1220,6 +1328,7 @@
       "priceBonus": 320
     },
     "veteran_level": {
+      "passive": true,
       "name": "Veteran",
       "description": "Melee weapon: +1% damage per character level. Armor: +2 DEF per complete 5 levels.",
       "enabled": true,
@@ -1229,6 +1338,7 @@
       "priceBonus": 410
     },
     "berserkers_oath": {
+      "passive": true,
       "name": "Berserker's Oath",
       "description": "Armor trades 1–3 DEF for the same ATK, rolled once. Gain +1 percentage point to melee and bow critical chance per 2 points that ATK exceeds DEF, up to +15 points.",
       "enabled": true,
@@ -1239,6 +1349,7 @@
       "priceBonus": 390
     },
     "duelist": {
+      "passive": true,
       "name": "Duelist",
       "description": "With a one-handed melee weapon and no shield, deal +0.75% melee damage per point of One-Handed proficiency (up to +75%).",
       "enabled": true,
@@ -1246,6 +1357,7 @@
       "priceBonus": 350
     },
     "weaponmaster": {
+      "passive": true,
       "name": "Weaponmaster",
       "description": "With a melee weapon, gain +1 GRACE for each complete 20 points in the lower of One-Handed and Two-Handed proficiency.",
       "enabled": true,
@@ -1253,6 +1365,7 @@
       "priceBonus": 430
     },
     "dancer": {
+      "passive": true,
       "name": "Dancer",
       "description": "Voluntary movement grants +20% DEF during the enemy response; move again next action to refresh.",
       "enabled": true,
@@ -1260,6 +1373,7 @@
       "priceBonus": 330
     },
     "growing_malice": {
+      "passive": true,
       "name": "Growing Malice",
       "description": "Consecutive landed strikes against the same enemy build +2 percentage points critical chance for the next hit, up to +10; misses or switching targets reset it.",
       "enabled": true,
@@ -1268,6 +1382,7 @@
       "priceBonus": 350
     },
     "vengeful_precision": {
+      "passive": true,
       "name": "Vengeful Precision",
       "description": "A shield block readies +8 percentage points critical chance for the next individual melee weapon strike, spent even on a miss.",
       "enabled": true,
@@ -1275,10 +1390,11 @@
       "priceBonus": 300
     },
     "reaper": {
+      "passive": true,
       "name": "Reaper",
       "description": "A direct killing blow stores up to 0.5% of its overkill per Two-Handed skill point, capped at half your ATK. The next landed strike against another foe adds that damage.",
       "enabled": true,
-      "weaponTypes": [
+      "itemCategories": [
         "twoHandedMelee"
       ],
       "transferPerSkillPoint": 0.005,
@@ -1286,6 +1402,7 @@
       "priceBonus": 450
     },
     "alchemists_vest_hp": {
+      "passive": true,
       "name": "Alchemist's Vest",
       "description": "Excess healing from Life Potions, Healing Herbs and edible Mushrooms becomes temporary HP, absorbing damage before normal HP. It never stacks and cannot exceed 50% of maximum HP; removing the armor clears it.",
       "enabled": true,
@@ -1293,6 +1410,7 @@
       "priceBonus": 540
     },
     "alchemists_vest_guard": {
+      "passive": true,
       "name": "Alchemist's Vest",
       "description": "Every 5 excess HP from a Life Potion, Healing Herb or edible Mushroom grants +1 DEF for 5 player turns, converting up to 50% of maximum HP. Only a stronger grant replaces and refreshes the bonus; removing the armor clears it.",
       "enabled": true,
@@ -1302,6 +1420,7 @@
       "priceBonus": 380
     },
     "burst_bending": {
+      "passive": true,
       "name": "Burst Bending",
       "description": "Transforms aimed area-damage spells into a cross. Fireball extends four tiles from its epicenter in each cardinal direction.",
       "fireballArmLength": 4,
@@ -1309,6 +1428,7 @@
       "priceBonus": 150
     },
     "aftershock": {
+      "passive": true,
       "name": "Aftershock",
       "description": "Tiles struck by an aimed area-damage spell crack, then strike their current occupants one turn later for half of a fresh damage roll.",
       "delay": 1,
@@ -1317,6 +1437,7 @@
       "priceBonus": 200
     },
     "petrify": {
+      "passive": true,
       "name": "Petrify",
       "description": "A direct, damaging melee weapon hit has a 10% chance to petrify even a boss for 15 turns. Petrified foes cannot act or take damage.",
       "chance": 0.1,
@@ -1325,6 +1446,7 @@
       "priceBonus": 600
     },
     "lodestone": {
+      "passive": true,
       "name": "Lodestone",
       "description": "Grows heavy whenever actually buried treasure lies within three tiles on the same level.",
       "radius": 3,
@@ -1332,6 +1454,7 @@
       "priceBonus": 200
     },
     "resonance": {
+      "passive": true,
       "name": "Resonance",
       "description": "Activating a Geomancy power reduces the remaining cooldowns of all other Geomancy powers by 20 + floor(DEF / 2) turns.",
       "baseReduction": 20,
@@ -1342,7 +1465,6 @@
     "stonemaker": {
       "name": "Stonemaker",
       "description": "Summon a temporary boulder in a random legal adjacent tile for five turns.",
-      "active": true,
       "duration": 5,
       "cooldown": 500,
       "enabled": true,
@@ -1351,7 +1473,6 @@
     "stone_circle": {
       "name": "Stone Circle",
       "description": "Surround yourself with temporary boulders for six turns, leaving one chosen traversable exit.",
-      "active": true,
       "duration": 6,
       "cooldown": 500,
       "enabled": true,
@@ -1360,7 +1481,6 @@
     "stonepress": {
       "name": "Stonepress",
       "description": "Push an adjacent boulder four tiles, damaging creatures and crushing them against obstacles.",
-      "active": true,
       "maxSteps": 4,
       "hitDamage": [
         10,
@@ -1377,7 +1497,6 @@
     "cragbowl": {
       "name": "Cragbowl",
       "description": "Hurl the nearest visible boulder toward the nearest visible enemy, damaging and knocking back a chain of creatures.",
-      "active": true,
       "damage": [
         30,
         50
@@ -1391,7 +1510,6 @@
     "earthmaw": {
       "name": "Earthmaw",
       "description": "Swallow grounded, non-ethereal tier 1-4 enemies within 3 tiles of you (a 7 by 7 square, including diagonals) for three turns, sometimes dropping them one floor lower. The quake alerts eligible enemies and deals 5–10 damage to each that fails to resist.",
-      "active": true,
       "radius": 3,
       "duration": 3,
       "maxTier": 4,
@@ -1408,7 +1526,6 @@
     "grounding": {
       "name": "Grounding",
       "description": "Arm your next direct damaging hit to permanently suppress one random active ability of that enemy.",
-      "active": true,
       "cooldown": 500,
       "enabled": true,
       "priceBonus": 475,
@@ -1444,7 +1561,6 @@
     "sounding_stone": {
       "name": "Sounding Stone",
       "description": "Make noise and reveal only the locations of moving, grounded creatures through rock for one turn.",
-      "active": true,
       "radius": 6,
       "duration": 1,
       "cooldown": 500,
@@ -1454,7 +1570,6 @@
     "runic_fuse": {
       "name": "Runic Fuse",
       "description": "Inscribe a Fear, Fireball or Chaos scroll into a one-use proximity rune.",
-      "active": true,
       "scrolls": [
         "scrollOfFear",
         "scrollOfFireball",
@@ -1467,7 +1582,6 @@
     "runebound_aegis": {
       "name": "Runebound Aegis",
       "description": "Inscribe a Fear scroll onto an equipped shield, releasing it on the next successful melee block.",
-      "active": true,
       "scrolls": [
         "scrollOfFear"
       ],
@@ -1478,7 +1592,6 @@
     "spell_cairn": {
       "name": "Spell Cairn",
       "description": "Store up to two compatible scrolls; release them sequentially in one action.",
-      "active": true,
       "slots": 2,
       "cooldown": 500,
       "enabled": true,
@@ -1493,12 +1606,14 @@
       ]
     },
     "premonition": {
+      "passive": true,
       "name": "Premonition",
       "description": "An exclamation mark warns you when an unseen enemy is pursuing you on your level.",
       "enabled": true,
       "priceBonus": 350
     },
     "death_omen": {
+      "passive": true,
       "name": "Death Omen",
       "description": "A floating skull points toward the nearest stronger enemy within 10 tiles on your level.",
       "radius": 10,
@@ -1507,6 +1622,7 @@
       "priceBonus": 400
     },
     "fortune_seeker": {
+      "passive": true,
       "name": "Fortune Seeker",
       "description": "A floating chest points toward the nearest unopened chest within 10 tiles on your level.",
       "radius": 10,
@@ -1515,12 +1631,14 @@
       "priceBonus": 400
     },
     "prophetic_dreams": {
+      "passive": true,
       "name": "Prophetic Dreams",
       "description": "A safe rest at a lit fireplace reveals unknown terrain and monsters once per Z below ground or in the Tower. Tower dreams reveal the surface. Magic Find increases the vision size.",
       "enabled": true,
       "priceBonus": 400
     },
     "second_chance": {
+      "passive": true,
       "name": "Second Chance",
       "description": "After an ordinary missed melee attack, bow shot or failed fresh concealment roll, a 50% chance repeats the original roll once.",
       "chance": 0.5,
@@ -1528,12 +1646,14 @@
       "priceBonus": 550
     },
     "foresight": {
+      "passive": true,
       "name": "Foresight",
       "description": "An ordinary miss on your GRACE follow-up makes that enemy miss its next direct attack against you.",
       "enabled": true,
       "priceBonus": 350
     },
     "cruel_destiny": {
+      "passive": true,
       "name": "Cruel Destiny",
       "description": "An ordinary miss or active enemy dodge marks the foe. Your next damaging hit that rolls a random weapon power doubles its proc chances, up to 100%.",
       "chanceMultiplier": 2,
@@ -1541,6 +1661,7 @@
       "priceBonus": 400
     },
     "fortunes_veil": {
+      "passive": true,
       "name": "Fortune's Veil",
       "description": "Fresh successful concealment rolls build +10% surprise attack damage, once per player action, up to +50%. The first surprise attack attempt spends the entire bonus.",
       "damagePerStack": 0.1,
@@ -1556,11 +1677,11 @@
       "luckBonus": 0.1,
       "unluckyPenalty": 0.05,
       "cooldown": 500,
-      "active": true,
       "enabled": true,
       "priceBonus": 450
     },
     "tempting_fate": {
+      "passive": true,
       "name": "Tempting Fate",
       "description": "Below 50% HP, gain +2 MF for kills and +5 percentage points to critical chance. Below 25% HP, both bonuses double. Other loot is unaffected.",
       "threshold": 0.5,
@@ -1574,7 +1695,6 @@
       "name": "Twist of Fate",
       "description": "Arm the power to steal the next enemy critical hit that reaches you. It becomes a normal hit; your next eligible direct hit becomes critical. Misses preserve the stolen critical.",
       "cooldown": 400,
-      "active": true,
       "enabled": true,
       "priceBonus": 450
     },
@@ -1582,11 +1702,11 @@
       "name": "Patient Fortune",
       "description": "Five combat failures prepare this power. Activate it to skip the ordinary miss roll on your next attack. Immunity and active enemy evasion still apply and preserve the prepared attack.",
       "failures": 5,
-      "active": true,
       "enabled": true,
       "priceBonus": 400
     },
     "tides_of_fate": {
+      "passive": true,
       "name": "Tides of Fate",
       "description": "Swim across 7 different tiles for a charge, up to 2 per swim. Each charge grants +20% damage on your next damaging direct hit and 25% reduction on your next incoming damaging direct hit on dry land. Store up to 2 charges of each kind.",
       "tilesPerCharge": 7,
@@ -1600,7 +1720,6 @@
       "name": "Destiny’s Chosen",
       "description": "Earn 400 XP to prepare one prophecy. Use it without spending a turn to remove a random active debuff inflicted by an enemy. Excess XP is lost.",
       "xpCost": 400,
-      "active": true,
       "enabled": true,
       "priceBonus": 400
     },
@@ -1610,7 +1729,6 @@
       "radius": 10,
       "strengthMultiplier": 1.5,
       "cooldown": 500,
-      "active": true,
       "enabled": true,
       "priceBonus": 450
     },
@@ -1625,11 +1743,11 @@
       "weaknessTurns": 20,
       "weaknessPenalty": 3,
       "cooldown": 300,
-      "active": true,
       "enabled": true,
       "priceBonus": 350
     },
     "harbinger": {
+      "passive": true,
       "name": "Harbinger",
       "description": "A prophetic vision gives you three turns to prepare for an approaching threat.",
       "warningTurns": 3,
@@ -1637,6 +1755,7 @@
       "priceBonus": 400
     },
     "divine_intervention": {
+      "passive": true,
       "name": "Divine Intervention",
       "description": "Before a fatal direct enemy hit, automatically try one random eligible defense or consume a usable protective scroll. The rescue can fail. Cooldown: 700 turns after an attempt.",
       "cooldown": 700,
@@ -1644,6 +1763,7 @@
       "priceBonus": 550
     },
     "grim_bargain": {
+      "passive": true,
       "name": "Grim Bargain",
       "description": "A fatal direct enemy hit leaves you at 1 HP. The attacker must die within the next 10 full turns or you die. Cooldown: 666 turns after the bargain ends.",
       "duration": 10,
@@ -1652,6 +1772,7 @@
       "priceBonus": 550
     },
     "defiance": {
+      "passive": true,
       "name": "Defiance",
       "description": "A direct enemy hit that removes at least 30% of your maximum HP and leaves you alive below 25% HP grants +10 DEF for 5 turns. Further qualifying hits refresh the duration without stacking.",
       "damageThreshold": 0.3,
@@ -1662,6 +1783,7 @@
       "priceBonus": 400
     },
     "chain_of_fate": {
+      "passive": true,
       "name": "Chain of Fate",
       "description": "A successful random artifact power grants +10 percentage points to the next eligible power roll in the same action. Success continues the chain; failure breaks it.",
       "chanceBonus": 0.1,
@@ -1669,6 +1791,7 @@
       "priceBonus": 500
     },
     "cursed_reflection": {
+      "passive": true,
       "name": "Cursed Reflection",
       "description": "Enemy poison, roots, petrification, curses, confusion, weakness and slowing can be reflected onto their source. 40% chance, +5 percentage points per active cursed artifact, up to 70%. Reflected statuses bypass resistance to that status.",
       "chance": 0.4,
@@ -1678,6 +1801,7 @@
       "priceBonus": 500
     },
     "blessing_in_disguise": {
+      "passive": true,
       "name": "Blessing in Disguise",
       "description": "Actual periodic curse harm, Ashen Wanderer swimming damage, blocked regeneration from Nomad’s Curse and extra enemy phases from Never Look Back grant a random +2 ATK, +2 DEF or +10 percentage points critical chance for 3 turns. Bonuses stack and expire independently.",
       "duration": 3,
@@ -1687,6 +1811,7 @@
       "priceBonus": 450
     },
     "curseweaver": {
+      "passive": true,
       "name": "Curseweaver",
       "description": "Each active cursed artifact or distinct harmful status grants +1 ATK, +1 DEF and +5% direct damage, up to five. A curse and its own temporary penalties count only once.",
       "maxStacks": 5,
@@ -1716,26 +1841,26 @@
         "weaken": {"name": "Weaken", "cooldown": 200, "range": 5, "duration": 20, "fraction": 0.25}
       },
       "priceBonus": 600,
-      "intrinsicCurse": true,
-      "active": true
+      "intrinsicCurse": true
     },
     "command": {
       "name": "Command",
       "description": "Temporarily control a random visible hostile creature below tier 4. It attacks other visible enemies or waits peacefully if alone. Attacking it breaks your control.",
       "enabled": true,
       "priceBonus": 350,
-      "active": true,
       "cooldown": 300,
       "duration": 20,
       "maxEnemyTier": 3
     },
     "exorcism": {
+      "passive": true,
       "name": "Exorcism",
       "description": "Your attacks can harm ethereal creatures, and your fear effects can affect the undead.",
       "enabled": true,
       "priceBonus": 300
     },
     "ancestral_spirit": {
+      "passive": true,
       "name": "Ancestral Spirit",
       "description": "Strengthens your racial gifts. Merlings gain protection and regeneration while swimming.",
       "enabled": true,
@@ -1753,15 +1878,13 @@
       "curseChance": 0.2,
       "damageFraction": 0.5,
       "priceBonus": 450,
-      "intrinsicCurse": true,
-      "active": true
+      "intrinsicCurse": true
     },
     "last_rites": {
       "name": "Last Rites",
       "description": "Perform a ritual over ordinary unsearched remains instead of looting them, gaining a blessing until death, another ritual or loss of the last trinket with this power.",
       "enabled": true,
       "priceBonus": 500,
-      "active": true,
       "statFraction": 0.2,
       "regenEvery": 2
     },
@@ -1773,8 +1896,7 @@
       "stoppedActions": 5,
       "debtPhases": 10,
       "priceBonus": 550,
-      "intrinsicCurse": true,
-      "active": true
+      "intrinsicCurse": true
     },
     "soul_sacrifice": {
       "name": "Soul Sacrifice",
@@ -1788,15 +1910,13 @@
         "scrollOfDeathShield": 0.8
       },
       "priceBonus": 600,
-      "intrinsicCurse": true,
-      "active": true
+      "intrinsicCurse": true
     },
     "tripwire": {
       "name": "Tripwire",
       "description": "Stretch a tripwire between obstacles to trip a passing enemy.",
       "enabled": true,
       "priceBonus": 100,
-      "active": true,
       "cooldown": 100,
       "maxSpan": 4,
       "proneActions": 2
@@ -1806,12 +1926,12 @@
       "description": "Create a noise to lure enemies toward a chosen area.",
       "enabled": true,
       "priceBonus": 100,
-      "active": true,
       "cooldown": 100,
       "hearingRadius": 15,
       "investigationSteps": [2, 6]
     },
     "arrow_catcher": {
+      "passive": true,
       "name": "Arrow Catcher",
       "description": "Dodging an ordinary enemy arrow has a 25% chance to recover it.",
       "enabled": true,
@@ -1819,6 +1939,7 @@
       "chance": 0.25
     },
     "feast": {
+      "passive": true,
       "name": "Feast",
       "description": "Berries, fresh fish and cooked meals eaten beside a lit fireplace grant 50% more total regeneration.",
       "enabled": true,
@@ -1826,6 +1947,7 @@
       "recoveryMultiplier": 1.5
     },
     "drunken_courage": {
+      "passive": true,
       "name": "Drunken Courage",
       "description": "Dwarven ale grants +2 ATK and costs 15 percentage points of melee and ranged accuracy, instead of unsteady steps.",
       "enabled": true,
@@ -1838,7 +1960,6 @@
       "description": "Lie still and fool certain pursuing creatures for 20 turns. Moving, acting or taking damage ends the trick.",
       "enabled": true,
       "priceBonus": 300,
-      "active": true,
       "cooldown": 300,
       "duration": 20
     },
@@ -1847,7 +1968,6 @@
       "description": "Assume the guise of a known humanoid for 25 turns. Its kind may mistake you for one of them.",
       "enabled": true,
       "priceBonus": 300,
-      "active": true,
       "cooldown": 300,
       "duration": 25,
       "recognitionRange": 1
@@ -1857,7 +1977,6 @@
       "description": "Assume the shape of a random type of carried item for 25 turns. Some creatures may overlook you.",
       "enabled": true,
       "priceBonus": 350,
-      "active": true,
       "cooldown": 300,
       "duration": 25,
       "recognitionRange": 2
@@ -1867,7 +1986,6 @@
       "description": "Spread slippery grease across a chosen area.",
       "enabled": true,
       "priceBonus": 250,
-      "active": true,
       "cooldown": 200,
       "duration": 50,
       "slipChance": 0.33
@@ -1877,7 +1995,6 @@
       "description": "Drop a random carried item to lure a nearby visible humanoid. It snatches the item and flees.",
       "enabled": true,
       "priceBonus": 200,
-      "active": true,
       "cooldown": 300,
       "maxTargetTier": 4
     },
@@ -1886,7 +2003,6 @@
       "description": "Spill all remaining arrows and small stones from visible enemy shooters within 5 tiles, including diagonals. Large boulders and spells are unaffected.",
       "enabled": true,
       "priceBonus": 300,
-      "active": true,
       "cooldown": 300,
       "radius": 5
     },
@@ -1895,7 +2011,6 @@
       "description": "Put nearby tier 1–3 susceptible creatures to sleep for 20 turns, including creatures outside your sight.",
       "enabled": true,
       "priceBonus": 300,
-      "active": true,
       "cooldown": 300,
       "radius": 5,
       "maxTargetTier": 3,
@@ -1907,12 +2022,12 @@
       "description": "Drop the armor of a random visible tier 1–4 humanoid within 5 tiles.",
       "enabled": true,
       "priceBonus": 300,
-      "active": true,
       "cooldown": 400,
       "radius": 5,
       "maxTargetTier": 4
     },
     "mischief": {
+      "passive": true,
       "name": "Mischief",
       "description": "Each successful active Profanum power reduces the cooldowns of all other active Profanum powers by 20 turns.",
       "enabled": true,
@@ -1920,6 +2035,7 @@
       "reduction": 20
     },
     "juggler": {
+      "passive": true,
       "name": "Juggler",
       "description": "Cycle compatible melee weapons on attacks. Gain 1 GRACE, 10 percentage points of hit chance and 10% direct damage.",
       "enabled": true,
@@ -1927,6 +2043,112 @@
       "graceBonus": 1,
       "hitBonus": 0.1,
       "damageMultiplier": 1.1
+    },
+    "call_to_arms": {
+      "name": "Call to Arms",
+      "description": "Animate up to four spare melee weapons to hunt visible enemies. Requires two spare melee weapons in your backpack and room to raise at least two. Strike an adjacent flying weapon to recover it.",
+      "cooldown": 400,
+      "minimum": 2,
+      "capacity": 4,
+      "hitChanceByTier": [0.6, 0.7, 0.8, 0.9, 1],
+      "baseDamage": 10,
+      "attackFactor": 1.5,
+      "priceBonus": 400,
+      "enabled": true
+    },
+    "shields_up": {
+      "name": "Shields Up",
+      "description": "Raise up to four spare shields to absorb physical attacks. A shield shatters if the blow deals at least as much damage as its DEF. Requires at least two spare shields and two open spaces in the orbit.",
+      "cooldown": 400,
+      "minimum": 2,
+      "capacity": 4,
+      "priceBonus": 450,
+      "enabled": true
+    },
+    "makers_mark": {
+      "name": "Maker’s Mark",
+      "description": "At a Workshop, give a melee weapon +2 ATK and +1 GRACE and make it magical. Marked weapons return after dealing damage with Call to Arms. Each weapon can be marked once.",
+      "workshop": true,
+      "workTurns": 5,
+      "cooldown": 1000,
+      "priceBonus": 300,
+      "atkBonus": 2,
+      "graceBonus": 1,
+      "enabled": true
+    },
+    "salvage": {
+      "name": "Salvage",
+      "description": "Break down metal equipment at a Workshop to recover iron and any inlaid crystal.",
+      "workshop": true,
+      "workTurns": 5,
+      "priceBonus": 100,
+      "enabled": true
+    },
+    "makers_madness": {
+      "name": "Maker’s Madness",
+      "description": "When the urge strikes, bring equipment to a Workshop to forge a stronger weapon.",
+      "workshop": true,
+      "workTurns": 5,
+      "priceBonus": 325,
+      "sleepMin": 600,
+      "sleepMax": 1000,
+      "windowTurns": 250,
+      "enabled": true
+    },
+    "crystal_inlay": {
+      "name": "Crystal Inlay",
+      "description": "Set a crystal into a nonmagical piece of equipment at a Workshop to grant a lasting effect.",
+      "workshop": true,
+      "workTurns": 5,
+      "priceBonus": 350,
+      "enabled": true,
+      "lowHpThreshold": 0.30,
+      "crystals": {
+        "quartz": {"weapon": {"statBonus": 1}, "defense": {"statBonus": 1}},
+        "amethyst": {"weapon": {"status": "confusion", "chance": 0.2, "turns": 3}, "defense": {"status": "confusion", "chance": 0.1, "turns": 3}},
+        "topaz": {"weapon": {"status": "slow", "chance": 0.15, "turns": 4}, "defense": {"resists": "slow", "chance": 0.5}},
+        "aquamarine": {"weapon": {"damageBonus": 0.25, "condition": "water"}, "defense": {"damageReduction": 0.15, "impact": "projectile"}},
+        "emerald": {"weapon": {"damageBonus": 0.25, "condition": "poisoned"}, "defense": {"resists": "poison", "chance": 0.25}},
+        "sapphire": {"weapon": {"defPenetration": 0.25}, "defense": {"damageReduction": 0.15, "impact": "magic"}},
+        "ruby": {"weapon": {"damageBonus": 0.25, "condition": "lowHp"}, "defense": {"damageReduction": 0.1, "impact": "direct", "condition": "lowHp"}},
+        "amber": {"weapon": {"status": "root", "chance": 0.15, "turns": 1}, "defense": {"resists": "root", "chance": 0.5}}
+      }
+    },
+    "anvil_echo": {
+      "passive": true,
+      "name": "Anvil Echo",
+      "description": "A damaging GRACE follow-up echoes its final damage to the visible enemy closest to your target.",
+      "itemCategories": ["shield", "trinket"],
+      "enabled": true,
+      "priceBonus": 475
+    },
+    "forked_shot": {
+      "passive": true,
+      "name": "Forked Shot",
+      "description": "Fire two arrows together. A nearby foe with a clear line of fire takes the second arrow. Against one foe, roll to hit once and roll damage separately for each arrow. Your last arrow fires normally.",
+      "itemCategories": [
+        "bow",
+        "trinket"
+      ],
+      "enabled": true,
+      "priceBonus": 525
+    },
+    "masterwork": {
+      "passive": true,
+      "name": "Masterwork",
+      "description": "Your primary strike with a melee weapon or shot with a bow against a foe at full HP cannot miss, be dodged or be blocked. It rolls maximum base damage.",
+      "enabled": true,
+      "priceBonus": 650
+    },
+    "reforge": {
+      "passive": true,
+      "name": "Reforge",
+      "description": "An ordinary block with your equipped shield shortens running Craftwork cooldowns by 5 turns.",
+      "itemCategories": ["shield", "trinket"],
+      "reduction": 5,
+      "cooldowns": ["call_to_arms", "shields_up", "makers_mark"],
+      "priceBonus": 575,
+      "enabled": true
     }
   },
   "pricing": {

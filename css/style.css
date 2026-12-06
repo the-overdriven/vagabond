@@ -253,6 +253,20 @@ canvas {
   cursor: pointer
 }
 
+#shieldOrbitView {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--shield-orbit-width);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+#shieldOrbitCanvas {
+  position: absolute;
+  height: auto;
+}
+
 #logpanel {
   width: 640px;
   max-width: 92vw;
@@ -356,7 +370,8 @@ canvas {
     border-radius: 0;
   }
 
-  #stage > canvas#game {
+  #stage > canvas#game,
+  #shieldOrbitView {
     position: absolute;
     left: 50%;
     top: 50%;
@@ -1202,14 +1217,15 @@ body.hint-collapsed #hint .panel-toggle {
 /* Ability text is independent of the item's rarity color. */
 .artifact-domain-power.domain-martial { color: #f18b82; }
 .artifact-domain-power.domain-archery { color: #a9dc86; }
-.artifact-domain-power.domain-bulwark { color: #8dc6ff; }
-.artifact-domain-power.domain-armors { color: #d6b8f3; }
+.artifact-domain-power.domain-bulwark { color: #ff7b29; }
+.artifact-domain-power.domain-armors { color: #fff6e7; }
 .artifact-domain-power.domain-shields { color: #f1d17c; }
 .artifact-domain-power.domain-wayfaring { color: #79ddd0; }
 .artifact-domain-power.domain-geomancy { color: #e0ae78; }
 .artifact-domain-power.domain-omens { color: #c9a0f4; }
 .artifact-domain-power.domain-spirits { color: #B4D7FF; }
-.artifact-domain-power.domain-profanum { color: #ddaa91; }
+.artifact-domain-power.domain-profanum { color: #ff7acc; }
+.artifact-domain-power.domain-craftwork { color: #e2f75b; }
 
 .inv-tab-mobile { display: none; }
 @media (max-width: 720px), (pointer: coarse) {
@@ -1915,7 +1931,8 @@ body:has(#raceOverlay.show) #hud .stat:not(.stat-actions) {
 /* Narrow windows need usable dialogs regardless of the browser pointer mode. */
 @media (max-width: 720px) {
   /* Fit the canvas in narrow mouse/keyboard windows as well as on touch. */
-  #stage > canvas#game {
+  #stage > canvas#game,
+  #shieldOrbitView {
     width: 100%;
     height: auto;
   }
@@ -2010,6 +2027,11 @@ body:has(#raceOverlay.show) #hud .stat:not(.stat-actions) {
     height: auto;
     max-width: 100vw;
     touch-action: none;
+  }
+
+  #shieldOrbitView {
+    width: 100%;
+    height: auto;
   }
 
   #stage {
@@ -2621,6 +2643,19 @@ body:has(#raceOverlay.show) #hud .stat:not(.stat-actions) {
 /* Contextual camping controls share one compact, scrollable layout on touch and desktop. */
 #campOverlay { position: fixed; inset: 0; z-index: 20000; background: #0009; display: flex; align-items: center; justify-content: center; }
 #campOverlay .panelbox { width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; box-sizing: border-box; padding: 18px; background: #252018; color: var(--parchment); border: 1px solid #a88b56; }
+#campOverlay .workshop-item-select {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 36px;
+  margin: 5px 0;
+  padding: 5px 8px;
+  font: inherit;
+  color: var(--parchment);
+  background: #33271e;
+  border: 1px solid #8e6140;
+  border-radius: 4px;
+}
 #campOverlay button { display: block; width: 100%; min-height: 42px; margin-top: 8px; white-space: normal; }
 #campOverlay p { line-height: 1.4; }
 #campOverlay .camp-section h3 { display: none; }
