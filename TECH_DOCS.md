@@ -8036,7 +8036,7 @@ Enabling God Mode supplies one identified test trinket per Cunning power,
 including for a character whose earlier assortment lacked Cunning. Samples
 follow the ordinary stock order. Bought samples are never replenished.
 
-- **Razor Shuttle** sends an unblocking razor along a visible line of 2–5 tiles
+- **Whirling Razor** sends an unblocking razor along a visible line of 2–5 tiles
   on the current floor. It moves one tile per world turn, starting on activation,
   for up to two round trips. Each step can hit an enemy, and an enemy entering
   the blade's current tile can also take damage. The lane can cross water
@@ -8047,7 +8047,7 @@ follow the ordinary stock order. Bought samples are never replenished.
 - **Springplate** arms an empty, visible floor tile within 5 tiles. The first
   grounded, corporeal enemy to take a step onto it takes damage. A surviving
   enemy can be pushed one tile along its direction of travel, including onto
-  another trap or into Razor Shuttle. Occupancy, walls, diagonal clearance,
+  another trap or into Whirling Razor. Occupancy, walls, diagonal clearance,
   forced-move hazards and rooting all apply. The plate expires after 30 turns.
   Cooldown 80 turns, price bonus 325g.
 - **Backtrail** arms a barb on the tile the hero leaves with a voluntary
@@ -8069,7 +8069,7 @@ follow the ordinary stock order. Bought samples are never replenished.
   spend the power. Burrow cannot be interrupted underground. Both outcomes
   share an 18-turn cooldown. Price bonus 525g.
 
-Shuttle and plate use the ordinary damage roll with ATK of 13 and 18 respectively,
+Whirling Razor and Springplate use the ordinary damage roll with ATK of 13 and 18 respectively,
 plus one per four hero levels. The barb uses 10 ATK plus one per five levels.
 These indirect hits award ordinary XP and loot and do not trigger weapon or
 kill powers. Allied, passive, ethereal, protected and buried targets are

@@ -258,7 +258,7 @@ const ArtifactCunning = (() => {
         b.line[0].x!==b.x || b.line[0].y!==b.y || !Number.isInteger(b.index) ||
         !b.line[b.index] || ![-1,1].includes(b.direction) || !b.line[b.index+b.direction] ||
         !Number.isInteger(b.legs) || b.legs<1 || b.legs>artifactRule(shuttle,'legs')))
-      throw Error('Invalid saved Razor Shuttle route')
+      throw Error('Invalid saved Whirling Razor route')
   }
 
   return {fresh,reset,activeItem,canActivate,targetCells,activate,tick,playerStepped,enemyEntered,crossfire,directHit,draw,hideBladeSprite,validate}

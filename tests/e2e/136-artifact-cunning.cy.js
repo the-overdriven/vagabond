@@ -1,5 +1,5 @@
 describe('Cunning artifact targeting', () => {
-  for (const width of [1440,390]) it(`opens the Razor Shuttle lane picker and commits only a legal lane at ${width}px`, () => {
+  for (const width of [1440,390]) it(`opens the Whirling Razor lane picker and commits only a legal lane at ${width}px`, () => {
     cy.viewport(width,width===390?844:900)
     cy.visit('/')
     cy.get('#loadingOverlay',{timeout:60000}).should('not.be.visible')
@@ -21,9 +21,9 @@ describe('Cunning artifact targeting', () => {
         })()`)
       })
     })
-    cy.get('#invList .artifact-domain-power.domain-cunning').should('contain.text','Razor Shuttle')
+    cy.get('#invList .artifact-domain-power.domain-cunning').should('contain.text','Whirling Razor')
       .and('have.css','color','rgb(255, 82, 102)')
-    cy.contains('#invList .invitem','Razor Shuttle').contains('button',/^Use$/).click()
+    cy.contains('#invList .invitem','Whirling Razor').contains('button',/^Use$/).click()
     cy.window().then(win=>win.eval(`(async () => {
       const check=(ok,msg)=>{if(!ok)throw Error(msg)}
       const before=turnCount
