@@ -31,6 +31,14 @@ describe('God Mode artifact identification',()=>{
         check(new Set(testStock().map(i=>i.name)).size===keys.length,'test specimen names are distinguishable')
         check(testStock().every(i=>i.identified&&!i.curse&&Object.keys(i.bonuses).length===0),
           'test powers visible and isolated from random bonuses and ordinary curses')
+        toggleTrade(true)
+        const rows=[...document.querySelectorAll('#tradeBuyList .invitem')]
+        const visibleItems=groupMerchantScrolls(merchantStock.filter(item=>item.count!==0))
+        const cunningPositions=visibleItems.flatMap((item,idx)=>isGodCunningSample(item)?[idx]:[])
+        const renderedPositions=rows.flatMap((row,idx)=>row.querySelector('.domain-cunning')?[idx]:[])
+        check(cunningPositions.length===5&&renderedPositions.join()===cunningPositions.join(),
+          'Cunning samples follow the same stock order as other artifacts')
+        toggleTrade(false)
         const purchased=testStock()[0].replayId
         buyItem(testStock()[0])
         check(player.inventory.some(i=>i.replayId===purchased),'test artifact can be purchased')

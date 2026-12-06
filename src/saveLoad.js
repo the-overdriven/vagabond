@@ -176,6 +176,7 @@ function buildSaveObject() {
     mausoleumQuarterTurns: mausoleumQuarterTurns,
     mausoleumDiscovered: isMausoleumDiscovered,
     player: {
+      cunning: structuredClone(player.cunning),
       profanumProneActions: player.profanumProneActions || 0,
       profanumPlayingDeadUntil: player.profanumPlayingDeadUntil,
       profanumDisguise: player.profanumDisguise ? structuredClone(player.profanumDisguise) : null,
@@ -197,6 +198,7 @@ function buildSaveObject() {
       spiderWebSourceId: player.spiderWebSourceId,
       godMode: player.godMode,
       godArtifactStockGranted: player.godArtifactStockGranted === true,
+      godCunningStockGranted: player.godCunningStockGranted === true,
       wayfaring: structuredClone(player.wayfaring),
       omens: structuredClone(player.omens),
       spirits: structuredClone(player.spirits),
@@ -617,6 +619,7 @@ function loadGameFromObject(data, opts = {}) {
   ArtifactCraftwork.validateMadness(data)
   ArtifactCraftwork.validateShields(data)
   ArtifactCraftwork.validateWeapons(data)
+  ArtifactCunning.validate(data)
   Crafting.validateSaved(data)
   Waterskins.validateSaved(data)
   if (!Array.isArray(data.enemies) || data.enemies.some(e=>
@@ -1154,6 +1157,7 @@ function loadGameFromObject(data, opts = {}) {
   spiderWebOverlayStart = 0
   player.godMode = !!data.player.godMode
   player.godArtifactStockGranted = data.player.godArtifactStockGranted === true
+  player.godCunningStockGranted = data.player.godCunningStockGranted === true
   player.highscoresDisqualified = data.player.highscoresDisqualified
   Highscores.reconcileExclusion(player, isReplayInit || !!opts.isReplayRestore)
   player.godInvisible = player.godMode && (typeof data.player.godInvisible === 'boolean'
@@ -1163,6 +1167,7 @@ function loadGameFromObject(data, opts = {}) {
   player.stoneSkinBonus = data.player.stoneSkinBonus
   player.berserkTurns = data.player.berserkTurns
   player.berserkBonus = data.player.berserkBonus
+  player.cunning = structuredClone(data.player.cunning)
   player.profanumProneActions = data.player.profanumProneActions || 0
   player.profanumPlayingDeadUntil = data.player.profanumPlayingDeadUntil
   player.profanumDisguise = structuredClone(data.player.profanumDisguise)

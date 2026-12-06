@@ -355,6 +355,9 @@ more difficult:
   </div>
   <div id="stage">
     <canvas id="game"></canvas>
+    <div id="razorShuttleView" aria-hidden="true" hidden>
+      <img id="razorShuttleSprite" src="img/tiles/razor-shuttle.png" width="100" height="100" alt="" draggable="false">
+    </div>
     <div id="shieldOrbitView" aria-hidden="true" hidden>
       <canvas id="shieldOrbitCanvas" width="1" height="1"></canvas>
     </div>
@@ -2446,6 +2449,7 @@ more difficult:
 <script src="src/artifactSpirits.js"></script>
 <script src="src/artifactProfanum.js"></script>
 <script src="src/artifactCraftwork.js"></script>
+<script src="src/artifactCunning.js"></script>
 <script src="src/saveLoad.js"></script>
 <script src="src/supabase.js"></script>
 <script src="src/onlineRecordDetails.js"></script>
@@ -3035,7 +3039,7 @@ more difficult:
         p.kind==='homecomingscroll'?'Homecoming':p.kind==='wayfaringscroll'?'Wayfaring':
         (itemDefinition(p.kind)?.name || p.kind).replace(/^Scroll of /,'')).join(' → ') || 'none'}.`
       : ''
-    return [artifactOwnerDescription(item), rescue, ability && `${ability.name}: ${ability.description}${roll}`, cairnContents, ArtifactSpirits.vesselDescription(item), item.identified && (ArtifactWayfaring.activeItem(item) || ArtifactProfanum.activeItem(item) || ArtifactCraftwork.activeItem(item) || (ArtifactSpirits.activeItem(item) && ability?.cooldown) || (item.artifactSlot === 'trinket' && ARTIFACT_ABILITIES.domains.omens.includes(item.abilityId) && ability?.cooldown) || (item.artifactSlot === 'trinket' && ARTIFACT_ABILITIES.abilities[item.abilityId]?.enabled && artifactAbilityUsesButton(ability) && ARTIFACT_ABILITIES.domains.geomancy.includes(item.abilityId))) ? `Cooldown remaining: ${ArtifactWayfaring.cooldownRemaining(item.abilityId)} turns.` : ''].filter(Boolean).join('\n')
+    return [artifactOwnerDescription(item), rescue, ability && `${ability.name}: ${ability.description}${roll}`, cairnContents, ArtifactSpirits.vesselDescription(item), item.identified && (ArtifactWayfaring.activeItem(item) || ArtifactProfanum.activeItem(item) || ArtifactCunning.activeItem(item) || ArtifactCraftwork.activeItem(item) || (ArtifactSpirits.activeItem(item) && ability?.cooldown) || (item.artifactSlot === 'trinket' && ARTIFACT_ABILITIES.domains.omens.includes(item.abilityId) && ability?.cooldown) || (item.artifactSlot === 'trinket' && ARTIFACT_ABILITIES.abilities[item.abilityId]?.enabled && artifactAbilityUsesButton(ability) && ARTIFACT_ABILITIES.domains.geomancy.includes(item.abilityId))) ? `Cooldown remaining: ${ArtifactWayfaring.cooldownRemaining(item.abilityId)} turns.` : ''].filter(Boolean).join('\n')
   }
 
   function logArtifactInspection(item, tone) {
@@ -3652,6 +3656,7 @@ more difficult:
       if (context.playerCredit && !context.periodic) ArtifactProfanum.clearBait(enemy)
     }
     ArtifactSpirits.damageResolved(enemy,lost,context)
+    if (context.direct) ArtifactCunning.directHit(enemy,lost)
     return lost
   }
 
@@ -4490,6 +4495,7 @@ more difficult:
     godMode: false,
     godInvisible: false,
     godArtifactStockGranted: false,
+    godCunningStockGranted: false,
     wayfaring: ArtifactWayfaring.freshState(),
     omens: ArtifactOmens.freshState(),
     spirits: ArtifactSpirits.freshState(),
@@ -4522,6 +4528,7 @@ more difficult:
     permadeath: false,
     curseDebuffs: [],
     lastPositionChangeTurn: -2,
+    cunning: ArtifactCunning.fresh(),
     artifactBraveryCharge: false,
     groundingArmed: false,
     artifactRiposteReady: false, artifactRetributionStored: 0,
@@ -6802,7 +6809,7 @@ more difficult:
     const beforeHitHp = e.hp
     const effectiveDamage = Math.min(Math.max(0,e.hp),dmg)
     const cruelPower=ArtifactOmens.cruelDestinyHit(e,player.equip.weapon,false,effectiveDamage)
-    damageEnemyHp(e,dmg,{playerCredit:true})
+    damageEnemyHp(e,dmg,{playerCredit:true,direct:true})
     artifactGrowingMaliceHit(e)
     if (effectiveDamage > 0) artifactOnDirectPlayerHit()
     if (consumeBulwarkBravery) player.artifactBraveryCharge = false
@@ -7188,7 +7195,7 @@ more difficult:
       const dmg = damages.reduce((total, damage) => total + damage, 0)
       const directDamage = Math.min(Math.max(0,e.hp),dmg)
       const cruelPower=ArtifactOmens.cruelDestinyHit(e,bow,true,directDamage)
-      damageEnemyHp(e,dmg,{playerCredit:true})
+      damageEnemyHp(e,dmg,{playerCredit:true,direct:true})
       if (directDamage > 0) artifactOnDirectPlayerHit()
       trainCombatSkill('marksmanship', e, dmg)
       if (targetWasInvisible) revealEnemyInvisibility(e)
@@ -7337,7 +7344,9 @@ more difficult:
       spawnDamageNumber(player.x, player.y, 'Miss!', RENDER_STYLE.damage.miss, presentation.delay + animationDelay)
       log(`You dodge the ${possessive}.`, 'good')
       ArtifactWayfaring.onDodge()
-      ArtifactProfanum.catchArrow(projectile, spellAttack, presentation.delay + animationDelay)
+      const impactDelay = presentation.delay + animationDelay
+      const caught = ArtifactProfanum.catchArrow(projectile, spellAttack, impactDelay)
+      if (!spellAttack && !caught) ArtifactCunning.crossfire(e,shot,impactDelay)
       ArtifactOmens.finishAttempt(luck)
       return false
     }
@@ -7695,6 +7704,7 @@ more difficult:
   }
 
   function resetForNewCharacter() {
+    ArtifactCunning.reset()
     player.profanumProneActions = 0
     ArtifactProfanum.resetPersona()
     ArtifactOmens.endAction()
@@ -7749,6 +7759,7 @@ more difficult:
       godMode: false,
       godInvisible: false,
       godArtifactStockGranted: false,
+      godCunningStockGranted: false,
       wayfaring: ArtifactWayfaring.freshState(player.wayfaring),
       omens: ArtifactOmens.freshState(),
       spirits: ArtifactSpirits.freshState(),
@@ -7850,6 +7861,7 @@ more difficult:
 
   function die(killer = null, cause = 'environment', impactDelay = 0) {
     if (deathTransition) return
+    ArtifactCunning.reset()
     ArtifactCraftwork.finishMadness()
     ArtifactCraftwork.releaseShieldsOnDeath()
     ArtifactCraftwork.releaseWeapons(!player.permadeath)
@@ -9603,6 +9615,8 @@ more difficult:
     rebuildActiveLevelOccupancy()
     Frostwalker.tickStranded()
     if (player.hp<=0 || deathTransition) return
+    ArtifactCunning.tick()
+    if (player.hp<=0 || deathTransition || ArtifactSpirits.linkDeathPending()) return
     ArtifactCraftwork.tickWeapons()
     if (player.hp<=0 || deathTransition || ArtifactSpirits.linkDeathPending()) return
     // Changing away from the bow ends every ranged-cover standoff, including
@@ -10019,6 +10033,7 @@ more difficult:
     omensPower: idx => ArtifactOmens.activate(idx),
     spiritsPower: (idx,option) => ArtifactSpirits.activate(idx,option),
     profanumPower: (idx,option) => ArtifactProfanum.activate(idx,option),
+    cunningPower: (idx,option) => ArtifactCunning.activate(idx,option),
     potion: idx => usePotion(idx),
     speedpotion: idx => useSpeedPotion(idx),
     strangeGreenPotion: idx => useStrangeGreenPotion(idx),
@@ -12012,6 +12027,7 @@ more difficult:
     if (currentZ === -2 && cryptLevel2 && map[ny][nx] === 'crypttrap') {
       log(CRYPT2_TRAP_DISCOVER, 'info')
     }
+    ArtifactCunning.playerStepped(fromPos,voluntary,teleport,consumesTurn)
     if (!teleport) ArtifactWayfaring.onStep(wayfaringStep)
     discoverPlayerSight()
     AdaptivePlayerTrolling.onPlayerMoved(consumesTurn)
@@ -14216,8 +14232,6 @@ more difficult:
     if (!shieldOrbitCtx) return
 
     const size = TILE_PX * 2 + 4
-    const {width, height} = canvas
-    const previous = shieldOrbitAnchor
     if (shieldOrbitCanvas.width !== size) {
       shieldOrbitCanvas.width = shieldOrbitCanvas.height = size
       shieldOrbitCtx.imageSmoothingEnabled = false
@@ -14227,18 +14241,22 @@ more difficult:
       shieldOrbitCtx.textBaseline = 'middle'
       shieldOrbitCtx.font = 'bold ' + Math.round(TILE_PX * 0.45) + 'px monospace'
     }
-    if (previous?.width !== width || previous.height !== height) {
-      shieldOrbitView.style.setProperty('--shield-orbit-width', `${width}px`)
-      shieldOrbitView.style.aspectRatio = `${width} / ${height}`
-    }
-    if (previous?.x !== x || previous.y !== y || previous.size !== size ||
-        previous.width !== width || previous.height !== height) {
-      shieldOrbitCanvas.style.left = `${(x - size / 2) / width * 100}%`
-      shieldOrbitCanvas.style.top = `${(y - size / 2) / height * 100}%`
-      shieldOrbitCanvas.style.width = `${size / width * 100}%`
-      shieldOrbitAnchor = {x, y, width, height, size}
-    }
+    shieldOrbitAnchor = positionGameOverlaySprite(shieldOrbitView,shieldOrbitCanvas,x,y,size,shieldOrbitAnchor)
     if (shieldOrbitFrame === null && !document.hidden) animateShieldOrbit(now)
+  }
+
+  function positionGameOverlaySprite(view,sprite,x,y,size,previous) {
+    const {width,height} = canvas
+    if (previous?.width !== width || previous.height !== height) {
+      view.style.setProperty('--game-overlay-width', `${width}px`)
+      view.style.aspectRatio = `${width} / ${height}`
+    }
+    if (previous?.x === x && previous.y === y && previous.size === size &&
+        previous.width === width && previous.height === height) return previous
+    sprite.style.left = `${(x - size / 2) / width * 100}%`
+    sprite.style.top = `${(y - size / 2) / height * 100}%`
+    sprite.style.width = `${size / width * 100}%`
+    return {x,y,size,width,height}
   }
 
   function animateShieldOrbit(now) {
@@ -14426,7 +14444,9 @@ more difficult:
     ArtifactProfanum.enemyEntered(e,fromX,fromY)
     DungeonTraps.onEntry(e, fromX, fromY)
     DungeonHazards.onActorEntered(e, fromX, fromY)
-    if (!e.alive) return
+    if (!e.alive || player.hp<=0 || deathTransition || ArtifactSpirits.linkDeathPending()) return
+    if (ArtifactCunning.enemyEntered(e,fromX,fromY)) return
+    if (!e.alive || player.hp<=0 || deathTransition || ArtifactSpirits.linkDeathPending()) return
     if (forced) Frostwalker.forcedEntry(e)
     ArtifactGeomancy.recordEnemyMove(e,fromX,fromY)
     ArtifactGeomancy.onEnemyEntered(e,fromX,fromY)
@@ -15538,7 +15558,10 @@ more difficult:
   }
 
   function renderScene(now, terrainCells = null, vision = null, refreshAlarms = true) {
-    if (!map.length || worldGenerating) return
+    if (!map.length || worldGenerating) {
+      if (!vision) ArtifactCunning.hideBladeSprite()
+      return
+    }
     // A remote view uses the same scene layers, but never changes local sight,
     // actor awareness, or the animation/interaction state of the main view.
     if (!vision && refreshAlarms) updateAlarmedEnemies()
@@ -16025,6 +16048,7 @@ more difficult:
       }
       ctx.restore()
     }
+    ArtifactCunning.draw()
     // Mark the occupied burial cell until the creature emerges.
     for (const e of renderLevelObjects('enemies')) {
       if (!ArtifactGeomancy.buried(e) || ArtifactGeomancy.hidingEarthmawMound(e) || !undergroundTileVisible(e.x,e.y)) continue
@@ -18495,6 +18519,15 @@ more difficult:
               row.appendChild(useBtn)
             }
           }
+          if (ArtifactCunning.activeItem(it)) {
+            const useBtn = document.createElement('button')
+            const remaining = ArtifactWayfaring.cooldownRemaining(it.abilityId)
+            useBtn.type = 'button'
+            useBtn.textContent = remaining ? `Use (${remaining})` : 'Use'
+            useBtn.disabled = !ArtifactCunning.canActivate(it)
+            useBtn.onclick = () => ITEM_ACTION_HANDLERS.cunningPower(idx)
+            row.appendChild(useBtn)
+          }
           if (ArtifactCraftwork.activeItem(it)) {
             const useBtn = document.createElement('button')
             const remaining = ArtifactWayfaring.cooldownRemaining(it.abilityId)
@@ -18702,13 +18735,27 @@ more difficult:
     return item
   }
 
+  function isGodCunningSample(item) {
+    return item?.godTestArtifact && ARTIFACT_ABILITIES.domains.cunning.includes(item.abilityId)
+  }
+
   // The testing assortment uses the actual equipment domains and conversion
   // path, without touching gameplay RNG or rolling unrelated bonuses/curses.
   function grantGodArtifactStock() {
-    if (player.godArtifactStockGranted) return
+    const fullGrant = !player.godArtifactStockGranted
+    if (!fullGrant && player.godCunningStockGranted) return
+    // A current save made before this marker may already have the full set.
+    // Seeing any sample is enough: the prior grant always added all five.
+    if (!fullGrant && (merchantStock.some(isGodCunningSample) || player.inventory.some(isGodCunningSample) ||
+        groundItems.some(entry => isGodCunningSample(entry.item)) ||
+        enemies.some(e => isGodCunningSample(e.stolenItem) || e.stolenExtraItems?.some(isGodCunningSample)))) {
+      player.godCunningStockGranted = true
+      return
+    }
     const stock = []
     const represented = new Set()
-    for (const [slot, catalog] of [['weapon', WEAPONS], ['shield', SHIELDS], ['armor', ARMORS]]) {
+    const gearCatalogs = fullGrant ? [['weapon', WEAPONS], ['shield', SHIELDS], ['armor', ARMORS]] : []
+    for (const [slot, catalog] of gearCatalogs) {
       for (const base of catalog) {
         const ordinary = {...base, kind:slot, base:base.name}
         const sample = {...ordinary, kind:'artifact', artifactSlot:slot}
@@ -18728,7 +18775,7 @@ more difficult:
     for (const noun of eligibleArtifactTrinketNouns(effect.tier)) {
       for (const id of artifactAbilityPool({kind:'artifact',artifactSlot:'trinket',noun,tier:effect.tier},true)) {
         const key = `trinket:${id}`
-        if (represented.has(key)) continue
+        if (represented.has(key) || (!fullGrant && !ARTIFACT_ABILITIES.domains.cunning.includes(id))) continue
         const item = makeArtifactTrinket(noun,effect,0,id)
         item.replayId = `god_artifact:trinket:${noun}:${id}`
         stock.push(item)
@@ -18743,7 +18790,9 @@ more difficult:
     }
     merchantStock.push(...stock)
     player.godArtifactStockGranted = true
-    log(`The Merchant now stocks ${stock.length} identified test artifacts.`, 'info')
+    player.godCunningStockGranted = true
+    log(fullGrant ? `The Merchant now stocks ${stock.length} identified test artifacts.`
+      : `The Merchant adds ${stock.length} identified Cunning test artifacts.`, 'info')
   }
 
   // Only a genuinely new world receives the finite artifact assortment.
@@ -21088,6 +21137,7 @@ more difficult:
     player.omens = ArtifactOmens.freshState()
     player.spirits = ArtifactSpirits.freshState()
     ArtifactGeomancy.resetWorld()
+    ArtifactCunning.reset()
     ArtifactCraftwork.resetMadness()
     ArtifactCraftwork.clearOrbitingShields()
     ArtifactCraftwork.clearWeapons()

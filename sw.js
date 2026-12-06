@@ -12,7 +12,7 @@
 importScripts('./src/version.js');
 const CACHE_PREFIX = 'vagabond-';
 // Independent from the displayed game version; increment for cache refreshes.
-const CACHE_REVISION = 105;
+const CACHE_REVISION = 112;
 const CACHE_VERSION = `${CACHE_PREFIX}${self.VAGABOND_GAME_VERSION}-cache-${CACHE_REVISION}`;
 const PRECACHE = CACHE_VERSION + '-precache';
 const RUNTIME = CACHE_VERSION + '-runtime';
@@ -88,6 +88,7 @@ const PRECACHE_URLS = [
   './src/artifactSpirits.js',
   './src/artifactProfanum.js',
   './src/artifactCraftwork.js',
+  './src/artifactCunning.js',
   './img/tiles/boulder-underground-1.png',
   './img/tiles/boulder-underground-2.png',
   './img/tiles/boulder-underground-3.png',
@@ -102,6 +103,9 @@ const PRECACHE_URLS = [
   './src/waterskins.js',
   './content/crafting.json',
   './img/tiles/workshop.png',
+  './img/tiles/razor-shuttle.png',
+  './img/tiles/cunning-springplate.png',
+  './img/tiles/cunning-backtrail.png',
   './img/tiles/alcohol-barrel.png',
   './img/icons/waspWax.svg',
   './img/icons/waterskin.svg',

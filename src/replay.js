@@ -99,7 +99,7 @@ let replayRngCallers = []
        path (movement/combat/loot/etc.) reproduces the exact same run. */
 // v2 records non-turn NPC service interactions (e.g. opening the Herbalist)
 // because they mutate talkFreezeTurns and therefore affect future RNG consumption.
-const REPLAY_VERSION = 47
+const REPLAY_VERSION = 50
 const REPLAY_ACTION_DELAY_MS = 99
 // const REPLAY_ACTION_DELAY_MS = 169
 
@@ -514,7 +514,9 @@ async function resolveReplayAction(action) {
       // otherwise use the recorded id, then a deterministic fallback that does
       // not steal an artifact reserved by a later identification action.
       let idx = -1
-      if (action.action==='wayfaringPower' || action.action==='geomancyPower' || action.action==='omensPower' || action.action==='spiritsPower' || action.action==='profanumPower') {
+      if (action.action==='cunningPower') {
+        idx=player.inventory.findIndex(item=>item?.replayId===action.replayId && item.identified && ArtifactCunning.activeItem(item))
+      } else if (action.action==='wayfaringPower' || action.action==='geomancyPower' || action.action==='omensPower' || action.action==='spiritsPower' || action.action==='profanumPower') {
         idx=player.inventory.findIndex(item=>item?.replayId===action.replayId && item.identified &&
           (action.action==='geomancyPower' ? item.artifactSlot==='trinket' &&
             ARTIFACT_ABILITIES.domains.geomancy.includes(item.abilityId) : action.action==='omensPower' ? ArtifactOmens.activeItem(item) : action.action==='spiritsPower' ? ArtifactSpirits.activeItem(item) : action.action==='profanumPower' ? ArtifactProfanum.activeItem(item) : ArtifactWayfaring.activeItem(item)))
@@ -559,7 +561,8 @@ async function resolveReplayAction(action) {
       const fn = action.action === 'identifyArtifact' ? identifyArtifact
         : Object.hasOwn(ITEM_ACTION_HANDLERS, action.action) ? ITEM_ACTION_HANDLERS[action.action] : null
       if (!fn) return replayDesync(`Replay desynchronized: unknown item action ${action.action}.`)
-      const result=await fn(idx, action.action==='geomancyPower' ? action.direction : ['spiritsPower','profanumPower'].includes(action.action) ? action.option : undefined)
+      const result=await fn(idx, action.action==='geomancyPower' ? action.direction : ['spiritsPower','profanumPower','cunningPower'].includes(action.action) ? action.option : undefined)
+      if (action.action==='cunningPower' && !result) return replayDesync('Replay desynchronized: invalid Cunning activation.')
       if (action.action==='profanumPower' && !result) return replayDesync('Replay desynchronized: invalid Profanum activation.')
       if (['fillWaterskin','fillWaterskinAle','drinkWaterskin','emptyWaterskin'].includes(action.action) && result===false)
         return replayDesync('Replay desynchronized: invalid waterskin action.')

@@ -24,6 +24,18 @@
     "outlineAlpha": 0.85
   },
   "specialTiles": {
+    "cunningSpringplate": {
+      "glyph": "◆",
+      "color": "#e1d5b4",
+      "image": "img/tiles/cunning-springplate.png",
+      "scale": 0.88
+    },
+    "cunningBacktrail": {
+      "glyph": "×",
+      "color": "#e1d5b4",
+      "image": "img/tiles/cunning-backtrail.png",
+      "scale": 0.80
+    },
     "outOfBounds": {
       "glyph": "~"
     },

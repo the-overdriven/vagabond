@@ -56,7 +56,8 @@
       "wayfaring"
     ],
     "Rope": [
-      "wayfaring"
+      "wayfaring",
+      "cunning"
     ],
     "Bridle": [
       "wayfaring"
@@ -121,7 +122,8 @@
       "geomancy"
     ],
     "Seal": [
-      "geomancy"
+      "geomancy",
+      "cunning"
     ],
     "Idol": [
       "geomancy",
@@ -154,13 +156,16 @@
       "spirits"
     ],
     "Mirror": [
-      "omens"
+      "omens",
+      "cunning"
     ],
     "Mask": [
-      "omens"
+      "omens",
+      "cunning"
     ],
     "Token": [
-      "omens"
+      "omens",
+      "cunning"
     ],
     "Chalice": [
       "omens"
@@ -206,7 +211,8 @@
     ],
     "Veil": [
       "omens",
-      "spirits"
+      "spirits",
+      "cunning"
     ],
     "Censer": [
       "omens",
@@ -220,7 +226,8 @@
       "spirits"
     ],
     "Lantern": [
-      "spirits"
+      "spirits",
+      "cunning"
     ],
     "Spoon": [
       "profanum"
@@ -229,7 +236,8 @@
       "profanum"
     ],
     "Horn": [
-      "profanum"
+      "profanum",
+      "cunning"
     ],
     "Crest": [
       "profanum"
@@ -259,10 +267,12 @@
       "profanum"
     ],
     "Hairpin": [
-      "profanum"
+      "profanum",
+      "cunning"
     ],
     "Badge": [
-      "profanum"
+      "profanum",
+      "cunning"
     ],
     "Abacus": [
       "profanum"
@@ -331,13 +341,15 @@
       "profanum"
     ],
     "Hood": [
-      "profanum"
+      "profanum",
+      "cunning"
     ],
     "Yoke": [
       "profanum"
     ],
     "Knot": [
-      "profanum"
+      "profanum",
+      "cunning"
     ],
     "Nightgown": [
       "profanum"
@@ -350,6 +362,7 @@
     ]
   },
   "domains": {
+    "cunning": ["razor_shuttle", "springplate", "backtrail", "crossfire", "break_tempo"],
     "wayfaring": [
       "highlander",
       "adrenaline",
@@ -547,6 +560,55 @@
     ]
   },
   "abilities": {
+    "razor_shuttle": {
+      "name": "Razor Shuttle",
+      "description": "Send a razor back and forth along a chosen lane. It cuts foes as it crosses their tile or when they step into it.",
+      "cooldown": 135,
+      "range": 5,
+      "duration": 24,
+      "legs": 4,
+      "damage": 13,
+      "levelsPerDamage": 4,
+      "priceBonus": 425,
+      "enabled": true
+    },
+    "springplate": {
+      "name": "Springplate",
+      "description": "Arm a free tile. The next grounded enemy to step onto it takes damage and is launched one tile farther in the direction it came from, if the space is clear.",
+      "cooldown": 80,
+      "range": 5,
+      "duration": 30,
+      "damage": 18,
+      "levelsPerDamage": 4,
+      "priceBonus": 325,
+      "enabled": true
+    },
+    "backtrail": {
+      "name": "Backtrail",
+      "description": "Step out of reach of an adjacent visible foe to leave a barb under your old tile. A grounded enemy stepping onto it during the response takes damage.",
+      "passive": true,
+      "cooldown": 5,
+      "damage": 10,
+      "levelsPerDamage": 5,
+      "priceBonus": 450,
+      "enabled": true
+    },
+    "crossfire": {
+      "name": "Crossfire",
+      "description": "On a normal dodge against a physical projectile, it can strike the first visible enemy directly behind you along its flight path, up to four tiles away.",
+      "passive": true,
+      "range": 4,
+      "priceBonus": 475,
+      "enabled": true
+    },
+    "break_tempo": {
+      "name": "Break Tempo",
+      "description": "A damaging melee strike or arrow against a surviving foe interrupts its prepared ability or knocks it off balance for one action. Recharges after 18 turns.",
+      "passive": true,
+      "cooldown": 18,
+      "priceBonus": 525,
+      "enabled": true
+    },
     "highlander": {
       "passive": true,
       "name": "Highlander",

@@ -154,6 +154,13 @@ function setFireballTarget(x, y) {
   fireballAim.x = x; fireballAim.y = y; fireballAim.confirmed = false
   const cast = document.getElementById('fireballCast')
   const hint = document.getElementById('fireballHint')
+  if (fireballAim.cunning) {
+    cast.disabled = !ArtifactCunning.targetCells(fireballAim.cunning,x,y).length
+    cast.textContent = 'Use'
+    hint.textContent = fireballAim.cunning === 'razor_shuttle' ? 'Choose the end of the lane.' : 'Choose a free tile.'
+    render()
+    return
+  }
   if (fireballAim.profanum) {
     const {profanum,anchor} = fireballAim
     cast.disabled = !ArtifactProfanum.targetCells(profanum,x,y,anchor).length
@@ -183,7 +190,8 @@ function cancelFireballTargeting() {
 
 async function castAimedFireball() {
   if (!fireballAim) return false
-  const {item, sacrifice, x, y, profanum, anchor} = fireballAim
+  const {item, sacrifice, x, y, profanum, anchor, cunning} = fireballAim
+  if (cunning) return ArtifactCunning.activate(player.inventory.indexOf(item),{x,y})
   if (profanum) {
     if (!ArtifactProfanum.targetCells(profanum,x,y,anchor).length) return false
     if (profanum==='tripwire' && !anchor) {
@@ -463,9 +471,9 @@ function drawFireballPresentation(now) {
   aftershockShakeAnims=aftershockShakeAnims.filter(a=>a.start>now && a.mapKey===currentMapViewKey())
   if (ready.length) shakeRuptureScreen()
   ctx.save()
-  if (fireballAim?.profanum) {
-    const {profanum,x,y,anchor} = fireballAim
-    const cells = ArtifactProfanum.targetCells(profanum,x,y,anchor)
+  if (fireballAim?.profanum || fireballAim?.cunning) {
+    const {profanum,cunning,x,y,anchor} = fireballAim
+    const cells = cunning ? ArtifactCunning.targetCells(cunning,x,y) : ArtifactProfanum.targetCells(profanum,x,y,anchor)
     ctx.fillStyle = 'rgba(255,184,94,.26)'
     for (const p of cells) if (undergroundTileVisible(p.x,p.y))
       ctx.fillRect((p.x-camX)*TILE_PX,(p.y-camY)*TILE_PX,TILE_PX,TILE_PX)

@@ -8026,6 +8026,57 @@ Loss of ammunition immediately returns a shooter to melee behavior. The
 assigned shooter role remains, so its normal independent bow-drop roll still
 applies at death; the spilled arrows cannot drop a second time.
 
+### Cunning — tactical artifact powers
+
+Cunning is an additional domain on Badge, Hairpin, Hood, Horn, Knot, Lantern,
+Mask, Mirror, Rope, Seal, Token and Veil. Each can roll any Cunning power
+alongside its other domains. The identified power appears in bright carmine.
+The two aimed powers require identification and cost one turn to use.
+Enabling God Mode supplies one identified test trinket per Cunning power,
+including for a character whose earlier assortment lacked Cunning. Samples
+follow the ordinary stock order. Bought samples are never replenished.
+
+- **Razor Shuttle** sends an unblocking razor along a visible line of 2–5 tiles
+  on the current floor. It moves one tile per world turn, starting on activation,
+  for up to two round trips. Each step can hit an enemy, and an enemy entering
+  the blade's current tile can also take damage. The lane can cross water
+  but closes when a new obstruction blocks the next step. A blade on another
+  floor pauses and expires after 24 turns. In tile mode it spins independently
+  of map redraws and freezes during stopped time. ASCII mode uses a glyph.
+  Cooldown 135 turns, price bonus 425g.
+- **Springplate** arms an empty, visible floor tile within 5 tiles. The first
+  grounded, corporeal enemy to take a step onto it takes damage. A surviving
+  enemy can be pushed one tile along its direction of travel, including onto
+  another trap or into Razor Shuttle. Occupancy, walls, diagonal clearance,
+  forced-move hazards and rooting all apply. The plate expires after 30 turns.
+  Cooldown 80 turns, price bonus 325g.
+- **Backtrail** arms a barb on the tile the hero leaves with a voluntary
+  turn-consuming step, if this takes the hero out of reach of a visible adjacent
+  enemy. The next grounded, corporeal enemy to step on that tile during the
+  response takes damage. Five-turn cooldown, price bonus 450g.
+  Tile mode shows Springplate as a bronze pressure plate and Backtrail as
+  a cluster of spikes on the ground. ASCII uses ◆ and × respectively.
+- **Crossfire** extends an ordinary dodged arrow or stone along its original
+  line by up to 4 tiles past the hero. It can hit the first visible hostile
+  creature directly behind the hero. Walls and other occupants stop the shot.
+  Arrow Catcher takes priority if it catches the arrow. The shot inherits its
+  original ATK and rolls against the new target's DEF. Price bonus 475g.
+- **Break Tempo** interrupts a surviving enemy's prepared ability when a
+  direct melee strike or arrow damages it. The enemy starts that ability's
+  normal cooldown and can still take ordinary actions. With no prepared ability,
+  the hit knocks the foe down for its next action using the same rules as
+  Tripwire. An already incapacitated foe without a prepared ability does not
+  spend the power. Burrow cannot be interrupted underground. Both outcomes
+  share an 18-turn cooldown. Price bonus 525g.
+
+Shuttle and plate use the ordinary damage roll with ATK of 13 and 18 respectively,
+plus one per four hero levels. The barb uses 10 ATK plus one per five levels.
+These indirect hits award ordinary XP and loot and do not trigger weapon or
+kill powers. Allied, passive, ethereal, protected and buried targets are
+treated according to the ordinary restrictions on physical combat. The blade
+and traps never advance during stopped enemy actions. Devices retain their
+floor and absolute expiry across save and replay, and are cleared at death.
+
 ### Omens — signs and prophetic visions
 
 Omens belongs to 25 trinket bases, including Orb, Rune, Hexagram and Idol,
