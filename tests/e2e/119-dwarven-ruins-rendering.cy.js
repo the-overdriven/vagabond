@@ -88,15 +88,24 @@ describe('Dwarven Ruins rendering paths', () => {
         check(document.getElementById('game').width > 0 && document.getElementById('game').height > 0, 'ASCII canvas renders')
         // A known route can extend past current sight. Its markers must stay
         // above underground darkness without uncovering unknown terrain.
-        // Select an actual known, walkable route beyond sight. A one-step
-        // preview ending on a monster intentionally has no footprint.
+        // A one-step preview ending on a monster intentionally has no footprint.
         const reachable = dungeonWalkDistancesWithDoorTraversal(map, entry)
-        const distant = [...reachable.keys()].map(key => {
+        const visible = currentUndergroundFov()
+        const onScreen = [...reachable.keys()].map(key => {
           const [x,y] = key.split(',').map(Number)
           return {x,y}
-        }).find(p => undergroundDiscovered[p.y]?.[p.x] && TILE[map[p.y]?.[p.x]]?.walk &&
-          !undergroundTileVisible(p.x,p.y) && !enemies.some(e => e.alive && onCurrentLevel(e) && e.x===p.x && e.y===p.y))
-        check(distant, 'known route test has an unoccupied walkable tile outside underground FOV')
+        }).filter(p => (p.x !== player.x || p.y !== player.y) &&
+          undergroundDiscovered[p.y]?.[p.x] && TILE[map[p.y]?.[p.x]]?.walk &&
+          (p.x-camX)*TILE_PX >= 0 && (p.x-camX+1)*TILE_PX <= canvas.width &&
+          (p.y-camY)*TILE_PX >= 0 && (p.y-camY+1)*TILE_PX <= canvas.height &&
+          !enemies.some(e => e.alive && onCurrentLevel(e) && e.x===p.x && e.y===p.y))
+        const distant = onScreen.find(p => !visible.has(keyXY(p.x,p.y))) || onScreen[0]
+        check(distant, 'known route test has an on-screen unoccupied walkable tile')
+        // On narrow viewports no reachable tile may lie beyond sight; mask one
+        // from the cached FOV to exercise the same known-but-unseen render path.
+        const distantKey = keyXY(distant.x,distant.y)
+        const wasVisible = visible.delete(distantKey)
+        check(!undergroundTileVisible(distant.x,distant.y), 'route tile is outside underground FOV')
         const oldFootstep = drawPathFootstepMarker, oldDarkness = drawMineSightDarkness
         const oldAutoPath = autoPath, oldHoverPath = hoveredAutoPath
         const drawOrder = []
@@ -129,6 +138,7 @@ describe('Dwarven Ruins rendering paths', () => {
           drawMineSightDarkness = oldDarkness
           autoPath = oldAutoPath
           hoveredAutoPath = oldHoverPath
+          if (wasVisible) visible.add(distantKey)
         }
         USE_TILE_IMAGES = true
         render()

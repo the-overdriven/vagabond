@@ -198,6 +198,7 @@ describe('Fisherman and swimming', () => {
     cy.window().then(win => {
       const result=win.eval(`(() => {
         enemies=[];npcs=[];groundItems=[];occupied=new Set()
+        caveDecorations=[];grasslandTrees=new Set()
         spawnPoint={x:30,y:30};villageCenter={x:30,y:30}
         surfaceMap=Array.from({length:MAP_H},()=>Array(MAP_W).fill('grass'))
         for(let y=20;y<25;y++) for(let x=20;x<25;x++) surfaceMap[y][x]='water'
@@ -209,12 +210,17 @@ describe('Fisherman and swimming', () => {
         map=surfaceMap.map(row=>row.slice())
         const placed=placeFisherman()
         const n=npcs.find(n=>n.name===FISHERMAN_NAME)
+        if (!placed || !n) throw new Error('Fisherman was not placed on the synthetic shoreline')
         const water=fishermanWaterRegions()
         const banks=fishermanBanks(fishermanFootReachable(),water)
-        const first=fishermanTargetCandidates(n,banks,water)[0]
-        const repeated=fishermanTargetCandidates(n,banks,water)[0]
+        const eligible=fishermanEligibleTargets(banks,fishermanBlockedTiles())
+        const first=fishermanBestTarget(n,eligible,water)
+        const repeated=fishermanBestTarget(n,eligible,water)
+        if (!first) throw new Error('Synthetic shoreline has no distant target')
         const activated=activateFishermanQuest(n)
+        if (!activated) throw new Error('Fisherman quest did not activate on the synthetic shoreline')
         const target=enemies.find(e=>e.id===fishermanQuest.targetId)
+        if (!target) throw new Error('Fisherman quest target was not spawned')
         return {rejected,nearOnly,placed,activated,
           deterministic:JSON.stringify(first)===JSON.stringify(repeated),
           same:target.x===first.x && target.y===first.y,
