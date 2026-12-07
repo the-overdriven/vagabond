@@ -1,57 +1,27 @@
-// ---------------------------------------------------------------------------
-// HOW TO SHIP AN UPDATE
-//   1. Deploy your new files (images, JSON, index.html ...).
-//   2. Increment CACHE_REVISION to refresh offline files when the displayed
-//      game version stays the same. Bump the game version only for major features.
-//
-// The phone notices the updated worker, deletes the old cache and downloads
-// fresh files. Even if you forget step 2,
-// images are re-checked against the server on every use (see the image
-// handler at the bottom), so they catch up on the next launch.
-// ---------------------------------------------------------------------------
-importScripts('./src/version.js');
+// GitHub Pages renders release.txt with the deployed commit SHA.
+// The registration URL carries that SHA, independently of the game/save version.
 const CACHE_PREFIX = 'vagabond-';
-// Independent from the displayed game version; increment for cache refreshes.
-const CACHE_REVISION = 120;
-const CACHE_VERSION = `${CACHE_PREFIX}${self.VAGABOND_GAME_VERSION}-cache-${CACHE_REVISION}`;
+const RELEASE = new URL(self.location.href).searchParams.get('release');
+const RELEASE_ID = /^[a-f0-9]{40}$/i.test(RELEASE || '') ? RELEASE : null;
+const CACHE_REVISION = 121;
+const CACHE_VERSION = CACHE_PREFIX + (RELEASE_ID || 'local-' + CACHE_REVISION);
 const PRECACHE = CACHE_VERSION + '-precache';
 const RUNTIME = CACHE_VERSION + '-runtime';
+const ROOT = new URL('./', self.location.href);
+const scoped = path => new URL(path, ROOT).href;
+const shell = scoped('index.html');
 
-// Core shell + the fixed set of content files the game always loads on boot
-// (see loadContent() in index.html). Avatar/enemy/npc images are NOT known
-// ahead of time (their filenames come from the JSON), so those are cached
-// at runtime instead, below.
+// Core dependencies are discovered from the actual HTML at installation.
+// Retain the existing optional offline warmup list for graphics and audio.
 const PRECACHE_URLS = [
-  './',
-  './index.html',
-  './manifest.json',
   './icon-192.png',
   './icon-512.png',
   './icon-512-maskable.png',
-  './src/worldGen.js',
-  './src/tower.js',
-  './src/towerMaze.js',
-  './src/mimics.js',
   './img/tiles/tower-entrance.png',
   './img/tiles/tower-entrance-open.png',
   './img/tiles/tower-window.png',
   './img/tiles/tower-battlement.png',
   './img/tiles/tower-battlement-corner.png',
-  './src/dwarvenMines.js',
-  './src/mining.js',
-  './src/caveSilhouettes.js',
-  './src/dungeonTraps.js',
-  './src/dungeonHazards.js',
-  './src/charge.js',
-  './src/enemySupport.js',
-  './src/enemyDefenses.js',
-  './src/enemyTelegraphs.js',
-  './src/collectiveMind.js',
-  './src/enemySpells.js',
-  './src/enemyInvisibility.js',
-  './src/spiderWeb.js',
-  './src/swimming.js',
-  './src/ice.js',
   './img/tiles/ice.png',
   './img/tiles/grease.png',
   './img/tiles/cracking-ice-overlay.svg',
@@ -68,40 +38,15 @@ const PRECACHE_URLS = [
   './img/tiles/hill-snow-right.png',
   './img/tiles/dwarven-gas-valve.png',
   './img/tiles/dwarven-gas-vent.png',
-  './src/npcFisherman.js',
-  './src/fov.js',
-  './src/replay.js',
-  './src/saveLoad.js',
-  './src/combatSkills.js',
-  './src/lootAudio.js',
-  './src/musicAudio.js',
   './audio/music/dark-fantasy-gothic-dungeon.mp3',
   './audio/loot/gear-drop.wav',
   './audio/loot/rare-drop.wav',
   './audio/loot/exceptional-prefix-drop.wav',
   './audio/loot/artifact-drop.wav',
-  './src/tracking.js',
-  './src/version.js',
-  './src/artifactWayfaring.js',
-  './src/artifactGeomancy.js',
-  './src/artifactOmens.js',
-  './src/artifactSpirits.js',
-  './src/artifactProfanum.js',
-  './src/artifactCraftwork.js',
-  './src/artifactCunning.js',
   './img/tiles/boulder-underground-1.png',
   './img/tiles/boulder-underground-2.png',
   './img/tiles/boulder-underground-3.png',
   './img/tiles/boulder-underground-4.png',
-  './src/supabase.js',
-  './src/onlineRecordDetails.js',
-  './src/graveyard.js',
-  './src/highscores.js',
-  './src/consumables.js',
-  './src/camping.js',
-  './src/crafting.js',
-  './src/waterskins.js',
-  './content/crafting.json',
   './img/tiles/workshop.png',
   './img/tiles/whirling-razor.png',
   './img/tiles/cunning-springplate.png',
@@ -112,7 +57,6 @@ const PRECACHE_URLS = [
   './img/icons/waterskin.svg',
   './img/icons/waterskinWater.svg',
   './img/icons/waterskinAle.svg',
-  './src/adaptivePlayerTrolling.js',
   './img/tiles/npc-uninvited-guest.png',
   './img/tiles/guardian-of-the-deep.png',
   './img/tiles/strange-green-potion.png',
@@ -121,32 +65,8 @@ const PRECACHE_URLS = [
   './img/icons/flint.svg',
   './img/icons/wayfaringscroll.svg',
   './img/icons/brushwood.svg',
-  './src/fireball.js',
   './img/icons/scroll-of-fireball.svg',
-  './css/style.css?v=20261206-herbalist-icons',
   './img/icons/life-potion.png',
-  './content/starting_weapons.json',
-  './content/gear_weapons.json',
-  './content/artifact_abilities.json',
-  './content/artifact_desc_fragments.json',
-  './content/ranged_weapons.json',
-  './content/gear_shields.json',
-  './content/gear_armors.json',
-  './content/item_modifiers.json',
-  './content/enemy_templates.json',
-  './content/enemy_config.json',
-  './content/monster_xp_weights.json',
-  './content/enemy_default_biomes.json',
-  './content/enemy_prefixes.json',
-  './content/world_generation.json',
-  './content/mining_config.json',
-  './content/cave_silhouettes.json',
-  './content/world_traits.json',
-  './content/adaptive_player_trolling.json',
-  './content/monster_names.json',
-  './content/tiles.json',
-  './content/rendering.json',
-  './content/items.json',
   './img/cursors/red-sword.svg',
   './img/cursors/red-arrow.svg?v=20261107-slim-nock',
   './img/icons/Short Bow.svg',
@@ -201,108 +121,187 @@ const PRECACHE_URLS = [
   './img/projectiles/big-stone.png'
 ];
 
-// Ask the server every time (cheap conditional request, 304 if unchanged)
-// instead of letting the phone's own HTTP cache hand back a stale file.
-// Without this, a freshly bumped service worker could re-download the OLD
-// images straight out of the HTTP cache.
-const fresh = (req) => fetch(req, { cache: 'no-cache' });
+// Bypass both the browser HTTP cache and CDN entries for earlier releases.
+// Probe URLs are unique; asset URLs are stable within one deployed release.
+function fresh(req, probe = false, signal) {
+  const url = new URL(typeof req === 'string' ? scoped(req) : req.url);
+  url.searchParams.set('__vgb_release', probe
+    ? Date.now() + '-' + Math.random().toString(36).slice(2)
+    : RELEASE_ID || 'local-' + CACHE_REVISION);
+  return fetch(new Request(url, {cache: 'no-store', signal,
+    credentials: 'same-origin'}));
+}
 
-// Write to a cache without racing the worker being shut down.
-const stash = (event, cacheName, key, res) =>
-  event.waitUntil(caches.open(cacheName).then((cache) => cache.put(key, res)));
+async function deployedRelease(signal) {
+  const res = await fresh('./release.txt', true, signal);
+  if (!res.ok) throw new Error('Release check failed: ' + res.status);
+  return (await res.text()).trim();
+}
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(PRECACHE).then((cache) =>
-      // Cache items individually so one missing/renamed file doesn't fail
-      // the whole install step. `reload` skips the HTTP cache so the new
-      // version never precaches stale copies.
-      Promise.all(
-        PRECACHE_URLS.map((url) =>
-          cache.add(new Request(url, { cache: 'reload' }))
-            .catch((err) => console.warn('Precache skip:', url, err))
-        )
-      )
-    ).then(() => self.skipWaiting())
-  );
+async function checkedResponse(path, signal) {
+  const res = await fresh(path, false, signal);
+  if (!res.ok) throw new Error('Required file unavailable: ' + path + ' (' + res.status + ')');
+  return res;
+}
+
+// No hand-maintained list of JS/JSON files: derive required dependencies from
+// index.html, including new scripts and entries in loadContent's file map.
+function requiredFiles(html) {
+  const files = new Set(['./manifest.json']);
+  for (const match of html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi)) {
+    if (match[1].startsWith('src/')) files.add('./' + match[1]);
+  }
+  for (const match of html.matchAll(/<link\b[^>]*\bhref=["'](css\/[^"']+)["']/gi)) {
+    files.add('./' + match[1]);
+  }
+  const content = html.match(/async function loadContent\(\)\s*\{[\s\S]*?const files = \{([\s\S]*?)\n\s*\}/);
+  if (!content) throw new Error('Cannot identify startup content');
+  for (const match of content[1].matchAll(/['"]([^'"]+\.json)['"]/g)) {
+    files.add('./content/' + match[1]);
+  }
+  if (!files.has('./src/version.js') || !files.has('./content/races.json'))
+    throw new Error('Incomplete startup dependency list');
+  return [...files];
+}
+
+async function pool(values, fn) {
+  let next = 0;
+  await Promise.all(Array.from({length: Math.min(8, values.length)}, async () => {
+    while (next < values.length) await fn(values[next++]);
+  }));
+}
+
+async function installRelease() {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 25000);
+  try {
+    if (RELEASE_ID && await deployedRelease(controller.signal) !== RELEASE_ID)
+      throw new Error('Deployment changed before installation');
+    const cache = await caches.open(PRECACHE);
+    const response = await checkedResponse('./index.html', controller.signal);
+    const html = await response.clone().text();
+    const core = requiredFiles(html);
+    await cache.put(shell, response);
+    await pool(core, async path => {
+      const res = await checkedResponse(path, controller.signal);
+      await cache.put(scoped(path), res);
+    });
+    if (RELEASE_ID && await deployedRelease(controller.signal) !== RELEASE_ID)
+      throw new Error('Deployment changed during installation');
+    // Optional assets cannot prevent a complete game shell from installing.
+    // Fetch only the previously enumerated media, not duplicate code/data.
+    const optional = [...new Set(PRECACHE_URLS)].filter(path => !core.includes(path));
+    const mediaController = new AbortController();
+    const mediaTimeout = setTimeout(() => mediaController.abort(), 5000);
+    try {
+      await pool(optional, async path => {
+        if (mediaController.signal.aborted) return;
+        try { await cache.put(scoped(path), await checkedResponse(path, mediaController.signal)); }
+        catch (err) { console.warn('Optional offline asset skipped:', path, err); }
+      });
+    } finally { clearTimeout(mediaTimeout); }
+  } finally { clearTimeout(timeout); }
+}
+
+self.addEventListener('install', event => {
+  // Reject an incomplete core install; the active worker remains usable.
+  // Do not automatically take over other open game tabs.
+  event.waitUntil(installRelease());
 });
 
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          // Only touch our own caches, and drop every previous version
-          // (this is what wipes the old images).
-          .filter((key) => key.startsWith(CACHE_PREFIX) && key !== PRECACHE && key !== RUNTIME)
-          .map((key) => caches.delete(key))
-      )
-    ).then(() => self.clients.claim())
-  );
+self.addEventListener('message', event => {
+  if (event.data?.type !== 'VAGABOND_ACTIVATE') return;
+  // A single launching client can safely switch. Other active tabs must
+  // finish first; their old code must not be mixed with the new cache.
+  event.waitUntil((async () => {
+    const clients = await self.clients.matchAll({type: 'window', includeUncontrolled: true});
+    if (clients.filter(client => client.url.startsWith(ROOT.href)).length <= 1) {
+      await self.skipWaiting();
+    } else {
+      event.source?.postMessage({type: 'VAGABOND_ACTIVATION_BLOCKED', release: RELEASE_ID});
+    }
+  })());
 });
 
-self.addEventListener('fetch', (event) => {
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    // Retain the preceding release's media for offline fallback without
+    // copying tens of megabytes during activation. Core never falls back
+    // across releases. Keep at most one previous cache pair.
+    const keys = (await caches.keys()).filter(key => key.startsWith(CACHE_PREFIX));
+    const previous = [...new Set(keys.filter(key => key !== PRECACHE && key !== RUNTIME)
+      .map(key => key.replace(/-(precache|runtime)$/, '')))].slice(-1);
+    for (const key of keys) {
+      if (key !== PRECACHE && key !== RUNTIME &&
+          !previous.includes(key.replace(/-(precache|runtime)$/, ''))) await caches.delete(key);
+    }
+    await self.clients.claim();
+  })());
+});
+
+async function offlineMedia(req) {
+  const keys = await caches.keys();
+  for (const name of keys.reverse()) {
+    if (!name.startsWith(CACHE_PREFIX) || name === PRECACHE || name === RUNTIME) continue;
+    const response = await (await caches.open(name)).match(req, {ignoreVary: true});
+    if (response) return response;
+  }
+}
+
+self.addEventListener('fetch', event => {
   const req = event.request;
-  if (req.method !== 'GET') return;
-
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
-
-  // Page navigations: network first (so updates show up), fall back to the
-  // cached shell when offline. Every successful load refreshes the offline
-  // copy, so the fallback is never older than the last time you were online.
+  if (req.method !== 'GET' || !url.href.startsWith(ROOT.href)) return;
+  if (url.pathname === new URL('release.txt', ROOT).pathname) {
+    // The release marker must never be stored or answered from offline cache.
+    event.respondWith(fetch(req, {cache: 'no-store'}));
+    return;
+  }
   if (req.mode === 'navigate') {
-    event.respondWith(
-      fresh(req).then((res) => {
-        if (res && res.ok) stash(event, PRECACHE, './index.html', res.clone());
-        return res;
-      }).catch(() => caches.match('./index.html'))
-    );
+    if (url.pathname !== ROOT.pathname && url.pathname !== new URL(shell).pathname) return;
+    event.respondWith((async () => {
+      const cache = await caches.open(PRECACHE);
+      // Published builds are immutable until the page's startup gate switches
+      // to the next complete worker. Local HTTP servers remain network-first.
+      if (!RELEASE_ID) {
+        try { const res = await fresh(req, true); if (res.ok) return res; } catch {}
+      }
+      return await cache.match(shell, {ignoreVary: true}) || Response.error();
+    })());
     return;
   }
-
-  // Game scripts and content JSON must match the current index.html. Fetch
-  // them from the network first, then fall back to the cached copy offline.
-  if (url.pathname.includes('/src/') || url.pathname.includes('/content/')) {
-    event.respondWith(
-      fresh(req).then((res) => {
-        if (res && res.ok) stash(event, RUNTIME, req, res.clone());
-        return res;
-      }).catch(() => caches.match(req))
-    );
+  if (/\/(src|content|css)\//.test(url.pathname) || url.pathname.endsWith('/manifest.json')) {
+    event.respondWith((async () => {
+      if (!RELEASE_ID) {
+        try { const res = await fresh(req, true); if (res.ok) return res; } catch {}
+      }
+      // Never mix critical files from different releases.
+      return await (await caches.open(PRECACHE)).match(req, {ignoreVary: true}) || Response.error();
+    })());
     return;
   }
-
-  // Media elements often request byte ranges, including when offline on Safari.
-  // Cache only full audio responses; never overwrite them with partial ones.
   if (url.pathname.includes('/audio/music/') || url.pathname.includes('/audio/loot/')) {
     event.respondWith(audioResponse(req));
     return;
   }
-
-  // Everything else (avatars/enemies/npc images, icons): stale-while-revalidate.
-  // Serve the cached copy instantly (fast + works offline), but ALWAYS
-  // re-check the server in the background and overwrite the cache if the file
-  // changed. Old cache-first behaviour never looked at the server again,
-  // which is why updated images never showed up.
-  event.respondWith(
-    caches.open(RUNTIME).then(async (cache) => {
-      // All precached assets must be available before their first runtime use.
-      const cached = await cache.match(req) ||
-        await caches.open(PRECACHE).then((precache) => precache.match(req));
-
-      const refresh = fresh(req).then((res) => {
-        if (res && res.ok) cache.put(req, res.clone());
-        return res;
-      }).catch(() => null);
-
-      if (cached) {
-        event.waitUntil(refresh); // keep the worker alive until the refresh lands
-        return cached;
+  event.respondWith((async () => {
+    const cache = await caches.open(RUNTIME);
+    const current = await cache.match(req, {ignoreVary: true}) || await (await caches.open(PRECACHE)).match(req, {ignoreVary: true});
+    if (current && RELEASE_ID) return current;
+    try {
+      const response = await fresh(req, !RELEASE_ID);
+      if (response.ok) {
+        try { await cache.put(req, response.clone()); } catch {}
+        return response;
       }
-      return (await refresh) || Response.error();
-    })
-  );
+      // A removed asset is not a network outage. Don't revive it from an old release.
+      if (response.status < 500) return response;
+    } catch {}
+    // Cave silhouettes feed deterministic world generation, not just rendering.
+    // Never substitute a different release's silhouette on a cache miss.
+    const oldMedia = url.pathname.includes('/img/enemies-no-bg/') ? null : await offlineMedia(req);
+    return current || oldMedia || Response.error();
+  })());
 });
 
 async function audioResponse(req) {
@@ -312,10 +311,19 @@ async function audioResponse(req) {
   if (!full) {
     try {
       full = await fresh(fullRequest);
-      if (full.status !== 200) return full;
-      // A full cache or denied storage should not interrupt online playback.
-      try { await cache.put(fullRequest, full.clone()); } catch { /* Best effort. */ }
-    } catch { return Response.error(); }
+      if (full.status === 200) {
+        // A full cache or denied storage should not interrupt online playback.
+        try { await cache.put(fullRequest, full.clone()); } catch { /* Best effort. */ }
+      } else {
+        if (full.status < 500) return full;
+        const fallback = await offlineMedia(fullRequest);
+        if (!fallback) return full;
+        full = fallback;
+      }
+    } catch {
+      full = await offlineMedia(fullRequest);
+      if (!full) return Response.error();
+    }
   }
   const range = req.headers.get('Range');
   if (!range) return full;

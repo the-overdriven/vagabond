@@ -194,7 +194,7 @@ test('soundtrack shuffles on startup and each round without repeating a boundary
 test('offline audio serves full files and valid byte ranges', async () => {
   const bytes=Buffer.from([0,1,2,3,4,5,6,7,8,9])
   const cache={match:async()=>new Response(bytes,{headers:{'Content-Type':'audio/mpeg'}})}
-  const ctx=vm.createContext({self:{VAGABOND_GAME_VERSION:'test',addEventListener(){}},
+  const ctx=vm.createContext({self:{location:{href:'https://example.com/sw.js'},addEventListener(){}},
     importScripts(){},caches:{open:async()=>cache},Request,Response,URL})
   vm.runInContext(fs.readFileSync(path.join(root,'sw.js'),'utf8'),ctx)
   const call=range=>{ctx.req=new Request('https://example.com/audio/music/test.mp3',
@@ -217,7 +217,7 @@ test('worker precaches and serves all soundtrack and loot files without a networ
     async put(req, res) { files.set(req.url, res) }
   }
   const ctx = vm.createContext({URL, Request, Response, console,
-    self: {VAGABOND_GAME_VERSION:'test', location:{origin:'https://example.com'},
+    self: {VAGABOND_GAME_VERSION:'test', location:{href:'https://example.com/vagabond/sw.js?release='+'a'.repeat(40)},
       addEventListener(name, fn){hooks[name]=fn}},
     importScripts(){}, caches:{open:async()=>cache},
     fetch:async req=>{fetches.push(req);return new Response('test audio')}
@@ -225,7 +225,8 @@ test('worker precaches and serves all soundtrack and loot files without a networ
   vm.runInContext(fs.readFileSync(path.join(root,'sw.js'),'utf8'),ctx)
   const assets = vm.runInContext('PRECACHE_URLS.filter(url=>url.startsWith("./audio/"))',ctx)
   const sourceFiles = ['musicAudio.js','lootAudio.js']
-  for (const name of sourceFiles) assert.ok(vm.runInContext('PRECACHE_URLS',ctx).includes('./src/'+name))
+  ctx.html=fs.readFileSync(path.join(root,'index.html'),'utf8')
+  for (const name of sourceFiles) assert.ok(vm.runInContext('requiredFiles(html)',ctx).includes('./src/'+name))
   assert.equal(assets.length,5)
   for(const asset of assets){
     const bytes=fs.readFileSync(path.join(root,asset))

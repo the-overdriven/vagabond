@@ -19,6 +19,9 @@ jobs:
           node-version: 20
           cache: npm
 
+      - name: Check offline update lifecycle
+        run: node tests/pwa-update-check.cjs
+
       - name: Install dependencies
         run: npm install
 

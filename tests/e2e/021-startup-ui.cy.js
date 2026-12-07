@@ -117,6 +117,16 @@ describe('Startup assets and character creation UI', () => {
     })
   })
 
+  it('publishes a release marker and checks it before game content loads', () => {
+    cy.request('/release.txt').its('body').then(marker => {
+      // The local static server returns the Jekyll source, GitHub Pages renders
+      // the deployed commit SHA. Neither depends on the displayed game version.
+      expect(JSON.stringify(marker)).to.match(/site\.github\.build_revision|[a-f0-9]{40}/i)
+    })
+    cy.request('/index.html').its('body').should('include', 'VagabondUpdates.beforeStartup(')
+    cy.request('/src/pwaUpdates.js').its('body').should('include', "cache: 'no-store'")
+  })
+
   it('precaches character-selection landscapes and mine supports', () => {
     cy.request('/sw.js').its('body').then(worker => {
       expect(worker).to.include("'./img/tiles/mine-support.png'")

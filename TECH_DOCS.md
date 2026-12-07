@@ -27,14 +27,23 @@ Generic roguelike mechanics are not assumed unless implemented.
 
 ## Offline updates
 
-The service worker caches essential game files for offline play. Its cache key
-combines the displayed game version (`src/version.js`) with an independent
-numeric `CACHE_REVISION` in `sw.js`. Increase the revision when deploying
-changes that must refresh offline assets without a significant gameplay feature;
-change the displayed game version only for significant gameplay additions.
-Activating the updated worker removes the previous Vagabond caches, while
-normal online requests continue to refresh cached content. The cache revision
-does not affect game rules, save formats or replay determinism.
+GitHub Pages publishes a release marker containing the deployed commit SHA
+(`release.txt`, rendered by its standard Jekyll build). On launch, Vagabond
+checks this marker using a cache-busting request, independently of the displayed
+game version. The worker downloads the HTML, required scripts, stylesheet and
+startup JSON as one release before activation. If the connection fails or the
+deployment changes during installation, the last complete release remains
+available offline. Optional graphics and audio are warmed separately and may
+fall back to earlier cached media when offline.
+
+An update switches the worker and reloads the launching page before game
+initialization. Returning to an untouched character-selection screen can
+apply an update automatically; a running game only prepares it in the
+background and is never reloaded automatically. If other Vagabond tabs are open,
+activation waits for them to close. Local static servers without a rendered
+release marker use network-first loading. Cache maintenance affects only
+Vagabond's file caches, never local saves, character records or replay state.
+No manual cache revision is required for GitHub Pages releases.
 
 ---
 

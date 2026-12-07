@@ -981,6 +981,7 @@ more difficult:
   }
 
   async function loadContent() {
+    if (window.VagabondUpdates) await window.VagabondUpdates.beforeStartup(busy => setLoading(busy ? 'Updating game...' : 'Loading...'))
     const files = {
       weapons: 'gear_weapons.json',
       rangedWeapons: 'ranged_weapons.json',
@@ -2436,6 +2437,7 @@ more difficult:
   }
 
 </script>
+<script src="src/pwaUpdates.js"></script>
 <script src="src/caveSilhouettes.js"></script>
 <script src="src/worldGen.js"></script>
 <script src="src/tower.js"></script>
@@ -21867,17 +21869,12 @@ more difficult:
 
 </script>
 <script>
-  // Registers the service worker (required by Chromium/Brave for the
-  // "Add to Home screen" install prompt and for standalone/fullscreen
-  // display). Safe to no-op if unsupported or served over plain HTTP.
-  // E2E must execute current server files and allow per-case response fixtures.
-  if ('serviceWorker' in navigator && !window.Cypress) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).catch(err => {
-        console.warn('Service worker registration failed:', err)
-      })
-    })
-  }
+  // Resume updates automatically only before the player has interacted
+  // with the character selection screen. Never reload a running game.
+  window.VagabondUpdates?.watch(
+    () => raceOpen && !worldGenerating && !surfaceMap && document.getElementById('loadingOverlay').hidden,
+    busy => setLoading(busy ? 'Updating game...' : null)
+  )
 </script>
 </body>
 </html>
