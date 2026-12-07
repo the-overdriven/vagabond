@@ -80,6 +80,30 @@
     "temple": [
       "img/backgrounds/temple.jpg"
     ],
+    "dwarvenFort": [
+      "img/backgrounds/dwarven_fort.jpg",
+      "img/backgrounds/dwarven_fort2.jpg",
+      "img/backgrounds/dwarven_fort3.jpg"
+    ],
+    "dwarvenMines": [
+      "img/backgrounds/dwarven_mine.jpg",
+      "img/backgrounds/dwarven_mine2.jpg",
+      "img/backgrounds/dwarven_mine3.jpg",
+      "img/backgrounds/dwarven_mine4.jpg"
+    ],
+    "tower": [
+      "img/backgrounds/tower.jpg"
+    ],
+    "towerLabyrinth": [
+      "img/backgrounds/tower_labyrinth.jpg"
+    ],
+    "crypt": [
+      "img/backgrounds/crypt.jpg",
+      "img/backgrounds/crypt2.jpg",
+      "img/backgrounds/crypt3.jpg",
+      "img/backgrounds/crypt4.jpg",
+      "img/backgrounds/crypt5.jpg"
+    ],
     "belltower": [
       "img/backgrounds/bell_tower.jpg",
       "img/backgrounds/bell_tower2.jpg",

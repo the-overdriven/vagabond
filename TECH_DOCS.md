@@ -1294,7 +1294,19 @@ break/cracking probabilities; the rules remain unchanged.
 
 Cracking ice retains its state when vacated, uses a bright white fracture
 overlay in tile mode, and changes the ASCII glyph from `=` to `≠` and the
-minimap color. The hero hover portrait on both lake-ice stages reuses the
+minimap color. The hero inspection portrait uses deterministic, coordinate-selected backdrop
+variants without drawing gameplay RNG. Above-ground tower rooms use the tower
+background; its underground labyrinth uses a distinct background only inside
+the labyrinth footprint, leaving neighboring cave terrain unaffected. The
+Dwarven Fort and its Ruins share fortress backgrounds across their underground
+levels, while the separate Dwarven Mines use mining backgrounds. Both crypt
+levels use crypt backgrounds; unrelated caves retain their existing cave
+background. Multiple images for a region are selected by position and depth,
+so changing floors can change the backdrop even when X/Y stays constant.
+These illustrations are purely cosmetic and do not alter lighting, visibility,
+world topology, saving, or replay.
+
+The hero hover portrait on both lake-ice stages reuses the
 frozen-river background variants, selected deterministically from the tile
 coordinates. Broken ice uses normal water rendering and swimming/drowning
 visuals. Falling through inflicts the single 8% max-HP plunge hit (except

@@ -53,6 +53,28 @@ describe('Guaranteed elevated tower',()=>{
             currentZ=before.z;currentCave=before.cave;map=before.grid
           }
         })()
+        // The tower, its subterranean maze, and neighboring caves retain
+        // distinct portraits even when dungeon coordinates share a Z-level.
+        const backdropBefore={z:currentZ,x:player.x,y:player.y,map,currentCave}
+        const backdropChecks=(()=>{
+          try {
+            currentZ=0;map=surfaceMap
+            Object.assign(player,{x:tower.entrance.x,y:tower.entrance.y})
+            const ground=playerTerrainBackgroundPath(player.x,player.y)==='img/backgrounds/tower.jpg'
+            currentZ=1;map=towerLevels[0].map
+            const upper=playerTerrainBackgroundPath(player.x,player.y)==='img/backgrounds/tower.jpg'
+            currentZ=-1;map=undergroundMap;currentCave=-1
+            Object.assign(player,towerMaze.center)
+            const maze=playerTerrainBackgroundPath(player.x,player.y)==='img/backgrounds/tower_labyrinth.jpg'
+            const outside=TowerMaze.inRegion(-1,0,0) ? true :
+              playerTerrainBackgroundPath(0,0)==='img/backgrounds/cave.jpg'
+            return ground&&upper&&maze&&outside
+          } finally {
+            currentZ=backdropBefore.z;map=backdropBefore.map;currentCave=backdropBefore.currentCave
+            player.x=backdropBefore.x;player.y=backdropBefore.y
+          }
+        })()
+        if(!backdropChecks)throw Error('Tower background selection does not respect the shared-world labyrinth boundary')
         const count=z=>enemies.filter(e=>e.alive&&e.towerMazeResident&&e.level===z).length
         const before={x:towerMaze.center.x,y:towerMaze.center.y}
         currentZ=0;map=surfaceMap;Object.assign(player,before)

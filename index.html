@@ -1225,6 +1225,28 @@ more difficult:
   function playerTerrainBackgroundPath(x = player?.x, y = player?.y) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return null
 
+    // Shared underground coordinates can hold several distinct locations on
+    // the same Z-level. Match the actual footprint/map before generic caves.
+    let region = null
+    if (currentZ < 0 && currentLevelKind() === 'chain' &&
+      (currentZ === -1 ? map === undergroundMap : map === deepLevels[0]?.map) &&
+      TowerMaze.inRegion(currentZ, x, y)) region = 'towerLabyrinth'
+    else if (currentZ > 0 || (currentZ === 0 && towerPlayerInside() &&
+      towerContains(x, y))) region = 'tower'
+    else if (currentZ < 0 && (currentLevelKind() === 'crypt2' ||
+      (currentZ === -1 && ((cryptCaveIndex >= 0 && currentCave === cryptCaveIndex) ||
+        caves[currentCave]?.crypt))))
+      region = 'crypt'
+    else if (currentZ < 0) {
+      const dungeon = currentDungeonPackageId()
+      if (dungeon === 'dwarvenMines') region = 'dwarvenMines'
+      else if (dungeon === 'dwarvenRuins') region = 'dwarvenFort'
+    }
+    if (region) {
+      // A landing at the same X/Y on another floor may show a different
+      // variant; this is presentation-only and consumes no game RNG.
+      return stableBackgroundVariant(PLAYER_TERRAIN_BACKGROUNDS[region], x + currentZ * 37, y)
+    }
     if (currentZ < 0) return stableBackgroundVariant(PLAYER_CAVE_BACKGROUNDS, x, y)
 
     const hut = villageHuts?.find?.(h => h.x === x && h.y === y)
