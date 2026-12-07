@@ -214,12 +214,13 @@ describe('Decorative caves and deep threat rarity', () => {
           }
           const workshops=props.filter(p=>p.kind==='workshop')
           check(workshops.length===1,'one Workshop per inhabited dwarven floor')
+          check(furnitureSiteKeepsRoutes(floor.map,workshops[0].x,workshops[0].y),'Workshop does not block a passage')
           check(workshopSites(floor,level).some(p=>p.x===workshops[0].x&&p.y===workshops[0].y),
             'Workshop is in a reachable safe part of the correct structure')
           check(props.filter(p=>p.kind==='alcohol-barrel').length>=decorCfg.dwarfBarrelsPerFloor,
             'fort and ruins floors have at least two barrels')
-          check(props.filter(p=>p.kind==='alcohol-barrel').every(p=>p.alePortions===5 &&
-            floor.map[p.y][p.x]==='marble'),'new barrels have five portions and remain floor props')
+          check(props.filter(p=>p.kind==='alcohol-barrel').every(p=>p.alePortions===10 &&
+            floor.map[p.y][p.x]==='marble'),'new barrels have ten portions and remain floor props')
           check(props.filter(p=>p.kind==='dwarven-wall-relief').length>=decorCfg.dwarfReliefsPerFloor,
             'fort and ruins floors have at least two reliefs')
           check(props.filter(p=>p.kind==='dwarven-wall-relief').every(p=>

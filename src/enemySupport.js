@@ -46,7 +46,7 @@ function inspiredAllyCount(leader) {
 // One-time self heal. The cooldown is persisted like other ability deadlines,
 // though its one-use limit means it cannot proc twice even after the cooldown.
 function tryEnemyHealSelf(e) {
-  if (!enemyHasAbility(e,'healSelf') || !e.alive || e.hp <= 0 || e.healSelfUsed ||
+  if (enemyMagicSilenced(e) || !enemyHasAbility(e,'healSelf') || !e.alive || e.hp <= 0 || e.healSelfUsed ||
       turnCount < e.healSelfReadyTurn || e.hp >= ArtifactOmens.enemyMaxHp(e)*0.5 ||
       enemyIsPassive(e) || ArtifactProfanum.sleeping(e) || enemyInsideSanctuary(e) ||
       playerInsideSanctuary() || playerHiddenFromEnemy(e) || !enemyHasSight(e)) return false

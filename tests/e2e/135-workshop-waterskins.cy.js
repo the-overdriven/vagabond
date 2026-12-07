@@ -9,7 +9,9 @@ describe('Workshop crafting and Waterskins', () => {
         enemies=[];npcs=[];groundItems=[];occupied=new Set();
         currentZ=-3;currentCave=-1;map=deepLevels[1].map;undergroundDiscovered=deepLevels[1].discovered;
         window.testWorkshop=caveDecorations.find(p=>p.kind==='workshop'&&p.level===-3);
-        player.x=testWorkshop.x;player.y=testWorkshop.y;player.inventory=[createItem('shedSkin')];
+        window.workshopApproach=DIRS8.map(([dx,dy])=>({x:testWorkshop.x+dx,y:testWorkshop.y+dy}))
+          .find(p=>isWalkableForPlayer(p.x,p.y));
+        player.x=workshopApproach.x;player.y=workshopApproach.y;player.inventory=[createItem('shedSkin')];
         player.race='human';player.hp=player.maxHp=1000;player.equip={};player.curseDebuffs=[];
         player.poisonTurns=0;player.berryRegenTurns=0;player.crafting=null;
         window.checkWorkshop=(ok,msg)=>{if(!ok)throw Error(msg)};
@@ -145,14 +147,14 @@ describe('Workshop crafting and Waterskins', () => {
       map[40][41]='water';map[39][40]='frozenriver'
       checkWorkshop(!await ITEM_ACTION_HANDLERS.fillWaterskin(0)&&turnCount===before,'lake and ice not a source')
       map[40][40]='river'
-      checkWorkshop(await ITEM_ACTION_HANDLERS.fillWaterskin(0)&&first.portions===3&&second.portions===0,
+      checkWorkshop(await ITEM_ACTION_HANDLERS.fillWaterskin(0)&&first.portions===5&&second.portions===0,
         'fill while standing in river')
       player.berryRegenTurns=299
-      checkWorkshop(await ITEM_ACTION_HANDLERS.drinkWaterskin(0)&&first.portions===2&&player.berryRegenTurns===398,
+      checkWorkshop(await ITEM_ACTION_HANDLERS.drinkWaterskin(0)&&first.portions===4&&player.berryRegenTurns===398,
         'one portion may cross the soft cap')
-      checkWorkshop(!await ITEM_ACTION_HANDLERS.drinkWaterskin(0)&&first.portions===2,'fullness blocks drinking')
+      checkWorkshop(!await ITEM_ACTION_HANDLERS.drinkWaterskin(0)&&first.portions===4,'fullness blocks drinking')
       const id=first.replayId
-      checkWorkshop(await ITEM_ACTION_HANDLERS.fillWaterskin(0)&&first.portions===3&&first.replayId===id,'partial refill retains identity')
+      checkWorkshop(await ITEM_ACTION_HANDLERS.fillWaterskin(0)&&first.portions===5&&first.replayId===id,'partial refill retains identity')
       checkWorkshop(await ITEM_ACTION_HANDLERS.emptyWaterskin(0)&&first.portions===0&&first.liquid==='empty','empty retains vessel')
       checkWorkshop(itemSellValue(first)===50,'empty skin resale value')
     })()`))
@@ -160,15 +162,17 @@ describe('Workshop crafting and Waterskins', () => {
   it('shows barrel stock and the resolved Drunk mode in both rendering modes',()=>{
     cy.window().then(win=>win.eval(`(() => {
       window.testBarrel=caveDecorations.find(p=>Waterskins.isBarrel(p)&&p.level===-3)
-      player.x=testBarrel.x;player.y=testBarrel.y;player.inventory=[createItem('waterskin')]
+      testBarrel.alePortions=Waterskins.barrelCapacity() // the fixture was saved when barrels held five
+      const approach=DIRS8.map(([dx,dy])=>({x:testBarrel.x+dx,y:testBarrel.y+dy})).find(p=>isWalkableForPlayer(p.x,p.y))
+      player.x=approach.x;player.y=approach.y;player.inventory=[createItem('waterskin')]
       invalidateUndergroundFov();snapCameraToPlayer()
-      inspectStation(testBarrel,'5 portions of ale')
+      inspectStation(testBarrel,'10 portions of ale')
       toggleInv(true)
     })()`))
-    cy.contains('#invOverlay button','Fill ale').should('be.enabled').click()
+    cy.contains('#invOverlay button','Fill').should('be.enabled').click()
     cy.window().should(win=>{
-      expect(win.eval('testBarrel.alePortions')).to.eq(2)
-      expect(win.eval('player.inventory[0].portions')).to.eq(3)
+      expect(win.eval('testBarrel.alePortions')).to.eq(5)
+      expect(win.eval('player.inventory[0].portions')).to.eq(5)
       expect(win.eval('artifactDisplayName(player.inventory[0])')).to.eq('Dwarven Ale')
     })
     cy.window().then(win=>win.eval('if(!invOpen)toggleInv(true)'))

@@ -64,6 +64,7 @@ function enemySurvivalSacrificeCheck() {
     setupEnemySpellArena()
     const caster=makeSpellTestEnemy('Skeleton',['sacrifice'],39,40)
     const victim=makeSpellTestEnemy('Ghoul',[],37,40)
+    caster.atk = monsterStrength(enemyPermanentStats(victim)) * 2
     check(ENEMY_TEMPLATE_BY_NAME.Lich.abilities.includes('sacrifice'),'Lich has generic sacrifice')
     caster.hp=Math.ceil(caster.maxHp*.5)
     check(!availableEnemySpells(caster).includes('sacrifice'),'no cast at exactly 50%')
@@ -86,6 +87,13 @@ function enemySurvivalSacrificeCheck() {
     setupEnemySpellArena()
     const lich=makeSpellTestEnemy('Lich',['sacrifice'],39,40)
     lich.hp=30
+    const peer=makeSpellTestEnemy('Lich',[],36,40)
+    check(!enemySacrificeTargets(lich).includes(peer),'a Lich cannot consume another Lich')
+    const threshold=monsterStrength(enemyPermanentStats(lich))*(2/3)
+    const weak=makeSpellTestEnemy('Goblin',[],35,40)
+    check(monsterStrength(enemyPermanentStats(weak))<=threshold && enemySacrificeTargets(lich).includes(weak),
+      'a sufficiently weak target remains consumable')
+    enemies=enemies.filter(e=>e!==peer&&e!==weak)
     const guard=makeSpellTestEnemy('Goblin',['deathShield'],38,40)
     guard.hp=100;guard.maxHp=100;guard.carriedDungeonKey={keyId:'gate'}
     chance=()=>{throw Error('protected victim must not consume spell RNG')}
@@ -196,6 +204,7 @@ function enemySurvivalWeightsCheck() {
     setupEnemySpellArena()
     const caster2=makeSpellTestEnemy('Skeleton',['sacrifice','weaken'],39,40)
     const victim2=makeSpellTestEnemy('Ghoul',[],37,40)
+    caster2.atk=monsterStrength(enemyPermanentStats(victim2))*2
     caster2.hp=1
     rng=()=>0.10
     const successful=[]

@@ -104,42 +104,46 @@ describe('SPD-scaled pursuit and losing interest', () => {
         enemyAttackPlayer=()=>{attacks++;return false}
         log=(message)=>{messages.push(message)}
         let e=resetPursuitTest(6,5,2,false)
+        rng=()=>0
+        enemyTurn() // a previous attack or item use is not movement
+        speedCheck(e.aware && e.x===61,'nonmovement actions do not roll disengagement')
+        e=resetPursuitTest(6,5,2,false)
         rng=()=>0.049
-        enemyTurn()
+        enemyTurn(null,{fromTile:"grass"})
         speedCheck(!e.aware && e.x===62,'one SPD lead allows a 5% disengage')
         speedCheck(messages.some(m=>m.includes('loses interest in the chase')),'disengagement is reported')
         e=resetPursuitTest(6,5,2,false)
         rng=()=>0.051
-        enemyTurn()
+        enemyTurn(null,{fromTile:"grass"})
         speedCheck(e.aware && e.x===61,'one SPD lead cannot disengage above 5%')
         e=resetPursuitTest(15,5,1,false);attacks=0
         rng=()=>0
-        enemyTurn()
+        enemyTurn(null,{fromTile:"grass"})
         speedCheck(e.aware && attacks===1,'adjacent enemy cannot disengage due to SPD')
         e=resetPursuitTest(15,5,2,true);messages=[]
         rng=()=>0
-        enemyTurn()
+        enemyTurn(null,{fromTile:"grass"})
         speedCheck(!e.aware && !e.alarmed && e.x===62,
           'outpaced Alarmed enemy gives up an active chase without moving')
         speedCheck(messages.some(m=>m.includes('loses interest in the chase')),
           'ordinary visible Alarmed pursuers regain the lost-interest message')
         e=resetPursuitTest(15,5,2,true)
         rng=()=>0.51
-        enemyTurn()
+        enemyTurn(null,{fromTile:"grass"})
         speedCheck(e.aware && e.x===61,'failed speed hesitation lets Alarmed enemy advance')
         e=resetPursuitTest(52,6,2,true)
         rng=()=>0.49
-        enemyTurn()
+        enemyTurn(null,{fromTile:"grass"})
         speedCheck(!e.aware && !e.alarmed && e.x===62,
           'even an alerted monster can be escaped at high player SPD')
         e=resetPursuitTest(15,5,2,false);e.justEvaded=true;messages=[]
         rng=()=>0.49
-        enemyTurn()
+        enemyTurn(null,{fromTile:"grass"})
         speedCheck(!e.aware && messages.some(m=>m.includes('hesitates after its dodge')),
           'dodge feedback uses the same capped 50% roll')
         e=resetPursuitTest(5,5,3,false);e.aggro=3
         rng=()=>0.01
-        enemyTurn()
+        enemyTurn(null,{fromTile:"grass"})
         speedCheck(!e.aware,'existing 30% outer-AGGRO disengage remains independent')
       } finally {rng=originalRng;enemyAttackPlayer=originalAttack;log=originalLog}
       return true

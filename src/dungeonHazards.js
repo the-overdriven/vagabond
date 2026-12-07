@@ -474,7 +474,7 @@ const DungeonHazards = (() => {
         (advancing.has(encode(actor)) || level.map[actor.y]?.[actor.x]==='dwarvencrusherjaw')
       if(crushed(player)) {
         const damage=player.godMode?0:Math.ceil(playerMaxHp()*cfg.playerDamageMaxHpFraction)
-        if(damage){artifactLosePlayerHp(damage);absorbPlayerFatalDamage();checkPlayerHealthWarning()}
+        if(damage){artifactLosePlayerHp(damage,{trap:true});absorbPlayerFatalDamage();checkPlayerHealthWarning()}
         log(`The opposing stone jaws crush you for ${damage} HP!`,'bad')
         spawnDamageNumber(player.x,player.y,damage||'Immune!',RENDER_STYLE.damage.playerHit)
         if(player.hp<=0)die(null,'dwarven crusher')
@@ -525,7 +525,7 @@ const DungeonHazards = (() => {
         const damageFor = actor => Math.max(1,Math.ceil(ArtifactOmens.enemyMaxHp(actor) * (gasConfig().damageMaxHpFraction||.08)))
         if (exposed(hazard,player.x,player.y)) {
           const damage=player.godMode?0:Math.max(1,Math.ceil(playerMaxHp()*(gasConfig().damageMaxHpFraction||.08)))
-          artifactLosePlayerHp(damage);absorbPlayerFatalDamage();checkPlayerHealthWarning()
+          artifactLosePlayerHp(damage,{trap:true});absorbPlayerFatalDamage();checkPlayerHealthWarning()
           log(`Poison gas burns your lungs for ${damage} HP!`, 'bad')
           spawnDamageNumber(player.x,player.y,damage||'Immune!',RENDER_STYLE.damage.playerHit)
           if (player.hp<=0) {die(null,'poison gas');return}

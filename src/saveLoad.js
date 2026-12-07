@@ -107,6 +107,7 @@ function buildSaveObject() {
     towerLevels: towerLevels.map(level => ({map: encodeTileGrid(level.map, TILE_CODE.towervoid),
       discovered: encodeBoolGrid(level.discovered)})),
     tileUnderlays: tileUnderlays,
+    rubbleStrikes: {...rubbleStrikes},
     grasslandTrees: [...grasslandTrees],
     caveMaps: caveMaps.map(cm => encodeTileGrid(cm, '#')),
     // Local cave maps omit shared-only terrain and special-location overlays.
@@ -204,6 +205,7 @@ function buildSaveObject() {
       spirits: structuredClone(player.spirits),
       godInvisible: player.godMode ? player.godInvisible !== false : false,
       lastPositionChangeTurn: player.lastPositionChangeTurn,
+      forestAmbushCooldownUntil: player.forestAmbushCooldownUntil,
       artifactBraveryCharge: player.artifactBraveryCharge === true,
       groundingArmed: player.groundingArmed === true,
       artifactRiposteReady: player.artifactRiposteReady === true,
@@ -292,6 +294,7 @@ function buildSaveObject() {
       hungryTargetMeat: e.hungryTargetMeat || null,
       hungryIgnoredMeatKeys: Array.isArray(e.hungryIgnoredMeatKeys) ? e.hungryIgnoredMeatKeys.slice() : [],
       hungryAngryThroughTurn: Number.isInteger(e.hungryAngryThroughTurn) ? e.hungryAngryThroughTurn : -1,
+      hungryEatingActionsRemaining: Number.isInteger(e.hungryEatingActionsRemaining) ? e.hungryEatingActionsRemaining : 0,
       family: e.family,
       tier: e.tier,
       level: e.level || 0,
@@ -681,6 +684,7 @@ function loadGameFromObject(data, opts = {}) {
   }
   tileUnderlays = (data.tileUnderlays && typeof data.tileUnderlays === 'object')
     ? Object.assign({}, data.tileUnderlays) : {}
+  rubbleStrikes = {...(data.rubbleStrikes || {})}
   grasslandTrees = new Set(Array.isArray(data.grasslandTrees) ? data.grasslandTrees : [])
   // Saves from before v8 did not record the transparent tile's base terrain.
   // Taiga is always generated from snow; old graves get a nearby hill/terrain
@@ -1240,6 +1244,7 @@ function loadGameFromObject(data, opts = {}) {
       hungryTargetMeat: typeof e.hungryTargetMeat === 'string' ? e.hungryTargetMeat : null,
       hungryIgnoredMeatKeys: Array.isArray(e.hungryIgnoredMeatKeys) ? e.hungryIgnoredMeatKeys.slice() : [],
       hungryAngryThroughTurn: Number.isInteger(e.hungryAngryThroughTurn) ? e.hungryAngryThroughTurn : -1,
+      hungryEatingActionsRemaining: Number.isInteger(e.hungryEatingActionsRemaining) ? e.hungryEatingActionsRemaining : 0,
       family: e.family, tier: e.tier, level, levelKind, caveIndex: e.caveIndex,
       hp: e.hp, maxHp: e.maxHp,
       poisonTurns: e.poisonTurns,

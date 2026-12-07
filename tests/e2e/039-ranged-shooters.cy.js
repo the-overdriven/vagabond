@@ -207,6 +207,21 @@ describe('Ranged shooter monster variants', () => {
         rangedAssert(!ArtifactProfanum.activate(0),'shared cooldown prevents repeat')
       } finally {enemyTurn=originalTurn;npcTurn=originalNpc;player.inventory=inv}
       resetRangedArena()
+      const oldLog=log, modeMessages=[]
+      try {
+        log=message=>modeMessages.push(message)
+        const archer=makeShooter('Skeleton',3,{name:'Sturdy Skeleton',
+          equipment:{kind:'weapon',base:'Dagger',name:'Enchanted Dagger'},shooterMode:'ranged'})
+        rangedAssert(switchEnemyShooterMode(archer,'melee'), 'archer readies melee')
+        rangedAssert(modeMessages.some(msg=>msg.includes('Sturdy Skeleton puts away its bow') &&
+          msg.includes('Dagger') && !msg.includes('Enchanted')),
+          'weapon switching names only base bow and melee weapon')
+        const thrower=makeShooter('Goblin',4,{shooterMode:'ranged'})
+        rangedAssert(switchEnemyShooterMode(thrower,'melee'), 'thrower readies melee')
+        rangedAssert(modeMessages.some(msg=>msg.includes('stops hurling stones')),
+          'stone throwers do not claim to put away a bow')
+      } finally {log=oldLog}
+      resetRangedArena()
       const shooter = makeShooter('Skeleton', 3, {id:'persist-shooter',shotsRemaining:7,shooterMode:'melee'})
       const save = JSON.parse(JSON.stringify(buildSaveObject()))
       rangedAssert(save.version === self.VAGABOND_SAVE_VERSION, 'save version')

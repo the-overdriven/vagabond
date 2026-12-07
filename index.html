@@ -300,10 +300,17 @@ more difficult:
     #tradePanel .trade-filters .inv-tab { display:inline-flex; align-items:center; justify-content:center; min-height:30px; min-width:31px; padding:4px 6px; }
     #tradePanel .trade-filter-icon { width:19px; height:19px; object-fit:contain; }
     #tradePanel .trade-filter-apple { font-size:19px; line-height:19px; }
+    #tradePanel .trade-all-infinity { display:none; }
     #tradePanel[data-trade-mode="merchant"] .trade-filters { display:flex; gap:4px; flex-wrap:wrap; margin:6px 0 8px; flex:0 0 auto; }
     @media (max-width: 720px), (pointer: coarse) {
-      #tradePanel .trade-filters { gap:3px; }
-      #tradePanel .trade-filters .inv-tab { min-width:28px; padding:3px 4px; letter-spacing:0; }
+      #tradePanel[data-trade-mode="merchant"] { box-sizing:border-box; padding-inline:8px; }
+      #tradeOverlay .trade-cols { gap:8px; }
+      #tradePanel[data-trade-mode="merchant"] .trade-filters { gap:2px; flex-wrap:nowrap; }
+      #tradePanel .trade-filters .inv-tab { flex:0 1 auto; min-width:0; min-height:23px; padding:1px 2px; letter-spacing:0; }
+      #tradePanel .trade-filter-icon { width:14px; height:14px; }
+      #tradePanel .trade-filter-apple { font-size:14px; line-height:16px; }
+      #tradePanel .trade-all-label, #tradePanel .trade-filters [data-trade-filter="other"] { display:none; }
+      #tradePanel .trade-all-infinity { display:inline; font-size:18px; line-height:17px; }
     }
   </style>
 </head>
@@ -336,7 +343,7 @@ more difficult:
     <div class="stat stat-actions">
       <button class="slbtn" id="btnSave" title="Save game to a .json file" style="display:none">💾 Save</button>
       <button class="slbtn" id="btnLoad" title="Load game from a .json file">📂 Load</button>
-      <button class="slbtn" id="btnReplay" title="Watch this run from the beginning" style="display:none">▶ Show Replay</button>
+      <button class="slbtn" id="btnReplay" title="Play Replay" aria-label="Play Replay" style="display:none">▶</button>
       <button class="slbtn" id="btnGraveyard" type="button" aria-label="Graveyard" title="Graveyard">💀</button>
       <button class="slbtn" id="btnSound" type="button" aria-label="Sound" aria-pressed="true" title="Mute sound">🔊</button>
       <button class="slbtn" id="btnHighscores" type="button" aria-label="Highscores" title="Highscores">🏆</button>
@@ -543,7 +550,7 @@ more difficult:
           <div class="trade-col" data-trade-col="buy">
             <b class="section-title">FOR SALE</b>
             <div class="inv-tabs trade-filters" id="tradeBuyFilters" role="group" aria-label="Filter merchant stock">
-              <button class="inv-tab active" type="button" data-trade-filter="all" aria-pressed="true" title="All items">All</button>
+              <button class="inv-tab active" type="button" data-trade-filter="all" aria-pressed="true" aria-label="All items" title="All items"><span class="trade-all-label">All</span><span class="trade-all-infinity" aria-hidden="true">♾️</span></button>
               <button class="inv-tab" type="button" data-trade-filter="weapon" aria-pressed="false" aria-label="Weapons" title="Weapons"><img class="trade-filter-icon" src="img/icons/weapon.svg" alt="" aria-hidden="true"></button>
               <button class="inv-tab" type="button" data-trade-filter="shield" aria-pressed="false" aria-label="Shields" title="Shields"><img class="trade-filter-icon" src="img/icons/shield.svg" alt="" aria-hidden="true"></button>
               <button class="inv-tab" type="button" data-trade-filter="armor" aria-pressed="false" aria-label="Armors" title="Armors"><img class="trade-filter-icon" src="img/icons/armor.svg" alt="" aria-hidden="true"></button>
@@ -559,7 +566,7 @@ more difficult:
           <div class="trade-col" data-trade-col="sell">
             <b class="section-title">YOUR ITEMS</b>
             <div class="inv-tabs trade-filters" id="tradeSellFilters" role="group" aria-label="Filter your items">
-              <button class="inv-tab active" type="button" data-trade-filter="all" aria-pressed="true" title="All items">All</button>
+              <button class="inv-tab active" type="button" data-trade-filter="all" aria-pressed="true" aria-label="All items" title="All items"><span class="trade-all-label">All</span><span class="trade-all-infinity" aria-hidden="true">♾️</span></button>
               <button class="inv-tab" type="button" data-trade-filter="weapon" aria-pressed="false" aria-label="Weapons" title="Weapons"><img class="trade-filter-icon" src="img/icons/weapon.svg" alt="" aria-hidden="true"></button>
               <button class="inv-tab" type="button" data-trade-filter="shield" aria-pressed="false" aria-label="Shields" title="Shields"><img class="trade-filter-icon" src="img/icons/shield.svg" alt="" aria-hidden="true"></button>
               <button class="inv-tab" type="button" data-trade-filter="armor" aria-pressed="false" aria-label="Armors" title="Armors"><img class="trade-filter-icon" src="img/icons/armor.svg" alt="" aria-hidden="true"></button>
@@ -2079,12 +2086,20 @@ more difficult:
 
   // Synchronous path searches cannot mutate props. Index their blockers once;
   // discard the snapshot afterwards so loads, floors and prop edits stay live.
-  let pathingStoveTiles = null
+  let pathingSolidPropTiles = null
+  const solidDwarvenDecoration = p => Crafting.isWorkshop(p) || Waterskins.isBarrel(p)
+  function solidPropAt(x, y) {
+    if (pathingSolidPropTiles) return pathingSolidPropTiles.has(keyXY(x, y))
+    return groundItems.some(g => g.kind === 'dwarvenstove' && g.x === x && g.y === y && onCurrentLevel(g)) ||
+      caveDecorations.some(p => solidDwarvenDecoration(p) && p.x === x && p.y === y && onCurrentLevel(p))
+  }
   function withPathingStoves(action) {
-    if (pathingStoveTiles) return action()
-    pathingStoveTiles = new Set(groundItems.filter(g =>
-      g.kind === 'dwarvenstove' && onCurrentLevel(g)).map(g => keyXY(g.x, g.y)))
-    try { return action() } finally { pathingStoveTiles = null }
+    if (pathingSolidPropTiles) return action()
+    pathingSolidPropTiles = new Set([
+      ...groundItems.filter(g => g.kind === 'dwarvenstove' && onCurrentLevel(g)),
+      ...caveDecorations.filter(p => solidDwarvenDecoration(p) && onCurrentLevel(p))
+    ].map(p => keyXY(p.x, p.y)))
+    try { return action() } finally { pathingSolidPropTiles = null }
   }
 
   function isWalkable(x, y) {
@@ -2098,8 +2113,7 @@ more difficult:
       return false
     }
     if (!tile.walk) return tile.walk
-    return !(pathingStoveTiles ? pathingStoveTiles.has(keyXY(x, y)) :
-      groundItems.some(g => g.kind === 'dwarvenstove' && g.x === x && g.y === y && onCurrentLevel(g)))
+    return !solidPropAt(x, y)
   }
 
   const DUNGEON_DOOR_OPEN_STATE = Object.freeze({
@@ -2380,17 +2394,32 @@ more difficult:
     return true
   }
 
-  // Clearing rubble changes the authoritative floor tile on this Z level.
-  // Cave maps are kept in sync for save/load and future floor inspection.
-  // One pickaxe blow resolves instantly; no additional per-rubble HP or RNG.
+  // The number of strikes is stable per world coordinate and consumes no RNG.
+  // On z:-2 the standalone legacy Crypt 2 requires its own separate identity.
+  function rubbleStrikeKey(x, y) {
+    return `${currentLevelKind()}:${currentZ}:${keyXY(x,y)}`
+  }
+  function rubbleStrikesRequired(x, y) {
+    return 2 + ((Math.imul(x,73856093) ^ Math.imul(y,19349663) ^
+      Math.imul(currentZ,83492791) ^ WORLD_SEED) & 1)
+  }
+  // 0 = unavailable; 1 = damaged but still blocks; 2 = fully cleared.
+  // Only the final hit changes the real shared Z-level terrain and cave masks.
   function clearRubbleAt(x, y) {
     const rubble = map[y]?.[x]
-    if (rubble !== 'cryptrubble' && rubble !== 'dwarvenrubble') return false
-    if (!player.inventory.some(item => item.kind === 'pickaxe')) return false
+    if (rubble !== 'cryptrubble' && rubble !== 'dwarvenrubble') return 0
+    if (!player.inventory.some(item => item.kind === 'pickaxe')) return 0
     const underlayKey = tileUnderlayKey(x, y, currentZ)
     const floor = rubble === 'cryptrubble' ? 'crypt2floor' : tileUnderlays[underlayKey]
     // Never fabricate a traversable floor if the generated underlay is missing.
-    if (!TILE[floor]?.walk) return false
+    if (!TILE[floor]?.walk) return 0
+    const key = rubbleStrikeKey(x, y)
+    const strikes = (rubbleStrikes[key] || 0) + 1
+    if (strikes < rubbleStrikesRequired(x, y)) {
+      rubbleStrikes[key] = strikes
+      return 1
+    }
+    delete rubbleStrikes[key]
     map[y][x] = floor
     if (rubble === 'dwarvenrubble') delete tileUnderlays[underlayKey]
     const level = currentZ < 0 ? deepLevels[chainDepthForZ(currentZ) - 2] : null
@@ -2404,7 +2433,7 @@ more difficult:
     }
     minimapDirty = true
     invalidateUndergroundFov()
-    return true
+    return 2
   }
 
   function breachDungeonDoorAt(x, y) {
@@ -2437,8 +2466,7 @@ more difficult:
     if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) return false
     if (!map[y]) return false // world not generated yet
     if (ArtifactCraftwork.weaponAt(x,y)) return false
-    if (pathingStoveTiles ? pathingStoveTiles.has(keyXY(x, y)) :
-      groundItems.some(g => g.kind === 'dwarvenstove' && g.x === x && g.y === y && onCurrentLevel(g))) return false
+    if (solidPropAt(x, y)) return false
     if (currentZ > 0 && map[y][x] === 'towervoid') return false
     if (['towerentrancesealed','mazegatesealed'].includes(map[y][x])) return false
     if (player.godMode) return true
@@ -3099,8 +3127,11 @@ more difficult:
   function artifactOwnerDescription(item) {
     let text = item.description || ''
     if (!item.name || !item.noun) return text
-    // Old generated sentences may still be carried by saved items. Correct
-    // their subject on display, without regenerating lore or consuming RNG.
+    // Earlier item descriptions used the artifact's name instead of its owner.
+    // Correct saved descriptions on display without rerolling their lore or RNG.
+    const oldInscription = `${item.name}'s name is carved into it in letters too small to have been written by human hands.`
+    const ownerInscription = `${item.possessor || 'A former owner'}'s name is carved into it in letters too small to have been written by human hands.`
+    text = text.replace(oldInscription, ownerInscription)
     for (const fragments of [ARTIFACT_DESC?.haunting, ARTIFACT_DESC?.lore]) {
       for (const fragment of fragments || []) {
         if (!fragment.includes('{possessor}')) continue
@@ -3684,13 +3715,13 @@ more difficult:
   // This is the sole HP-loss accounting hook for effects which react to
   // damage, including poison, terrain hazards, self-damage and attack costs.
   // Ward mitigation occurs before HP is removed and never touches this hook.
-  function artifactRecordHpLoss(previousHp) {
+  function artifactRecordHpLoss(previousHp, options = {}) {
     const lost = Math.min(Math.max(0, previousHp), Math.max(0, previousHp - player.hp))
     if (lost <= 0) return
     ArtifactProfanum.endPlayingDead()
     Crafting.interrupt('damage')
     ArtifactWayfaring.damage()
-    if (playerHasArtifactAbility('retribution'))
+    if (!options.trap && playerHasArtifactAbility('retribution'))
       player.artifactRetributionStored = (player.artifactRetributionStored || 0) + lost
     if (playerHasArtifactAbility('blood_reservoir'))
       player.artifactBloodReservoirStored = Math.min(playerMaxHp() * artifactRule('blood_reservoir','capacity'),
@@ -3755,7 +3786,7 @@ more difficult:
     }
     const before = player.hp
     player.hp = Math.max(0, player.hp - plan.remaining)
-    if (!options.voluntaryOffering) artifactRecordHpLoss(before)
+    if (!options.voluntaryOffering) artifactRecordHpLoss(before, options)
     if (player.hp>0) ArtifactOmens.syncTemptingFate()
     const lost=Math.min(Math.max(0,before), plan.remaining)
     ArtifactSpirits.recordPlayerDamage(before,lost,options)
@@ -4619,6 +4650,7 @@ more difficult:
     permadeath: false,
     curseDebuffs: [],
     lastPositionChangeTurn: -2,
+    forestAmbushCooldownUntil: 0,
     cunning: ArtifactCunning.fresh(),
     artifactBraveryCharge: false,
     groundingArmed: false,
@@ -5114,7 +5146,7 @@ more difficult:
   const DEFAULT_SUMMON_MSG = 'The <name> waves a hand and mutters incomprehensible words. Moments later, <amount> <species> appear!'
 
   function tryEnemySummon(enemy) {
-    if (ArtifactProfanum.cannotAct(enemy) || !enemyHasAbility(enemy, 'summon') || enemy.summonUsed || !chance(0.10)) return false
+    if (enemyMagicSilenced(enemy) || ArtifactProfanum.cannotAct(enemy) || !enemyHasAbility(enemy, 'summon') || enemy.summonUsed || !chance(0.10)) return false
     const casterTemplate = ENEMY_TEMPLATE_BY_NAME[enemy.baseName || enemy.name]
     const summonSpecies = casterTemplate.summonSpeciesOptions
       ? casterTemplate.summonSpeciesOptions[randInt(0, casterTemplate.summonSpeciesOptions.length - 1)]
@@ -5205,10 +5237,14 @@ more difficult:
     if (!quiet && enemyIsVisibleOnMainView(e)) {
       const melee = isWeaponItem(e.equipment) ? e.equipment.base || 'weapon'
         : e.humanoid ? 'bare hands' : 'claws'
-      const ranged = e.shooterAbility === 'shooterArrows' ? 'a bow and arrows' : 'stones'
+      const projectile = shooterDefinition(e)?.projectile
+      const ranged = projectile === 'arrow' ? 'a bow and arrows' :
+        projectile === 'bigStone' ? 'boulders' : 'stones'
       log(mode === 'ranged'
         ? `The ${e.name} readies ${ranged}.`
-        : `The ${e.name} puts away its ranged weapon and readies ${melee} for melee.`, 'info')
+        : projectile === 'arrow'
+          ? `The ${e.name} puts away its bow and readies ${melee} for melee.`
+          : `The ${e.name} stops hurling ${ranged} and readies ${melee} for melee.`, 'info')
     }
     return true // Switching costs the entire enemy action; no attack this turn.
   }
@@ -7855,6 +7891,7 @@ more difficult:
       omens: ArtifactOmens.freshState(),
       spirits: ArtifactSpirits.freshState(),
       lastPositionChangeTurn: turnCount,
+      forestAmbushCooldownUntil: 0,
       artifactBraveryCharge: false,
       groundingArmed: false,
       artifactRiposteReady: false, artifactRetributionStored: 0,
@@ -8261,6 +8298,7 @@ more difficult:
     if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) return false
     if (currentZ > 0 && map[y]?.[x] === 'towervoid') return false
     if (['towerentrancesealed','mazegatesealed'].includes(map[y]?.[x])) return false
+    if (solidPropAt(x, y)) return false
     if (enemyHasAbility(e, 'ethereal')) return !TowerMaze.isProtectedWall(currentZ,x,y)
     if (Mining.blocksPathAt(x, y)) return false
     if (isWalkable(x, y)) return true
@@ -8790,7 +8828,7 @@ more difficult:
         search.traversable[i] = 2
         return false
       }
-      if (currentZ === 0 && pathingStoveTiles && !surfaceFarCatchupTerrain) {
+      if (currentZ === 0 && pathingSolidPropTiles && !surfaceFarCatchupTerrain) {
         // Surface geology has no mine deposits or crusher plates. Reuse the
         // existing movement rules per terrain/ability combination; sanctuary
         // and live stove positions remain coordinate-specific.
@@ -8808,7 +8846,7 @@ more difficult:
           (rules.protectedPlayer && Math.max(Math.abs(x-player.x),Math.abs(y-player.y)) <= ATTACK_RANGE))
         if (forbidden) search.traversable[i] = 2
         else {
-          const key = map[y]?.[x] + '|' + pathingStoveTiles.has(keyXY(x,y))
+          const key = map[y]?.[x] + '|' + pathingSolidPropTiles.has(keyXY(x,y))
           if (!rules.terrain.has(key)) rules.terrain.set(key,
             enemyCanTraverse(e,x,y) || enemyCanOpenDungeonDoor(e,x,y))
           search.traversable[i] = rules.terrain.get(key) ? 1 : 2
@@ -9105,6 +9143,14 @@ more difficult:
     return true
   }
 
+  // Catch-up is limited to the most recent off-surface turns. The world-size
+  // preset controls the cap, not animation speed or time spent on a loading screen.
+  const SURFACE_CATCHUP_SIZE_MULTIPLIERS = {XS:0.5, S:0.7, M:0.9, L:1, XL:1.25, XXL:1.5}
+  function surfaceCatchupTurnCap() {
+    const preset = Object.entries(BASE_MAP_CONFIG.world?.sizePresets || {})
+      .find(([, side]) => side === MAP_W && side === MAP_H)?.[0] || 'L'
+    return Math.round(2000 * SURFACE_CATCHUP_SIZE_MULTIPLIERS[preset])
+  }
   let surfaceCatchupBusy = false
   function simulateSurfaceFarWandering(elapsedTurns) {
     for (const progress of surfaceCatchupSteps(elapsedTurns)) { /* synchronous replay/test driver */ }
@@ -9112,6 +9158,7 @@ more difficult:
 
   async function simulateSurfaceFarWanderingResponsive(elapsedTurns) {
     surfaceCatchupBusy = true
+    elapsedTurns = Math.min(elapsedTurns, surfaceCatchupTurnCap())
     clearAutoPath()
     pendingMove = null
     setLoading('Synchronizing surface wildlife…')
@@ -9135,6 +9182,7 @@ more difficult:
 
   function* surfaceCatchupSteps(elapsedTurns) {
     if (currentZ !== 0 || map !== surfaceMap || elapsedTurns <= 0) return
+    elapsedTurns = Math.min(elapsedTurns, surfaceCatchupTurnCap())
     // Resolve the same seeded far-wander decision for each missed surface
     // turn, in turn order. Only these travelers are paused off-floor; other
     // monsters retain their existing nearby off-floor wandering behavior.
@@ -9182,7 +9230,7 @@ more difficult:
       return false
     }
     if (previousZ !== 0 && currentZ === 0) {
-      const elapsed = Math.max(0, turnCount - (surfaceDepartureTurn ?? turnCount))
+      const elapsed = Math.min(surfaceCatchupTurnCap(), Math.max(0, turnCount - (surfaceDepartureTurn ?? turnCount)))
       surfaceDepartureTurn = null
       reanchorSurfaceHomeWanderers()
       if (responsive && elapsed >= 10 && !replayPlaying && !replayAnimationsDisabled && !replaySimulationMode)
@@ -9736,7 +9784,8 @@ more difficult:
         ArtifactSpirits.payDebtPhase()
       }
       if (phase > 0) { wanderSurfaceBelowTower(); wanderAdjacentLevelEnemies() }
-      resolveEnemyPhase(phase===0 && phases>0?reactedEnemy:null, phase===0 && phases>0?bowShotTarget:null, trollingActive)
+      resolveEnemyPhase(phase===0 && phases>0?reactedEnemy:null, phase===0 && phases>0?bowShotTarget:null,
+        trollingActive, phase===0 && phases>0?playerMovement:null)
     }
   }
 
@@ -9777,7 +9826,7 @@ more difficult:
     tryEnemySummon(e)
   }
 
-  function resolveEnemyPhase(reactedEnemy, bowShotTarget, trollingActive) {
+  function resolveEnemyPhase(reactedEnemy, bowShotTarget, trollingActive, playerMovement) {
     const turnMap = map
     const bowShotTargets = Array.isArray(bowShotTarget) ? bowShotTarget : [bowShotTarget]
     for (const e of enemies.slice()) {
@@ -10036,14 +10085,14 @@ more difficult:
         const playerSpeed = playerSpd()
         const effectiveEnemySpeed = enemySpd(e)
         const loseInterestChance = speedChaseChance(playerSpeed - effectiveEnemySpeed)
-        if (!bowShotAt && e.aware && !e.alarmed && dist === aggroRange && chance(OUTER_AGGRO_GIVE_UP_CHANCE)) {
+        if (playerMovement && !bowShotAt && e.aware && !e.alarmed && dist === aggroRange && chance(OUTER_AGGRO_GIVE_UP_CHANCE)) {
           e.aware = false
           log(`The ${e.name} gives up the chase.`, 'info')
           continue
         }
         // Ordinary spotting sets Alarmed. Excluding that status made speed
         // disengagement practically impossible for any active pursuer.
-        if (!bowShotAt && e.aware && dist > ATTACK_RANGE && loseInterestChance > 0 && chance(loseInterestChance)) {
+        if (playerMovement && !bowShotAt && e.aware && dist > ATTACK_RANGE && loseInterestChance > 0 && chance(loseInterestChance)) {
           if (enemyHasAbility(e,'collectiveMind') && collectiveMindAlertActive(e)) continue
           e.aware = false
           e.alarmed = false
@@ -10141,7 +10190,6 @@ more difficult:
     fish: idx => useFish(idx),
     cookedFood: idx => Campfires.eat(idx),
     fillWaterskin: idx => Waterskins.fill(idx),
-    fillWaterskinAle: idx => Waterskins.fillAle(idx),
     drinkWaterskin: idx => Waterskins.drink(idx),
     emptyWaterskin: idx => Waterskins.empty(idx),
     scrollOfInvisibility: idx => useInvisibilityScroll(idx),
@@ -10907,7 +10955,7 @@ more difficult:
     if (remains) return !remains.looted
     const skeleton = item('skeleton')
     if (skeleton) return !skeleton.looted
-    if (Campfires.nearby() || workshop) return true
+    if (Campfires.nearby() || workshop || player.inventory.some(Waterskins.canFill)) return true
     if (tile==='sand') return !dugSandTiles.has(keyXY(x,y)) && player.inventory.some(i=>i.kind==='shovel')
     return tile===(FORAGE_TABLE?.terrain || 'forest') && !foragedTiles.has(keyXY(x,y))
   }
@@ -10930,11 +10978,18 @@ more difficult:
       g.kind === 'droppeditem')
     const guestWithMeal = !dropped && AdaptivePlayerTrolling.friendlyUninvitedGuestNearby()
     const workshop = Crafting.nearby()
-    // Existing ground loot takes priority; a workshop is a nonblocking prop.
+    // Existing ground loot takes priority; workshops are operated from beside them.
     if (workshop && !guestWithMeal && !crystal && !dropped &&
         !groundItems.some(g=>onCurrentLevel(g) && g.x===player.x && g.y===player.y)) {
       Crafting.open(workshop)
       return
+    }
+    // Filling through Forage is a normal Waterskin use, not a second forage
+    // replay action. Never override loot lying at the player's feet.
+    if (!guestWithMeal && !crystal && !dropped && !groundItems.some(g =>
+        onCurrentLevel(g) && g.x===player.x && g.y===player.y)) {
+      const skinIndex=player.inventory.findIndex(Waterskins.canFill)
+      if (skinIndex >= 0 && Waterskins.fill(skinIndex)) return
     }
     const sandWithShovel = !guestWithMeal && !Campfires.nearby() && !crystal && !dropped && map[player.y]?.[player.x] === 'sand' && player.inventory.some(i => i.kind === 'shovel')
     if (!sandWithShovel) recordReplayAction({type: 'forage'})
@@ -12092,6 +12147,7 @@ more difficult:
     if (currentZ === 0 && Math.max(Math.abs(x - spawnPoint.x), Math.abs(y - spawnPoint.y)) <= FLEE_DISTANCE) return
     const ancient = map[y][x] === 'ancientForest'
     if (map[y][x] !== 'forest' && !ancient) return
+    if (turnCount < player.forestAmbushCooldownUntil) return
     if (!chance(ArtifactWayfaring.ambushChance(WORLD_GEN_CONFIG.surfaceEnemies.forestAmbushChance))) return
     const candidates = []
     for (const [dx, dy] of DIRS8) {
@@ -12138,6 +12194,7 @@ more difficult:
     addEnemy(e)
     alarmEnemy(e)
     occupied.add(keyXY(spot.x, spot.y))
+    player.forestAmbushCooldownUntil = turnCount + WORLD_GEN_CONFIG.surfaceEnemies.forestAmbushCooldownTurns
     log(`Ambush! A sneaky ${e.name} rustles out from the trees nearby!`, 'bad')
     spawnAmbushAnim()
   }
@@ -12515,7 +12572,8 @@ more difficult:
         render();updateTooltip();flushPendingMove()
         return
       }
-      if (!clearRubbleAt(nx, ny)) {
+      const result = clearRubbleAt(nx, ny)
+      if (!result) {
         log('The rubble cannot be cleared here.', 'info')
         render();updateTooltip();flushPendingMove()
         return
@@ -12523,7 +12581,8 @@ more difficult:
       consecutiveWaitTurns = 0
       if (!replayAnimationsDisabled && !replaySimulationMode)
         void animateAttackLunge(player.x, player.y, nx, ny)
-      log('You clear the rubble with your Pickaxe.', 'good')
+      log(result === 2 ? 'You clear the rubble with your Pickaxe.' :
+        'You chip away at the rubble with your Pickaxe.', result === 2 ? 'good' : 'info')
       alarmEnemiesFromCrateStrike(nx, ny)
       enemyTurn();npcTurn();updateHud();render();runAnimationLoop();updateTooltip();flushPendingMove()
       return
@@ -12731,6 +12790,14 @@ more difficult:
   }
 
   function describeSurroundings() {
+    const propHere = caveDecorations.find(p => solidDwarvenDecoration(p) &&
+      onCurrentLevel(p) && p.x === player.x && p.y === player.y)
+    if (propHere) {
+      log(Waterskins.isBarrel(propHere)
+        ? `A dwarven ale barrel. ${propHere.alePortions ? propHere.alePortions + ' portions of ale remain.' : 'It is empty.'}`
+        : 'A dwarven workshop.', 'info')
+      return
+    }
     if (currentZ === -2 && cryptLevel2 && map[player.y]?.[player.x] === 'crypttrap') {
       // Indistinguishable from a real sarcophagus on inspection - looting
       // it with "F" is what springs the trap, not inspecting.
@@ -17257,6 +17324,10 @@ more difficult:
       return {mini: true, enemy: null,
         html: `<div class="nm">${name}</div><div>${note}</div>`}
     }
+    const solidDecoration=caveDecorations.find(p=>solidDwarvenDecoration(p) && onCurrentLevel(p) && p.x===mx && p.y===my)
+    if (solidDecoration) return Waterskins.isBarrel(solidDecoration)
+      ? {mini:true,enemy:null,html:`<div class="nm">Dwarven Ale Barrel</div><div>${solidDecoration.alePortions?solidDecoration.alePortions+' portions of ale':'Empty'}</div>`}
+      : {mini:true,enemy:null,html:'<div class="nm">Dwarven Workshop</div><div>Use Forage from nearby to craft items.</div>'}
     const groundHere = groundItems.filter(gi => onCurrentLevel(gi) && gi.kind !== 'gear' &&
       gi.kind !== 'buriedgear' && gi.kind !== 'buriedartifact' &&
       gi.x === mx && gi.y === my && !(gi.kind === 'chest' && gi.opened))
@@ -17294,10 +17365,6 @@ more difficult:
       }
       return {mini: true, enemy: null, html: `<div class="nm">${groundItemLabel(g)}</div>`}
     }
-    if (caveDecorations.some(p=>Crafting.isWorkshop(p) && onCurrentLevel(p) && p.x===mx && p.y===my))
-      return {mini:true,enemy:null,html:'<div class="nm">Dwarven Workshop</div><div>Use Forage from nearby to craft items.</div>'}
-    const aleBarrel=caveDecorations.find(p=>Waterskins.isBarrel(p) && onCurrentLevel(p) && p.x===mx && p.y===my)
-    if (aleBarrel) return {mini:true,enemy:null,html:`<div class="nm">Dwarven Ale Barrel</div><div>${aleBarrel.alePortions?aleBarrel.alePortions+' portions of ale':'Empty'}</div>`}
     if (mx >= 0 && my >= 0 && mx < MAP_W && my < MAP_H && map[my][mx] === 'blackpillar') {
       return {mini: true, enemy: null, html: `<div class="nm">???</div>`}
     }

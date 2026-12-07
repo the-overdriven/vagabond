@@ -187,20 +187,19 @@
   },
   "waterskin": {
     "name": "Waterskin",
-    "description": "A reusable leather vessel that holds three portions of one liquid.",
+    "description": "A reusable leather vessel that holds five portions of one liquid.",
     "category": "supplies",
     "stackable": false,
     "icon": "img/icons/waterskin.svg",
     "sellValue": 50,
     "baseValue": 500,
     "actions": [
-      {"label": "Fill water", "handler": "fillWaterskin"},
-      {"label": "Fill ale", "handler": "fillWaterskinAle"},
+      {"label": "Fill", "handler": "fillWaterskin"},
       {"label": "Drink", "handler": "drinkWaterskin"},
       {"label": "Empty", "handler": "emptyWaterskin"}
     ],
-    "effect": {"capacity": 3, "durationTurns": 100, "consumableBonus": true,
-      "barrelPortions": 5, "aleDurationTurns": 25, "drunkRedirectChance": 0.4}
+    "effect": {"capacity": 5, "durationTurns": 100, "consumableBonus": true,
+      "barrelPortions": 10, "aleDurationTurns": 25, "drunkRedirectChance": 0.4}
   },
   "chitin": {
     "name": "Chitin",

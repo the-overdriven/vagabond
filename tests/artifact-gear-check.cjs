@@ -32,6 +32,21 @@ function artifact(base, tier) {
   })()`))
 }
 
+test('owner inscription names the former owner rather than the artifact', async () => {
+  await ready()
+  const item = {kind:'artifact',artifactSlot:'trinket',name:'The Lantern of Ormund',
+    noun:'Lantern',identified:true,possessor:'Ormund',
+    description:"The Lantern of Ormund's name is carved into it in letters too small to have been written by human hands."}
+  const fromSave = run(`artifactOwnerDescription(${JSON.stringify(item)})`)
+  assert.match(fromSave, /^Ormund's name is carved into it/)
+  assert.ok(!fromSave.includes("Lantern of Ormund's name"))
+  const newFragment = run(`ARTIFACT_DESC.lore.find(text => text.includes('name is carved into it'))`)
+  assert.ok(newFragment.includes('{possessor}'))
+  assert.ok(!newFragment.includes('{name}'))
+  assert.equal(run(`fillArtifactText(${JSON.stringify(newFragment)},'Lantern',
+    'The Lantern of Ormund','Ormund')`),fromSave)
+})
+
 test('artifact noun catalog uses every gear base, including Short Bow', async () => {
   await ready()
   const gear = Object.values(catalogs).flat()
@@ -1237,7 +1252,12 @@ test('Batch 5: control abilities reuse enemy action, spells and status persisten
     run('player.equip.weapon.abilityId="silence";chance=p=>p===0.30')
     await run('playerAttackEnemy(batchTarget)')
     assert.equal(run('batchTarget.artifactSilencedUntilTurn>turnCount'),true)
-    assert.equal(run('tryEnemySpell(batchTarget)'),false,'silence blocks only shared spellcasting')
+    assert.equal(run('tryEnemySpell(batchTarget)'),false,'silence blocks ordinary spellcasting')
+    run(`(() => {batchTarget.abilities=['summon','healSelf'];batchTarget.hp=1;batchTarget.healSelfUsed=false;
+      batchTarget.summonUsed=false;window.silenceRolls=0;chance=()=>{silenceRolls++;return true}})()`)
+    assert.equal(run('tryEnemyHealSelf(batchTarget)'),false,'silence blocks healing magic')
+    assert.equal(run('tryEnemySummon(batchTarget)'),false,'silence blocks summoning')
+    assert.equal(run('silenceRolls'),0,'silence suppresses magic before RNG')
     const snapshot=clone(run('buildSaveObject()'))
     assert.equal(snapshot.enemies.find(e=>e.id==='batch-target').artifactSilencedUntilTurn,
       run('batchTarget.artifactSilencedUntilTurn'))
@@ -2239,12 +2259,16 @@ test('Alchemist: Blood Pact and mining HP costs bypass Vitality; HP-loss reactio
     const afterCost={hp:player.hp,temp:player.artifactAlchemistTempHp,
       retribution:player.artifactRetributionStored,cost}
     artifactLosePlayerHp(15)
-    return {afterDamage,afterCost,afterEnvironmental:{hp:player.hp,
-      temp:player.artifactAlchemistTempHp,retribution:player.artifactRetributionStored}}
+    const afterEnvironmental={hp:player.hp,temp:player.artifactAlchemistTempHp,
+      retribution:player.artifactRetributionStored}
+    const trapDamage=artifactLosePlayerHp(4,{trap:true})
+    return {afterDamage,afterCost,afterEnvironmental,afterTrap:{hp:player.hp,
+      temp:player.artifactAlchemistTempHp,retribution:player.artifactRetributionStored,trapDamage}}
   })()`))
   assert.deepEqual(result.afterDamage,{hp:60,temp:10,retribution:0,damage1:0})
   assert.deepEqual(result.afterCost,{hp:53,temp:10,retribution:7,cost:7})
   assert.deepEqual(result.afterEnvironmental,{hp:48,temp:0,retribution:12})
+  assert.deepEqual(result.afterTrap,{hp:44,temp:0,retribution:12,trapDamage:4})
 })
 
 test('Alchemist: Guard uses five consumed turns, never refreshes on smaller/equal conversion', async () => {

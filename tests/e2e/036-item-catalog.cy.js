@@ -434,6 +434,23 @@ describe('Non-gear item catalog', () => {
     cy.get('#tradeSellFilters').should('be.visible')
     cy.get('#tradePanel [data-trade-col="buy"]').should('be.visible')
     cy.get('#tradePanel [data-trade-col="sell"]').should('be.visible')
+    cy.viewport(320, 800)
+    cy.get('#tradeBuyFilters [data-trade-filter="other"]').should('not.be.visible')
+    cy.get('#tradeSellFilters [data-trade-filter="other"]').should('not.be.visible')
+    cy.get('#tradeBuyFilters [data-trade-filter="all"]').should('contain.text', '♾️')
+    cy.window().then(win => {
+      const suppliesApple=win.document.querySelector('#invTabs [data-tab="supplies"] .inv-tab-apple')
+      expect(parseFloat(win.getComputedStyle(suppliesApple).fontSize), 'mobile Supplies apple size').to.be.at.most(15)
+      for (const id of ['tradeBuyFilters','tradeSellFilters']) {
+        const row=win.document.getElementById(id)
+        const tabs=[...row.querySelectorAll('button')].filter(tab=>win.getComputedStyle(tab).display!=='none')
+        const bounds=tabs.map(tab=>tab.getBoundingClientRect())
+        expect(Math.max(...bounds.map(r=>r.bottom))-Math.min(...bounds.map(r=>r.top)),
+          id+' all mobile trade tabs fit one row').to.be.lessThan(35)
+        expect(Math.max(...bounds.map(r=>r.right)), id+' tabs fit column').to.be.at.most(row.getBoundingClientRect().right+1)
+      }
+    })
+    cy.viewport(390, 900)
     // cy.viewport changes the size, not pointer type. Only assert mobile
     // stacking and Close placement when a coarse pointer is really present.
     cy.window().then(win => {

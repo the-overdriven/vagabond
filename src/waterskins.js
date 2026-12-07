@@ -56,8 +56,16 @@ const Waterskins = (() => {
   })
   const usable = item => isSkin(item) && player.hp>0 && !deathTransition &&
     !ArtifactProfanum.prone(player) && (!isActuallySwimming() || raceHas('swims'))
-  const canFill = (item,liquid='water') => usable(item) && (dry(item) || item.liquid===liquid) &&
-    item.portions<capacity() && (liquid==='water'?nearbyRiver():liquid==='ale' && !!nearbyBarrel())
+  // A partial skin keeps its liquid. An empty skin uses an adjacent barrel
+  // before a nearby river, unless the player is actually standing in a river.
+  const fillSource = item => {
+    if (!isSkin(item) || !usable(item) || item.portions >= capacity()) return null
+    if (item.liquid === 'water') return nearbyRiver() ? 'water' : null
+    if (item.liquid === 'ale') return nearbyBarrel() ? 'ale' : null
+    return map[player.y]?.[player.x] === 'river' && nearbyRiver() ? 'water' :
+      nearbyBarrel() ? 'ale' : nearbyRiver() ? 'water' : null
+  }
+  const canFill = item => fillSource(item) !== null
   const canDrink = item => usable(item) && item.portions>0 &&
     (item.liquid==='ale' || (item.liquid==='water' && canConsumeBerryRecovery()))
   const canEmpty = item => usable(item) && item.portions>0
@@ -70,20 +78,16 @@ const Waterskins = (() => {
     finally {finishRecordedReplayAction(scope)}
   }
   function fill(idx) {
-    if (!canFill(player.inventory[idx])) return false
+    const source = fillSource(player.inventory[idx])
+    if (!source) return false
+    const barrel = source === 'ale' ? nearbyBarrel() : null
     return perform(idx,'fillWaterskin',item=>{
-      item.liquid='water';item.portions=capacity()
-      log('You fill your waterskin with water.','good')
-    })
-  }
-  function fillAle(idx) {
-    if (!canFill(player.inventory[idx],'ale')) return false
-    const barrel=nearbyBarrel()
-    return perform(idx,'fillWaterskinAle',item=>{
-      const take=Math.min(capacity()-item.portions,barrel.alePortions)
-      barrel.alePortions-=take
-      item.liquid='ale';item.portions+=take
-      log(`You fill your waterskin with ${take} portion${take===1?'':'s'} of dwarven ale.`,'good')
+      const take = source === 'ale' ? Math.min(capacity()-item.portions,barrel.alePortions) : capacity()-item.portions
+      if (barrel) barrel.alePortions -= take
+      item.liquid = source
+      item.portions += take
+      log(source === 'water' ? 'You fill your waterskin with water.' :
+        `You fill your waterskin with ${take} portion${take===1?'':'s'} of dwarven ale.`, 'good')
     })
   }
   function drink(idx) {
@@ -108,7 +112,6 @@ const Waterskins = (() => {
   }
   function actionAvailable(handler,item) {
     if (handler==='fillWaterskin') return canFill(item)
-    if (handler==='fillWaterskinAle') return canFill(item,'ale')
     if (handler==='drinkWaterskin') return canDrink(item)
     if (handler==='emptyWaterskin') return canEmpty(item)
     return true
@@ -132,6 +135,6 @@ const Waterskins = (() => {
     if (containers.some(item=>!valid(item))) throw Error('Invalid saved Waterskin state')
   }
   return {isSkin,capacity,initial,name,statLine,icon,icons,canFill,canDrink,canEmpty,
-    fill,fillAle,drink,empty,actionAvailable,validateSaved,barrelCapacity,isBarrel,
+    fill,drink,empty,actionAvailable,validateSaved,barrelCapacity,isBarrel,
     drunk,courageous,unsteady,attackBonus,adjustMiss,clearDrunk,tickDrunk}
 })()

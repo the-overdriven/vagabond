@@ -1083,18 +1083,22 @@ selection (no gameplay RNG). Crypt rubble in tile mode overlays the original
 `crypt2floor` tile without a painted square, just as dwarven rubble overlays its
 recorded floor underlay. In the Mines, rubble preserves the underlying brown
 floor artwork and its coordinate-based mirroring, just like boulders. ASCII
-backgrounds stay unchanged. Both rubble types
-block movement, enemy and player sight, and projectiles. A carried Pickaxe
-clears one adjacent rubble tile with one movement attempt, without moving into
-that tile. Clearing consumes one turn and produces the same nearby/distant noise
-response as striking a dwarven crate. Attempting without a Pickaxe costs no
-turn. Dwarven rubble exposes its saved floor underlay; crypt rubble exposes
-`crypt2floor`. The authoritative map and its matching cave masks update together
+backgrounds stay unchanged. Both rubble types block movement, enemy and player
+sight, and projectiles. A carried Pickaxe clears one adjacent rubble tile after
+**two or three strikes**, without moving into that tile. Each strike costs one turn and produces
+the nearby/distant noise response of striking a dwarven crate. A rubble pile's
+required strike count is derived from its world seed and (x, y, z) position,
+without consuming gameplay RNG. Partial progress leaves the tile solid and
+persists in current saves and replays; the final strike replaces the real
+terrain tile and all matching cave masks. Crypt 2's legacy standalone map has
+a separate strike identity even though it shares z:-2. Attempting without a
+Pickaxe costs no turn. Dwarven rubble exposes its saved floor underlay;
+crypt rubble exposes `crypt2floor`. The authoritative map and its matching cave masks update together
 wherever those masks exist. Other locations on the same shared Z-level stay
 untouched. Crypt 2's legacy standalone map remains the exception and must not
 modify the ordinary grotto at the same depth. Removed underlay records are
-discarded. Saves and replays preserve cleared passages as ordinary terrain,
-without a new persistent status or random excavation roll. Dungeon generation
+discarded. Saves and replays preserve cleared passages as ordinary terrain, with
+in-progress strike counts saved separately; no random excavation roll occurs. Dungeon generation
 treats uncleared rubble as solid when verifying paths to mandatory locations;
 optional rubble cannot replace stairs or required progression tiles. Crypt
 stairs, mausoleum stairs, trap coffins, and the sarcophagus use existing
@@ -2282,7 +2286,7 @@ traversal retains its existing exception) and are operated from an adjacent
 accessible tile rather than by standing on them.
 
 The Fort and each Ruins floor also contain exactly one **Dwarven Workshop**.
-Prefer a safe tile in a Workshop-archetype room, otherwise use other accessible
+It blocks movement and is used from an adjacent tile. Prefer a safe tile in a Workshop-archetype room, otherwise use other accessible
 parts of that dwarven structure. Placement avoids stair halls, special hazard
 rooms, trap mechanisms, reserved landings and existing objects. A free
 adjacent approach is guaranteed. Workshops are nonblocking world props on their
@@ -3714,10 +3718,13 @@ open floor and two carved reliefs on the walls**. Abandoned Mines have neither
 barrels nor dwarven wall reliefs; their decorations are instead wooden passage
 supports and occasional wall mushrooms on cave walls beside walkable passages.
 Mushrooms do not appear on mineral-bearing walls, leaving embedded crystals and
-mining clues unobscured. These props do not change wall blocking, walking
-or visibility. Alcohol barrels and Workshops are interactive and have
-ASCII glyphs; purely decorative props remain tile-image-only. Props are drawn below
-creatures and items.
+mining clues unobscured. **Alcohol barrels and Workshops occupy solid,
+non-walkable floor positions** and must be inspected or operated from an
+accessible adjacent tile. Their generated positions preserve local bypass
+routes, entrances and stair connectivity on the shared Z level. Purely
+ornamental props do not block walking or vision. Alcohol barrels and
+Workshops have ASCII glyphs; purely decorative props remain tile-image-only.
+Props are drawn below creatures and items.
 
 Placement uses a stable hash of world seed, depth and coordinates, without
 consuming gameplay RNG. At eligible corners, webs have an 18% placement chance;
@@ -4822,7 +4829,10 @@ not move the player, create a new turn or depend on visual timing. The
 disappearance and arrival show floating text.
 
 Sacrifice is available strictly below 50% maximum HP when another living monster
-is within **4 tiles** (Chebyshev distance) with unobstructed sight. The victim
+has **at most two-thirds the caster's combat strength**, is within **4 tiles**
+(Chebyshev distance) and is in unobstructed sight. Strength is the sum of
+permanent ATK + DEF + SPD + GRACE, ignoring temporary buffs and HP;
+another identical Lich cannot be sacrificed. The victim
 is chosen uniformly using seeded RNG and removed with the ordinary death
 animation; its **current HP** is transferred to the caster, capped at its
 missing HP. Sacrifice is repeatable while eligible, with a fixed **30%**
@@ -5620,9 +5630,12 @@ An enemy targeted by a valid Short Bow shot reacts on its **ordinary turn**,
 even if the arrow misses. A shooter with ammunition and an unobstructed line
 of fire **shoots back first**, regardless of its strength or whether it can
 reach the player in melee. Prison bars stop melee approach but not arrows.
-Switching from melee to a ranged weapon still consumes a complete action
-before the next shot. If a creature blocks its projectile, an armed shooter
-may sidestep to an immediately reachable clear firing lane rather than freeze.
+Switching between a ranged attack and melee consumes a complete action
+before attacking in the new mode. The switch message names only the base
+weapon or projectile (bow and arrows, stones, or boulders) and the ordinary
+melee weapon type; magical item identity remains concealed. If a creature
+blocks its projectile, an armed shooter may sidestep to an immediately
+reachable clear firing lane rather than freeze.
 Normal shooting also works at the enemy's effective aggro boundary.
 
 For bow threat, **undead, constructs and every non-humanoid are fearless**:
@@ -5846,7 +5859,10 @@ effective aggro range has a 30% chance per turn to give up the chase. That outer
 ring is drawn with a more transparent red than the rest of the aggro overlay.
 
 Already-aware enemies, **including those Alarmed by ordinary pursuit**, can lose
-interest in a chase when the player has higher effective SPD, provided they are
+interest in a chase only immediately after the player **actually changes X/Y by
+walking**. Attacking, killing another enemy, using items, waiting, failed
+movement and other non-movement turns never trigger either disengagement roll.
+For the speed-based roll, the player must have higher effective SPD and be
 **more than one tile away**. The chance is 5 percentage points per SPD
 advantage, capped at 50%. A successful roll ends that pursuit action and clears
 its ordinary awareness and Alarmed status; if the player stays nearby and
@@ -5857,14 +5873,15 @@ only the log text, not the chance or normal turn behavior. Other losses of
 interest retain `The <enemy> loses interest in the chase.` The separate 30%
 outer-AGGRO check above remains unchanged and is evaluated first.
 
-The target of a valid player bow shot cannot lose interest through either
-disengagement roll on that shot's response turn, including when the arrow
-misses. Other enemies and subsequent non-shooting turns retain normal chase
-rules. This uses the existing recorded shot target and consumes no extra RNG.
+Shooting a bow does not count as player movement, whether the shot hits or
+misses; no monster can roll for speed-based or outer-range disengagement in
+response to that action. Both rolls instead use the movement context already
+available to enemy turns, without additional persistent state or RNG draws
+on non-movement turns.
 
 Enemy pathfinding uses breadth-first search and can route around obstacles and
-other enemies within a detour limit. Synchronous searches index stove blockers
-once rather than rescanning every ground item for every tile. The index is
+other enemies within a detour limit. Synchronous searches index stove, barrel and workshop blockers
+once rather than rescanning every ground item and decoration for every tile. The index is
 discarded after the search; terrain, doors and actor occupancy remain live. This
 preserves route tie-breaking, monster counts, turn order and seeded RNG, and
 adds no saved state. During a surface turn, equivalent movement profiles share
@@ -5967,8 +5984,12 @@ anchors and behavior. The refreshed anchors use the existing save fields.
 
 Surface monsters with `"far"` wandering remain active while the player explores
 underground or the tower. The game saves the global turn count on leaving the
-surface and, on returning, advances those travelers through **every elapsed
-gameplay turn** using their normal **40% stay / 20% random step / 40%
+surface and, on returning, advances those travelers through **at most the most
+recent N elapsed gameplay turns**: N is **2,000 × world-size multiplier**.
+The multipliers are XS 0.5 (1,000 turns), S 0.7 (1,400), M 0.9 (1,800), L 1
+(2,000), XL 1.25 (2,500), XXL 1.5 (3,000). Earlier elapsed turns are skipped,
+not simulated or reimbursed later; this prevents long returns from stalling the
+browser. The simulation uses their normal **40% stay / 20% random step / 40%
 destination step** decisions, terrain and occupancy restrictions, and seeded
 RNG. Their positions and routes therefore continue to change even during long
 expeditions; they do not also receive ordinary nearby off-floor wandering turns.
@@ -5981,9 +6002,9 @@ terrain-compatible destination lists for beasts with matching movement abilities
 and sanctuary restrictions. Each request filters current occupancy and the
 traveler's position while preserving candidate order and RNG. Humanoids retain
 live scans because they can open doors. These caches exist only for one catch-up
-operation; no elapsed turns are skipped or capped. Long returns to the surface
+operation; only turns beyond the world-size cap are skipped. Long returns to the surface
 display synchronization progress and let the browser paint between batches of
-travelers. Movement and other input remain blocked until all missed turns
+travelers. Movement and other input remain blocked until the capped catch-up turns
 finish, including returns by Homecoming or resurrection. The inspection action
 returns that completion to its caller and closes its replay RNG scope only after
 synchronization finishes. Batch timing only controls presentation: traveler
@@ -6639,9 +6660,12 @@ immediately above that log. Herbalist services appear directly in her NPC
 conversation instead. These layouts do not alter the trade or service
 rules. Merchant trading keeps the **For Sale** and **Your Items** columns
 visible side by side at every screen size. Each column has independent category
-filters on desktop and mobile, using the same categories as the backpack. The
-compact icon filters wrap within their own column on narrow screens. Supplies
-includes consumables; all artifact types appear under Artifacts. Gear artifacts
+filters on desktop and mobile, using the same categories as the backpack.
+On mobile/touch layouts, trade filters fit one row per column: All uses ♾️,
+Other is hidden (those items remain under All), and buttons/icons are smaller.
+Desktop retains all seven filters. The mobile Supplies apple icon in the
+backpack is smaller to match other icons. Supplies includes consumables; all
+artifact types appear under Artifacts. Gear artifacts
 also appear under their equipment slot. Other excludes artifacts and supplies.
 The merchant's For Sale list groups all scrolls together, including newly
 stocked scrolls and buybacks, without changing saved stock order or identity.
@@ -7613,7 +7637,7 @@ Resonance becomes eligible alongside its first usable active Geomancy power.
 | Aftershock | **Passive.** A damaging targeted area spell leaves cracks in its exact affected tiles. After **one intervening world turn**, each current occupant, including the player, takes **floor(0.5 × a fresh damage roll)**. The spell's original victims need not remain. Shockwaves never trigger further shocks or Grounding. | 200g |
 | Lodestone | Signals when an actual unexcavated treasure lies within Chebyshev distance **3** on the same Z and map. Eligible sources are placed buried gear/artifacts and the buried treasure-map casket; hypothetical rewards from random sand digging do not count. No direction or exact tile is revealed. The signal changes only when proximity changes, not on every frame. | 200g |
 | Resonance | After an active Geomancy power successfully starts its cooldown, reduce the remaining cooldown of **each other** Geomancy power by `20 + floor(effective DEF / 2)` world turns, down to zero. Its own new cooldown stays intact. The reduction occurs once per successful activation, regardless of duplicate trinkets. | 100g |
-| Stonemaker | **Active.** Raises one temporary boulder in a random eligible adjacent tile for **5 turns**; no target selection. If no safe tile exists, activation fails without a turn or cooldown. | 325g |
+| Stonemaker | **Active (300-turn cooldown).** Raises one temporary boulder in a random eligible adjacent tile for **5 turns**; no target selection. If no safe tile exists, activation fails without a turn or cooldown. | 325g |
 | Stone Circle | **Active.** Places temporary boulders for **6 turns** around the player, retaining exactly one explicitly chosen passable adjacent exit. Existing walls and boulders may form part of the ring. If any required placement is occupied or unsafe, the direction is not available. | 375g |
 | Stonepress | **Active.** Choose a direction containing an adjacent boulder. Drive it up to **4 cells** along that direction. A direct collision inflicts **10–20 damage**; a victim trapped against an obstacle takes another **20–30 damage**. Each creature takes the direct impact damage at most once per activation. The boulder stays in the last legal cell. | 400g |
 | Petrify | **Passive.** Every damaging direct hit with an equipped melee weapon has a **10%** chance to turn the surviving target, including a boss, into an invulnerable and inactive stone statue for **15 world turns**. Statue occupancy remains unchanged; no forced movement, damage, telegraphed attacks or DOT damage resolves on it. Sprite (or ASCII glyph) becomes gray. This status is independent of Petrifying Strike and Petrifying Gaze. | 600g |
@@ -8787,10 +8811,10 @@ the ability cannot cast Identification, Homecoming or Wayfaring.
 | Petrifying Strike | martial | Each damaging melee hit has a **15%** chance to make its victim skip its next action opportunity, without stacking. |
 | Poison | martial | Each damaging melee hit has a **20%** chance to apply the **existing venom** status, including its budget, ticks and immunities. |
 | Reaper | martial | **Two-handed melee weapons only**, excluding bows. On a direct killing strike, store **floor(overkill × Two-Handed skill × 0.005)** damage, capped at **floor(current ATK × 0.5)**. The next landed direct strike on a **different** enemy releases it after ordinary mitigation and multipliers. Misses, evasion and immunity preserve it; a landed zero-damage glance releases it. The former reserve is excluded when computing a new reserve; new reserves replace, never add. |
-| Retribution | martial | Stores **all HP actually lost** while equipped; the next damaging melee strike gains **floor(50% × total HP lost)** as added damage. A miss keeps the charge; the next hit spends it. |
+| Retribution | martial | Stores **HP actually lost except damage caused by dungeon traps** while equipped; the next damaging melee strike gains **floor(50% × qualifying HP lost)** as added damage. A miss keeps the charge; the next hit spends it. Trap damage still harms the hero normally, but never increases the stored charge. |
 | Riposte | martial | A **successful shield block** or an enemy **glancing melee hit** prepares +50% on the next damaging melee strike. A miss keeps the charge; removing the Riposte weapon clears it. |
 | Shadow Strike | martial | A melee hit begun while invisible deals **50% more damage**. Invisibility is checked independently at the start of each strike, including additional strikes. |
-| Silence | martial | Each damaging melee hit has a **30%** chance to prevent only enemy spellcasting for **3 player turns**; regular attacks and movement still work. |
+| Silence | martial | Each damaging melee hit has a **30%** chance to suppress supernatural abilities for **3 player turns**, including ordinary spells, Gaze, Wail, magical self-healing and summoning. Suppression is checked before activation RNG or cooldowns. Ordinary attacks and movement still work. |
 | Slow | martial | Each damaging melee hit has a **30%** chance to apply **Slow for 3 player turns**. |
 | Soul Eater | martial | Every player-credited kill of a **non-undead humanoid** has a **50%** chance to create a hostile `ghost of <victim>` on a free safe neighboring floor tile on the same global Z level. Only **one** Soul Eater ghost can be alive anywhere in the world at once. The ghost has **half the slain creature’s maximum HP, ATK, DEF, SPD and GRACE** (rounded to nearest integer, minimum 1 for HP/ATK/SPD), but retains Ghost species behavior, including ethereal and invisibility. It does not inherit the victim’s gear, abilities, prefix or loot. It grants normal stat-based **XP**, but drops **nothing**. Killing that ghost with player credit awards **Soul Fed: +1 ATK for 300 player turns**, with **independent uncapped stack expiries**. |
 | Soulburst | martial | Killing a foe with a direct melee strike bursts over a **7×7** area centered on the victim. Other enemies in sight on the same Z level take damage with **30% of the killing strike's damage** before their own DEF reduction. Bursts cannot trigger further bursts or weapon powers; the player is unharmed. |
@@ -8948,8 +8972,9 @@ including traps and movement-state changes; Elusive and Windwalker do not spend
 a turn. Binding is tied to enemies, and every genuine player position change
 clears all bindings, including forced relocation and level transitions. Effects
 never propagate from one Z level to another. Petrification skips one actual
-opportunity for that enemy to act; silence only blocks the existing spell
-dispatch, while confusion reuses the ordinary movement, attack and death rules.
+opportunity for that enemy to act; silence blocks magical spellcasting,
+summoning, self-healing, gazes and wails before their rolls or cooldowns, while
+confusion reuses the ordinary movement, attack and death rules.
 The fear origins and per-target propagation attempts are stored on enemies; fear
 never crosses Z levels or recurses. Disarm checks actual equipment first, then a
 modeled archer bow when present; enemies currently equip one physical item, not
@@ -10048,7 +10073,7 @@ without creating a second healing stream; see Cooking and fireplace resting.
 
 ## Workshop crafting and Waterskins
 
-Use **F** (Forage on touch) while on or beside a reachable Dwarven Workshop.
+Use **F** (Forage on touch) while beside a reachable Dwarven Workshop.
 The contextual panel lists recipes, required ingredients, available amounts
 and work progress.
 
@@ -10073,14 +10098,20 @@ selected item, chosen crystal and Workshop position. Maker’s Madness uses
 the same five-turn process and preserves the session and the anvil’s
 weapon across saves and replays.
 
-A Waterskin is reusable and nonstackable, holding up to **3 portions**.
+A Waterskin is reusable and nonstackable, holding up to **5 portions**.
 The Merchant starts with one empty Waterskin for **500g**; it sells for
 **50g** regardless of contents. Purchased stock is not regenerated when
 reopening the shop. Wasp Wax is worth 10g; Shed Skin retains its normal value.
 
-Use a Waterskin in the inventory to fill it from a liquid river on the
-current tile or a reachable adjacent tile. One turn fills to capacity,
-including partial refills of the same liquid. Lakes, lava and frozen rivers
+The single **Fill** inventory action uses a reachable liquid source on the
+player's tile or an adjacent tile. A liquid river supplies water; a reachable,
+nonempty Dwarven Ale Barrel supplies ale. An empty skin on a dry tile prefers
+an adjacent barrel over a river; standing in a river prefers water. A partly
+filled skin can only take more of its existing liquid. One turn fills up to
+capacity or exhausts the chosen barrel's remaining portions. **F / Forage**
+also fills the first eligible Waterskin in backpack order when near a valid
+source, if no ground pickup or Workshop interaction takes priority. It records
+one ordinary item-use action, not an additional forage action. Lakes, lava and frozen rivers
 are not sources. The usual swimming restrictions apply; standing in a
 shallow river does not prevent the action. Emptying takes one turn and
 discards all remaining portions. Incompatible liquids cannot be mixed.
@@ -10097,9 +10128,10 @@ accelerated by resting at a lit fireplace as with other food.
 
 ### Dwarven ale and drunkenness
 
-Every existing alcohol barrel in the Dwarven Fort and Ruins starts with
-**5 portions** of ale. Use Fill ale in the inventory while standing on
-or beside a reachable barrel. One turn fills as much of the available
+Every newly generated alcohol barrel in the Dwarven Fort and Ruins starts with
+**10 portions** of ale. Use the same Fill action in the inventory, or **F**,
+while beside a reachable barrel. The barrel itself is impassable; inspection
+shows its remaining stock instead of describing the floor underneath. One turn fills as much of the available
 capacity as its remaining stock allows. With several legal barrels,
 the closest nonempty barrel is chosen, with ties resolved by row then
 column. Inspecting a barrel shows the remaining portions. Its supply
@@ -11259,10 +11291,17 @@ position to his. Otherwise she shares her ordinary forest advice. The clue does
 not mark his location on the map or start his quest. Gossip consumes no turn,
 but makes one deterministic RNG roll when the Hermit exists. Forest ambush
 candidate selection excludes enemy templates with `aggro: 0`; passive creatures
-do not initiate ambushes. Each step onto a forest or ancient-forest tile rolls
-the base `surfaceEnemies.forestAmbushChance` of **4%**. Forestwalker multiplies
-the trait-adjusted chance by 0.25 (4% becomes 1%); racial immunity still takes
-precedence. One with the Wild cancels a rolled ambush by a living non-humanoid beast
+do not initiate ambushes. Each eligible step onto forest or ancient-forest
+terrain rolls the base `surfaceEnemies.forestAmbushChance` of **4%**, unless a forest ambush
+successfully spawned in the preceding **30 turns**. The cooldown begins only
+after the monster is placed, not after a failed chance or invalid spawn, and
+expires at `ambush turn + forestAmbushCooldownTurns` from
+`content/world_generation.json`. It applies to random forest ambushes, including
+ancient forests, not scripted encounters, mimics or hidden wall monsters. While
+cooling down, no ambush roll or RNG is consumed. The remaining restriction is
+saved per character and restored during replays; a new character starts fresh.
+Forestwalker multiplies the trait-adjusted chance by 0.25 (4% becomes 1%);
+racial immunity still takes precedence. One with the Wild cancels a rolled ambush by a living non-humanoid beast
 without substituting a different monster. A spawn still requires an open
 adjacent tile of the same forest type and an eligible enemy template; the roll
 alone does not guarantee an encounter. Ancient-forest ambushes use tier 3+
@@ -13224,8 +13263,9 @@ recording snapshot would not be represented by the replay actions.
 
 ## Playback
 
-**Show Replay** (HUD, next to Save/Load) appears whenever replay data exists for
-the current save. Clicking it:
+The icon-only **▶** replay button (HUD, next to Save/Load) appears whenever
+replay data exists for the current save. Its hover tooltip and accessible label
+are **Play Replay**. Clicking it:
 
 1. snapshots the live state and turn counters for restoration;
 2. closes transient overlays and clears pathing/pending movement;
@@ -13240,14 +13280,15 @@ the current save. Clicking it:
 Malformed RNG boundaries before the first action abort playback with a visible
 desync message and restore the live recording, as do later replay mismatches.
 
-The current inter-action playback delay is **12 ms**. The delay is between whole
+The current inter-action playback delay is **99 ms**. The delay is between whole
 actions, not individual RNG calls: an action's movement/combat/loot and its
 enemy/NPC turn happen together before the next action is scheduled.
 
-The replay button becomes **Pause Replay** while playing and **Resume Replay**
-while paused. Normal keyboard, canvas-click, and touch gameplay input is inert
-while playback runs. Log messages appear in full immediately, including a
-message that was already typing when playback started. Loading a save still
+During playback the button shows **⏸** with tooltip **Pause Replay**; when
+paused it returns to **▶** with tooltip **Resume Replay**. Normal keyboard,
+canvas-click, and touch gameplay input is inert while playback runs. 
+Log messages appear in full immediately, including a message that 
+was already typing when playback started. Loading a save still
 works and cancels playback first.
 
 A replay is therefore a deterministic re-execution of the recorded player action
@@ -14183,8 +14224,10 @@ neither has a valid candidate, placement is deferred. At most one such encounter
 appears per character.
 
 The Ghost waits until it sees the player carrying its artifact within **7
-tiles**, with an unobstructed sight line and no successful concealment. Once
-recognized, it pursues using ordinary Ghost combat AI. Merely **unequipping**
+tiles**, with an unobstructed sight line and no successful concealment, **and
+the player can currently see the Ghost within the player's own FOV and main
+view**. Recognition and its message are suppressed while the Ghost is outside
+player visibility, even if it can see the player. Once recognized, it pursues using ordinary Ghost combat AI. Merely **unequipping**
 the artifact does not stop pursuit, because it remains owned; **dropping or
 selling** the exact linked artifact does stop an unprovoked Ghost. Picking it up
 again renews pursuit. Wounding or poisoning the Ghost makes it permanently
@@ -14202,7 +14245,7 @@ reachable, trap-safe location at least 10 tiles from the player and outside
 sight, and occupies one of the two usual optional threat slots. Failed
 placement leaves it eligible for another check, while a successful spawn
 finishes the reaction for this character. The creature is **tier 4, 84 HP,
-13 ATK, 5 DEF, 4 SPD, 3 GRACE**, undead and melee-only; its walking tile
+39 ATK, 5 DEF, 4 SPD, 3 GRACE**, undead and melee-only; its walking tile
 uses the Skeleton species art with a distinct shield marker, while inspection
 uses its dedicated Undead Warden portrait. It yields normal
 combat XP and uses ordinary enemy pursuits; its distinctive shield guard is
@@ -14543,20 +14586,22 @@ cross-map destination. Inside the ordinary aggression radius, normal combat
 AI takes over without this slowdown. A single configuration at
 `content/enemy_config.json → wandering.farCadence` controls all four rhythms.
 
-The player may drop uncooked **Meat** from their inventory to divert it. A
-player-dropped pile within **six Chebyshev tiles** becomes the preferred goal
-if the creature can walk to it; already spawned meat, cooked meals and
-unreachable piles do not qualify. Reaching the pile uses ordinary movement.
-On its next action, the monster consumes **one** piece and spends that action
-eating, then resumes pursuing the player. It ignores the same pile thereafter
-so a large stack cannot pin it down indefinitely. An attempted melee, bow or
-Fireball attack interrupts the distraction, including a miss, and makes it
-ignore the targeted pile. A fresh pile elsewhere can distract it again.
+The player may drop **Meat** or **Roasted Meat** from their inventory to
+divert it. A player-dropped pile within **six Chebyshev tiles** becomes the
+preferred goal if the creature can walk to it; naturally spawned meat, other
+cooked meals, and unreachable piles do not qualify. Reaching the pile uses
+ordinary movement. On its next action, the monster consumes **one** piece and
+spends **two enemy actions** devouring it, including the consuming action; it
+then resumes pursuing the player. It ignores the same pile thereafter so a
+large stack cannot pin it down indefinitely. An attempted melee, bow or
+Fireball attack interrupts either eating action, including a miss, and makes
+it ignore the targeted pile. A fresh pile elsewhere can distract it again.
 
-The currently targeted pile, consumed/ignored pile, and brief attack-driven
-interruption are stored on the actual monster; save/restore and replay keep
-its chosen goal and inventory changes deterministic. Animation timing does
-not affect movement or consumption.
+The currently targeted pile, consumed/ignored pile, remaining eating actions,
+and brief attack-driven interruption are stored on the actual monster;
+save/restore and replay keep its chosen goal, meal duration and inventory
+changes deterministic. Animation timing does not affect movement or
+consumption.
 
 **Beast Hunter:** After the player has killed **at least 40 living, non-humanoid
 beasts**, making up **at least 60% of all credited kills**, one ordinary native

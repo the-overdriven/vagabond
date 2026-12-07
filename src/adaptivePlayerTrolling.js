@@ -568,6 +568,7 @@ const AdaptivePlayerTrolling = (() => {
         !Number.isFinite(hungry.defenseMultiplier) || hungry.defenseMultiplier <= 0 || hungry.defenseMultiplier >= 1 ||
         !Number.isFinite(hungry.attackMultiplier) || hungry.attackMultiplier <= 1 ||
         !Number.isInteger(hungry.droppedMeatDetectionRange) || hungry.droppedMeatDetectionRange < 1 ||
+        !Number.isInteger(hungry.eatingActions) || hungry.eatingActions < 1 ||
         hungry.meatUnitsEaten !== 1 ||
         !Number.isInteger(hungry.minSpawnDistance) || hungry.minSpawnDistance <= UndergroundFov.RADIUS ||
         !Number.isInteger(hungry.maxSpawnDistance) || hungry.maxSpawnDistance < hungry.minSpawnDistance ||
@@ -2862,9 +2863,10 @@ const AdaptivePlayerTrolling = (() => {
       if (!enemy.previousOwnerRecognized && !enemy.previousOwnerProvoked) {
         const distance=Math.max(Math.abs(enemy.x-player.x), Math.abs(enemy.y-player.y))
         if (distance>config.events.previous_owner.recognitionDistance ||
-            !enemyHasSight(enemy) || playerHiddenFromEnemy(enemy)) return true
+            !enemyHasSight(enemy) || playerHiddenFromEnemy(enemy) ||
+            !enemyIsVisibleOnMainView(enemy)) return true
         enemy.previousOwnerRecognized=true
-        log(`The ghost's hollow gaze fixes upon your ${artifactDisplayName(relic)}.`, 'bad')
+        log(`The ghost's hollow gaze fixes upon the relic you carry: ${artifactDisplayName(relic)}.`, 'bad')
       }
       if (enemy.previousOwnerProvoked || enemy.previousOwnerRecognized) {
         enemy.aggro=ENEMY_TEMPLATE_BY_NAME.Ghost.aggro ?? AGGRO_RANGE
@@ -3444,7 +3446,8 @@ const AdaptivePlayerTrolling = (() => {
       x:pos.x,y:pos.y,homeX:pos.x,homeY:pos.y,homeTileType:map[pos.y][pos.x],
       level:currentZ,levelKind:currentLevelKind(),caveIndex:currentCave,
       alive:true,aware:true,alarmed:true,equipment:null,wander:'roam',
-      hungryIgnoredMeatKeys:[],hungryTargetMeat:null,hungryAngryThroughTurn:-1
+      hungryIgnoredMeatKeys:[],hungryTargetMeat:null,hungryAngryThroughTurn:-1,
+      hungryEatingActionsRemaining:0
     }
     addEnemy(monster)
     occupied.add(keyXY(pos.x,pos.y))
@@ -3464,6 +3467,7 @@ const AdaptivePlayerTrolling = (() => {
     if (enemy.hungryTargetMeat && !enemy.hungryIgnoredMeatKeys.includes(enemy.hungryTargetMeat))
       enemy.hungryIgnoredMeatKeys.push(enemy.hungryTargetMeat)
     enemy.hungryTargetMeat=null
+    enemy.hungryEatingActionsRemaining=0
     enemy.hungryAngryThroughTurn=turnCount+1
   }
 
@@ -3497,9 +3501,13 @@ const AdaptivePlayerTrolling = (() => {
     if (!active() || enemy?.adaptiveEventId!=='hungry_monster' ||
         !enemy.alive || enemy.hp<=0 || !onCurrentLevel(enemy)) return false
     const cfg=config.events.hungry_monster
+    if (enemy.hungryEatingActionsRemaining>0) {
+      enemy.hungryEatingActionsRemaining--
+      return true // Finish eating before resuming pursuit, even if the pile is gone.
+    }
     if (enemy.hungryAngryThroughTurn<turnCount) {
       const food=groundItems.filter(g=>onCurrentLevel(g) && g.kind==='droppeditem' &&
-        g.playerDropped===true && g.item?.kind==='meat' && (g.item.count||1)>0 &&
+        g.playerDropped===true && cfg.eligibleMeatKinds.includes(g.item?.kind) && (g.item.count||1)>0 &&
         !enemy.hungryIgnoredMeatKeys.includes(`${currentZ}:${g.x},${g.y}`) &&
         Math.max(Math.abs(enemy.x-g.x),Math.abs(enemy.y-g.y))<=cfg.droppedMeatDetectionRange)
         .sort((a,b)=>Math.max(Math.abs(enemy.x-a.x),Math.abs(enemy.y-a.y)) -
@@ -3512,10 +3520,11 @@ const AdaptivePlayerTrolling = (() => {
           if (pile.item.count<=0) groundItems.splice(groundItems.indexOf(pile),1)
           minimapDirty=true
           enemy.hungryTargetMeat=null
+          enemy.hungryEatingActionsRemaining=cfg.eatingActions-1
           if (!enemy.hungryIgnoredMeatKeys.includes(key)) enemy.hungryIgnoredMeatKeys.push(key)
           if (enemyIsVisibleOnMainView(enemy))
-            log(`The ${enemy.name} devours a piece of meat, momentarily distracted.`, 'info')
-          return true // Eating consumes exactly this enemy action.
+            log(`The ${enemy.name} devours ${pile.item.kind==='roastedMeat' ? 'roasted meat' : 'a piece of meat'}, momentarily distracted.`, 'info')
+          return true // The first eating action consumes one piece; the rest hold position.
         }
         const step=enemyFindStepToFood(enemy,pile.x,pile.y)
         if (!step) continue

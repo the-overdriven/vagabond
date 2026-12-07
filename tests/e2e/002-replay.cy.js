@@ -130,7 +130,9 @@ function saveToDiskAndReload(label) {
 }
 
 function playReplayAndAssertClean() {
-  cy.get('#btnReplay').should('be.visible').click()
+  cy.get('#btnReplay').should('be.visible').and('have.text', '▶')
+    .and('have.attr', 'title', 'Play Replay')
+    .and('have.attr', 'aria-label', 'Play Replay').click()
 
   // lastReplayDiagnostic is populated only when playback either completes or
   // detects a desync, so this assertion also waits for the asynchronous replay.

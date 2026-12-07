@@ -99,7 +99,11 @@ describe('Monster combat statuses and berserk frenzy', () => {
       const priorChance=chance
       try {
         chance=p=>p===0.25;turnCount=1
-        statusCheck(tryEnemyGazeOrWail(e),'Banshee wails')
+        e.artifactSilencedUntilTurn=turnCount+3
+        statusCheck(!tryEnemyGazeOrWail(e) && !player.confusionTurns && !e.wailReadyTurn,
+          'Silence prevents Wail without spending cooldown')
+        e.artifactSilencedUntilTurn=0
+        statusCheck(tryEnemyGazeOrWail(e),'Banshee wails after Silence ends')
         statusCheck(player.confusionTurns===5,'five-turn confusion')
         updatePlayerStatuses()
         const save=JSON.parse(JSON.stringify(buildSaveObject()))

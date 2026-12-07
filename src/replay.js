@@ -99,7 +99,7 @@ let replayRngCallers = []
        path (movement/combat/loot/etc.) reproduces the exact same run. */
 // v2 records non-turn NPC service interactions (e.g. opening the Herbalist)
 // because they mutate talkFreezeTurns and therefore affect future RNG consumption.
-const REPLAY_VERSION = 50
+const REPLAY_VERSION = 53
 const REPLAY_ACTION_DELAY_MS = 99
 // const REPLAY_ACTION_DELAY_MS = 169
 
@@ -270,9 +270,10 @@ function updateReplayButton() {
     return
   }
   btn.style.display = ''
-  if (replayPlaying && replayPaused) btn.textContent = '▶ Resume Replay'
-  else if (replayPlaying) btn.textContent = '⏸ Pause Replay'
-  else btn.textContent = '▶ Show Replay'
+  const title = replayPlaying ? (replayPaused ? 'Resume Replay' : 'Pause Replay') : 'Play Replay'
+  btn.textContent = replayPlaying && !replayPaused ? '⏸' : '▶'
+  btn.title = title
+  btn.setAttribute('aria-label', title)
 }
 
 function replayDesync(message) {
@@ -529,7 +530,7 @@ async function resolveReplayAction(action) {
         idx=player.inventory.findIndex(item=>item?.replayId===action.replayId && item.identified &&
           (action.action==='geomancyPower' ? item.artifactSlot==='trinket' &&
             ARTIFACT_ABILITIES.domains.geomancy.includes(item.abilityId) : action.action==='omensPower' ? ArtifactOmens.activeItem(item) : action.action==='spiritsPower' ? ArtifactSpirits.activeItem(item) : action.action==='profanumPower' ? ArtifactProfanum.activeItem(item) : ArtifactWayfaring.activeItem(item)))
-      } else if (['fillWaterskin','fillWaterskinAle','drinkWaterskin','emptyWaterskin'].includes(action.action)) {
+      } else if (['fillWaterskin','drinkWaterskin','emptyWaterskin'].includes(action.action)) {
         idx=player.inventory.findIndex(item=>Waterskins.isSkin(item) && item.replayId===action.replayId)
       } else if (action.action === 'identifyArtifact') {
         if (Number.isInteger(action.idx)) {
@@ -573,7 +574,7 @@ async function resolveReplayAction(action) {
       const result=await fn(idx, action.action==='geomancyPower' ? action.direction : ['spiritsPower','profanumPower','cunningPower'].includes(action.action) ? action.option : undefined)
       if (action.action==='cunningPower' && !result) return replayDesync('Replay desynchronized: invalid Cunning activation.')
       if (action.action==='profanumPower' && !result) return replayDesync('Replay desynchronized: invalid Profanum activation.')
-      if (['fillWaterskin','fillWaterskinAle','drinkWaterskin','emptyWaterskin'].includes(action.action) && result===false)
+      if (['fillWaterskin','drinkWaterskin','emptyWaterskin'].includes(action.action) && result===false)
         return replayDesync('Replay desynchronized: invalid waterskin action.')
       if (action.action==='spiritsPower' && !result) return replayDesync('Replay desynchronized: invalid Spirits activation.')
       break

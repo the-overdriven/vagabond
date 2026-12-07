@@ -169,6 +169,24 @@ describe('Tracking and beast evidence', () => {
 
   it('keeps batched catch-up deterministic and holds its replay scope across paints', () => {
     cy.window().then(win => win.eval(`(async () => {
+      const originalMapSize=[MAP_W,MAP_H]
+      try {
+        const expected={XS:1000,S:1400,M:1800,L:2000,XL:2500,XXL:3000}
+        for (const [size,cap] of Object.entries(expected)) {
+          MAP_W=MAP_H=BASE_MAP_CONFIG.world.sizePresets[size]
+          trackAssert(surfaceCatchupTurnCap()===cap, 'cap for '+size)
+        }
+      } finally {[MAP_W,MAP_H]=originalMapSize}
+      // Verify the generator itself refuses excessively long catch-up requests.
+      const originalFarWander=enemyFarWander, previousTurn=turnCount
+      try {
+        let calls=0
+        enemyFarWander=()=>{calls++;return false}
+        enemies=[trackEnemy()];rebuildActiveLevelOccupancy()
+        turnCount=100000 // catch-up only occurs after real elapsed gameplay turns
+        simulateSurfaceFarWandering(100000)
+        trackAssert(calls===surfaceCatchupTurnCap(), 'catch-up never exceeds its size cap')
+      } finally {enemyFarWander=originalFarWander;turnCount=previousTurn}
       const originalPaint = paintLoading, originalNow = performance.now
       const snapshot = () => JSON.stringify({enemies, tracks:[...beastTracks],
         occupied:[...occupied], rngState})

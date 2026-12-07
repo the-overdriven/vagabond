@@ -46,7 +46,14 @@ function applyEnemyContactStatuses(e) {
   }
 }
 
+// Silence suppresses supernatural actions before ability rolls or cooldowns.
+// This includes Wail and Gaze, not merely the ordinary spell list.
+function enemyMagicSilenced(e) {
+  return (e.artifactSilencedUntilTurn || 0) > turnCount
+}
+
 function tryEnemyGazeOrWail(e) {
+  if (enemyMagicSilenced(e)) return false
   if (ArtifactProfanum.cannotAct(e) || !e.alive || enemyIsPassive(e) || e.summonedTurn === turnCount ||
       playerHiddenFromEnemy(e) || playerInsideSanctuary() || enemyInsideSanctuary(e) ||
       !enemyHasSight(e)) return false

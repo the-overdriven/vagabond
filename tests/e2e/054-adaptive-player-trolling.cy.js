@@ -1072,11 +1072,23 @@ describe('Adaptive Player Trolling', () => {
         check(restored.x===62&&restored.y===60,'monster reached dropped meat')
         turnCount++
         check(AdaptivePlayerTrolling.takeHungryMonsterTurn(restored),'eating consumes its turn')
-        check(food.item.count===2 && restored.hungryIgnoredMeatKeys.includes('0:62,60'),
-          'exactly one piece eaten and same pile cannot loop')
+        check(food.item.count===2 && restored.hungryIgnoredMeatKeys.includes('0:62,60') &&
+          restored.hungryEatingActionsRemaining===1,
+          'one piece eaten; another enemy turn must be spent devouring')
+        const midMeal=JSON.parse(JSON.stringify(buildSaveObject()))
+        loadGameFromObject(midMeal,{isReplayInit:true})
+        const eating=enemies.find(e=>e.id===hunter.id)
+        check(eating.hungryEatingActionsRemaining===1,'mid-meal state survives save and replay')
+        const stoppedAt={x:eating.x,y:eating.y}
         turnCount++
-        AdaptivePlayerTrolling.takeHungryMonsterTurn(restored)
-        check(food.item.count===2,'leftover stack not eaten again')
+        check(AdaptivePlayerTrolling.takeHungryMonsterTurn(eating) &&
+          eating.hungryEatingActionsRemaining===0 && eating.x===stoppedAt.x && eating.y===stoppedAt.y &&
+          groundItems.find(g=>g.x===62 && g.y===60).item.count===2,
+          'second eating action is stationary, consuming no extra meat')
+        turnCount++
+        AdaptivePlayerTrolling.takeHungryMonsterTurn(eating)
+        check(groundItems.find(g=>g.x===62 && g.y===60).item.count===2,
+          'leftover stack not eaten again')
         const afterMeal=JSON.parse(JSON.stringify(buildSaveObject()))
         loadGameFromObject(afterMeal,{isReplayInit:true})
         check(enemies.find(e=>e.id===hunter.id).hungryIgnoredMeatKeys.includes('0:62,60'),
@@ -1105,6 +1117,18 @@ describe('Adaptive Player Trolling', () => {
           '25 roasted meat alone qualifies a hungry hunter')
         check(enemies.some(e=>e.adaptiveEventId==='hungry_monster'),
           'roasted meat produces the same persistent hungry enemy')
+        const roastedHunter=enemies.find(e=>e.adaptiveEventId==='hungry_monster')
+        occupied.delete(keyXY(roastedHunter.x,roastedHunter.y))
+        roastedHunter.x=60;roastedHunter.y=60;rebuildActiveLevelOccupancy()
+        const roastedPile={x:60,y:60,level:0,kind:'droppeditem',
+          item:createItem('roastedMeat',{count:2}),playerDropped:true}
+        groundItems.push(roastedPile)
+        check(AdaptivePlayerTrolling.takeHungryMonsterTurn(roastedHunter) &&
+          roastedPile.item.count===1 && roastedHunter.hungryEatingActionsRemaining===1,
+          'dropped roasted meat distracts the hungry monster for two actions')
+        AdaptivePlayerTrolling.onHungryMonsterAttacked(roastedHunter)
+        check(roastedHunter.hungryEatingActionsRemaining===0 && roastedHunter.hungryAngryThroughTurn===turnCount+1,
+          'any player attack interrupts an ongoing roasted-meat meal')
       } finally {loadGameFromObject(before)}
     })()`))
   })
@@ -1450,6 +1474,7 @@ describe('Adaptive Player Trolling', () => {
     cy.window().then(win => win.eval(`(() => {
       const check=(ok,message)=>{if(!ok)throw new Error(message)}
       currentZ=0;map=surfaceMap;player.race='human';player.invisibleTurns=0;player.godInvisible=false;player.godMode=false
+      player.forestAmbushCooldownUntil=0
       const x=spawnPoint.x+FLEE_DISTANCE,y=spawnPoint.y
       map[y][x]='forest'
       const originalChance=chance
@@ -1466,7 +1491,8 @@ describe('Adaptive Player Trolling', () => {
         map[y][edge]='forest'
         map[y][edge-1]='forest'
         maybeSpawnForestAmbush(edge,y)
-        check(called===1 && enemies.length===count,'protected spawn candidate rejected on sanctuary boundary')
+        check(called===1 && enemies.length===count && player.forestAmbushCooldownUntil===0,
+          'protected spawn candidate rejected without starting cooldown')
         const wild=edge+3
         for (const [dx,dy] of DIRS8) {
           map[y+dy][wild+dx]='forest'
@@ -1478,6 +1504,21 @@ describe('Adaptive Player Trolling', () => {
         maybeSpawnForestAmbush(wild,y)
         check(enemies.length===count+1 && fxAnims.filter(effect=>effect.ch==='Ambush!').length===previousFxCount+1,
           'successful forest ambush shows one red banner after the creature spawns')
+        const cooldownEnd=player.forestAmbushCooldownUntil
+        check(cooldownEnd===turnCount+WORLD_GEN_CONFIG.surfaceEnemies.forestAmbushCooldownTurns,
+          'cooldown starts only after a real forest ambush')
+        const save=JSON.parse(JSON.stringify(buildSaveObject()))
+        loadGameFromObject(save,{isReplayInit:true})
+        check(player.forestAmbushCooldownUntil===cooldownEnd,
+          'forest ambush cooldown survives save/replay restoration')
+        const rngBefore=rngState, rollsBefore=called, monstersBefore=enemies.length
+        turnCount=cooldownEnd-1
+        maybeSpawnForestAmbush(wild,y)
+        check(called===rollsBefore && rngState===rngBefore && enemies.length===monstersBefore,
+          'cooldown blocks all rolls and spawns for the first 29 turns')
+        turnCount=cooldownEnd
+        maybeSpawnForestAmbush(wild,y)
+        check(called===rollsBefore+1,'forest ambush rolls become eligible on turn 30')
       } finally {chance=originalChance}
     })()`))
   })
@@ -1907,7 +1948,7 @@ describe('Adaptive Player Trolling', () => {
         AdaptivePlayerTrolling.onPlayerMoved()
         let shield=enemies.find(e=>e.adaptiveEventId==='undead_shield_hunter')
         check(!!shield && shield.family==='undead' && shield.baseName==='Skeleton' &&
-          shield.name==='Undead Warden' && shield.hp===84 && shield.atk===13 &&
+          shield.name==='Undead Warden' && shield.hp===84 && shield.atk===39 &&
           shield.shieldGuardHits===0 && !shield.shieldGuardBroken,
           'one formidable shielded undead appears outside sight')
         check(!undergroundTileVisible(shield.x,shield.y) &&
@@ -2235,6 +2276,14 @@ describe('Adaptive Player Trolling', () => {
           ghost.prefix==='Champion' && !ghost.previousOwnerRecognized,
           'ghost and inventory-only relic remain linked on replay restore')
         player.x=ghost.x+1;player.y=ghost.y
+        invalidateUndergroundFov();snapCameraToPlayer()
+        const originalVisibility=enemyIsVisibleOnMainView
+        try {
+          enemyIsVisibleOnMainView=()=>false
+          check(AdaptivePlayerTrolling.onEnemyTurn(ghost,turnCount) &&
+            !ghost.previousOwnerRecognized && !ghost.aware,
+            'ghost cannot recognize relic outside player FOV')
+        } finally {enemyIsVisibleOnMainView=originalVisibility}
         check(!AdaptivePlayerTrolling.onEnemyTurn(ghost,turnCount) &&
           ghost.previousOwnerRecognized && ghost.aware,
           'seeing a carried relic initiates Ghost pursuit')

@@ -18,6 +18,7 @@ context.fixture=require('./saves/Tester_start.json')
         const sites=workshopSites(layer,z)
         const p=props[0],found=sites.find(s=>s.x===p.x&&s.y===p.y)
         if (!found || p.levelKind!=='chain')throw Error('unsafe workshop '+z)
+        if(!furnitureSiteKeepsRoutes(layer.map,p.x,p.y))throw Error('workshop blocks passage')
         if (caveDecorations.some(d=>d!==p&&d.level===z&&d.x===p.x&&d.y===p.y))throw Error('overlapping workshop')
         if (sites.some(s=>s.rank===0) && found.rank!==0)throw Error('missed safe Workshop archetype')
       }
@@ -54,7 +55,9 @@ context.fixture=require('./saves/Tester_start.json')
     replayAnimationsDisabled=true;enemies=[];npcs=[];groundItems=[];occupied=new Set();
     currentZ=-3;currentCave=-1;map=deepLevels[1].map;undergroundDiscovered=deepLevels[1].discovered;
     globalThis.station=caveDecorations.find(p=>p.kind==='workshop'&&p.level===-3);
-    player.x=station.x;player.y=station.y;player.race='human';player.hp=player.maxHp=1000;
+    globalThis.approach=DIRS8.map(([dx,dy])=>({x:station.x+dx,y:station.y+dy})).find(p=>isWalkableForPlayer(p.x,p.y));
+    if(!approach)throw Error('workshop has no approach');
+    player.x=approach.x;player.y=approach.y;player.race='human';player.hp=player.maxHp=1000;
     player.inventory=[createItem('shedSkin',{count:2}),createItem('waspWax',{count:2})];
     player.equip={weapon:null,armor:null,shield:null};player.curseDebuffs=[];player.poisonTurns=0;
     player.berryRegenTurns=0;player.wayfaring=ArtifactWayfaring.freshState();
@@ -62,6 +65,9 @@ context.fixture=require('./saves/Tester_start.json')
     globalThis.materials=()=>[Campfires.count('shedSkin'),Campfires.count('waspWax')].join(',');
     globalThis.craftCount=()=>player.inventory.filter(i=>i.kind==='waterskin').length
     globalThis.craftStartTurn=turnCount;globalThis.origXp=player.xp`)
+  assert.equal(run('isWalkableForPlayer(station.x,station.y)'),false,'Workshop tile is solid')
+  assert.equal(run('isWalkable(station.x,station.y)'),false,'enemies cannot traverse Workshop')
+  assert.equal(run("tileInspectInfo(station.x,station.y).html.includes('Dwarven Workshop')"),true)
   for(let i=0;i<4;i++){
     assert.equal(run("Crafting.perform(station,'waterskin')"),true)
     assert.equal(run('player.crafting.progress'),i+1)
@@ -155,7 +161,7 @@ context.fixture=require('./saves/Tester_start.json')
   assert.equal(run('rngState'),run('noFillRng'))
   run("map[40][40]='river';map[40][41]='grass';player.race='human';player.berryRegenTurns=0;player.hp=100;stopCameraAnimation()")
   assert.equal(run('Waterskins.fill(0)'),true)
-  assert.equal(run('first.portions'),3)
+  assert.equal(run('first.portions'),5)
   assert.equal(run('second.portions'),0)
   assert.equal(run('Waterskins.fill(0)'),false)
   assert.equal(run('artifactDisplayName(first)'),'Waterskin (Water)')
@@ -164,21 +170,26 @@ context.fixture=require('./saves/Tester_start.json')
   run("player.berryRegenTurns=299")
   assert.equal(run('Waterskins.drink(0)'),true)
   assert.equal(run('player.berryRegenTurns'),398)
-  assert.equal(run('first.portions'),2)
+  assert.equal(run('first.portions'),4)
   run("player.berryRegenTurns=300;globalThis.beforeFull=turnCount")
   assert.equal(run('Waterskins.drink(0)'),false)
   assert.equal(run('turnCount'),run('beforeFull'))
-  assert.equal(run('first.portions'),2)
+  assert.equal(run('first.portions'),4)
   run("player.race='wyrdling';player.berryRegenTurns=0")
   assert.equal(run('Waterskins.drink(0)'),true)
   assert.equal(run('player.berryRegenTurns'),124)
   run("player.race='troll';player.berryRegenTurns=0")
   assert.equal(run('Waterskins.drink(0)'),true)
   assert.equal(run('player.berryRegenTurns'),0)
+  run('player.race="human";player.berryRegenTurns=0')
+  assert.equal(run('Waterskins.drink(0)'),true)
+  run('player.berryRegenTurns=0')
+  assert.equal(run('Waterskins.drink(0)'),true)
   assert.equal(run('first.liquid'),'empty')
   assert.equal(run('first.portions'),0)
   run("player.race='human';player.inventory.push(makeArtifactTrinket('Spoon',ARTIFACT_EFFECTS.find(e=>e.tier===3),0,'feast'));groundItems=[{kind:'campfire',x:41,y:40,level:0,burnUntil:turnCount+100}]")
   assert.equal(run('Waterskins.fill(1)'),true)
+  run('player.berryRegenTurns=0')
   assert.equal(run('Waterskins.drink(1)'),true)
   assert.equal(run('player.berryRegenTurns'),99,'Feast excludes water')
   run("map[40][40]='grass';globalThis.preRest=player.berryRegenTurns;player.hp=50;Campfires.perform(groundItems[0],'rest')")
@@ -197,7 +208,10 @@ context.fixture=require('./saves/Tester_start.json')
     player.race='human';replayRecording=false;replayAnimationsDisabled=true;stopCameraAnimation();startReplayRecording()
     globalThis.skinState=()=>JSON.stringify({turn:turnCount,regen:player.berryRegenTurns,
       skins:player.inventory.filter(i=>i.kind==='waterskin').map(i=>[i.replayId,i.liquid,i.portions])})`)
-  assert.equal(await run("ITEM_ACTION_HANDLERS.fillWaterskin(0)"),true)
+  assert.equal(run("Waterskins.canFill(createItem('waspWax'))"),false,'only real Waterskins accept Fill')
+  run('lootSkeletonOrForage()')
+  assert.equal(run('player.inventory[0].portions'),5,'Forage fills the first available Waterskin from river')
+  assert.equal(run("replayData.actions.at(-1).type"),'useItem','Forage fills with one replayable action')
   assert.equal(await run("ITEM_ACTION_HANDLERS.fillWaterskin(1)"),true)
   assert.equal(await run("ITEM_ACTION_HANDLERS.drinkWaterskin(1)"),true)
   assert.equal(await run("ITEM_ACTION_HANDLERS.emptyWaterskin(0)"),true)
@@ -211,16 +225,16 @@ context.fixture=require('./saves/Tester_start.json')
   assert.equal(run('replayRngIndex'),context.waterRecord.rng.length)
   run(`replayPlaying=false;replaySimulationMode=false;activeReplay=null;replayRecording=false;
     map[40][40]='grass';groundItems=[];player.inventory=player.inventory.filter(i=>i.kind==='waterskin');
-    globalThis.filled=player.inventory.find(i=>i.portions===2);
+    globalThis.filled=player.inventory.find(i=>i.portions===4);
     globalThis.filledId=filled.replayId;globalThis.beforeTrade=player.gold;
     dropInventoryItem(player.inventory.indexOf(filled))`)
-  assert.equal(run("groundItems.some(g=>g.item?.replayId===filledId&&g.item.liquid==='water'&&g.item.portions===2)"),true)
+  assert.equal(run("groundItems.some(g=>g.item?.replayId===filledId&&g.item.liquid==='water'&&g.item.portions===4)"),true)
   run("lootSkeletonOrForage();globalThis.recovered=player.inventory.find(i=>i.replayId===filledId)")
-  assert.equal(run('recovered.portions'),2)
+  assert.equal(run('recovered.portions'),4)
   run("sellItem(player.inventory.indexOf(recovered))")
   assert.equal(run('player.gold-beforeTrade'),50)
-  assert.equal(run("merchantStock.some(i=>i.replayId===filledId&&i.liquid==='water'&&i.portions===2)"),true)
+  assert.equal(run("merchantStock.some(i=>i.replayId===filledId&&i.liquid==='water'&&i.portions===4)"),true)
   run("buyItem(merchantStock.find(i=>i.replayId===filledId))")
-  assert.equal(run("player.inventory.some(i=>i.replayId===filledId&&i.liquid==='water'&&i.portions===2)"),true)
+  assert.equal(run("player.inventory.some(i=>i.replayId===filledId&&i.liquid==='water'&&i.portions===4)"),true)
   console.log('PASS deterministic crafting and two independent waterskin replay identities, drop, pickup and buyback')
 })().catch(e=>{console.error(e);process.exitCode=1})

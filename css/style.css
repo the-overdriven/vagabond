@@ -1257,7 +1257,8 @@ body.hint-collapsed #hint .panel-toggle {
   .inv-tab:has(.inv-tab-mobile) { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; min-height: 32px; padding: 4px; }
   .inv-tab-label { display: none; }
   .inv-tab img.inv-tab-mobile { display: block; width: 22px; height: 22px; object-fit: contain; }
-  .inv-tab .inv-tab-apple { display: inline-block; font-size: 20px; line-height: 22px; }
+  .inv-tab .inv-tab-apple { display: inline-block; font-size: 16px; line-height: 18px; }
+  #invTabs [data-tab="supplies"] .inv-tab-apple { font-size: 15px; line-height: 17px; }
 }
 
 .invitem {

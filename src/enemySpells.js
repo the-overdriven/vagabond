@@ -68,7 +68,9 @@ function lowHpTeleportDestinations(e) {
 // Quest targets and carriers of recoverable items must not disappear this way.
 function enemySacrificeTargets(e) {
   if (!enemyHasAbility(e, 'sacrifice') || e.hp >= ArtifactOmens.enemyMaxHp(e) * SACRIFICE_HP_THRESHOLD) return []
+  const maximumStrength = monsterStrength(enemyPermanentStats(e)) * (2 / 3)
   return enemies.filter(other => other !== e && other.alive && other.hp > 0 &&
+    monsterStrength(enemyPermanentStats(other)) <= maximumStrength &&
     onCurrentLevel(other) &&
     Math.max(Math.abs(e.x-other.x), Math.abs(e.y-other.y)) <= SACRIFICE_RADIUS &&
     UndergroundFov.canSee(map,e.x,e.y,other.x,other.y) &&
@@ -108,6 +110,7 @@ function rollEnemySurvivalSpell(eligible) {
 }
 
 function tryEnemySpell(e) {
+  if (enemyMagicSilenced(e)) return false
   if (Frostwalker.stranded(e) || ArtifactWayfaring.truce(e) || !e.alive || e.hp <= 0 || !onCurrentLevel(e) || enemyIsPassive(e) ||
       e.summonedTurn === turnCount || e.fearTurns > 0 || ArtifactProfanum.sleeping(e) ||
       player.hp <= 0 || playerHiddenFromEnemy(e) || playerInsideSanctuary() ||

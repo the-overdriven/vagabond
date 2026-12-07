@@ -231,7 +231,7 @@ const DungeonTraps = (() => {
     const wasEnraged = !isPlayer && enemyIsEnraged(target)
     if (isPlayer) {
       damage = Math.round(damage * (1 - ArtifactCraftwork.incomingReduction(trap.type === 'projectile' ? 'projectile' : 'direct')))
-      artifactLosePlayerHp(damage)
+      artifactLosePlayerHp(damage,{trap:true})
       absorbPlayerFatalDamage()
       checkPlayerHealthWarning()
       // Fatal outcomes resolve after triggerTrap logs the damage.

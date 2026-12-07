@@ -16,31 +16,37 @@ context.fixture=require('./saves/Tester_start.json')
   assert.equal(run("ARTIFACT_ABILITIES.abilities.drunken_courage.enabled"),true)
   assert.equal(run("artifactRule('drunken_courage','priceBonus')"),100)
   assert.equal(run('barrels().length'),10)
-  assert.equal(run('barrels().every(p=>p.alePortions===5)'),true)
+  assert.equal(run('barrels().every(p=>p.alePortions===5)'),true,'the older fixture retains its saved stock')
   run('globalThis.beforeRng=rngState;spawnCaveDecorations();globalThis.generated=JSON.stringify(barrels());spawnCaveDecorations()')
   assert.equal(run('JSON.stringify(barrels())'),run('generated'))
   assert.equal(run('rngState'),run('beforeRng'))
-  assert.equal(run('barrels().every(p=>p.alePortions===5 && deepLevels[-p.level-2].map[p.y][p.x]==="marble")'),true)
+  assert.equal(run('barrels().every(p=>p.alePortions===10 && deepLevels[-p.level-2].map[p.y][p.x]==="marble")'),true)
   assert.equal(run("barrels().every(p=>['dwarvenFort','dwarvenRuins'].includes(deepLevels[-p.level-2].kind))"),true)
-  console.log('PASS existing deterministic barrel generation and five-portion stock')
+  console.log('PASS existing deterministic barrel generation and ten-portion stock')
   run(`currentZ=-3;currentCave=-1;map=deepLevels[1].map;undergroundDiscovered=deepLevels[1].discovered;
     enemies=[];npcs=[];groundItems=[];occupied=new Set();
-    globalThis.barrel=barrels().find(p=>p.level===-3);player.x=barrel.x;player.y=barrel.y;
+    globalThis.barrel=barrels().find(p=>p.level===-3);globalThis.approach=DIRS8.map(([dx,dy])=>({x:barrel.x+dx,y:barrel.y+dy})).find(p=>isWalkableForPlayer(p.x,p.y));
+    player.x=approach.x;player.y=approach.y;
     player.race='human';player.hp=player.maxHp=1000;player.poisonTurns=0;
     player.inventory=[createItem('waterskin'),createItem('waterskin'),createItem('waterskin')];
     player.equip={weapon:null,armor:null,shield:null};player.berryRegenTurns=302;
     player.curseDebuffs=[];player.confusionTurns=0;player.confusionSourceId=null;
     stopCameraAnimation();replayAnimationsDisabled=true;globalThis.originalTurn=turnCount;
     startReplayRecording()`)
-  assert.equal(await run("ITEM_ACTION_HANDLERS.fillWaterskinAle(0)"),true)
-  assert.equal(run('barrel.alePortions'),2)
-  assert.equal(run('player.inventory[0].portions'),3)
+  assert.equal(run('isWalkableForPlayer(barrel.x,barrel.y)'),false)
+  assert.equal(run('isWalkable(barrel.x,barrel.y)'),false)
+  assert.equal(run("tileInspectInfo(barrel.x,barrel.y).html.includes('Dwarven Ale Barrel')"),true)
+  assert.equal(run("describeSurroundings.call(null)"),undefined)
+  assert.equal(await run("ITEM_ACTION_HANDLERS.fillWaterskin(0)"),true)
+  assert.equal(run('barrel.alePortions'),5)
+  assert.equal(run('player.inventory[0].portions'),5)
   assert.equal(run('turnCount-originalTurn'),1)
-  assert.equal(await run("ITEM_ACTION_HANDLERS.fillWaterskinAle(1)"),true)
+  run('lootSkeletonOrForage()')
+  assert.equal(run("replayData.actions.at(-1).type"),'useItem')
   assert.equal(run('barrel.alePortions'),0)
-  assert.equal(run('player.inventory[1].portions'),2)
+  assert.equal(run('player.inventory[1].portions'),5)
   run('globalThis.invalidTurn=turnCount;globalThis.invalidRng=rngState')
-  assert.equal(await run("ITEM_ACTION_HANDLERS.fillWaterskinAle(2)"),false)
+  assert.equal(await run("ITEM_ACTION_HANDLERS.fillWaterskin(2)"),false)
   assert.equal(run('turnCount'),run('invalidTurn'))
   assert.equal(run('rngState'),run('invalidRng'))
   assert.equal(run("artifactDisplayName(player.inventory[0])"),'Dwarven Ale')
@@ -52,7 +58,7 @@ context.fixture=require('./saves/Tester_start.json')
   assert.equal(run('player.drunkTurns'),24)
   assert.equal(run('player.drunkMode'),'unsteady')
   assert.equal(run('player.berryRegenTurns'),299)
-  assert.equal(run('player.inventory[0].portions'),2)
+  assert.equal(run('player.inventory[0].portions'),4)
   assert.equal(run("activePlayerStatuses().some(s=>s.id==='drunk'&&s.counter==='24t')"),true)
   assert.equal(await run("ITEM_ACTION_HANDLERS.drinkWaterskin(1)"),true)
   assert.equal(run('player.drunkTurns'),48)
@@ -69,17 +75,18 @@ context.fixture=require('./saves/Tester_start.json')
   run('replayPlaying=false;replaySimulationMode=false;activeReplay=null;replayRecording=false')
   console.log('PASS finite shared stock, independent containers, invalid actions, save/load and replay')
   // Partial top-up and cross-floor prevention use the actual decoration list.
-  run(`globalThis.other=barrels().filter(p=>p.level===-3)[1];player.x=other.x;player.y=other.y;
+  run(`globalThis.other=barrels().filter(p=>p.level===-3)[1];globalThis.otherApproach=DIRS8.map(([dx,dy])=>({x:other.x+dx,y:other.y+dy})).find(p=>isWalkableForPlayer(p.x,p.y));
+    player.x=otherApproach.x;player.y=otherApproach.y;
     globalThis.skin=player.inventory[0];globalThis.oldPortions=skin.portions;
     currentZ=-4;map=deepLevels[2].map`)
-  assert.equal(run("Waterskins.canFill(skin,'ale')"),false)
+  assert.equal(run("Waterskins.canFill(skin)"),false)
   run('currentZ=-3;map=deepLevels[1].map')
-  assert.equal(run('Waterskins.fillAle(0)'),true)
-  assert.equal(run('skin.portions'),3)
-  assert.equal(run('other.alePortions'),4)
+  assert.equal(run('Waterskins.fill(0)'),true)
+  assert.equal(run('skin.portions'),5)
+  assert.equal(run('other.alePortions'),9)
   run("player.inventory[1].liquid='water';player.inventory[1].portions=1")
-  assert.equal(run('Waterskins.fillAle(1)'),false)
-  assert.equal(run('other.alePortions'),4)
+  assert.equal(run('Waterskins.fill(1)'),false)
+  assert.equal(run('other.alePortions'),9)
   // Courage is decided at the moment of drinking, not by ownership later.
   run(`globalThis.baseAtk=playerAtk();globalThis.permanentAtk=playerAtk(true);
     player.inventory.push({...gem(),identified:false},gem());
@@ -186,6 +193,6 @@ context.fixture=require('./saves/Tester_start.json')
   // Corrupt saved fields must not be silently accepted.
   run('globalThis.bad=structuredClone(buildSaveObject());bad.player.drunkTurns=5;bad.player.drunkMode=null')
   assert.throws(()=>run('Waterskins.validateSaved(bad)'),/Invalid saved Drunk/)
-  run("bad.player.drunkTurns=0;bad.caveDecorations.find(Waterskins.isBarrel).alePortions=6")
+  run("bad.player.drunkTurns=0;bad.caveDecorations.find(Waterskins.isBarrel).alePortions=11")
   assert.throws(()=>run('Waterskins.validateSaved(bad)'),/Invalid saved alcohol barrel/)
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -24,7 +24,7 @@ const copy = code => JSON.parse(JSON.stringify(run(code)))
   assert.equal(run('ArtifactGeomancy.activate(0)'),true)
   assert.equal(run('turnCount'),101,'Stonemaker spends one world turn')
   assert.equal(run('ArtifactGeomancy.serialize().stones.length'),1)
-  assert.equal(run('ArtifactGeomancy.cooldownRemaining("stonemaker")'),499)
+  assert.equal(run('ArtifactGeomancy.cooldownRemaining("stonemaker")'),299)
   assert.equal(run('messages.some(m=>m.includes("Stonemaker raises"))'),true)
   assert.equal(run('ArtifactGeomancy.canActivate(0)'),false)
   assert.equal(copy('ArtifactGeomancy.availableCircleDirections()').length>0,true)
@@ -36,7 +36,7 @@ const copy = code => JSON.parse(JSON.stringify(run(code)))
     'Stone Circle leaves exactly one adjacent opening')
   assert.equal(run('ArtifactGeomancy.serialize().stones.length'),7)
   assert.equal(run('ArtifactGeomancy.cooldownRemaining("stone_circle")'),499)
-  assert.equal(run('ArtifactGeomancy.cooldownRemaining("stonemaker")<499'),true,
+  assert.equal(run('ArtifactGeomancy.cooldownRemaining("stonemaker")<299'),true,
     'Resonance shortens the other cooldown once')
   assert.equal(run('messages.some(m=>m.includes("Resonance hastens"))'),true,
     'a meaningful Resonance pulse gets one message')

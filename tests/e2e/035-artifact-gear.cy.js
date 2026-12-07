@@ -452,7 +452,7 @@ describe('Gear bases on procedural artifacts', () => {
       check(ArtifactGeomancy.activate(1,dirs[0]),'Stone Circle activation')
       check(DIRS8.filter(([dx,dy])=>map[player.y+dy]?.[player.x+dx]==='boulder').length===7,
         'one open tile remains in a seven-stone ring')
-      check(ArtifactGeomancy.cooldownRemaining('stonemaker')<499,
+      check(ArtifactGeomancy.cooldownRemaining('stonemaker')<299,
         'Resonance reduces a different Geomancy cooldown')
       check(ARTIFACT_ABILITIES.abilities.stonepress.enabled &&
         ARTIFACT_ABILITIES.abilities.cragbowl.enabled,

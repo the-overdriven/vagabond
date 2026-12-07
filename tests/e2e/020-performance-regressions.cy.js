@@ -127,12 +127,12 @@ describe('Turn and idle rendering performance regressions', () => {
           for(const move of [false,true]) {
             if(move)stove.x=32
             results.push(JSON.stringify(enemyBuildFarPath(e,34,30))===JSON.stringify(referencePath(e,34,30)))
-            results.push(!isWalkable(stove.x,stove.y) && pathingStoveTiles===null)
+            results.push(!isWalkable(stove.x,stove.y) && pathingSolidPropTiles===null)
           }
           groundItems.pop()
           results.push(enemyBuildFarPath(e,34,30).length===4 && isWalkable(32,30))
           try {withPathingStoves(()=>{throw Error('test')})} catch {}
-          results.push(pathingStoveTiles===null && rngState===before)
+          results.push(pathingSolidPropTiles===null && rngState===before)
           return results.every(Boolean)
         } finally {({map,groundItems,occupied,spawnPoint,currentZ}=saved)}
       })()`)
@@ -181,7 +181,7 @@ describe('Turn and idle rendering performance regressions', () => {
           occupied=new Set();npcs=[]
           const before=rngState
           const first=findPlayerPath(34,30)
-          if(first?.length!==4 || first[0].x!==31 || first[0].y!==29 || pathingStoveTiles!==null)return false
+          if(first?.length!==4 || first[0].x!==31 || first[0].y!==29 || pathingSolidPropTiles!==null)return false
           stove.level=-1
           // Other floors must not contribute blockers. A live NPC must.
           npcs=[{x:31,y:29}]
@@ -193,7 +193,7 @@ describe('Turn and idle rendering performance regressions', () => {
           if(findPlayerPath(34,30)?.length!==4)return false
           stove.level=0
           if(findPlayerPath(34,30)!==null || isWalkableForPlayer(31,30))return false
-          return pathingStoveTiles===null && rngState===before
+          return pathingSolidPropTiles===null && rngState===before
         } finally {
           ({map,groundItems,occupied,npcs,currentZ}=saved)
           player.x=saved.x;player.y=saved.y;player.godMode=saved.god

@@ -98,6 +98,20 @@ async function main() {
   assert.equal(run('player.confusionSourceId'),null)
   console.log('PASS banshee confusion movement and death-based clearing')
 
+  // Silence must block Wail/Gaze before any RNG or cooldown is spent.
+  for (const [species,ability,deadline] of [['Banshee','wail','wailReadyTurn'],
+      ['Gorgon','petrifyingGaze','gazeReadyTurn']]) {
+    reset(species,38,40)
+    run('turnCount=1;testEnemy.artifactSilencedUntilTurn=5;silenceRolls=0;chance=()=>{silenceRolls++;return true}')
+    assert.equal(run('tryEnemyGazeOrWail(testEnemy)'),false,species+' cannot cast while silenced')
+    assert.equal(run('silenceRolls'),0,species+' does not waste spell RNG while silenced')
+    assert.equal(run(`testEnemy.${deadline}`),0,species+' does not spend cooldown')
+    assert.equal(run('player.gazeTurns+player.confusionTurns'),0,'no status applied')
+    run('turnCount=5')
+    assert.equal(run('tryEnemyGazeOrWail(testEnemy)'),true,species+' resumes when silence expires')
+  }
+  console.log('PASS Silence suppresses Wail and Gaze without RNG or cooldown')
+
   reset('Gorgon',37,40);run('chance=()=>true;enemyTurn()')
   assert.equal(run('player.gazeTurns'),3,'actual enemy AI casts gaze from range 3')
   assert.equal(run('testEnemy.gazeReadyTurn'),7,'AI cast starts cooldown')

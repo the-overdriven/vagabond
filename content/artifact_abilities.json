@@ -1529,7 +1529,7 @@
       "name": "Stonemaker",
       "description": "Summon a temporary boulder in a random legal adjacent tile for five turns.",
       "duration": 5,
-      "cooldown": 500,
+      "cooldown": 300,
       "enabled": true,
       "priceBonus": 325
     },

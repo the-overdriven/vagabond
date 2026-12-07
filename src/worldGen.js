@@ -44,6 +44,9 @@ let surfaceMap = null
 // original floor. Surface keys remain x,y; underground keys include the depth
 // so a prop at the same coordinates on another floor cannot borrow its ground.
 let tileUnderlays = {}
+// Successful strikes on persistent, still-solid rubble piles. Crypt 2 is a
+// legacy independent map; its rubble cannot share an entry with global z:-2.
+let rubbleStrikes = {}
 function tileUnderlayKey(x, y, z = 0) {
   return z === 0 ? keyXY(x, y) : `${z}:${keyXY(x, y)}`
 }
@@ -235,6 +238,7 @@ function generateSurface() {
   mausoleumHutPos = null
   mausoleumQuarterTurns = 0
   tileUnderlays = {}
+  rubbleStrikes = {}
   grasslandTrees = new Set()
   map.length = 0 // a retried world must not append onto the discarded one
   // A rejected cave/fort layout may already have spawned story loot and ghosts.
@@ -8546,6 +8550,31 @@ function mountainSpringOutlet(grid, spring) {
 // The workshop occupies an existing safe floor tile, not a new map or
 // blocking obstacle. The same candidate rule preflights populated geometry
 // and selects the final (rotated) location in the deterministic scenery pass.
+// Permanent furniture must not cut off passages or vertical connections.
+// Every cardinal exit around a candidate has to remain connected through the
+// surrounding 3x3 ring after its center becomes solid. This is a local,
+// deterministic sufficient condition for preserving full-floor connectivity.
+function furnitureSiteKeepsRoutes(grid, x, y, blocked = new Set()) {
+  const options = [[0,-1],[1,0],[0,1],[-1,0]]
+  const passable = (dx,dy) => grid[y+dy]?.[x+dx] === 'marble' &&
+    !blocked.has(keyXY(x+dx,y+dy))
+  const exits=options.filter(([dx,dy])=>passable(dx,dy))
+  if(exits.length<2) return false
+  const available=new Set()
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)
+    if((dx||dy) && passable(dx,dy)) available.add(keyXY(x+dx,y+dy))
+  const connected=new Set([keyXY(x+exits[0][0],y+exits[0][1])])
+  const queue=[...connected]
+  for(let i=0;i<queue.length;i++) {
+    const [qx,qy]=queue[i].split(',').map(Number)
+    for(const [dx,dy] of options) {
+      const nx=qx+dx,ny=qy+dy,k=keyXY(nx,ny)
+      if(available.has(k) && !connected.has(k)) {connected.add(k);queue.push(k)}
+    }
+  }
+  return exits.every(([dx,dy])=>connected.has(keyXY(x+dx,y+dy)))
+}
+
 function workshopSites(layer,z) {
   const fort=layer.kind==='dwarvenFort'
   const descriptor=fort?layer.caves?.[dwarvenRuin?.caveIndex]:layer.caves?.[0]
@@ -8577,7 +8606,8 @@ function workshopSites(layer,z) {
     !entrances.some(e=>Math.max(Math.abs(e.x-x),Math.abs(e.y-y))<=clearance) &&
     !excluded.some(r=>inside(r,x,y))
   for (let y=1;y<MAP_H-1;y++) for (let x=1;x<MAP_W-1;x++) {
-    if (!isSafe(x,y) || ![[0,-1],[0,1],[-1,0],[1,0]].some(([dx,dy])=>isSafe(x+dx,y+dy))) continue
+    if (!isSafe(x,y) || !furnitureSiteKeepsRoutes(cm,x,y,blocked) ||
+        ![[0,-1],[0,1],[-1,0],[1,0]].some(([dx,dy])=>isSafe(x+dx,y+dy))) continue
     const room=rooms.find(r=>inside(r,x,y))
     const kitchen=fort && descriptor.kitchenRoom && inside(descriptor.kitchenRoom,x,y)
     const rank=room?.archetype==='Workshop'?0:room?1:kitchen?3:2
@@ -8597,13 +8627,28 @@ function spawnNaturalDecorations(roll) {
   const occupied = new Set([...groundItems, ...enemies.filter(e => e.alive), ...npcs, ...caveSpoor]
     .map(e => `${e.level ?? 0}:${keyXY(e.x,e.y)}`))
   const used = new Set(caveDecorations.map(p => `${p.level}:${keyXY(p.x,p.y)}`))
+  const furniture= new Map()
+  for(const p of caveDecorations.filter(p=>p.kind==='workshop' || p.kind==='alcohol-barrel')) {
+    if(!furniture.has(p.level)) furniture.set(p.level,new Set())
+    furniture.get(p.level).add(keyXY(p.x,p.y))
+  }
+  for(const g of groundItems.filter(g=>g.kind==='dwarvenstove')) {
+    if(!furniture.has(g.level)) furniture.set(g.level,new Set())
+    furniture.get(g.level).add(keyXY(g.x,g.y))
+  }
   const add = (level, kind, site, caveIndex = -1) => {
     const id = `${level}:${keyXY(site.x,site.y)}`
     if (used.has(id) || occupied.has(id)) return false
+    if ((kind==='workshop' || kind==='alcohol-barrel') &&
+        !furnitureSiteKeepsRoutes(deepLevels[-level-2].map,site.x,site.y,furniture.get(level))) return false
     caveDecorations.push({x:site.x,y:site.y,kind,level,
       levelKind:level===0?'surface':'chain',caveIndex,
       ...(kind==='alcohol-barrel'?{alePortions:Waterskins.barrelCapacity()}:{})})
     used.add(id)
+    if (kind==='workshop' || kind==='alcohol-barrel') {
+      if(!furniture.has(level)) furniture.set(level,new Set())
+      furniture.get(level).add(keyXY(site.x,site.y))
+    }
     return true
   }
   const scatter = (level, kind, sites, count, salt, spacing = 0, caveIndex = -1) => {

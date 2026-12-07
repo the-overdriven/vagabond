@@ -267,6 +267,8 @@ describe('Dwarven rubble and column floor layers', () => {
         const owningMasks=(level.caveMaps||[]).filter(caveMap=>caveMap?.[y]?.[x]==='dwarvenrubble')
         check(TILE[floor]?.walk,'rubble has a real walkable underlay')
         const oldMap=map,oldZ=currentZ,oldInventory=player.inventory,oldRng=rngState
+        const oldRubbleStrikes={...rubbleStrikes}
+        const originalCryptTile=cryptLevel2.map[y][x]
         const originalMasks=level.caveMaps
         try {
           map=level.map;currentZ=z;player.inventory=[]
@@ -276,7 +278,18 @@ describe('Dwarven rubble and column floor layers', () => {
           check(!clearRubbleAt(x,y)&&map[y][x]==='dwarvenrubble',
             'without pickaxe, tile and saved underlay remain unchanged')
           player.inventory=[{kind:'pickaxe'}]
-          check(clearRubbleAt(x,y)&&map[y][x]===floor,'pickaxe restores original floor')
+          const required=rubbleStrikesRequired(x,y)
+          check(required===2||required===3,'rubble strike count is two or three')
+          for(let hit=1;hit<required;hit++) {
+            check(clearRubbleAt(x,y)===1 && map[y][x]==='dwarvenrubble',
+              'partial rubble hit does not change the terrain')
+            check(buildSaveObject().rubbleStrikes[rubbleStrikeKey(x,y)]===hit,
+              'partial rubble progress is saved')
+          }
+          check(clearRubbleAt(x,y)===2&&map[y][x]===floor,
+            'final pickaxe strike restores original floor')
+          check(!Object.hasOwn(rubbleStrikes,rubbleStrikeKey(x,y)),
+            'cleared rubble releases its progress record')
           check(owningMasks.every(caveMap=>caveMap[y][x]===floor),
             'every matching cave mask follows the authoritative Z-level change')
           check(!Object.hasOwn(tileUnderlays,key),'removed rubble underlay is not retained')
@@ -290,11 +303,17 @@ describe('Dwarven rubble and column floor layers', () => {
           // Crypt 2 is the legacy separate-map exception: its rubble must not
           // rewrite the ordinary cave at the same x/y/z.
           const originalCave=deepLevels[0].caveMaps?.[0]?.[y]?.[x]
-          const cryptMap=Array.from({length:MAP_H},()=>new Array(MAP_W).fill('crypt2floor'))
+          const cryptMap=cryptLevel2.map
           cryptMap[y][x]='cryptrubble'
           map=cryptMap;currentZ=-2
-          check(clearRubbleAt(x,y)&&map[y][x]==='crypt2floor',
-            'crypt rubble reveals crypt floor')
+          check(currentLevelKind()==='crypt2' && rubbleStrikeKey(x,y).startsWith('crypt2:'),
+            'legacy Crypt 2 rubble progress is separate from the shared z:-2 floor')
+          const cryptHits=rubbleStrikesRequired(x,y)
+          for(let hit=1;hit<cryptHits;hit++)
+            check(clearRubbleAt(x,y)===1&&map[y][x]==='cryptrubble',
+              'crypt rubble remains solid before its final strike')
+          check(clearRubbleAt(x,y)===2&&map[y][x]==='crypt2floor',
+            'crypt rubble reveals crypt floor after its final strike')
           check(deepLevels[0].caveMaps?.[0]?.[y]?.[x]===originalCave,
             'clearing crypt rubble leaves the z:-2 grotto unchanged')
         } finally {
@@ -304,6 +323,8 @@ describe('Dwarven rubble and column floor layers', () => {
             if(caveMap[y]?.[x]===floor)caveMap[y][x]='dwarvenrubble'
           tileUnderlays[key]=floor
           map=oldMap;currentZ=oldZ;player.inventory=oldInventory
+          cryptLevel2.map[y][x]=originalCryptTile
+          rubbleStrikes=oldRubbleStrikes
           invalidateUndergroundFov()
         }
       })()`)
