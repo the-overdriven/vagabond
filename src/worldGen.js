@@ -1051,13 +1051,38 @@ function carveShallowEntranceTrail(cm, from, to) {
 // Geomancy obstacles belong to the existing global Z maps, not local
 // virtual rooms. Preserve mandatory transitions and connectivity even when
 // cavern masks overlap. All placement uses world RNG at generation time.
+// A Ruins rock must leave every cardinal connection intact without
+// crossing a trap or relying on a door that could still be locked.
+function dwarvenStoneHasSafeDetour(terrain, x, y, trapBlocked, range) {
+  const dirs = [[0,-1],[1,0],[0,1],[-1,0]]
+  const walk = (xx,yy) => (xx !== x || yy !== y) &&
+    !!TILE[terrain[yy]?.[xx]]?.walk && !trapBlocked.has(keyXY(xx,yy))
+  // A doorway may be essential to a key dependency. Leave its approach alone.
+  if (dirs.some(([dx,dy]) => {
+    const tile = terrain[y+dy]?.[x+dx]
+    return isClosedDungeonDoorTile(tile) || isLockedDungeonDoorTile(tile)
+  })) return false
+  const neighbors = dirs.map(([dx,dy])=>({x:x+dx,y:y+dy})).filter(p=>walk(p.x,p.y))
+  if (neighbors.length < 2) return true
+  const queue = [neighbors[0]], seen = new Set([keyXY(queue[0].x,queue[0].y)])
+  for (let i=0;i<queue.length;i++) {
+    const p=queue[i]
+    for (const [dx,dy] of dirs) {
+      const xx=p.x+dx,yy=p.y+dy,key=keyXY(xx,yy)
+      if (Math.abs(xx-x)>range || Math.abs(yy-y)>range || seen.has(key) || !walk(xx,yy)) continue
+      seen.add(key);queue.push({x:xx,y:yy})
+    }
+  }
+  return neighbors.every(p=>seen.has(keyXY(p.x,p.y)))
+}
+
 function placeGeomancyStoneObstacles() {
   const cfg = WORLD_GEN_CONFIG.geomancyStones
   if (!cfg || !Array.isArray(cfg.shallowCaves) || !Array.isArray(cfg.deepCaves))
     throw Error('Missing Geomancy obstacle-generation configuration')
   const dirs = DIRS8
   const floorTile = new Set(['cavefloor', 'cavefloor2', 'marble'])
-  const safety = (terrain, x, y, z, specialRubble = false) => {
+  const safety = (terrain, x, y, z, specialRubble = false, trapBlocked = null) => {
     const tile = terrain[y]?.[x]
     if (!floorTile.has(tile)) return false
     if (groundItems.some(g => g.x === x && g.y === y && (g.level ?? 0) === z &&
@@ -1090,9 +1115,10 @@ function placeGeomancyStoneObstacles() {
         seen.add(key);queue.push({x:xx,y:yy})
       }
     }
-    return neighbors.every(([dx,dy])=>seen.has(keyXY(x+dx,y+dy)))
+    return neighbors.every(([dx,dy])=>seen.has(keyXY(x+dx,y+dy))) &&
+      (!trapBlocked || dwarvenStoneHasSafeDetour(terrain,x,y,trapBlocked,range))
   }
-  const place = (terrain, localMasks, z, range, floorFilter, rubble = false) => {
+  const place = (terrain, localMasks, z, range, floorFilter, rubble = false, trapBlocked = null) => {
     const desired = randInt(range[0],range[1]), candidates=[]
     for (let y=2;y<MAP_H-2;y++) for (let x=2;x<MAP_W-2;x++) {
       if (!floorTile.has(terrain[y]?.[x]) ||
@@ -1105,7 +1131,7 @@ function placeGeomancyStoneObstacles() {
     let built=0
     while (candidates.length && built<desired) {
       const idx=randInt(0,candidates.length-1),{x,y}=candidates.splice(idx,1)[0]
-      if (!safety(terrain,x,y,z,rubble)) continue
+      if (!safety(terrain,x,y,z,rubble,trapBlocked)) continue
       const underlay=terrain[y][x],to=rubble?'dwarvenrubble':'boulder'
       terrain[y][x]=to
       for (const local of localMasks || []) if (local !== terrain && local[y]?.[x] === underlay)
@@ -1139,7 +1165,9 @@ function placeGeomancyStoneObstacles() {
       if (room.stairRoom || room.gallery)
         for (const {x,y} of dwarvenRoomInterior(room)) reserved.add(keyXY(x,y))
     }
-    place(level.map,level.caveMaps,z,range,(x,y)=>!reserved.has(keyXY(x,y)))
+    const trapBlocked = level.kind === 'dwarvenRuins'
+      ? new Set((level.traps || []).map(t=>keyXY(t.trigger.x,t.trigger.y))) : null
+    place(level.map,level.caveMaps,z,range,(x,y)=>!reserved.has(keyXY(x,y)),false,trapBlocked)
     if (mine) place(level.map,level.caveMaps,z,cfg.mineRubble,()=>true,true)
   }
   return true

@@ -2823,6 +2823,12 @@ attempt and regenerates it, up to **3 configured attempts**. Enemy IDs restart
 for every discarded attempt so the number of retries cannot alter stable IDs or
 replay ordering in the accepted world.
 
+Optional natural boulders in the Ruins must preserve cardinal, trap-free
+walking connections without relying on closed or locked doors as alternative
+routes. Doorway approaches stay clear. Fewer boulders are placed when no safe
+candidate remains; a boulder must never force players to trigger a trap or
+mine an obstruction in order to reach mandatory stairs or keys.
+
 Tile and ASCII modes distinguish locked, intact-open and breached progression
 gates, while reusing the normal solid dwarven door sprites for room entrances
 and progression gates. The bars beside a prison cell use

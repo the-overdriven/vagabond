@@ -1,11 +1,16 @@
 describe('Decorative caves and deep threat rarity', () => {
   beforeEach(() => {
     cy.visit('/')
-    cy.get('#raceName').clear().type('Cave Tester')
-    cy.get('#worldSizeSelect').select('XS')
-    cy.get('#btnBegin').click()
-    cy.get('#loadingOverlay', {timeout: 60000}).should('not.be.visible')
-    cy.get('#raceOverlay').should('not.have.class', 'show')
+    // This test arranges its own scenario; no unrelated random world is needed.
+    cy.get('#raceOverlay .panelbox').should('be.visible')
+    cy.get('#loadingOverlay').should('not.be.visible')
+    cy.readFile('tests/saves/Tester_start.json').then(save => cy.window().then(win => {
+      win.__scenarioBootstrap = save
+      win.eval(`loadGameFromObject(window.__scenarioBootstrap, {isReplayInit:true});
+        raceOpen=false;document.getElementById('raceOverlay').classList.remove('show')`)
+      delete win.__scenarioBootstrap
+    }))
+    cy.window().should(win => expect(win.eval('worldGenerating')).to.equal(false))
   })
 
   for (const [seed, traitNames] of [[12345, []], [24680, []], [67890, ['hollow_world', 'things_below']]]) {

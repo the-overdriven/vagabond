@@ -97,5 +97,24 @@ const {run,context} = require('./helpers/node-game-runtime.cjs')
   assert.deepEqual(JSON.parse(JSON.stringify(constrained)),
     {accepted:true,unchanged:true,stairs:true},
     'infeasible decorative rock quotas may not invalidate mandatory passages')
+  // A diagonal or trap-crossing detour isn't enough for a mandatory Ruins
+  // route. Two parallel lanes allow a rock only if the other lane stays safe.
+  const detours=run(`(()=>{
+    MAP_W=35;MAP_H=35
+    const cm=blankCaveMap()
+    for(let x=12;x<=22;x++)for(const y of [16,17])cm[y][x]='marble'
+    const blocked=new Set([keyXY(17,16)])
+    cm[16][17]='dwarvenspikes'
+    const before=DungeonTraps.safeReachable(cm,{x:12,y:17},blocked)
+    const unsafe=dwarvenStoneHasSafeDetour(cm,17,17,blocked,5)
+    cm[16][17]='marble'
+    const safe=dwarvenStoneHasSafeDetour(cm,17,17,new Set(),5)
+    cm[17][18]='dwarvendoorlocked'
+    const besideLock=dwarvenStoneHasSafeDetour(cm,17,17,new Set(),5)
+    return {routeInitiallySafe:before.has(keyXY(22,17)),unsafe,safe,besideLock}
+  })()`)
+  assert.deepEqual(JSON.parse(JSON.stringify(detours)),{
+    routeInitiallySafe:true,unsafe:false,safe:true,besideLock:false
+  },'Ruins boulders must not force a trap or compromise a locked doorway')
   console.log('PASS Geomancy worldgen: 3 fixed seeds, underground stone/rubble density, underlays, shared 3D maps, safe stair landings')
 })().catch(err=>{console.error(err);process.exitCode=1})

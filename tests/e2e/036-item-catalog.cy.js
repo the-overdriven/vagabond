@@ -444,27 +444,38 @@ describe('Non-gear item catalog', () => {
       expect(Number(win.getComputedStyle(overlay).zIndex)).to.be.greaterThan(Number(win.getComputedStyle(log).zIndex))
       expect(Math.round(close.getBoundingClientRect().bottom)).to.be.closeTo(win.innerHeight, 1)
     })
-    // Services share the trade overlay, but must keep the mobile log readable.
-    for (const name of ['Herbalist', 'Fisherman Hermit']) {
-      cy.window().then(win => win.eval(`
-        toggleTrade(false)
-        serviceNpc = {name:${JSON.stringify(name)}}
-        toggleTrade(true)
-      `))
-      cy.get('#tradePanel').should('have.attr', 'data-trade-mode', 'services')
-      cy.get('#tradeOverlay').should('have.attr', 'data-trade-mode', 'services')
-      cy.window().then(win => {
-        if (!win.matchMedia('(pointer: coarse)').matches) return
-        const overlay = win.document.getElementById('tradeOverlay')
-        const log = win.document.getElementById('logpanel')
-        const close = overlay.querySelector('.closehint')
-        const logTop = log.getBoundingClientRect().top
-        expect(overlay.getBoundingClientRect().bottom, 'service panel ends above the log')
-          .to.be.closeTo(logTop, 2)
-        expect(close.getBoundingClientRect().bottom, 'service Close button remains above the log')
-          .to.be.closeTo(logTop, 2)
-      })
-    }
+    // Herbalist services now live in her dialogue, not in the trade overlay.
+    cy.window().then(win => win.eval(`
+      toggleTrade(false)
+      { const herbalist = npcs.find(n => n.name === 'Herbalist')
+        player.x = herbalist.x + 1; player.y = herbalist.y
+        openNpcMenu(herbalist) }
+    `))
+    cy.get('#npcOverlay').should('have.class', 'show')
+    cy.get('#npcPanel').should('have.attr', 'data-npc', 'Herbalist')
+    cy.get('#npcChoices [data-action="buyPotion"]').should('be.visible')
+    cy.get('#tradeOverlay').should('not.have.class', 'show')
+
+    // The Fisherman still uses the shared trade overlay for fish sales.
+    cy.window().then(win => win.eval(`
+      closeNpcMenu()
+      serviceNpc = {name:FISHERMAN_NAME}
+      toggleTrade(true)
+    `))
+    cy.get('#tradePanel').should('have.attr', 'data-trade-mode', 'services')
+    cy.get('#tradeOverlay').should('have.attr', 'data-trade-mode', 'services')
+    cy.get('#tradeBuyList').should('contain.text', 'Buy Fish (5g)')
+    cy.window().then(win => {
+      if (!win.matchMedia('(pointer: coarse)').matches) return
+      const overlay = win.document.getElementById('tradeOverlay')
+      const log = win.document.getElementById('logpanel')
+      const close = overlay.querySelector('.closehint')
+      const logTop = log.getBoundingClientRect().top
+      expect(overlay.getBoundingClientRect().bottom, 'service panel ends above the log')
+        .to.be.closeTo(logTop, 2)
+      expect(close.getBoundingClientRect().bottom, 'service Close button remains above the log')
+        .to.be.closeTo(logTop, 2)
+    })
     cy.window().then(win => win.eval('toggleTrade(false); serviceNpc = null'))
   })
 

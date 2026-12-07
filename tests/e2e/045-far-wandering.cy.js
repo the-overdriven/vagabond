@@ -1,11 +1,16 @@
 describe('Far wandering after a chase', () => {
   it('rebuilds its route after the player escapes to water and never skips tiles', () => {
     cy.visit('/')
-    cy.get('#raceName').clear().type('Wander Tester')
-    cy.get('#worldSizeSelect').select('XS')
-    cy.get('#btnBegin').click()
-    cy.get('#loadingOverlay', {timeout: 60000}).should('not.be.visible')
-    cy.get('#raceOverlay').should('not.have.class', 'show')
+    // This test arranges its own scenario; no unrelated random world is needed.
+    cy.get('#raceOverlay .panelbox').should('be.visible')
+    cy.get('#loadingOverlay').should('not.be.visible')
+    cy.readFile('tests/saves/Tester_start.json').then(save => cy.window().then(win => {
+      win.__scenarioBootstrap = save
+      win.eval(`loadGameFromObject(window.__scenarioBootstrap, {isReplayInit:true});
+        raceOpen=false;document.getElementById('raceOverlay').classList.remove('show')`)
+      delete win.__scenarioBootstrap
+    }))
+    cy.window().should(win => expect(win.eval('worldGenerating')).to.equal(false))
     cy.window().then(win => {
       const result = win.eval(`(() => {
         replayAnimationsDisabled = true
