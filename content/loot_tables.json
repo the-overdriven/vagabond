@@ -30,6 +30,26 @@
     "elseResult": "nothing",
     "scale": 100
   },
+  "spellScrolls": {
+    "powers": [
+      "rush", "blink", "phantom_trail", "farsight", "backtrack",
+      "stonemaker", "stone_circle", "stonepress", "grounding", "sounding_stone",
+      "earthmaw", "cragbowl", "leaky_quiver", "tripwire", "false_alarm",
+      "playing_dead", "impersonation", "chameleon", "grease", "sleep",
+      "kleptomania", "unbuckle", "whirling_razor", "springplate", "command",
+      "soul_link", "time_shift", "borrowed_luck", "twist_of_fate", "wheel_of_fortune",
+      "call_to_arms", "shields_up", "destinys_chosen"
+    ],
+    "chestGoldReduction": 4,
+    "ruinsGoldReduction": 5,
+    "chestArrowReduction": 0.5,
+    "chaosChance": 1,
+    "surfaceChance": 0.05,
+    "merchantChance": 0.2,
+    "blinkWeightMultiplier": 1.2,
+    "mazeMinPriceBonus": 475,
+    "thiefDropChance": 0.005
+  },
   "chestLoot": {
     "_note": "Ordinary chests first roll for an artifact. On failure, roll once from 0 up to (excluding) 100. upTo is a cumulative percentage threshold: the first entry with roll < upTo wins. An outcome's conditional chance is its upTo minus the previous upTo; elseResult has the remaining percentage. Special reward chests bypass this table.",
     "artifact": {

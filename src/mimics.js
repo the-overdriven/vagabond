@@ -61,7 +61,8 @@ const Mimics = (() => {
   // placement instead of at opening. No player action or save reload rerolls it.
   function rollChestContents(chest) {
     const tier = chest.tier, mf = 0
-    const {result, entry, item} = rollOrdinaryChestMainReward(tier, mf)
+    const ruins = chest.levelKind==='chain' && dungeonPackageLevels('dwarvenRuins').some(level=>level.z===chest.level)
+    const {result, entry, item} = rollOrdinaryChestMainReward(tier, mf, true, ruins)
     const loot = {gold:0,items:[]}
     if (result==='artifact') loot.items.push(item)
     else if (result==='gold') loot.gold = Math.max(1,Math.round(

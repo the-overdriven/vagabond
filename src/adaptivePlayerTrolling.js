@@ -1218,7 +1218,7 @@ const AdaptivePlayerTrolling = (() => {
       levelCaps[levelCaps.length - 1]).tier
     const weapon = makeWeaponItem(quality)
     const protection = chance(0.5) ? makeShieldItem(quality) : makeArmorItem(quality)
-    const utility = createItem(pick(event.utilityPool))
+    const utility = createItem(SpellScrolls.rollMerchant() ? SpellScrolls.roll(quality) : pick(event.utilityPool))
     for (const item of [weapon, protection, utility]) {
       // Only actual tier-4/5 gear receives the premium minimum price.
       const minTierPrice = merchantFloorPrice(item, event.minPurchasePriceByTier)
@@ -1983,7 +1983,7 @@ const AdaptivePlayerTrolling = (() => {
     // Identification and the derivative Wayfaring scroll disqualify the unread-
     // scroll encounter but earn no resupply progress. Other scrolls count only
     // after consumption.
-    return onScrollResupply(kind)
+    return !SpellScrolls.isKind(kind) && onScrollResupply(kind)
   }
 
   // On the first premature descent to z:-2 or the Dwarven Fort, remember

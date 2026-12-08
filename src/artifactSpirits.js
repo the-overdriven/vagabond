@@ -640,7 +640,8 @@ const ArtifactSpirits = (() => {
     if (blessing()==='regen' && turnCount%artifactRule(rite,'regenEvery')===0) healPlayer(1)
   }
   function activeItem(item) {
-    return item?.artifactSlot==='trinket' && ['last_rites','time_shift','soul_sacrifice','soul_link','command','soul_vessel'].includes(item.abilityId) && !!artifactAbilityDefinition(item)
+    const id=SpellScrolls.powerId(item)
+    return SpellScrolls.trinketSource(item) && ['last_rites','time_shift','soul_sacrifice','soul_link','command','soul_vessel'].includes(id) && !!SpellScrolls.definition(item)
   }
   // The ordinary Forage action searches these same kinds. Do not generate
   // speculative loot: explorer bodies and all existing deadbody records are
@@ -653,25 +654,26 @@ const ArtifactSpirits = (() => {
     return target
   }
   function commonReady(item) {
-    return activeItem(item) && item.identified && player.hp>0 && !deathTransition && !ArtifactWayfaring.rushRemaining() &&
+    return activeItem(item) && SpellScrolls.readySource(item) && player.hp>0 && !deathTransition && !ArtifactWayfaring.rushRemaining() &&
       (!isActuallySwimming() || raceHas('swims'))
   }
   function canActivate(idx) {
     const item=player.inventory[idx]
     if (!commonReady(item)) return false
+    const id=SpellScrolls.powerId(item)
     if (vessel(item)) return item.soulVessel.state!=='empty'
-    if (item.abilityId==='command') return !validCommand() && !ArtifactWayfaring.cooldownRemaining('command') && commandPairs().actors.length>0
-    if (item.abilityId==='soul_link') return !validLink() && !ArtifactWayfaring.cooldownRemaining('soul_link') && linkTargets().length>=2
-    if (item.abilityId==='time_shift') return !blocksEnemyActions() && !debtOwed() && !ArtifactWayfaring.cooldownRemaining('time_shift')
-    if (item.abilityId==='soul_sacrifice') return sacrificeScrolls().some(s=>canPaySacrifice(item,s,{aiming:true}))
+    if (id==='command') return !validCommand() && !ArtifactWayfaring.cooldownRemaining('command') && commandPairs().actors.length>0
+    if (id==='soul_link') return !validLink() && !ArtifactWayfaring.cooldownRemaining('soul_link') && linkTargets().length>=2
+    if (id==='time_shift') return !blocksEnemyActions() && !debtOwed() && !ArtifactWayfaring.cooldownRemaining('time_shift')
+    if (id==='soul_sacrifice') return sacrificeScrolls().some(s=>canPaySacrifice(item,s,{aiming:true}))
     return !!eligibleRemains()
   }
   function activate(idx,option) {
     if (!canUseItemsWhileSwimming()) return false
-    const active=player.inventory[idx]
+    const active=player.inventory[idx], id=SpellScrolls.powerId(active)
     if (vessel(active)) return option?.vesselAction==='power' ? useSoulPower(idx,option) : option?.vesselAction==='release' && releaseVessel(idx)
-    if (active?.abilityId==='soul_sacrifice') return performSacrifice(idx,option)
-    if (active?.abilityId==='command') {
+    if (id==='soul_sacrifice') return performSacrifice(idx,option)
+    if (id==='command') {
       if (!canActivate(idx)) return false
       ensureReplayItemIds()
       const scope=recordReplayAction({type:'useItem',action:'spiritsPower',idx,replayId:active.replayId})
@@ -682,12 +684,13 @@ const ArtifactSpirits = (() => {
         cancelPreparedEnemyAbility(actor);actor.aware=false;actor.farPath=null
         wakeSleepingEnemy(actor)
         ArtifactWayfaring.startCooldown('command')
+        SpellScrolls.consume(active)
         ArtifactWayfaring.baselinePosition();clearAutoPath();pendingMove=null;bowAimTarget=null;toggleInv(false)
         feedback('You bind a creature to your will.','Commanded!','good')
         consumeItemTurn();return true
       } finally {finishRecordedReplayAction(scope)}
     }
-    if (active?.abilityId==='soul_link') {
+    if (id==='soul_link') {
       if (!canActivate(idx)) return false
       ensureReplayItemIds()
       const scope=recordReplayAction({type:'useItem',action:'spiritsPower',idx,replayId:active.replayId})
@@ -697,17 +700,19 @@ const ArtifactSpirits = (() => {
         player.spirits.soulLink={ids:[endpointId(first),endpointId(second)],z:currentZ,levelKind:currentLevelKind(),
           until:turnCount+artifactRule('soul_link','duration')+1,curseSourceId:cursed?ArtifactOmens.curseSource(active):null,harmAwarded:false}
         ArtifactWayfaring.startCooldown('soul_link')
+        SpellScrolls.consume(active)
         ArtifactWayfaring.baselinePosition();clearAutoPath();pendingMove=null;bowAimTarget=null;toggleInv(false)
         feedback(cursed?'A spectral bond ensnares your soul!':'A spectral bond binds two enemies.','Soul Link!',cursed?'bad':'good')
         consumeItemTurn();return true
       } finally {finishRecordedReplayAction(scope)}
     }
-    if (active?.abilityId==='time_shift') {
+    if (id==='time_shift') {
       if (!canActivate(idx)) return false
       ensureReplayItemIds()
       const scope=recordReplayAction({type:'useItem',action:'spiritsPower',idx,replayId:active.replayId})
       try {
         ArtifactWayfaring.startCooldown('time_shift')
+        SpellScrolls.consume(active)
         timeShift().remainingActions=artifactRule('time_shift','stoppedActions')
         timeShift().curseSourceId=ArtifactOmens.curseSource(active)
         clearAutoPath();pendingMove=null;bowAimTarget=null;toggleInv(false)

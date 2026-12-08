@@ -7399,12 +7399,14 @@ function spawnDwarvenRuinsChests() {
     }
     const libraryCfg = cfg.libraryScrolls || {}
     for (const room of rooms.filter(room => room.archetype === 'Library')) {
-      if (!chance(libraryCfg.chance ?? 0)) continue
+      if (!libraryCfg.kinds?.length) continue
+      const kind = SpellScrolls.libraryKind(libraryCfg)
+      if (!kind) continue
       const spots = candidatesForRoom(room)
-      if (!spots.length || !libraryCfg.kinds?.length) continue
+      if (!spots.length) continue
       const p = pick(spots)
       groundItems.push({x:p.x,y:p.y,level:z,levelKind:'chain',caveIndex:-1,
-        kind:pick(libraryCfg.kinds),dungeonRoomId:room.id,libraryScroll:true})
+        kind,dungeonRoomId:room.id,libraryScroll:true})
     }
   }
   return spawnDwarvenFortLifePotions()
@@ -8118,6 +8120,13 @@ function spawnGroundStuff() {
       const dropKind=rollLooseSupplyKind(kind)
       groundItems.push({...spot,kind:dropKind})
     }
+  }
+  if (spots.length && SpellScrolls.rollSurface()) {
+    const reachable = surfaceReachableFromTemple()
+    const drySpots = spots.filter(({x,y}) => reachable.has(keyXY(x,y)) &&
+      !['water','lava'].includes(map[y]?.[x]) && !occupied.has(keyXY(x,y)) &&
+      !npcs.some(npc=>npc.x===x && npc.y===y))
+    if (drySpots.length) groundItems.push({...pick(drySpots),kind:SpellScrolls.roll(1)})
   }
   // A handful of equipment pieces are buried beneath surface sand. Their
   // positions and items are fixed during world generation; digging merely

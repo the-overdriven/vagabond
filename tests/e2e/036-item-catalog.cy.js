@@ -28,19 +28,22 @@ function beginNewGame(name = 'E2E Tester') {
 }
 
 describe('Non-gear item catalog', () => {
-  it('rolls arrows, rare bows and chitin in normal chests without altering other reward odds', () => {
+  it('rolls ordinary supplies and balances existing and new scroll odds', () => {
     beginNewGame('Chest Finds Tester')
     cy.window().then(win => win.eval(`(() => {
       const check=(ok,msg)=>{if(!ok)throw Error(msg)}
       const previous={rng,inventory:player.inventory,groundItems,autoEquip:maybeAutoEquipWeapon}
-      const rates={},table=CHEST_LOOT_TABLE.table
+      const rates={},table=SpellScrolls.chestEntries(false)
       let lower=0
       for(const entry of table){rates[entry.result]=entry.upTo-lower;lower=entry.upTo}
       try {
-        check(rates.gold===30.5&&rates.scrollOfFireball===1.5&&
-          rates.arrows===8&&rates.shortBow===.5&&rates.chitin===.5,
-          'Fireball takes 1.5 percentage points from chest gold only')
-        check(rates.gear===22.6&&rates.potion>13.69&&rates.potion<13.71,
+        const approx=(a,b)=>Math.abs(a-b)<1e-8
+        check(approx(rates.gold,26.5)&&approx(rates.scrollOfChaos,1)&&
+          approx(rates.arrows,7.5)&&approx(rates.shortBow,.5)&&approx(rates.chitin,.5),
+          'updated gold, Chaos and arrow rates, with the bow and chitin rates preserved')
+        const oldScrollRate=Object.keys(rates).filter(isScrollKind).reduce((sum,kind)=>sum+rates[kind],0)
+        check(approx(oldScrollRate,9.1)&&approx(rates.spellScroll,9.1),'normal chest scrolls split 50/50')
+        check(approx(rates.gear,22.6)&&approx(rates.potion,13.7),
           'existing gear and healing chances are unchanged')
         const goldEntry=table.find(entry=>entry.result==='gold')
         check(goldEntry.goldMin===15&&goldEntry.goldMax===30&&goldEntry.goldPerTier,
@@ -51,7 +54,8 @@ describe('Non-gear item catalog', () => {
           'flint can be sold for half its merchant purchase value')
         maybeAutoEquipWeapon=()=>false
         player.inventory=[]
-        for(const [roll,kind] of [[32,'arrows'],[40,'shortBow'],[40.5,'chitin']]){
+        for(const kind of ['arrows','shortBow','chitin']){
+          const roll=table.find(entry=>entry.result===kind).upTo-.1
           rng=()=>roll/100
           groundItems=[{kind:'chest',x:player.x,y:player.y,level:currentZ,tier:1}]
           checkGroundAt(player.x,player.y)
@@ -109,14 +113,14 @@ describe('Non-gear item catalog', () => {
         const chest = []
         const forage = []
         const cases = []
-        const consumables = CHEST_LOOT_TABLE.table.filter(entry =>
-          itemDefinition(entry.result)?.category === 'supplies')
+        const table=SpellScrolls.chestEntries(false)
+        const consumables = table.filter(entry => itemDefinition(entry.result)?.category === 'supplies')
         for (const entry of consumables) {
-          const index = CHEST_LOOT_TABLE.table.indexOf(entry)
-          const next = CHEST_LOOT_TABLE.table[index + 1]?.result || CHEST_LOOT_TABLE.elseResult
+          const index = table.indexOf(entry)
+          const next = table[index + 1]?.result
           cases.push([entry.upTo - 1e-7, entry.result], [entry.upTo, next], [entry.upTo + 1e-7, next])
         }
-        cases.push([100 - 1e-7, CHEST_LOOT_TABLE.elseResult])
+        cases.push([100 - 1e-7, "spellScroll"])
         try {
           // The boundary test inspects chest rewards in the inventory. A Short Bow
           // otherwise auto-equips, leaving that inventory slot empty.
@@ -127,7 +131,7 @@ describe('Non-gear item catalog', () => {
             groundItems = [{kind: 'chest', x: player.x, y: player.y, level: currentZ, tier: 1}]
             checkGroundAt(player.x, player.y)
             const item = player.inventory[0]
-            chest.push({roll, expected, actual:item?.base === 'Short Bow' ? 'shortBow' : item?.kind})
+            chest.push({roll, expected, actual:item?.base === 'Short Bow' ? 'shortBow' : SpellScrolls.isKind(item?.kind) ? 'spellScroll' : item?.kind})
           }
           enemyTurn = () => {}; npcTurn = () => {}
           map[player.y][player.x] = 'forest'
@@ -172,8 +176,7 @@ describe('Non-gear item catalog', () => {
       expect(result.chestScale).to.equal(100)
       expect(result.forageScale).to.equal(100)
       expect(result.scrollResult).to.equal('scrollOfInvisibility')
-      // Arrows and Fireball each add their own three boundary cases.
-      expect(result.chest, 'configured chest boundaries').to.have.length(31)
+      expect(result.chest, 'configured chest boundaries').to.have.length(34)
       for (const {roll, expected, actual} of result.chest) {
         expect(actual, 'chest roll ' + roll).to.equal(expected)
       }
@@ -190,7 +193,8 @@ describe('Non-gear item catalog', () => {
         try {
           player.inventory = []
           const chestKinds = []
-          for (const roll of [73, 78, 82, 96]) {
+          for (const kind of ['potion','scrollOfInvisibility','speedpotion','idscroll']) {
+            const roll=SpellScrolls.chestEntries(false).find(entry=>entry.result===kind).upTo-.01
             rng = () => { draws++; return roll / 100 }
             groundItems = [{kind: 'chest', x: player.x, y: player.y, level: currentZ, tier: 1}]
             checkGroundAt(player.x, player.y)
@@ -213,6 +217,45 @@ describe('Non-gear item catalog', () => {
         names: ['Life Potion', 'Potion of Speed', 'Scroll of Homecoming',
           'Scroll of Identification', 'Scroll of Invisibility'], remainingGround: 0})
     })
+  })
+
+  it('reads catalog spell scrolls, preserves a queued Rush in saves and reveals the spell description', () => {
+    beginNewGame('Spell Scroll Tester')
+    cy.window().then(win => win.eval(`(() => {
+      player.inventory=[]
+      addInventoryItem('scrollOfRush',{count:2})
+      addInventoryItem('scrollOfDestinysChosen')
+      player.x=40;player.y=40;player.rootTurns=0
+      enemies=[];npcs=[];groundItems=[];occupied=new Set()
+      for (const x of [40,41,42]) {
+        map[40][x]='grass'
+        grasslandTrees.delete(keyXY(x,40))
+      }
+      toggleInv(true)
+    })()`))
+    cy.contains('#invList .invitem','Scroll of Destiny').find('button[aria-expanded="false"]').click()
+    cy.contains('#invList .invitem','Scroll of Destiny').find('.inventory-food-detail')
+      .should('be.visible').and('not.contain','400 XP')
+    cy.window().then(win => win.eval(`(async () => {
+      const check=(ok,msg)=>{if(!ok)throw Error(msg)}
+      const before=turnCount
+      check(await ITEM_ACTION_HANDLERS.wayfaringPower(0),'can select Rush')
+      check(ArtifactWayfaring.finishRush() && player.inventory[0].count===2 && turnCount===before,
+        'cancelling does not spend a copy')
+      check(await ITEM_ACTION_HANDLERS.wayfaringPower(0),'can select Rush again')
+      loadGameFromObject(structuredClone(buildSaveObject()),{isReplayInit:true})
+      check(ArtifactWayfaring.rushStep(1,0) && player.inventory[0].count===1,
+        'the first step spends one copy after restoration')
+      check(ArtifactWayfaring.rushStep(1,0) && player.inventory[0].count===1,
+        'later steps do not spend another copy')
+      check(ArtifactWayfaring.finishRush() && turnCount===before+1,'Rush ends after a single turn')
+      const xp=player.omens.prophecyXp
+      check(!await ITEM_ACTION_HANDLERS.omensPower(1),'no debuff leaves Destiny’s Chosen in the pack')
+      player.rootTurns=2
+      check(await ITEM_ACTION_HANDLERS.omensPower(1) && !player.rootTurns &&
+        player.omens.prophecyXp===xp && turnCount===before+1 && player.inventory.length===1,
+        'the scroll consumes only itself and clears the debuff immediately')
+    })()`))
   })
 
   it('turns Homecoming into one bound return scroll and preserves its exact destination through a save', () => {

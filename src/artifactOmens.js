@@ -44,7 +44,7 @@ const ArtifactOmens = (() => {
         new Set(saved.tideTiles).size!==saved.tideTiles.length || !saved.tideTiles.every(key=>Number.isSafeInteger(key)&&key>=0&&key<width*height) ||
         !['tideAttack','tideDefense'].every(key=>Number.isInteger(saved[key])&&saved[key]>=0&&saved[key]<=artifactRule('tides_of_fate','maxCharges')) ||
         !Number.isInteger(saved.prophecyXp) || saved.prophecyXp<0 || saved.prophecyXp>artifactRule('destinys_chosen','xpCost') || typeof saved.enemyPoison!=='boolean' ||
-        !['idle','armed','stolen'].includes(saved.twist) ||
+        !['idle','armed','stolen','scrollArmed','scrollStolen'].includes(saved.twist) ||
         !Number.isInteger(saved.patientFailures) || saved.patientFailures<0 || saved.patientFailures>artifactRule('patient_fortune','failures') ||
         typeof saved.patientArmed!=='boolean' || (saved.patientArmed && saved.patientFailures!==0) || !Number.isInteger(saved.borrowedLuck) || saved.borrowedLuck<0 ||
         saved.borrowedLuck>artifactRule('borrowed_luck','luckAttempts')+artifactRule('borrowed_luck','unluckyAttempts') ||
@@ -364,7 +364,7 @@ const ArtifactOmens = (() => {
     if (!has('foresight')) state().foresight=[]
     if (!has('cruel_destiny')) state().cruelDestiny=[]
     if (!has('fortunes_veil')) state().veilStacks=0
-    if (!has('twist_of_fate')) state().twist='idle'
+    if (!has('twist_of_fate') && ['armed','stolen'].includes(state().twist)) state().twist='idle'
     if (!has('patient_fortune')) {state().patientFailures=0;state().patientArmed=false}
     if (!has('tides_of_fate')) {resetTideSwim();state().tideAttack=0;state().tideDefense=0}
     if (!has('destinys_chosen')) state().prophecyXp=0
@@ -475,15 +475,16 @@ const ArtifactOmens = (() => {
     return rollWithSecondChance(probability,false)
   }
   function stealCritical(context) {
-    if (!context?.critical || !has('twist_of_fate') || state().twist!=='armed') return false
-    state().twist='stolen'
+    const fromScroll = state().twist==='scrollArmed'
+    if (!context?.critical || !(fromScroll || (state().twist==='armed' && has('twist_of_fate')))) return false
+    state().twist=fromScroll ? 'scrollStolen' : 'stolen'
     context.critical=false
     artifactAbilityMessage('twist_of_fate','Twist of Fate steals your foe’s critical hit!','The force of the blow mysteriously ebbs!')
     return true
   }
   function playerCritical(eligible,rolled) {
     if (!eligible) return false
-    if (has('twist_of_fate') && state().twist==='stolen') {
+    if (state().twist==='scrollStolen' || (has('twist_of_fate') && state().twist==='stolen')) {
       state().twist='idle'
       artifactAbilityMessage('twist_of_fate','Twist of Fate releases the stolen critical hit!','Your strike surges with stored power!')
       return true
@@ -547,28 +548,30 @@ const ArtifactOmens = (() => {
     return enemies.filter(e=>visible(e) && distance(e)<=artifactRule('marked_by_fate','radius') && !isMarked(e))
   }
   function activeItem(item) {
-    return item?.kind==='artifact' && item.artifactSlot==='trinket' && ['borrowed_luck','twist_of_fate','patient_fortune','destinys_chosen','marked_by_fate','wheel_of_fortune'].includes(item.abilityId) &&
-      artifactAbilityUsesButton(artifactAbilityDefinition(item))
+    const id=SpellScrolls.powerId(item)
+    return SpellScrolls.trinketSource(item) && ['borrowed_luck','twist_of_fate','patient_fortune','destinys_chosen','marked_by_fate','wheel_of_fortune'].includes(id) &&
+      artifactAbilityUsesButton(SpellScrolls.definition(item))
   }
   function canActivate(idx) {
-    const item=player.inventory[idx]
-    if (!activeItem(item) || !item.identified || player.hp<=0 || deathTransition || ArtifactWayfaring.rushRemaining() ||
-      (isActuallySwimming() && !raceHas('swims')) || ArtifactWayfaring.cooldownRemaining(item.abilityId)) return false
-    if (item.abilityId==='wheel_of_fortune') {const pool=wheelOutcomes();return pool.good.length>0&&pool.bad.length>0}
-    if (item.abilityId==='marked_by_fate') return markTargets().length>0
-    if (item.abilityId==='borrowed_luck') return !state().borrowedLuck
-    if (item.abilityId==='twist_of_fate') return state().twist==='idle'
-    if (item.abilityId==='destinys_chosen') return state().prophecyXp===artifactRule('destinys_chosen','xpCost') && prophecyTargets().length>0
+    const item=player.inventory[idx], id=SpellScrolls.powerId(item)
+    if (!activeItem(item) || !SpellScrolls.readySource(item) || player.hp<=0 || deathTransition || ArtifactWayfaring.rushRemaining() ||
+      (isActuallySwimming() && !raceHas('swims')) || ArtifactWayfaring.cooldownRemaining(id)) return false
+    if (id==='wheel_of_fortune') {const pool=wheelOutcomes();return pool.good.length>0&&pool.bad.length>0}
+    if (id==='marked_by_fate') return markTargets().length>0
+    if (id==='borrowed_luck') return !state().borrowedLuck
+    if (id==='twist_of_fate') return state().twist==='idle'
+    if (id==='destinys_chosen') return (SpellScrolls.power(item) || state().prophecyXp===artifactRule(id,'xpCost')) && prophecyTargets().length>0
     return !state().patientArmed && state().patientFailures===artifactRule('patient_fortune','failures')
   }
   function activate(idx) {
     if (!canActivate(idx) || !canUseItemsWhileSwimming()) return false
-    const item=player.inventory[idx],id=item.abilityId
+    const item=player.inventory[idx],id=SpellScrolls.powerId(item)
     const wheelPool=id==='wheel_of_fortune'?wheelOutcomes():null
     if (wheelPool && (!wheelPool.good.length || !wheelPool.bad.length)) return false
     ensureReplayItemIds()
     const scope=recordReplayAction({type:'useItem',action:'omensPower',idx,replayId:item.replayId})
     try {
+      SpellScrolls.consume(item)
       if (id!=='destinys_chosen') ArtifactWayfaring.baselinePosition()
       clearAutoPath();pendingMove=null;bowAimTarget=null;toggleInv(false)
       if (id==='wheel_of_fortune') {
@@ -585,14 +588,15 @@ const ArtifactOmens = (() => {
         artifactAbilityMessage(id,'Borrowed Luck grants good fortune for 20 attack attempts!','Fortune smiles upon you!')
       } else if (id==='twist_of_fate') {
         ArtifactWayfaring.startCooldown(id)
-        state().twist='armed'
+        state().twist=SpellScrolls.power(item) ? 'scrollArmed' : 'armed'
         artifactAbilityMessage(id,'Twist of Fate is armed!','You feel a mysterious power stir!')
       } else if (id==='destinys_chosen') {
         const targets=prophecyTargets(), selected=targets.length===1?targets[0]:pick(targets)
-        state().prophecyXp=0
+        if (!SpellScrolls.power(item)) state().prophecyXp=0
         clearPlayerMonsterStatus(selected.key)
         artifactAbilityMessage(id,`Destiny's Chosen removes ${selected.label}!`,`A mysterious power removes ${selected.label}!`)
         updateHud();render();runAnimationLoop();updateTooltip()
+        if (SpellScrolls.power(item)) renderInventory()
         return true
       } else {
         state().patientFailures=0;state().patientArmed=true

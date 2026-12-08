@@ -245,16 +245,16 @@ const ArtifactProfanum = (() => {
     else delete g.profanumBaitId
   }
 
-  function baitItems() {
+  function baitItems(spentScroll=null) {
     if (!inventoryDropTileOpen() ||
         groundItems.some(g=>onCurrentLevel(g) && g.x===player.x && g.y===player.y)) return []
     const equipped=new Set(Object.values(player.equip).filter(Boolean))
     return player.inventory.map((item,idx)=>({item,idx})).filter(({item})=>
-      canDropInventoryItem(item) && item.kind!=='gold' && !equipped.has(item) && (item.count??1)>0)
+      (item!==spentScroll || item.count>1) && canDropInventoryItem(item) && item.kind!=='gold' && !equipped.has(item) && (item.count??1)>0)
   }
 
-  function baitTargets() {
-    if (!baitItems().length) return []
+  function baitTargets(spentScroll) {
+    if (!baitItems(spentScroll).length) return []
     return enemies.filter(e=>e.humanoid && e.tier>=1 && e.tier<=artifactRule('kleptomania','maxTargetTier') &&
       ArtifactOmens.visible(e) && !enemyInvisibleActive(e) && !enemyInsideSanctuary(e) &&
       !ArtifactSpirits.isCommanded(e) && !enemyTheftEscapeActive(e) && !baitFor(e) &&
@@ -599,9 +599,9 @@ const ArtifactProfanum = (() => {
   }
 
   function activeItem(item) {
-    return item?.kind === 'artifact' && item.artifactSlot === 'trinket' &&
-      ARTIFACT_ABILITIES.domains.profanum.includes(item.abilityId) &&
-      artifactAbilityUsesButton(artifactAbilityDefinition(item))
+    const id=SpellScrolls.powerId(item)
+    return SpellScrolls.trinketSource(item) && ARTIFACT_ABILITIES.domains.profanum.includes(id) &&
+      artifactAbilityUsesButton(SpellScrolls.definition(item))
   }
 
   function quiverTargets() {
@@ -613,13 +613,13 @@ const ArtifactProfanum = (() => {
       UndergroundFov.canSee(map,player.x,player.y,e.x,e.y))
   }
 
-  function targetsFor(id) {
+  function targetsFor(id,spentScroll) {
     if (id === 'leaky_quiver') return quiverTargets()
     if (id === 'playing_dead') return [player]
     if (id === 'impersonation') return knownHumanoids()
     if (id === 'chameleon') return chameleonForms()
     if (id === 'sleep') return [player] // blind/empty casts are valid
-    if (id === 'kleptomania') return baitTargets()
+    if (id === 'kleptomania') return baitTargets(spentScroll)
     return enemies.filter(e => e.humanoid && e.tier >= 1 && e.tier <= artifactRule(id,'maxTargetTier') &&
       equippedArmor(e.equipment) && Math.max(Math.abs(e.x-player.x),Math.abs(e.y-player.y)) <= artifactRule(id,'radius') &&
       ArtifactOmens.visible(e) && !enemyInvisibleActive(e) && !enemyInsideSanctuary(e) &&
@@ -658,24 +658,24 @@ const ArtifactProfanum = (() => {
   }
 
   function canActivate(idx) {
-    const item = player.inventory[idx]
-    return activeItem(item) && item.identified && player.hp > 0 && !deathTransition && !prone(player) &&
+    const item = player.inventory[idx], id = SpellScrolls.powerId(item)
+    return activeItem(item) && SpellScrolls.readySource(item) && player.hp > 0 && !deathTransition && !prone(player) &&
       !player.wayfaring?.rush && !playerInsideSanctuary() &&
       (!isActuallySwimming() || raceHas('swims')) &&
-      !ArtifactWayfaring.cooldownRemaining(item.abilityId) && (isSpatial(item.abilityId) || targetsFor(item.abilityId).length > 0)
+      !ArtifactWayfaring.cooldownRemaining(id) && (isSpatial(id) || targetsFor(id,SpellScrolls.power(item) ? item : null).length > 0)
   }
 
   function activate(idx, option) {
     if (!canActivate(idx) || !canUseItemsWhileSwimming()) return false
-    const item = player.inventory[idx], id = item.abilityId
+    const item = player.inventory[idx], id = SpellScrolls.powerId(item)
     if (isSpatial(id) && !option)
-      return !replayPlaying && !replaySimulationMode && beginProfanumTargeting(item)
+      return !replayPlaying && !replaySimulationMode && beginProfanumTargeting(item,id)
     if (id==='impersonation' && !knownHumanoids().includes(option?.species)) return false
     const anchor = option?.anchor
     if (id === 'tripwire' && !anchor) return false
     const cells = isSpatial(id) ? targetCells(id,option?.x,option?.y,anchor) : []
     if (isSpatial(id) && !cells.length) return false
-    const targets = isSpatial(id) ? [] : targetsFor(id)
+    const targets = isSpatial(id) ? [] : targetsFor(id,SpellScrolls.power(item) ? item : null)
     // A committed trick can itself drop the Mischief trinket as bait.
     // Eligibility belongs to the activation, not the resulting inventory.
     const mischief = playerHasArtifactAbility('mischief')
@@ -687,6 +687,7 @@ const ArtifactProfanum = (() => {
       ArtifactWayfaring.baselinePosition()
       clearAutoPath(); pendingMove=null; bowAimTarget=null; toggleInv(false)
       if (isSpatial(id)) cancelFireballTargeting()
+      SpellScrolls.consume(item)
       if (disguisePowers.has(id)) {
         const until=turnCount+artifactRule(id,'duration')+1
         if (id==='playing_dead') {

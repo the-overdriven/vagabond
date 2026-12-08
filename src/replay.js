@@ -204,6 +204,11 @@ function recordReplayAction(action) {
     skipPreRecordedItemAction = false
     return
   }
+  if (['useItem','callToArms','shieldsUp'].includes(action.type)) {
+    const item=player.inventory[action.idx]
+    if (SpellScrolls.power(item) && (action.type!=='useItem' || itemDefinition(item.kind).spellAction===action.action))
+      action.spellKind=item.kind
+  }
   // Browsing the Herbalist records only the adaptive visit, not a chosen action.
   if (action.type !== 'herbalistVisit') {
     ArtifactProfanum.onAction(action)
@@ -524,7 +529,11 @@ async function resolveReplayAction(action) {
       // otherwise use the recorded id, then a deterministic fallback that does
       // not steal an artifact reserved by a later identification action.
       let idx = -1
-      if (action.action==='cunningPower') {
+      if (action.spellKind) {
+        const item=SpellScrolls.replaySource(action)
+        if (item) idx=player.inventory.indexOf(item)
+      }
+      else if (action.action==='cunningPower') {
         idx=player.inventory.findIndex(item=>item?.replayId===action.replayId && item.identified && ArtifactCunning.activeItem(item))
       } else if (action.action==='wayfaringPower' || action.action==='geomancyPower' || action.action==='omensPower' || action.action==='spiritsPower' || action.action==='profanumPower') {
         idx=player.inventory.findIndex(item=>item?.replayId===action.replayId && item.identified &&
@@ -572,6 +581,7 @@ async function resolveReplayAction(action) {
         : Object.hasOwn(ITEM_ACTION_HANDLERS, action.action) ? ITEM_ACTION_HANDLERS[action.action] : null
       if (!fn) return replayDesync(`Replay desynchronized: unknown item action ${action.action}.`)
       const result=await fn(idx, action.action==='geomancyPower' ? action.direction : ['spiritsPower','profanumPower','cunningPower'].includes(action.action) ? action.option : undefined)
+      if (action.spellKind && result===false) return replayDesync('Replay desynchronized: invalid spell scroll activation.')
       if (action.action==='cunningPower' && !result) return replayDesync('Replay desynchronized: invalid Cunning activation.')
       if (action.action==='profanumPower' && !result) return replayDesync('Replay desynchronized: invalid Profanum activation.')
       if (['fillWaterskin','drinkWaterskin','emptyWaterskin'].includes(action.action) && result===false)

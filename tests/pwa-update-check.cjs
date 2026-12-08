@@ -97,11 +97,12 @@ function page(current, deployed, online = true) {
   const current = await w.caches.open('vagabond-' + release + '-precache')
   assert.match(await (await current.match(base + 'index.html')).text(), /pwaUpdates/)
   for (const file of ['src/wrestler.js', 'src/monsterStatuses.js', 'src/playerStatus.js',
-    'src/rareFlee.js', 'src/pwaUpdates.js', 'content/artifact_nouns.json',
+    'src/rareFlee.js', 'src/pwaUpdates.js', 'src/spellScrolls.js', 'content/artifact_nouns.json',
     'content/races.json', 'content/player_visuals.json', 'content/loot_tables.json',
     fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/href="(css\/style\.css[^"]*)"/)[1]]) {
     assert.ok(await current.match(base + file), file + ' required offline')
   }
+  assert.ok(await current.match(base + 'img/icons/scroll-blink.svg'), 'spell scroll icon available offline')
   assert.equal(w.state.skipped, 0, 'installation must not force activation')
   assert.ok(w.requests.every(req => req.cache === 'no-store' &&
     new URL(req.url).searchParams.has('__vgb_release')))

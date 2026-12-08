@@ -1547,7 +1547,9 @@ retain their normal behavior once encountered.
 The single bottom chest guarantees **one unidentified tier-4-source gear
 artifact** (a weapon, shield, or armor), plus **60–150 base gold** adjusted by
 the world gold multiplier and **1–2 ordinary consumables/materials**, including
-Flint Stone in the bonus pool. Its base equipment, magical effect, ability and
+Flint Stone in the bonus pool, and **one rare spell scroll**. The scroll
+uses tier-5 weights restricted to powers with an artifact price modifier of
+at least 475g. The gear’s base equipment, magical effect, ability and
 possible curse use normal artifact generation; Magic Find affects the artifact
 under the usual rules. The chest rolls its reward when opened, including for
 already-generated worlds whose labyrinth chest remains unopened. There is no
@@ -9118,9 +9120,8 @@ chance to drop a Life Potion, Healing Herb or Mushroom, each with an absolute
 not increase with Magic Find. Using its own healing item in combat does not
 alter the separate death-drop roll. Identification scrolls have independent
 per-kill chances and can drop alongside existing healing or equipment loot.
-They are species-specific rather than a universal humanoid reward: magical or
-intelligent species are more likely to carry them. Tulla and Kveld retain their
-scroll drops despite not being humanoids.
+They are species-specific: magical or intelligent species are more likely 
+to carry them. Tulla and Kveld retain their scroll drops despite not being humanoids.
 
 | Species | Identification chance per kill |
 | --- | ---: |
@@ -9131,6 +9132,13 @@ scroll drops despite not being humanoids.
 | Gorgon | 20% |
 | Wyrdhag, Vampire, Serpent Queen | 25% each |
 | Lich | 30% |
+
+Three spell scrolls have independent monster-drop rolls alongside that loot.
+Liches drop **Time Shift** at **5%**, Minotaurs drop **Call to Arms** at **3%**,
+and humanoid species with the **Thief** ability drop **Kleptomania** at **0.5%**.
+The Thief roll is based on the species, including after a monster has used
+its theft ability. These chances are per loot-eligible death and do not scale
+with Magic Find.
 
 The following **32 non-humanoid species** always drop raw meat on death
 (except deaths that suppress ordinary loot), with fixed quantities:
@@ -9197,12 +9205,13 @@ safe supply positions, the world is rejected through the existing population
 validation and retry process, rather than accepting unsafe or missing supplies.
 These supplies are ordinary ground items, not refillable containers.
 
-Each ordinary **Library** room in the Ruins has a **30%** chance to contain one
-loose rare scroll on its floor, chosen with equal weight from Fear, Chaos,
-Fireball and Death Shield. Rooms get independent rolls; a successful room
-receives at most one additional scroll on an accessible unoccupied floor tile.
-Both chance and item kinds are configurable in
-`dwarvenRuins.loot.libraryScrolls`.
+Each ordinary **Library** room in the Ruins rolls independently for one
+scroll on a safe, reachable unoccupied floor tile. There is **5%** for
+Identification and **35%** for a spell. The latter is divided equally between
+Fear, Chaos, Fireball, Death Shield and the 33 artifact-derived spells.
+Each of the 37 spells therefore has **35% ÷ 37 ≈ 0.946%** per eligible room.
+Libraries are the most concentrated random source of new spells (**31.22%**
+per eligible room). Their pool is independent of the ordinary chest budget.
 
 ## Enemy artifact drops
 
@@ -9607,56 +9616,39 @@ A success replaces the main reward with one unidentified natural artifact,
 Stone and Potato rolls still occur. The enemy artifact world multiplier does
 not apply. Guaranteed, labyrinth final and royal treasury rewards retain
 their dedicated rules; skeletal remains that reuse the ordinary loot table
-are not physical chests. All rolls resolve synchronously. Mimics resolve
+keep the original non-artifact loot pool. All rolls resolve synchronously. Mimics resolve
 this same reward at generation MF 0 (see §20).
 
-On artifact failure, the ordinary loot outcome is selected with **one RNG
-roll on a 0–100 scale**:
+On artifact failure, one roll determines the ordinary loot outcome. Chests
+split scroll results evenly between existing and artifact-derived scrolls.
+The existing pool keeps Chaos at **1%** and shares the rest proportionally
+using the other existing scroll weights.
 
-```text
-roll = rng() × 100
-```
-
-The roll is compared against the ordered `CHEST_LOOT_TABLE.table` entries
-loaded from `content/loot_tables.json`. The first entry whose `upTo` threshold
-exceeds the roll determines the result. If no entry matches, the configured
-`elseResult` is used.
-
-The roll is at least 0 and strictly below 100. Thresholds are cumulative: each
-result's percentage chance is its upper threshold minus the previous threshold
-(starting at 0). `elseResult` gets the remaining percentage above the last
-threshold. The table uses the configured percentages directly, conditional on
-artifact failure.
-
-| Result | Cumulative upper threshold (rounded) | Chance (rounded) |
+| Result | Ordinary chest | Ordinary Ruins chest |
 |---|---:|---:|
-| Gold | 30.5 | 30.5% |
-| Scroll of Fireball | 32 | 1.5% |
-| Arrows (10–50) | 40 | 8% |
-| Short Bow | 40.5 | 0.5% |
-| Chitin (1–5) | 41 | 0.5% |
-| Gear | 63.6 | 22.6% |
-| Life Potion | 77.3 | 13.7% |
-| Scroll of Invisibility | 78.8 | 1.5% |
-| Potion of Speed | 83.3 | 4.5% |
-| Potion of Stone Skin | 86.3 | 3% |
-| Potion of Berserk | 89.3 | 3% |
-| Scroll of Fear | 91.3 | 2% |
-| Scroll of Chaos | 92.8 | 1.5% |
-| Scroll of Death Shield | 93.3 | 0.5% |
-| Scroll of Identification (`elseResult`) | 100 | 6.7% |
+| Gold | 26.5% | 25.5% |
+| Arrows | 7.5% | 8% |
+| Short Bow | 0.5% | 0.5% |
+| Chitin | 0.5% | 0.5% |
+| Gear | 22.6% | 22.6% |
+| Life Potion | 13.7% | 13.7% |
+| Speed Potion | 4.5% | 4.5% |
+| Stone Skin Potion | 3% | 3% |
+| Berserk Potion | 3% | 3% |
+| Existing scrolls (including Chaos and Identification) | 9.1% | 9.35% |
+| Artifact-derived scrolls | 9.1% | 9.35% |
 
-For example, a roll of 78 gives an Invisibility scroll, 85 gives Stone Skin, 31
-gives Fireball, and 96 reaches the Identification-scroll fallback. All new
-supplies use their catalog item IDs in chest outcomes, ground pickups, inventory
-actions and replay.
+The artifact-derived pool uses weight `1 − a + a × 350 / priceBonus`, with
+`a = 0.45 − 0.075 × (tier − 1)`. Blink multiplies its weight by **1.2**.
+Each spell's share is its weight divided by the total of eligible weights.
+Higher tiers give expensive powers a larger share of their scroll pool.
+Magic Find only affects the preceding artifact roll, so multiply each
+listed chance by the probability of failing that roll to get its chance
+per opened chest.
 
-An ordinary chest's gold result is a uniform **15–30 gold per chest tier** (tier
-1: 15–30, tier 2: 30–60, tier 3: 45–90, tier 4: 60–120, tier 5: 75–150). Magic
-Find adds **2 gold per point** before the world's chest-gold multiplier and
-rounding. This changes the payout, not the gold result's **30.5%** conditional
-chance or any of the other conditional loot probabilities; scripted and
-guaranteed-artifact rewards have separate tables.
+An ordinary chest's gold result is **15–30 gold per tier**, plus **2 gold
+per Magic Find point** before the world's chest-gold multiplier and rounding.
+Scripted reward chests have their own rules.
 
 The **100-point roll chooses the result category**. If the result is gear, a
 second roll chooses weapon/armor/shield according to that chest entry's
@@ -9948,7 +9940,9 @@ scrolls instead of Invisibility scrolls; their total counts are unchanged. The
 separate loose Speed-Potion slots keep their **40%** chance to become a tactical
 consumable (Stone Skin 3, Berserk 3, Fear 2, Chaos 1.5, Death Shield 0.5,
 Fireball 1.5). Total loose-item counts and Life Potions are unchanged. Both
-replacement tables are editable in `content/loot_tables.json`.
+replacement tables are editable in `content/loot_tables.json`. Separately, the
+surface has one **5%** roll per world for one extra artifact-derived scroll,
+using tier-1 weights and the ordinary loose-supply placement rules.
 
 Player potion timers, exact sampled bonuses and ready shield charge, plus each
 monster's remaining fear timer, initialize on new actors, persist in current
@@ -10028,13 +10022,21 @@ and replayed independently of animation. Inventory, ground drops and stock
 use ordinary item serialization.
 
 The merchant stocks **five at 250g each**, selling value **125g**. Empty stock
-persists through save/load; selling back replenishes it normally. Fireball
-matches Chaos's loot frequency: **1.5% per ordinary chest**, **0.9% per dwarven
-crate**, and equal relative weights in surface supply variants and Ruins Library
-rooms. The ordinary chest Identification chance is 6.7%; the empty crate share
-is 83.1%. Adding Fireball to weighted
-surface pools shares those existing supply slots rather than increasing their
-count.
+persists through save/load; selling back replenishes it normally. Fireball and Chaos each drop at **0.9% per dwarven crate** and have equal
+relative weights in surface supplies and Ruins libraries. Ordinary chest
+scroll chances follow §45.
+
+## Artifact-derived spell scrolls
+
+The 33 artifact-derived scrolls use the same targeting, effects, restrictions
+and character-wide cooldowns as their artifact powers. Reading a valid scroll
+uses one copy. Failed or cancelled targeting uses no copy and advances no
+turn. Rush spends the scroll on its first successful step. Twist of Fate
+keeps its pending effect until it is resolved, even after the scroll is
+consumed. Time Shift respects Temporal Debt. Destiny’s Chosen clears an
+eligible debuff without an XP charge or a world turn. It leaves any prepared
+artifact prophecy intact. The inventory’s **?** button shows the spell
+description, adjusted for the scroll’s rules.
 
 ## Scroll of Identification
 
@@ -11187,6 +11189,15 @@ ordinary tier-1 loot under the relevant world trait retain their 30g base value.
 Base values and sell values can now be edited independently. Generated
 gear/artifact instances retain their chosen base value through inventory,
 trading, theft, saves and replay.
+
+Artifact-derived scrolls have no initial stock. A successful Adaptive Trolling
+assortment expansion has a **20%** chance to choose one as its utility item,
+using the expansion's equipment tier for the spell weights. The merchant
+pays half the listed purchase price when buying a spell scroll from the
+player. Sold scrolls do not add to the merchant's purchasable stock.
+Profanum and Wayfaring start at `70 + 0.20 × (priceBonus − 100)` gold.
+Other domains use `120 + 0.48 × (priceBonus − 300)` gold. Prices are rounded
+to the nearest 10 gold.
 
 ### Buying from the Merchant
 

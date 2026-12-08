@@ -20,15 +20,17 @@ const ArtifactCunning = (() => {
     !['water','lava'].includes(map[y]?.[x]) && !(currentZ === 0 && isTempleGround(map[y][x]))
 
   function activeItem(item) {
-    return item?.artifactSlot === 'trinket' && [razor,plate].includes(item.abilityId) &&
-      artifactAbilityUsesButton(artifactAbilityDefinition(item))
+    const id=SpellScrolls.powerId(item)
+    return SpellScrolls.trinketSource(item) && [razor,plate].includes(id) &&
+      artifactAbilityUsesButton(SpellScrolls.definition(item))
   }
 
   function canActivate(item) {
-    return activeItem(item) && item.identified && player.hp > 0 && !deathTransition &&
+    const id=SpellScrolls.powerId(item)
+    return activeItem(item) && SpellScrolls.readySource(item) && player.hp > 0 && !deathTransition &&
       !ArtifactProfanum.prone(player) && !player.wayfaring?.rush && !playerInsideSanctuary() &&
-      !ArtifactWayfaring.cooldownRemaining(item.abilityId) &&
-      (!currentDevice(item.abilityId) || !onCurrentLevel(currentDevice(item.abilityId)))
+      !ArtifactWayfaring.cooldownRemaining(id) &&
+      (!currentDevice(id) || !onCurrentLevel(currentDevice(id)))
   }
 
   function currentDevice(id) {
@@ -57,7 +59,7 @@ const ArtifactCunning = (() => {
     const item = player.inventory[idx]
     if (!canActivate(item) || !canUseItemsWhileSwimming() || onlineRecordsBlockActions() ||
         enemyAttackPresentationPending()) return false
-    const id = item.abilityId
+    const id = SpellScrolls.powerId(item)
     if (!target) return !replayPlaying && !replaySimulationMode && beginWorldTargeting({item,cunning:id})
     const points = targetCells(id,target.x,target.y)
     if (!points.length) return false
@@ -67,6 +69,7 @@ const ArtifactCunning = (() => {
     try {
       ArtifactWayfaring.baselinePosition()
       ArtifactWayfaring.startCooldown(id)
+      SpellScrolls.consume(item)
       clearAutoPath(); pendingMove=null; bowAimTarget=null; toggleInv(false)
       const until = turnCount + artifactRule(id,'duration') + 1
       if (id === razor) {

@@ -1120,6 +1120,7 @@ more difficult:
       throw new Error('Invalid shared item base values.')
     if ([...WEAPONS, ...SHIELDS, ...ARMORS, ...ARTIFACT_EFFECTS].some(item => !Number.isFinite(item.baseValue) || item.baseValue < 0))
       throw new Error('Every gear and artifact template needs a baseValue.')
+    SpellScrolls.configure(content.lootTables, ARTIFACT_ABILITIES, content.items)
     validateItemDefinitions(content.items)
     ITEM_DEFINITIONS = content.items
     Crafting.configure(content.crafting)
@@ -2503,6 +2504,7 @@ more difficult:
 <script src="src/fov.js"></script>
 <script src="src/replay.js"></script>
 <script src="src/version.js"></script>
+<script src="src/spellScrolls.js"></script>
 <script src="src/artifactWayfaring.js"></script>
 <script src="src/artifactGeomancy.js"></script>
 <script src="src/artifactOmens.js"></script>
@@ -6402,7 +6404,7 @@ more difficult:
     // Per-species loot uses absolute probabilities. Ungrouped entries roll
     // independently; entries sharing a group compete for one exclusive drop.
     const template = enemyTemplateForSavedEnemy(e)
-    const lootTable = template?.lootTable || []
+    const lootTable = [...(template?.lootTable || []), ...SpellScrolls.thiefDrop(template)]
     const rolledGroups = new Set()
     for (const drop of lootTable) {
       if (!drop) continue
@@ -10174,6 +10176,8 @@ more difficult:
     spiritsPower: (idx,option) => ArtifactSpirits.activate(idx,option),
     profanumPower: (idx,option) => ArtifactProfanum.activate(idx,option),
     cunningPower: (idx,option) => ArtifactCunning.activate(idx,option),
+    craftworkPower: idx => SpellScrolls.power(player.inventory[idx])==='call_to_arms'
+      ? ArtifactCraftwork.callToArms(player.inventory[idx]) : ArtifactCraftwork.raiseShields(player.inventory[idx]),
     potion: idx => usePotion(idx),
     speedpotion: idx => useSpeedPotion(idx),
     strangeGreenPotion: idx => useStrangeGreenPotion(idx),
@@ -10431,6 +10435,70 @@ more difficult:
       .reduce((total, kind) => total + (itemDefinition(kind)?.carryStats?.[stat] || 0), 0)
   }
 
+  function appendImpersonationChooser(row,idx) {
+    const chooser=document.createElement('select')
+    chooser.setAttribute('aria-label','Choose a known humanoid')
+    for(const species of ArtifactProfanum.knownHumanoids()) {
+      const option=document.createElement('option')
+      option.value=species;option.textContent=species;chooser.appendChild(option)
+    }
+    const confirm=document.createElement('button')
+    confirm.textContent='Assume guise'
+    confirm.onclick=()=>ITEM_ACTION_HANDLERS.profanumPower(idx,{species:chooser.value})
+    const cancel=document.createElement('button')
+    cancel.textContent='Cancel'
+    cancel.onclick=()=>{profanumChoosingItem=null;renderInventory()}
+    row.append(chooser,confirm,cancel)
+  }
+
+  function appendGeomancyDirections(row,id,idx) {
+    // Directions are ordinary inventory buttons: touch-friendly,
+    // no native prompt or unreplayable keyboard state.
+    const directions = new Map([['-1,-1','↖'],['0,-1','↑'],['1,-1','↗'],
+      ['-1,0','←'],['1,0','→'],['-1,1','↙'],['0,1','↓'],['1,1','↘']])
+    for(const direction of (id==='stone_circle' ?
+      ArtifactGeomancy.availableCircleDirections() : ArtifactGeomancy.availablePressDirections())) {
+      const dirBtn=document.createElement('button')
+      dirBtn.textContent=directions.get(direction.join(','))
+      dirBtn.title=id==='stone_circle' ? 'Leave an opening in this direction' : 'Push the boulder in this direction'
+      dirBtn.setAttribute('aria-label',
+        (id==='stone_circle'?'Stone Circle opening ':'Stonepress direction ')+direction.join(','))
+      dirBtn.type='button'
+      dirBtn.onclick=event=>{
+        event.stopPropagation()
+        geomancyChoosingIndex=-1
+        ITEM_ACTION_HANDLERS.geomancyPower(idx,direction)
+      }
+      row.appendChild(dirBtn)
+    }
+    const cancel=document.createElement('button')
+    cancel.textContent='×';cancel.title='Cancel without using a turn'
+    cancel.onclick=()=>{geomancyChoosingIndex=-1;renderInventory()}
+    row.appendChild(cancel)
+  }
+
+  function appendSpellScrollRead(row,item,idx,action,button) {
+    const id=SpellScrolls.power(item), remaining=ArtifactWayfaring.cooldownRemaining(id)
+    button.textContent=remaining ? `Read (${remaining})` : 'Read'
+    button.disabled=remaining>0
+    if (id==='impersonation') {
+      button.disabled ||= !ArtifactProfanum.canActivate(idx)
+      button.onclick=()=>{
+        profanumChoosingItem=profanumChoosingItem===item?null:item
+        renderInventory()
+      }
+      if (!button.disabled && profanumChoosingItem===item) appendImpersonationChooser(row,idx)
+    } else if (['stone_circle','stonepress'].includes(id)) {
+      button.onclick=()=>{
+        geomancyChoosingIndex=geomancyChoosingIndex===idx?-1:idx
+        renderInventory()
+      }
+      if (!button.disabled && geomancyChoosingIndex===idx) appendGeomancyDirections(row,id,idx)
+    } else if (action==='craftworkPower') {
+      button.disabled=!(id==='call_to_arms' ? ArtifactCraftwork.canCallToArms(item) : ArtifactCraftwork.canRaiseShields(item))
+    }
+  }
+
   function appendItemActions(row, item, idx) {
     for (const action of itemDefinition(item.kind).actions) {
       if ((action.handler === 'dropCrystal' || action.handler === 'dropItem') && !canDropInventoryItem(item)) continue
@@ -10439,6 +10507,11 @@ more difficult:
       if (Waterskins.isSkin(item)) btn.disabled = !Waterskins.actionAvailable(action.handler,item)
       if (action.title) btn.title = action.title
       btn.onclick = () => ITEM_ACTION_HANDLERS[action.handler](idx)
+      if (SpellScrolls.isKind(item.kind)) {
+        row.appendChild(btn)
+        appendSpellScrollRead(row,item,idx,action.handler,btn)
+        continue
+      }
       if (action.handler === 'dropCrystal' || action.handler === 'dropItem')
         btn.classList.add('inventory-drop-btn')
       row.appendChild(btn)
@@ -11267,7 +11340,7 @@ more difficult:
 
   // Shared by opening-time chests and generation-time Mimic contents.
   // The artifact branch replaces the main reward, but never the bonus rolls.
-  function rollOrdinaryChestMainReward(tier, mf, artifactEligible = true) {
+  function rollOrdinaryChestMainReward(tier, mf, artifactEligible = true, ruins = false) {
     if (artifactEligible && chance(ordinaryChestArtifactChance(tier, mf))) {
       const gearOnly = chance(CHEST_LOOT_TABLE.artifact.gearChance)
       const item = makeArtifactItem(tier, mf, {gearOnly, nonGearOnly: !gearOnly})
@@ -11275,8 +11348,13 @@ more difficult:
       return {result:'artifact', item}
     }
     const roll = rng() * CHEST_LOOT_TABLE.scale
-    const entry = (CHEST_LOOT_TABLE.table || []).find(e => roll < e.upTo) || {}
-    return {result:entry.result || CHEST_LOOT_TABLE.elseResult || 'idscroll', entry}
+    if (!artifactEligible) {
+      const entry = CHEST_LOOT_TABLE.table.find(e => roll < e.upTo)
+      return {result:entry?.result || CHEST_LOOT_TABLE.elseResult,entry}
+    }
+    const entries = SpellScrolls.chestEntries(ruins)
+    const entry = entries.find(e => roll < e.upTo) || entries.at(-1)
+    return {result:entry.result==='spellScroll' ? SpellScrolls.roll(tier) : entry.result, entry}
   }
 
   // Chest loot outcomes: thresholds/odds come from content/loot_tables.json
@@ -11352,7 +11430,9 @@ more difficult:
     },
   }
 
-  for (const kind of TACTICAL_CONSUMABLE_KINDS) CHEST_LOOT_HANDLERS[kind] = () => {
+  for (const kind of TACTICAL_CONSUMABLE_KINDS) CHEST_LOOT_HANDLERS[kind] = () => grantChestConsumable(kind)
+
+  function grantChestConsumable(kind) {
     addInventoryItem(kind)
     lastLootResult = `a ${itemDefinition(kind).name}.`
     lastLootHighlights = []
@@ -11380,7 +11460,9 @@ more difficult:
             'scrollOfInvisibility','idscroll','flint']
             .filter(kind=>itemDefinition(kind))
           const extra=randInt(1,2)
-          const bonuses=[]
+          const spell = SpellScrolls.rareReward()
+          addInventoryItem(spell)
+          const bonuses=[itemDefinition(spell).name]
           for(let j=0;j<extra;j++) {const kind=pick(bonusKinds);addInventoryItem(kind);bonuses.push(itemDefinition(kind).name)}
           const name=item.kind==='artifact'?artifactDisplayName(item):item.name
           lastLootResult=`${name}, ${gold} gold and ${bonuses.join(', ')}.`
@@ -11436,7 +11518,7 @@ more difficult:
           groundItems.splice(i, 1)
           continue
         }
-        const reward = rollOrdinaryChestMainReward(g.tier, mf, !g.remainsLoot)
+        const reward = rollOrdinaryChestMainReward(g.tier, mf, !g.remainsLoot, currentDungeonPackageId()==='dwarvenRuins')
         if (reward.result === 'artifact') {
           const item = reward.item
           const label = artifactDisplayName(item)
@@ -11446,6 +11528,8 @@ more difficult:
           if (!suppressLootLog) lootLog(`You open a chest and find ${label}.`, item, label)
           spawnRareDropAnim(g)
           playLootSound(lootSoundPriority(item))
+        } else if (SpellScrolls.isKind(reward.result)) {
+          grantChestConsumable(reward.result)
         } else {
           (CHEST_LOOT_HANDLERS[reward.result] || CHEST_LOOT_HANDLERS.idscroll)(chestTier, mf, reward.entry)
         }
@@ -11458,7 +11542,7 @@ more difficult:
         continue
       } else if (g.kind === 'skeleton' || g.kind === 'dwarvenremains' || g.kind === 'ruinprop' || g.kind === 'anvil' || Campfires.isFire(g) || g.kind === 'explorerremains') {
         continue
-      } else if (TACTICAL_CONSUMABLE_KINDS.includes(g.kind)) {
+      } else if (TACTICAL_CONSUMABLE_KINDS.includes(g.kind) || SpellScrolls.isKind(g.kind)) {
         addInventoryItem(g.kind)
         log(`You pick up a ${itemDefinition(g.kind).name}.`, 'loot')
         spawnPickupAnim(g)
@@ -14545,7 +14629,7 @@ more difficult:
           itemDefinition(kind)?.category === 'supplies' ? '!' : '¤'
       return {ch, color:'#e5c88b'}
     }
-    const visual = RENDER_STYLE.groundItems[g.kind]
+    const visual = RENDER_STYLE.groundItems[SpellScrolls.isKind(g.kind) ? 'scrollOfInvisibility' : g.kind]
     if (!visual) return null
     return {
       ch: visual.glyph,
@@ -16295,7 +16379,7 @@ more difficult:
       const vy = Math.round((g.y - camY) * TILE_PX)
       if (vx < -TILE_PX || vy < -TILE_PX || vx > canvas.width || vy > canvas.height) continue
       if (g.kind === 'chest' && g.opened) continue
-      const visual = RENDER_STYLE.groundItems[g.kind]
+      const visual = SpellScrolls.isKind(g.kind) ? {image:itemIconPath(g.kind),scale:.72} : RENDER_STYLE.groundItems[g.kind]
       const drawGroundItem = () => {
         if (Campfires.isFire(g) && Campfires.draw(g,vx,vy)) return
         if (g.kind === 'droppeditem' && drawImageVisualWithShadow(vx,vy,
@@ -18838,22 +18922,28 @@ more difficult:
       appendItemStatLine(suffix, it, countTag + (!cookedFood && line ? ' | ' : ''),
         cookedFood ? '' : line, (it.geomancyAegis ? ' | Aegis charged' : '') + visibleItemTierTag(it))
       nm.appendChild(suffix)
-      if (cookedFood) {
+      const spell = SpellScrolls.isKind(it.kind)
+      if (cookedFood || spell) {
         const detail = document.createElement('span')
         detail.className = 'inventory-food-detail'
-        detail.textContent = line
+        detail.textContent = spell ? itemDefinition(it.kind).description : line
         detail.hidden = true
         nm.appendChild(detail)
       }
       if (TACTICAL_CONSUMABLE_KINDS.includes(it.kind)) nm.title = itemDefinition(it.kind).description
       row.appendChild(nm)
-      if (cookedFood) {
+      if (cookedFood || spell) {
         const detail = nm.querySelector('.inventory-food-detail')
         const infoBtn = document.createElement('button')
         infoBtn.textContent = '?'
         infoBtn.title = `Show ${it.name} effect`
         infoBtn.setAttribute('aria-label', `Show ${it.name} effect`)
-        infoBtn.onclick = () => { detail.hidden = !detail.hidden; infoBtn.textContent = detail.hidden ? '?' : '×' }
+        infoBtn.setAttribute('aria-expanded','false')
+        infoBtn.onclick = () => {
+          detail.hidden = !detail.hidden
+          infoBtn.textContent = detail.hidden ? '?' : '×'
+          infoBtn.setAttribute('aria-expanded',String(!detail.hidden))
+        }
         row.appendChild(infoBtn)
       }
       if (it.kind === 'artifact') {
@@ -18993,21 +19083,8 @@ more difficult:
               } else ITEM_ACTION_HANDLERS.profanumPower(idx)
             }
             row.appendChild(useBtn)
-            if(it.abilityId==='impersonation' && profanumChoosingItem===it && !useBtn.disabled) {
-              const chooser=document.createElement('select')
-              chooser.setAttribute('aria-label','Choose a known humanoid')
-              for(const species of ArtifactProfanum.knownHumanoids()) {
-                const option=document.createElement('option')
-                option.value=species;option.textContent=species;chooser.appendChild(option)
-              }
-              const confirm=document.createElement('button')
-              confirm.textContent='Assume guise'
-              confirm.onclick=()=>ITEM_ACTION_HANDLERS.profanumPower(idx,{species:chooser.value})
-              const cancel=document.createElement('button')
-              cancel.textContent='Cancel'
-              cancel.onclick=()=>{profanumChoosingItem=null;renderInventory()}
-              row.append(chooser,confirm,cancel)
-            }
+            if(it.abilityId==='impersonation' && profanumChoosingItem===it && !useBtn.disabled)
+              appendImpersonationChooser(row,idx)
           }
           if (ArtifactOmens.activeItem(it)) {
             const useBtn=document.createElement('button'), remaining=ArtifactWayfaring.cooldownRemaining(it.abilityId)
@@ -19094,31 +19171,8 @@ more difficult:
               cancel.onclick=()=>{geomancyChoosingIndex=-1;renderInventory()}
               row.appendChild(cancel)
             }
-            if (['stone_circle','stonepress'].includes(it.abilityId) && geomancyChoosingIndex===idx && !remaining) {
-              // Directions are ordinary inventory buttons: touch-friendly,
-              // no native prompt or unreplayable keyboard state.
-              const directions = new Map([['-1,-1','↖'],['0,-1','↑'],['1,-1','↗'],
-                ['-1,0','←'],['1,0','→'],['-1,1','↙'],['0,1','↓'],['1,1','↘']])
-              for(const direction of (it.abilityId==='stone_circle' ?
-                ArtifactGeomancy.availableCircleDirections() : ArtifactGeomancy.availablePressDirections())) {
-                const dirBtn=document.createElement('button')
-                dirBtn.textContent=directions.get(direction.join(','))
-                dirBtn.title=it.abilityId==='stone_circle' ? 'Leave an opening in this direction' : 'Push the boulder in this direction'
-                dirBtn.setAttribute('aria-label',
-                  (it.abilityId==='stone_circle'?'Stone Circle opening ':'Stonepress direction ')+direction.join(','))
-                dirBtn.type='button'
-                dirBtn.onclick=event=>{
-                  event.stopPropagation()
-                  geomancyChoosingIndex=-1
-                  ITEM_ACTION_HANDLERS.geomancyPower(idx,direction)
-                }
-                row.appendChild(dirBtn)
-              }
-              const cancel=document.createElement('button')
-              cancel.textContent='×';cancel.title='Cancel without using a turn'
-              cancel.onclick=()=>{geomancyChoosingIndex=-1;renderInventory()}
-              row.appendChild(cancel)
-            }
+            if (['stone_circle','stonepress'].includes(it.abilityId) && geomancyChoosingIndex===idx && !remaining)
+              appendGeomancyDirections(row,it.abilityId,idx)
             }
           }
 
@@ -19535,6 +19589,7 @@ more difficult:
 
   function buyItem(it) {
     if (!it || it.count === 0) return
+    if (SpellScrolls.isKind(it.kind) && !it.merchantNew) return
     if (it.kind === 'brushwood' && Campfires.count('brushwood') >= Campfires.FUEL_LIMIT) {
       log('You can carry at most five bundles of brushwood.', 'info'); return
     }
@@ -19591,10 +19646,12 @@ more difficult:
       it.count = (it.count || 1) - quantity
       // Keep buyback stock separate from ordinary stock, including unlimited bundles.
       // Only the actual player-sold copies carry the bookmark symbol.
-      const existing = merchantStock.find(s => s.kind === it.kind && s.name === it.name && s.merchantSold)
-      if (existing) existing.count = (existing.count ?? 1) + quantity
-      else merchantStock.push({kind: it.kind, name: it.name, count: quantity, merchantSold:true,
-        replayId: `merchant_sold_${it.kind}_${it.name}`})
+      if (!SpellScrolls.isKind(it.kind)) {
+        const existing = merchantStock.find(s => s.kind === it.kind && s.name === it.name && s.merchantSold)
+        if (existing) existing.count = (existing.count ?? 1) + quantity
+        else merchantStock.push({kind: it.kind, name: it.name, count: quantity, merchantSold:true,
+          replayId: `merchant_sold_${it.kind}_${it.name}`})
+      }
       if (it.count <= 0) player.inventory.splice(idx, 1)
     } else {
       player.inventory.splice(idx, 1)

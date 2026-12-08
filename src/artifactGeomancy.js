@@ -704,8 +704,8 @@ const ArtifactGeomancy = (() => {
   }
 
   function canActivate(idx,direction) {
-    const item=player.inventory[idx],id=item?.abilityId
-    if (item?.kind!=='artifact' || item.artifactSlot!=='trinket' || !item.identified ||
+    const item=player.inventory[idx],id=SpellScrolls.powerId(item)
+    if (!SpellScrolls.trinketSource(item) || !SpellScrolls.readySource(item) ||
         !activePowers.has(id) || !rule(id,'enabled') || player.hp<=0 ||
         deathTransition || player.wayfaring?.rush || cooldownRemaining(id) ||
         !canUseItemsWhileSwimming() ||
@@ -737,7 +737,7 @@ const ArtifactGeomancy = (() => {
     return true
   }
   function activate(idx,direction=null) {
-    const item=player.inventory[idx],id=item?.abilityId
+    const item=player.inventory[idx],id=SpellScrolls.powerId(item)
     // Direction selection and item previews consume no RNG, turns or cooldowns.
     if ((id==='stone_circle' || id==='stonepress') && !direction) return false
     if (id==='runic_fuse' || id==='runebound_aegis') return inscribe(idx,direction)
@@ -789,6 +789,7 @@ const ArtifactGeomancy = (() => {
       }
       if (!count) return false
       if (!commitCooldown(id)) throw Error('Geomancy cooldown was not committed')
+      SpellScrolls.consume(item)
       const named={grounding:'Grounding gathers power for your next direct strike!',
         sounding_stone:'Sounding Stone sends a deep rumble through the ground!',
         stonemaker:'Stonemaker raises a boulder from the earth!',

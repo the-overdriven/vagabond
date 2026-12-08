@@ -135,9 +135,9 @@ function beginFireballTargeting(idx,sacrifice=null) {
   return beginWorldTargeting({item,sacrifice})
 }
 
-function beginProfanumTargeting(item) {
+function beginProfanumTargeting(item,id) {
   if (onlineRecordsBlockActions() || enemyAttackPresentationPending()) return false
-  return beginWorldTargeting({item,profanum:item.abilityId,anchor:null})
+  return beginWorldTargeting({item,profanum:id,anchor:null})
 }
 
 function beginWorldTargeting(aim) {

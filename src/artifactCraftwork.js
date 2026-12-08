@@ -167,8 +167,8 @@ const ArtifactCraftwork = (() => {
   const orbitingShields = () => player.orbitingShields || []
   const animatedWeapons = () => player.animatedWeapons || []
   const shieldItem = item => item?.kind === 'shield'
-  const activeItem = item => item?.kind === 'artifact' && item.artifactSlot === 'trinket' &&
-    [armsPower,shieldPower].includes(item.abilityId) && artifactRule(item.abilityId,'enabled')
+  const activeItem = item => SpellScrolls.trinketSource(item) &&
+    [armsPower,shieldPower].includes(SpellScrolls.powerId(item)) && artifactRule(SpellScrolls.powerId(item),'enabled')
   const shieldCapacity = () => shieldRule('capacity') - orbitingShields().length
   const spareShields = () => player.inventory.filter(item => shieldItem(item) && item !== player.equip.shield)
   const shieldDefense = item => item.def + (item.mod === 'def' ? item.modAmt : 0)
@@ -176,7 +176,7 @@ const ArtifactCraftwork = (() => {
     !ArtifactProfanum.prone(player) && (!isActuallySwimming() || raceHas('swims'))
 
   function activationReady(item,power) {
-    return item?.abilityId === power && activeItem(item) && item.identified &&
+    return SpellScrolls.powerId(item) === power && activeItem(item) && SpellScrolls.readySource(item) &&
       player.inventory.includes(item) && canHandleOrbit() && !ArtifactWayfaring.cooldownRemaining(power)
   }
 
@@ -210,6 +210,7 @@ const ArtifactCraftwork = (() => {
       if (playback && !restoreSelectionIds(selected,playback.shieldIds)) return false
       scope.shieldIds = selected.map(shield => shield.replayId)
       if (!ArtifactWayfaring.startCooldown(shieldPower)) return false
+      SpellScrolls.consume(item)
       prepareGearAction()
       player.orbitingShields = [...orbitingShields(),...selected]
       for (const shield of selected) player.inventory.splice(player.inventory.indexOf(shield),1)
@@ -220,8 +221,8 @@ const ArtifactCraftwork = (() => {
   }
 
   function replayActivation(action) {
-    const item = player.inventory.find(entry => entry.replayId === action.replayId) ||
-      player.inventory[action.idx]
+    const item = action.spellKind ? SpellScrolls.replaySource(action) :
+      player.inventory.find(entry => entry.replayId === action.replayId) || player.inventory[action.idx]
     if (typeof action.replayId !== 'string' || !action.replayId ||
         (item?.replayId && item.replayId !== action.replayId)) return false
     const activate = action.type === 'shieldsUp' ? raiseShields : callToArms
@@ -425,6 +426,7 @@ const ArtifactCraftwork = (() => {
       selected.forEach(({item},i)=>{ item.replayId ||= `animated_weapon_${turnCount}_${i}` })
       scope.weaponIds = items.map(item=>item.replayId)
       if (!ArtifactWayfaring.startCooldown(armsPower)) return false
+      SpellScrolls.consume(item)
       prepareGearAction()
       const weapons = player.animatedWeapons ||= []
       for (const {item,x,y,ground} of selected) {

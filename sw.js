@@ -3,7 +3,7 @@
 const CACHE_PREFIX = 'vagabond-';
 const RELEASE = new URL(self.location.href).searchParams.get('release');
 const RELEASE_ID = /^[a-f0-9]{40}$/i.test(RELEASE || '') ? RELEASE : null;
-const CACHE_REVISION = 121;
+const CACHE_REVISION = 122;
 const CACHE_VERSION = CACHE_PREFIX + (RELEASE_ID || 'local-' + CACHE_REVISION);
 const PRECACHE = CACHE_VERSION + '-precache';
 const RUNTIME = CACHE_VERSION + '-runtime';
@@ -66,6 +66,39 @@ const PRECACHE_URLS = [
   './img/icons/wayfaringscroll.svg',
   './img/icons/brushwood.svg',
   './img/icons/scroll-of-fireball.svg',
+  './img/icons/scroll-backtrack.svg',
+  './img/icons/scroll-blink.svg',
+  './img/icons/scroll-borrowed-luck.svg',
+  './img/icons/scroll-call-to-arms.svg',
+  './img/icons/scroll-chameleon.svg',
+  './img/icons/scroll-command.svg',
+  './img/icons/scroll-cragbowl.svg',
+  './img/icons/scroll-destinys-chosen.svg',
+  './img/icons/scroll-earthmaw.svg',
+  './img/icons/scroll-false-alarm.svg',
+  './img/icons/scroll-farsight.svg',
+  './img/icons/scroll-grease.svg',
+  './img/icons/scroll-grounding.svg',
+  './img/icons/scroll-impersonation.svg',
+  './img/icons/scroll-kleptomania.svg',
+  './img/icons/scroll-leaky-quiver.svg',
+  './img/icons/scroll-phantom-trail.svg',
+  './img/icons/scroll-playing-dead.svg',
+  './img/icons/scroll-rush.svg',
+  './img/icons/scroll-shields-up.svg',
+  './img/icons/scroll-sleep.svg',
+  './img/icons/scroll-soul-link.svg',
+  './img/icons/scroll-sounding-stone.svg',
+  './img/icons/scroll-springplate.svg',
+  './img/icons/scroll-stone-circle.svg',
+  './img/icons/scroll-stonemaker.svg',
+  './img/icons/scroll-stonepress.svg',
+  './img/icons/scroll-time-shift.svg',
+  './img/icons/scroll-tripwire.svg',
+  './img/icons/scroll-twist-of-fate.svg',
+  './img/icons/scroll-unbuckle.svg',
+  './img/icons/scroll-wheel-of-fortune.svg',
+  './img/icons/scroll-whirling-razor.svg',
   './img/icons/life-potion.png',
   './img/cursors/red-sword.svg',
   './img/cursors/red-arrow.svg?v=20261107-slim-nock',

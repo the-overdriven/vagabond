@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<g stroke="#292526" stroke-width="2" stroke-linejoin="round">
+<path fill="#c6b995" d="M8 14l9 1 4-2 2 3 12-1 6 1 4-2 11 1v34l-12 1-3-3-2 3-13-1-3 2-2-3-13 1z"/>
+<path fill="#958568" stroke="none" d="m10 43 12 3 2 2 3-2 14 1 3 1 9-4v4l-9 1-3-3-2 3-13-1-3 2-2-3-11 1z"/>
+<path fill="#a49577" d="m4 14 3-3 5 1 2 3-2 34-4 3-5-3z"/>
+<path fill="#ded1ae" stroke="none" d="m6 16 3 1-2 31-2-1z"/>
+<path fill="#736451" d="m4 14 3-3 5 1 2 3-5 2z"/>
+<path fill="#b9a887" d="m51 16 2-4 6-1 2 3-1 35-4 3-5-2z"/>
+<path fill="#e1d3ac" stroke="none" d="m53 18 3-1-1 32-2 1z"/>
+<path fill="#796953" d="m51 16 2-4 6-1 2 3-5 3z"/>
+<path fill="#44383a" d="m51 35 9-3v5l-9 3z"/>
+<path fill="#773c42" d="m53 36 4-1 3 3-1 4-4 1-3-3z"/>
+</g>
+<path fill="#86775f" d="m16 16 2 5 3 1-2-3zM45 48l1-5 3-3-2 5zM29 17l4-1-2 2z"/>
+<g fill="#51452c"><path d="M15 29h8v-5l9 8-9 8v-6h-8zm15-2 3-6 7 1 4 7-2 8-7 2-5-4 5-3zM46 20h4v24h-4z"/><path fill="#ad9e7d" d="m33 26 2-3 4 1 2 4-4-2z"/><path d="m41 19 3 5-1-7zm0 22 3-4-1 7z"/></g>
+</svg>

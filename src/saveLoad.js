@@ -606,7 +606,7 @@ function loadGameFromObject(data, opts = {}) {
   if (data.version !== SAVE_VERSION) {
     throw new Error('This save uses a different game format. Please start a new world.')
   }
-  ArtifactWayfaring.validate(data.player?.wayfaring)
+  ArtifactWayfaring.validate(data.player?.wayfaring,data.player?.inventory)
   ArtifactOmens.validate(data.player?.omens,data.mapWidth,data.mapHeight)
   ArtifactSpirits.validate(data.player?.spirits,data.player?.inventory,data.player.omens,data)
   if (!Array.isArray(data.player.curseDebuffs) || data.player.curseDebuffs.some(d=>

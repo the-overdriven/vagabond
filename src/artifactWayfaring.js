@@ -92,14 +92,18 @@ const ArtifactWayfaring = (() => {
       longstriderSkip:false, windwalkerReady:false, skirmisherReady:false, tidefangReady:false, history:[], rush:null, farsight:null, phantom:null, phantomSurprise:[], waterWalkingUsed:0, lavaPaid:false, castawaySpent:false, frostBridges:world?.frostBridges || [], frostActive:null, frostSerial:world?.frostSerial || 0, frostStranded:world?.frostStranded || []}
   }
   const state = () => player.wayfaring
-  function validate(saved) {
+  function validate(saved,inventory) {
     if (!saved || !validStealth(saved.stealth) || !Frostwalker.validState(saved) || !Number.isInteger(saved.lastVisitedZ) || !['pilgrimTiles','trailblazerTiles','miningUntil','enduranceSteps','discoveredPending','longstriderSteps','longstriderThreshold','waterWalkingUsed'].every(k=>Number.isInteger(saved[k]) && saved[k]>=0) ||
         !['ordinaryStep','discoveredPrevious','longstriderSkip','windwalkerReady','skirmisherReady','tidefangReady','lavaPaid','castawaySpent'].every(k=>typeof saved[k]==='boolean') ||
         !['visitedZ','prospectedZ'].every(k=>Array.isArray(saved[k]) && saved[k].every(z=>Number.isInteger(z)&&z<0) && new Set(saved[k]).size===saved[k].length) ||
         (saved.longstriderThreshold !== 0 && (saved.longstriderThreshold < rule('longstrider','minSteps') ||
           saved.longstriderThreshold > rule('longstrider','maxSteps'))) || saved.longstriderSteps >= (saved.longstriderThreshold || 1) ||
         saved.waterWalkingUsed>rule('water_walking','duration') || !Array.isArray(saved.history) || saved.history.length>rule('backtrack','historyTurns')+1 || !saved.history.every(p=>validPosition(p)&&Number.isInteger(p.turn)&&p.turn>=0) ||
-        (saved.rush!==null && (!Number.isInteger(saved.rush?.steps) || saved.rush.steps<0 || saved.rush.steps>=rule('rush','maxSteps') || typeof saved.rush.iceChecked!=='boolean')) ||
+        (saved.rush!==null && (!Number.isInteger(saved.rush?.steps) || saved.rush.steps<0 || saved.rush.steps>=rule('rush','maxSteps') || typeof saved.rush.iceChecked!=='boolean' ||
+          (saved.rush.scrollReplayId!==undefined &&
+            (typeof saved.rush.scrollReplayId!=='string' || !saved.rush.scrollReplayId ||
+              (!saved.rush.steps && !inventory?.some(item=>item.replayId===saved.rush.scrollReplayId &&
+                SpellScrolls.power(item)==='rush' && item.count>0)))))) ||
         (saved.farsight!==null && (!validPosition(saved.farsight) || saved.farsight.x<0 || saved.farsight.y<0 ||
           !Number.isInteger(saved.farsight.size) || saved.farsight.size<rule('farsight','baseSize') || saved.farsight.size>rule('farsight','maxSize') ||
           !Number.isInteger(saved.farsight.until) || saved.farsight.until<0)) ||
@@ -612,20 +616,20 @@ const ArtifactWayfaring = (() => {
     const r=caveSurvey(x,y)
     if(r) log(`${playerKnowsArtifactAbility('spelunker')?'Spelunker:':'You sense a'} ${r.size.toLowerCase()} cave. ${r.deeper?'A passage leads deeper.':'No deeper passage.'} ${r.otherExit?'There is another way out.':'No other exit.'}`,'info')
   }
-  function activeItem(item) { return item?.kind==='artifact' && item.artifactSlot==='trinket' &&
-    ARTIFACT_ABILITIES.domains.wayfaring.includes(item.abilityId) &&
-    ARTIFACT_ABILITIES.abilities[item.abilityId]?.enabled && artifactAbilityUsesButton(ARTIFACT_ABILITIES.abilities[item.abilityId]) }
+  function activeItem(item) { return SpellScrolls.trinketSource(item) &&
+    ARTIFACT_ABILITIES.domains.wayfaring.includes(SpellScrolls.powerId(item)) &&
+    artifactAbilityUsesButton(SpellScrolls.definition(item)) }
   function activationTargets(id) {
     return id==='farsight'?farsightTargets():id==='blink'?blinkTargets():id==='backtrack'?[backtrackTarget()].filter(Boolean):id==='phantom_trail'?[position()]:DIRS8.map(([dx,dy])=>({x:player.x+dx,y:player.y+dy})).filter(p=>rushOpen(p.x,p.y))
   }
   function canActivate(idx) {
-    const item=player.inventory[idx],id=item?.abilityId
-    return activeItem(item)&&item.identified&&!state().rush&&player.hp>0&&!deathTransition&&!cooldownRemaining(id)&&
+    const item=player.inventory[idx],id=SpellScrolls.powerId(item)
+    return activeItem(item)&&SpellScrolls.readySource(item)&&!state().rush&&player.hp>0&&!deathTransition&&!cooldownRemaining(id)&&
       !(id==='rush'&&player.rootTurns>0)&&activationTargets(id).length>0
   }
   function activate(idx) {
-    const item=player.inventory[idx], id=item?.abilityId
-    if(!activeItem(item)||!item.identified||state().rush||player.hp<=0||deathTransition||!canUseItemsWhileSwimming()) return false
+    const item=player.inventory[idx], id=SpellScrolls.powerId(item)
+    if(!activeItem(item)||!SpellScrolls.readySource(item)||state().rush||player.hp<=0||deathTransition||!canUseItemsWhileSwimming()) return false
     if(cooldownRemaining(id)) {log('This power is still recovering.','info');return false}
     if(id==='rush' && player.rootTurns>0) {log('You cannot sprint while rooted.','info');return false}
     const targets=activationTargets(id)
@@ -633,8 +637,13 @@ const ArtifactWayfaring = (() => {
     ensureReplayItemIds(); const scope=recordReplayAction({type:'useItem',action:'wayfaringPower',idx,replayId:item.replayId})
     try {
       baselinePosition(); clearAutoPath(); pendingMove=null; bowAimTarget=null; toggleInv(false)
-      if(id==='rush') {hoveredAutoPath=null;state().rush={steps:0,iceChecked:false};render();return true}
+      if(id==='rush') {
+        hoveredAutoPath=null
+        state().rush={steps:0,iceChecked:false,...(SpellScrolls.power(item) ? {scrollReplayId:item.replayId} : {})}
+        render();return true
+      }
       startCooldown(id)
+      SpellScrolls.consume(item)
       const dest=id==='backtrack'||id==='phantom_trail'?targets[0]:pick(targets)
       if(id==='farsight') revealFarsight(dest)
       else if(id==='phantom_trail') state().phantom={...dest,until:turnCount+rule(id,'duration')}
@@ -655,13 +664,19 @@ const ArtifactWayfaring = (() => {
   function rushStep(dx,dy) {
     const r=state().rush
     if(!r||!Number.isInteger(dx)||!Number.isInteger(dy)||Math.max(Math.abs(dx),Math.abs(dy))!==1) return false
-    if(player.rootTurns>0||!has('rush')) return finishRush()
+    const scroll = r.scrollReplayId && !r.steps
+      ? player.inventory.find(item=>item.replayId===r.scrollReplayId && SpellScrolls.power(item)==='rush') : null
+    if(player.rootTurns>0 || (r.scrollReplayId ? !r.steps && !scroll : !has('rush'))) return finishRush()
     const x=player.x+dx,y=player.y+dy
     if(!rushOpen(x,y)) return false
     const scope=recordReplayAction({type:'rushStep',dx,dy})
     try {
       // The first actual step commits the power. Cancellation before moving is free.
-      if(!r.steps){startCooldown('rush');artifactAbilityMessage('rush','Rush activated!','Magic!')}
+      if(!r.steps) {
+        startCooldown('rush')
+        SpellScrolls.consume(scroll)
+        artifactAbilityMessage('rush','Rush activated!','Magic!')
+      }
       r.steps++
       const fromTile=map[player.y]?.[player.x]
       const trapped=DungeonTraps.isTrigger(map[y]?.[x]) || DungeonHazards.isCrusherTrigger(x,y)

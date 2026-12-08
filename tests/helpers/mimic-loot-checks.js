@@ -11,7 +11,7 @@ function checkMimicRareLoot(fixture) {
       let bonusRolls = 0
       // No optional Fort mimics; the guaranteed maze mimic always rolls loot.
       // Its main reward is Identification, leaving the two bonus rolls isolated.
-      rng = () => 0.999
+      rng = () => (SpellScrolls.chestEntries(false).find(e=>e.result==='idscroll').upTo-.01)/100
       chance = probability => probability === 0.10 ? true : probability === 0.005
         ? [flint, potato][bonusRolls++] : originalChance(probability)
       Mimics.initialize()
@@ -66,6 +66,9 @@ function checkMimicRareLoot(fixture) {
     pick = items => items.includes('flint') ? 'flint' : originalPick(items)
     checkGroundAt(player.x,player.y)
     check(player.inventory.some(item => item.kind === 'flint'), 'maze treasure can award Flint Stone')
+    const scrolls = player.inventory.filter(item=>SpellScrolls.isKind(item.kind))
+    check(scrolls.length===1 && artifactRule(SpellScrolls.power(scrolls[0]),'priceBonus')>=475,
+      'maze treasure guarantees exactly one rare spell scroll')
     check(!groundItems.length, 'maze chest is consumed once')
   } finally {
     chance = originalChance; rng = originalRng; pick = originalPick
