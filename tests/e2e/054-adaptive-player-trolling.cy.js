@@ -1511,6 +1511,9 @@ describe('Adaptive Player Trolling', () => {
         loadGameFromObject(save,{isReplayInit:true})
         check(player.forestAmbushCooldownUntil===cooldownEnd,
           'forest ambush cooldown survives save/replay restoration')
+        // Count only the eligibility roll: a successful second spawn may
+        // also roll shooter roles, equipment and item modifiers for humanoids.
+        chance=()=>{called++;return false}
         const rngBefore=rngState, rollsBefore=called, monstersBefore=enemies.length
         turnCount=cooldownEnd-1
         maybeSpawnForestAmbush(wild,y)
@@ -1518,7 +1521,9 @@ describe('Adaptive Player Trolling', () => {
           'cooldown blocks all rolls and spawns for the first 29 turns')
         turnCount=cooldownEnd
         maybeSpawnForestAmbush(wild,y)
-        check(called===rollsBefore+1,'forest ambush rolls become eligible on turn 30')
+        check(called===rollsBefore+1 && rngState===rngBefore && enemies.length===monstersBefore &&
+          player.forestAmbushCooldownUntil===cooldownEnd,
+          'forest ambush rolls become eligible on turn 30 without spawning or restarting cooldown on failure')
       } finally {chance=originalChance}
     })()`))
   })

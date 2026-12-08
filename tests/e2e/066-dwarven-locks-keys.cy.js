@@ -438,16 +438,15 @@ describe('Dwarven Ruins locks, keys, gates and breaching', () => {
   })
 
 
-  it('generates all four controlled progression-key scenarios with solvable dependencies', () => {
-    cy.window().then(win => win.eval(`(async () => {
-      const check = (ok, msg) => { if (!ok) throw new Error(msg) }
-      const cfg = WORLD_GEN_CONFIG.dungeons.dwarvenRuins
-      const modes = ['championCarrier','remains','trapGuardedSideRoom','lockedSideRoom']
-      const savedModes = {...cfg.progressionKeys.modes}
-      const savedGateChance = cfg.doors.progressionGatePreBreachedChance
-      const savedRange = cfg.levelCountRange.slice()
-      for (let modeIndex = 0; modeIndex < modes.length; modeIndex++) {
-        const mode = modes[modeIndex]
+  // A separate command and world for each scenario avoids sharing a single
+  // default 60-second timeout across four full world generations.
+  const progressionModes = ['championCarrier','remains','trapGuardedSideRoom','lockedSideRoom']
+  progressionModes.forEach((mode, modeIndex) => {
+    it('generates a solvable progression-key scenario: ' + mode, () => {
+      cy.window().then({timeout: 180000}, win => win.eval(`(async () => {
+        const check = (ok, msg) => { if (!ok) throw new Error(msg) }
+        const modes = ${JSON.stringify(progressionModes)}
+        const mode = ${JSON.stringify(mode)}
         replayRecording = false
         replayPlaying = false
         currentZ = 0
@@ -455,58 +454,65 @@ describe('Dwarven Ruins locks, keys, gates and breaching', () => {
         map = surfaceMap
         applyWorldTraits([])
         const activeCfg = WORLD_GEN_CONFIG.dungeons.dwarvenRuins
-        activeCfg.progressionKeys.modes = Object.fromEntries(modes.map(key => [key, key === mode ? 1 : 0]))
-        activeCfg.doors.progressionGatePreBreachedChance = 0
-        activeCfg.levelCountRange = [3,3]
-        WORLD_SEED = 73001 + modeIndex * 101
-        rngState = WORLD_SEED
-        await generateNewWorld()
+        const savedModes = {...activeCfg.progressionKeys.modes}
+        const savedGateChance = activeCfg.doors.progressionGatePreBreachedChance
+        const savedRange = activeCfg.levelCountRange.slice()
+        try {
+          activeCfg.progressionKeys.modes = Object.fromEntries(modes.map(key => [key, key === mode ? 1 : 0]))
+          activeCfg.doors.progressionGatePreBreachedChance = 0
+          activeCfg.levelCountRange = [3,3]
+          WORLD_SEED = ${73001 + modeIndex * 101}
+          rngState = WORLD_SEED
+          await generateNewWorld()
 
-        for (let i = 0; i < deepLevels.filter(level => level.dungeonPackage === 'dwarvenRuins').length; i++) {
-          const level = deepLevels.filter(level => level.dungeonPackage === 'dwarvenRuins')[i]
-          const z = chainZForDepth(i + 4)
-          check(level.progressionKey?.mode === mode, mode + ': intact floor uses forced progression-key mode')
-          const clearance = activeCfg.traps.spawnClearance
-          const tacticalSpots = level.rooms.flatMap(room => Object.values(room.tacticalSlots || {}).flat())
-          check((level.traps || []).every(trap => tacticalSpots.every(p =>
-            Math.max(Math.abs(p.x - trap.trigger.x), Math.abs(p.y - trap.trigger.y)) > clearance &&
-            (!trap.emitter || Math.max(Math.abs(p.x - trap.emitter.x), Math.abs(p.y - trap.emitter.y)) > clearance))),
-            mode + ': traps leave all authored tactical positions clear')
-          const entry = level.caves[0].entrances[0]
-          const exit = level.caves[0].entrances[1]
-          const dependency = validateDwarvenRuinsKeyDependencies(level, z, entry, exit)
-          check(dependency.ok, mode + ': key dependency is solvable: ' + dependency.reason)
-          const keyId = level.progressionKey.keyId
-          const direct = groundItems.filter(item => item.level === z && item.kind === 'dwarvenkey' && item.keyId === keyId)
-          const remains = groundItems.filter(item => item.level === z && item.dungeonKey?.keyId === keyId)
-          const carriers = enemies.filter(enemy => enemy.alive && enemy.level === z && enemy.carriedDungeonKey?.keyId === keyId)
-          check(direct.length + remains.length + carriers.length === 1, mode + ': exactly one live progression-key source exists')
+          const ruinsLevels = deepLevels.filter(level => level.dungeonPackage === 'dwarvenRuins')
+          check(ruinsLevels.length === 3, mode + ': all three forced ruins floors exist')
+          for (let i = 0; i < ruinsLevels.length; i++) {
+            const level = ruinsLevels[i]
+            const z = chainZForDepth(i + 4)
+            check(level.progressionKey?.mode === mode, mode + ': intact floor uses forced progression-key mode')
+            const clearance = activeCfg.traps.spawnClearance
+            const tacticalSpots = level.rooms.flatMap(room => Object.values(room.tacticalSlots || {}).flat())
+            check((level.traps || []).every(trap => tacticalSpots.every(p =>
+              Math.max(Math.abs(p.x - trap.trigger.x), Math.abs(p.y - trap.trigger.y)) > clearance &&
+              (!trap.emitter || Math.max(Math.abs(p.x - trap.emitter.x), Math.abs(p.y - trap.emitter.y)) > clearance))),
+              mode + ': traps leave all authored tactical positions clear')
+            const entry = level.caves[0].entrances[0]
+            const exit = level.caves[0].entrances[1]
+            const dependency = validateDwarvenRuinsKeyDependencies(level, z, entry, exit)
+            check(dependency.ok, mode + ': key dependency is solvable: ' + dependency.reason)
+            const keyId = level.progressionKey.keyId
+            const direct = groundItems.filter(item => item.level === z && item.kind === 'dwarvenkey' && item.keyId === keyId)
+            const remains = groundItems.filter(item => item.level === z && item.dungeonKey?.keyId === keyId)
+            const carriers = enemies.filter(enemy => enemy.alive && enemy.level === z && enemy.carriedDungeonKey?.keyId === keyId)
+            check(direct.length + remains.length + carriers.length === 1, mode + ': exactly one live progression-key source exists')
 
-          if (mode === 'championCarrier') {
-            check(carriers.length === 1 && carriers[0].prefix === 'Champion', 'champion-carrier key is held by the guaranteed champion')
-            check(carriers[0].dungeonRoomId === level.progressionKey.targetRoomId, 'key champion occupies the selected reachable encounter room')
-            check(!carriers[0].abilities.includes('ethereal'), 'key champion cannot phase into an impassable tile')
-            check(carriers[0].baseName !== 'Ghost', 'Ghost champions never carry progression keys')
-          } else if (mode === 'remains') {
-            check(remains.length === 1 && remains[0].kind === 'skeleton', 'remains scenario hides key in searchable dwarven remains')
-          } else if (mode === 'trapGuardedSideRoom') {
-            check(direct.length === 1, 'trap-guarded side room contains the progression key')
-            const guard = level.progressionKey.guardPoint
-            const radius = cfg.progressionKeys.trapGuardRadius
-            check((level.traps || []).some(trap => Math.max(Math.abs(trap.trigger.x - guard.x), Math.abs(trap.trigger.y - guard.y)) <= radius),
-              'trap-guarded side room has an active nearby trap mechanism')
-          } else if (mode === 'lockedSideRoom') {
-            check(direct.length === 1 && !!level.progressionKey.requiresLockId, 'locked side room contains the progression key behind a local lock')
-            const localKey = groundItems.find(item => item.level === z && item.kind === 'dwarvenkey' && item.keyId === level.progressionKey.requiresLockId)
-            check(!!localKey, 'locked side-room lock has one separately reachable local key')
+            if (mode === 'championCarrier') {
+              check(carriers.length === 1 && carriers[0].prefix === 'Champion', 'champion-carrier key is held by the guaranteed champion')
+              check(carriers[0].dungeonRoomId === level.progressionKey.targetRoomId, 'key champion occupies the selected reachable encounter room')
+              check(!carriers[0].abilities.includes('ethereal'), 'key champion cannot phase into an impassable tile')
+              check(carriers[0].baseName !== 'Ghost', 'Ghost champions never carry progression keys')
+            } else if (mode === 'remains') {
+              check(remains.length === 1 && remains[0].kind === 'skeleton', 'remains scenario hides key in searchable dwarven remains')
+            } else if (mode === 'trapGuardedSideRoom') {
+              check(direct.length === 1, 'trap-guarded side room contains the progression key')
+              const guard = level.progressionKey.guardPoint
+              const radius = activeCfg.progressionKeys.trapGuardRadius
+              check((level.traps || []).some(trap => Math.max(Math.abs(trap.trigger.x - guard.x), Math.abs(trap.trigger.y - guard.y)) <= radius),
+                'trap-guarded side room has an active nearby trap mechanism')
+            } else if (mode === 'lockedSideRoom') {
+              check(direct.length === 1 && !!level.progressionKey.requiresLockId, 'locked side room contains the progression key behind a local lock')
+              const localKey = groundItems.find(item => item.level === z && item.kind === 'dwarvenkey' && item.keyId === level.progressionKey.requiresLockId)
+              check(!!localKey, 'locked side-room lock has one separately reachable local key')
+            }
           }
+        } finally {
+          activeCfg.progressionKeys.modes = savedModes
+          activeCfg.doors.progressionGatePreBreachedChance = savedGateChance
+          activeCfg.levelCountRange = savedRange
         }
-      }
-      const liveCfg = WORLD_GEN_CONFIG.dungeons.dwarvenRuins
-      liveCfg.progressionKeys.modes = savedModes
-      liveCfg.doors.progressionGatePreBreachedChance = savedGateChance
-      liveCfg.levelCountRange = savedRange
-    })()`))
+      })()`))
+    })
   })
 
 })

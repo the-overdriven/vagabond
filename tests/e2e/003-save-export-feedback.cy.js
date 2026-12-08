@@ -6,9 +6,12 @@ describe('Save export and recovery', () => {
     cy.get('#loadingOverlay', {timeout: 60000}).should('not.be.visible')
     cy.get('#raceName').clear().type('Save Recovery Tester')
     cy.get('#worldSizeSelect').select('XS')
+    // Reuse a seed that generated an XS world without rejected attempts in CI.
+    cy.window().then(win => win.eval('WORLD_SEED = 67893; rngState = WORLD_SEED'))
     cy.get('#btnBegin').click()
-    cy.get('#raceOverlay', {timeout: 60000}).should('not.have.class', 'show')
-    cy.window().then({timeout: 60000}, async win => {
+    cy.get('#raceOverlay', {timeout: 120000}).should('not.have.class', 'show')
+    cy.get('#loadingOverlay', {timeout: 60000}).should('not.be.visible')
+    cy.window().then({timeout: 120000}, async win => {
       const alert = cy.stub(win, 'alert').as('saveErrorAlert')
       const click = cy.stub(win.HTMLAnchorElement.prototype, 'click')
       // Startup continues preloading pictures after the race overlay opens.
@@ -52,6 +55,7 @@ describe('Save export and recovery', () => {
       failDownload = true
       await win.eval('saveGame()')
       const latest = await win.eval('readRecoverySave()')
+      expect(latest.version).to.equal(win.eval('SAVE_VERSION'))
       expected = JSON.parse(latest.json)
       expectedJson = latest.json
       expect(expected.player.gold).to.equal(JSON.parse(first.json).player.gold + 7)
@@ -86,12 +90,23 @@ describe('Save export and recovery', () => {
     // the committed snapshot rather than the current in-memory game state.
     // Restarting the entire image-heavy application is a separate startup
     // concern and must not make save/recovery verification depend on it.
-    cy.window().then(win => {
+    cy.window().then({timeout: 120000}, async win => {
       expect(win.eval('player.gold')).to.equal(expected.player.gold + 9)
-      win.eval('openRaceSelect()')
+      // Wait for the real asynchronous IndexedDB refresh started by opening
+      // character selection, rather than imposing a short visibility timeout.
+      const refresh = cy.spy(win, 'refreshRecoverySaveButton')
+      try {
+        win.eval('openRaceSelect()')
+        expect(refresh).to.have.been.calledOnce
+        await refresh.firstCall.returnValue
+        expect(win.eval('raceOpen')).to.equal(true)
+        expect(win.document.getElementById('btnRaceRecover').hidden).to.equal(false)
+      } finally {
+        refresh.restore()
+      }
     })
     cy.get('#raceOverlay').should('have.class', 'show')
-    cy.get('#btnRaceRecover', {timeout: 15000}).should('be.visible').click()
+    cy.get('#btnRaceRecover', {timeout: 60000}).should('be.visible').click()
     cy.get('#raceOverlay', {timeout: 60000}).should('not.have.class', 'show')
     cy.window().then(win => {
       const restored = win.eval('JSON.parse(JSON.stringify(buildSaveObject()))')
