@@ -112,15 +112,28 @@ describe('Exceptional prefixes and monster loot quality', () => {
             check((stat==='xp'?item.xpBonus:item.modAmt)===value && item.tier===5,'exceptional '+stat+' '+value)
             check(item.atk===2 && item.grace===5 && item.base==='Dagger','base stats retained')
           }
-          scripted([.001,.999999,.999999,.999999])
+          scripted([.01,.999999,.999999,.999999])
           const normal=applyGearModifier('Dagger',{kind:'weapon',atk:2,tier:1},{name:'Test',stat})
           check((stat==='xp'?normal.xpBonus:normal.modAmt)===oldMax && normal.tier===1,'old maximum '+stat)
         }
+        const bands=[[.42,1],[.43,2],[.73,3],[.88,4],[.95,5]]
+        for (const [quality,expected] of bands) {
+          scripted([quality])
+          check(rollOrdinaryModifierAmount('atk')===expected,'ordinary bonus band '+expected)
+        }
+        for (const [weightRoll,expected] of [[.15,6],[.4,7],[.6,8],[.8,9],[.95,10]]) {
+          scripted([.97,weightRoll])
+          check(rollOrdinaryModifierAmount('atk')===expected,'weighted chest modifier '+expected)
+          scripted([.97,weightRoll])
+          check(rollOrdinaryModifierAmount('atk',0,5)===expected,'matching monster modifier '+expected)
+        }
+        scripted([.92,.15])
+        check(rollOrdinaryModifierAmount('atk',10)===6,'MF improves the odds of reaching the high band')
         scripted([.001,.999999])
         const mfHp=applyGearModifier('Robe',{kind:'armor',tier:1},{name:'Resilient',stat:'hp'},10)
         check(mfHp.modAmt===62 && mfHp.tier===5,'MF-adjusted HP promotion')
         scripted([.001,.999999]);check(rollModifierAmount('hp',1000)===100,'HP hard cap')
-        scripted([.001,.999999,.999999]);check(rollModifierAmount('atk',1000)===10,'MF cannot open exceptional gate')
+        scripted([.01,.999999,.999999]);check(rollModifierAmount('atk',1000)===10,'MF cannot open exceptional gate')
       } finally {rng=oldRng}
     })()`))
   })
@@ -141,15 +154,19 @@ describe('Exceptional prefixes and monster loot quality', () => {
         for(const tier of [1,2,3,4,5]) {
           const gates=[];chance=p=>{gates.push(p);return false};rng=()=>0
           rollModifierAmount('atk',100,tier)
-          check(Math.abs(gates[0]-(.001+(tier-1)*.0002))<1e-12,'rare gate tier '+tier)
+          check(Math.abs(gates[0]-(.01+(tier-1)*.0002))<1e-12,'rare gate tier '+tier)
           gates.length=0
           applyGearModifier('Dagger',{kind:'weapon',tier:1},{name:'Mighty',stat:'atk'},0,tier)
-          check(Math.abs(gates[0]-(.001+(tier-1)*.0002)*(tier>=4?3:1))<1e-12,
+          check(Math.abs(gates[0]-(.01+(tier-1)*.0002)*(tier>=4?3:1))<1e-12,
             'tier 1-2 base exceptional boost on high-tier monsters '+tier)
           gates.length=0
           applyGearModifier('Sabre',{kind:'weapon',tier:3},{name:'Mighty',stat:'atk'},0,tier)
+          check(Math.abs(gates[0]-(.01+(tier-1)*.0002))<1e-12,
+            'tier 3+ base items use the flat-stat exceptional gate '+tier)
+          gates.length=0
+          rollModifierAmount('hp',0,tier)
           check(Math.abs(gates[0]-(.001+(tier-1)*.0002))<1e-12,
-            'tier 3+ base items retain their exceptional gate '+tier)
+            'HP still uses the original exceptional gate '+tier)
           check(rollOrdinaryModifierAmount('atk',0,tier)===1,'small quality boost preserves low rolls')
         }
       } finally {rng=oldRng;chance=oldChance;makeWeaponItem=oldMaker}

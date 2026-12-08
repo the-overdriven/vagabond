@@ -39,6 +39,25 @@ const {run,context}=require('./helpers/node-game-runtime.cjs')
   assert.deepEqual(rolls,['idscroll','scrollOfFear','scrollOfChaos','scrollOfFireball','speedpotion'],
     'the diversified scroll pool does not alter speed-potion conversions')
   assert.equal(run('rollLooseSupplyKind(\'herb\')'),'herb')
+  const split=JSON.parse(run(`JSON.stringify((()=>{
+    const originalRng=rng, originalChance=chance
+    try {
+      rng=()=>0
+      chance=p=>{ if(p===0.5)throw Error('Identification must not roll a pool');return p===0.85 }
+      const identification=rollLooseSupplyKind('scrollOfInvisibility')
+      const tier1Sample=SpellScrolls.roll(1)
+      chance=p=>p===0.5
+      const newSpell=rollLooseSupplyKind('scrollOfInvisibility')
+      chance=()=>false
+      const oldSpell=rollLooseSupplyKind('scrollOfInvisibility')
+      rng=()=>0.6;chance=p=>p===0.4 || p===0.5
+      const fromSpeedSlot=SpellScrolls.isKind(rollLooseSupplyKind('speedpotion'))
+      rng=()=>0
+      const potion=rollLooseSupplyKind('speedpotion')
+      return [identification,newSpell===tier1Sample,SpellScrolls.isKind(newSpell),oldSpell,fromSpeedSlot,potion]
+    } finally {rng=originalRng;chance=originalChance}
+  })())`))
+  assert.deepEqual(split,['idscroll',true,true,'scrollOfInvisibility',true,'stoneSkinPotion'])
   const generated=JSON.parse(JSON.stringify(run(`(()=>{
     chance=p=>rng()<p
     return [67893,1663823486,12345].map(seed=>{
@@ -48,15 +67,13 @@ const {run,context}=require('./helpers/node-game-runtime.cjs')
           ()=>rollLooseSupplyKind('scrollOfInvisibility'))
       }
       const first=generate(),second=generate()
-      return {seed,first,second}
+      return {seed,first,second,allScrolls:first.every(isScrollKind)}
     })
   })()`)))
   for(const result of generated) {
     assert.equal(result.first.length,9,'world retains its original loose scroll budget')
     assert.deepEqual(result.first,result.second,'fixed seed reproduces the same supply table')
-    assert(result.first.every(kind=>
-      ['scrollOfInvisibility','idscroll','scrollOfFear','scrollOfChaos','scrollOfFireball'].includes(kind)),
-      'only approved scroll kinds appear in the converted slots')
+    assert(result.allScrolls,'only registered scroll kinds appear in the converted slots')
   }
   const pickup=JSON.parse(JSON.stringify(run(`(()=>{
     const oldGround=groundItems,oldInventory=player.inventory

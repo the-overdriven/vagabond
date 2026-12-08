@@ -8088,7 +8088,7 @@ function spawnOrdinarySurfaceChests() {
   }
 }
 
-function rollLooseSupplyKind(kind) {
+function rollLooseSupplyVariant(kind) {
   if (!['scrollOfInvisibility','speedpotion'].includes(kind)) return kind
   const variants=kind==='scrollOfInvisibility' ? LOOSE_SCROLL_VARIANTS : LOOSE_CONSUMABLE_VARIANTS
   if (!chance(variants.chance)) return kind
@@ -8098,6 +8098,14 @@ function rollLooseSupplyKind(kind) {
     if(roll<0)return entry.kind
   }
   return kind
+}
+
+function rollLooseSupplyKind(kind) {
+  // Determine whether this slot produces a spell using the existing supply
+  // rules. Only spell results participate in the pool split.
+  const result = rollLooseSupplyVariant(kind)
+  if (result !== 'idscroll' && isScrollKind(result) && chance(0.5)) return SpellScrolls.roll(1)
+  return result
 }
 
 function spawnGroundStuff() {
@@ -8120,13 +8128,6 @@ function spawnGroundStuff() {
       const dropKind=rollLooseSupplyKind(kind)
       groundItems.push({...spot,kind:dropKind})
     }
-  }
-  if (spots.length && SpellScrolls.rollSurface()) {
-    const reachable = surfaceReachableFromTemple()
-    const drySpots = spots.filter(({x,y}) => reachable.has(keyXY(x,y)) &&
-      !['water','lava'].includes(map[y]?.[x]) && !occupied.has(keyXY(x,y)) &&
-      !npcs.some(npc=>npc.x===x && npc.y===y))
-    if (drySpots.length) groundItems.push({...pick(drySpots),kind:SpellScrolls.roll(1)})
   }
   // A handful of equipment pieces are buried beneath surface sand. Their
   // positions and items are fixed during world generation; digging merely

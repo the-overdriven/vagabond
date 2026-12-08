@@ -70,13 +70,13 @@ describe('Non-gear item catalog', () => {
         check(chitin.count>=1&&chitin.count<=5,'chitin roll stays inside 1-5')
         check(bow?.tier===1&&bow?.rangedAtk===5,'normal chest bow is not an artifact')
         const brass=ARMORS.find(armor=>armor.name==='Brass Armor')
-        carryItem({...brass,kind:'armor',base:brass.name,name:'Mighty Brass Armor',mod:'atk',modAmt:10})
+        carryItem({...brass,kind:'armor',base:brass.name,name:'Mighty Brass Armor',mod:'atk',modAmt:6})
         const selectedTab=invTab
         try {
           invTab='all';renderInventory()
           const item=[...document.querySelectorAll('#invList .nm')].find(n=>n.textContent.includes('Mighty Brass Armor'))
           check(item?.classList.contains('tier5') && item.textContent.includes('[T2]'),
-            '+10 ATK uses red text and shows the real armor tier')
+            '+6 ATK uses red text and shows the real armor tier')
         } finally {invTab=selectedTab}
       } finally {
         rng=previous.rng;player.inventory=previous.inventory;groundItems=previous.groundItems

@@ -2542,7 +2542,34 @@ more difficult:
     return Math.max(0, sourceTier - 1) * WORLD_GEN_CONFIG.lootRules.modifierRollBonusPerMonsterTier
   }
 
-  function rollOrdinaryModifierAmount(stat, mf = 0, sourceTier = 0) {
+  const ORDINARY_MODIFIER_CUTOFFS = [43, 73, 88, 95, 97]
+  const HIGH_ORDINARY_MODIFIERS = [
+    {value:6,weight:90}, {value:7,weight:73}, {value:8,weight:58},
+    {value:9,weight:45}, {value:10,weight:34}
+  ]
+  const HIGH_ORDINARY_MODIFIER_WEIGHT = HIGH_ORDINARY_MODIFIERS.reduce((sum,entry)=>sum+entry.weight,0)
+
+  const TOP_ORDINARY_MODIFIER = HIGH_ORDINARY_MODIFIERS.at(-1)
+  const LOWER_HIGH_MODIFIER_WEIGHT = HIGH_ORDINARY_MODIFIER_WEIGHT - TOP_ORDINARY_MODIFIER.weight
+
+  function exceptionalModifierChance(baseChance, sourceTier, baseTier) {
+    const cfg = WORLD_GEN_CONFIG.lootRules
+    return (baseChance + Math.max(0, sourceTier - 1) * cfg.exceptionalModifierChancePerMonsterTier) *
+      (sourceTier >= 4 && baseTier >= 1 && baseTier <= 2
+        ? cfg.exceptionalLowTierHighMonsterMultiplier : 1)
+  }
+
+  function ordinaryTopModifierWeight(exceptionalChance, sourceTier, baseTier) {
+    // Compensate for fewer ordinary rolls so the exact +10 chance per
+    // selected prefix is unchanged, including monster-tier and MF bonuses.
+    const baseline = exceptionalModifierChance(
+      WORLD_GEN_CONFIG.lootRules.exceptionalModifierChanceBase, sourceTier, baseTier)
+    const share = TOP_ORDINARY_MODIFIER.weight / HIGH_ORDINARY_MODIFIER_WEIGHT *
+      (1 - baseline) / (1 - exceptionalChance)
+    return LOWER_HIGH_MODIFIER_WEIGHT * share / (1 - share)
+  }
+
+  function rollOrdinaryModifierAmount(stat, mf = 0, sourceTier = 0, topWeight = TOP_ORDINARY_MODIFIER.weight) {
     const boost = modifierSourceBoost(sourceTier)
     if (stat === 'hp') {
       const quality = Math.min(1 - Number.EPSILON, rng() + boost / 100)
@@ -2550,27 +2577,25 @@ more difficult:
     }
     if (stat === 'xp') return 5 + Math.min(10, Math.floor(Math.min(1, rng() + boost / 100) * 11))
     const roll = Math.min(100, randInt(1, 100) + Math.round(mf * 0.5) + boost)
-    if (roll <= 45) return 1
-    if (roll <= 75) return 2
-    if (roll <= 90) return 3
-    if (roll <= 97) return 4
-    if (roll <= 99) return 5
-    return randInt(6, 10)
+    const tierIndex = ORDINARY_MODIFIER_CUTOFFS.findIndex(cutoff=>roll<=cutoff)
+    if (tierIndex>=0) return tierIndex+1
+    return pickWeighted(HIGH_ORDINARY_MODIFIERS,
+      entry=>entry===TOP_ORDINARY_MODIFIER ? topWeight : entry.weight).value
   }
 
   function rollModifierAmount(stat, mf = 0, sourceTier = 0, baseTier = 0) {
     const cfg = WORLD_GEN_CONFIG.lootRules
-    const exceptionalChance = (cfg.exceptionalModifierChanceBase +
-      Math.max(0, sourceTier - 1) * cfg.exceptionalModifierChancePerMonsterTier) *
-      (sourceTier >= 4 && baseTier >= 1 && baseTier <= 2
-        ? cfg.exceptionalLowTierHighMonsterMultiplier : 1)
+    const flat = ['atk','def','spd','mf'].includes(stat)
+    const exceptionalChance = exceptionalModifierChance(
+      flat ? cfg.exceptionalFlatModifierChanceBase : cfg.exceptionalModifierChanceBase, sourceTier, baseTier)
     // MF never raises this exceptional gate. Larger values have smaller weights.
     if (chance(exceptionalChance)) {
       const [min, max] = stat === 'hp' ? [60, 100] : stat === 'xp' ? [16, 30] : [11, 20]
       const values = Array.from({length:max-min+1}, (_, i) => min+i)
       return pickWeighted(values, value => max + 1 - value)
     }
-    return rollOrdinaryModifierAmount(stat, mf, sourceTier)
+    const topWeight = flat ? ordinaryTopModifierWeight(exceptionalChance, sourceTier, baseTier) : undefined
+    return rollOrdinaryModifierAmount(stat, mf, sourceTier, topWeight)
   }
 
   function applyGearModifier(baseName, item, mod, mf = 0, sourceTier = 0, fixedTier = false) {
@@ -4253,13 +4278,13 @@ more difficult:
       ? item.tier : null
   }
 
-  function hasMaximumOrdinaryGearModifier(item) {
+  function hasHighOrdinaryGearModifier(item) {
     return ['weapon','shield','armor'].includes(item?.kind) &&
-      ['atk','def','spd','mf'].includes(item.mod) && item.modAmt === 10
+      ['atk','def','spd','mf'].includes(item.mod) && item.modAmt >= 6 && item.modAmt <= 10
   }
 
   function itemColorTier(item) {
-    return hasMaximumOrdinaryGearModifier(item) ? 5 : visibleItemTier(item)
+    return hasHighOrdinaryGearModifier(item) ? 5 : visibleItemTier(item)
   }
 
   function visibleItemTierTag(item) {
@@ -6314,6 +6339,12 @@ more difficult:
     const value = stat === 'xp' ? item.xpBonus : item.modAmt
     if (!Number.isFinite(value)) return 1
     const boost = modifierSourceBoost(sourceTier)
+    const catalog = item.kind === 'weapon' ? WEAPONS : item.kind === 'armor' ? ARMORS : SHIELDS
+    const baseTier = catalog.find(base => base.name === item.base)?.tier ?? item.tier ?? 1
+    const cfg = WORLD_GEN_CONFIG.lootRules
+    const flat = ['atk','def','spd','mf'].includes(stat)
+    const gate = exceptionalModifierChance(
+      flat ? cfg.exceptionalFlatModifierChanceBase : cfg.exceptionalModifierChanceBase, sourceTier, baseTier)
     let ordinary = 0
     if (stat === 'hp') {
       if (value <= 10) ordinary = 1
@@ -6323,20 +6354,18 @@ more difficult:
       if (value <= 5) ordinary = 1
       else if (value <= 15) ordinary = Math.max(0, Math.min(1,
         1 - (value - 5) / 11 + boost / 100))
-    } else if (['atk','def','spd','mf'].includes(stat)) {
+    } else if (flat) {
       if (value >= 1 && value <= 5) {
-        const first = [0,1,46,76,91,98][value]
+        const first = (ORDINARY_MODIFIER_CUTOFFS[value-2] ?? 0) + 1
         ordinary = Math.max(0, Math.min(1, (101 - Math.max(1, first - boost)) / 100))
       } else if (value >= 6 && value <= 10) {
-        ordinary = Math.min(100, boost + 1) / 100 * (11 - value) / 5
+        const highChance = Math.min(100, 100-ORDINARY_MODIFIER_CUTOFFS.at(-1)+boost) / 100
+        const topWeight = ordinaryTopModifierWeight(gate, sourceTier, baseTier)
+        const lowerTailWeight = HIGH_ORDINARY_MODIFIERS.reduce((sum,entry)=>
+          sum+(entry!==TOP_ORDINARY_MODIFIER && entry.value>=value ? entry.weight : 0),0)
+        ordinary = highChance * (lowerTailWeight + topWeight) / (LOWER_HIGH_MODIFIER_WEIGHT + topWeight)
       }
     } else return 1
-    const catalog = item.kind === 'weapon' ? WEAPONS : item.kind === 'armor' ? ARMORS : SHIELDS
-    const baseTier = catalog.find(base => base.name === item.base)?.tier ?? item.tier ?? 1
-    const cfg = WORLD_GEN_CONFIG.lootRules
-    const gate = (cfg.exceptionalModifierChanceBase +
-      Math.max(0, sourceTier - 1) * cfg.exceptionalModifierChancePerMonsterTier) *
-      (sourceTier >= 4 && baseTier <= 2 ? cfg.exceptionalLowTierHighMonsterMultiplier : 1)
     const [min,max] = stat === 'hp' ? [60,100] : stat === 'xp' ? [16,30] : [11,20]
     const high = Math.max(min, Math.ceil(value))
     const totalWeight = (max-min+1)*(max-min+2)/2
@@ -6352,11 +6381,11 @@ more difficult:
   }
 
   // Priority is presentation only. Use the exceptional cue for exceptionally
-  // rolled gear and for ordinary +10 ATK/DEF/SPD/MF prefixes.
+  // rolled gear and for ordinary +6–10 ATK/DEF/SPD/MF prefixes.
   function lootSoundPriority(item, sourceTier = 0, rare = false) {
     if (item?.kind === 'artifact') return 4
     if (['weapon','shield','armor'].includes(item?.kind)) {
-      if (hasMaximumOrdinaryGearModifier(item) || (item.mod === 'xp' ? item.xpBonus > 15 :
+      if (hasHighOrdinaryGearModifier(item) || (item.mod === 'xp' ? item.xpBonus > 15 :
           item.mod === 'hp' ? item.modAmt > 59 : item.mod && item.modAmt > 10)) return 3
       return rare || isRareMonsterDrop(item, sourceTier) ? 2 : 1
     }

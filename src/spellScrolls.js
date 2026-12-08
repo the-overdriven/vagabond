@@ -103,7 +103,6 @@ const SpellScrolls = (() => {
   return {configure,power,powerId,definition,trinketSource,readySource,isKind,consume,roll,libraryKind,replaySource,
     chestEntries:ruins => chestTables[Number(ruins)],
     rareReward:() => roll(5,kinds.filter(kind => priceBonus(kind)>=config.mazeMinPriceBonus)),
-    rollSurface:() => chance(config.surfaceChance),
     rollMerchant:() => chance(config.merchantChance),
     thiefDrop:template => template?.humanoid && template.abilities?.includes('thief')
       ? [{kind:kindFor('kleptomania'),chance:config.thiefDropChance}] : []}

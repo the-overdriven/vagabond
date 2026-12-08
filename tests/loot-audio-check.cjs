@@ -57,18 +57,18 @@ test('live loot classifier and replay guard', async () => {
   run(`globalThis.cues=[];LootAudio.play=p=>cues.push(p);
     globalThis.gear=a=>({kind:'weapon',base:'Dagger',tier:1,mod:'atk',modAmt:a});
     rng=()=>{throw Error('presentation used gameplay RNG')};
-    for (const item of [{kind:'gold'},{kind:'potion'},gear(2),gear(5),gear(9),gear(10),gear(13),{kind:'artifact'}])
+    for (const item of [{kind:'gold'},{kind:'potion'},gear(2),gear(5),gear(6),gear(9),gear(10),gear(13),{kind:'artifact'}])
       playLootSound(lootSoundPriority(item,1));
     replayPlaying=true;playLootSound(4);replayPlaying=false;
     replaySimulationMode=true;playLootSound(4);replaySimulationMode=false;
     replayAnimationsDisabled=true;playLootSound(4);replayAnimationsDisabled=false;`)
-  assert.equal(run('JSON.stringify(cues)'),'[1,2,2,3,3,4]')
-  assert.equal(run(`JSON.stringify(['atk','def','spd','mf'].map(mod=>{
-    const armor={kind:'armor',base:'Brass Armor',tier:2,mod,modAmt:10}
+  assert.equal(run('JSON.stringify(cues)'),'[1,2,3,3,3,3,4]')
+  assert.equal(run(`JSON.stringify(['atk','def','spd','mf'].flatMap(mod=>[6,7,8,9,10].map(modAmt=>{
+    const armor={kind:'armor',base:'Brass Armor',tier:2,mod,modAmt}
     return [visibleItemTierTag(armor),itemColorTier(armor),lootSoundPriority(armor)]
-  }))`),JSON.stringify(Array.from({length:4},()=>[' [T2]',5,3])))
+  })))`),JSON.stringify(Array.from({length:20},()=>[' [T2]',5,3])))
   assert.equal(run(`JSON.stringify([
-    itemColorTier(gear(9)),
+    itemColorTier(gear(5)),
     itemColorTier({kind:'artifact',tier:5,mod:'atk',modAmt:10,identified:false}),
     lootSoundPriority({kind:'armor',tier:2,mod:'xp',xpBonus:10,modAmt:10}),
     lootSoundPriority({kind:'shield',tier:2,mod:'hp',modAmt:10})

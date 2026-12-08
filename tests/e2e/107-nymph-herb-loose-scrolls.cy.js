@@ -186,6 +186,17 @@ describe('Nymph herbs and surface scroll variety',()=>{
               'all four approved scroll alternatives can spawn')
             check(rollLooseSupplyKind('speedpotion')==='speedpotion',
               'original tactical speed-potion conversion remains independent')
+            chance=p=>{if(p===0.5)throw Error('Identification rolled a spell pool');return p===0.85}
+            rng=()=>0
+            check(rollLooseSupplyKind('scrollOfInvisibility')==='idscroll',
+              'Identification keeps its own result without a new roll')
+            chance=p=>p===0.5
+            check(SpellScrolls.isKind(rollLooseSupplyKind('scrollOfInvisibility')),
+              'a normal spell slot can produce an artifact-derived scroll')
+            chance=p=>p===0.4 || p===0.5
+            rng=()=>0.6
+            check(SpellScrolls.isKind(rollLooseSupplyKind('speedpotion')),
+              'a tactical variant that yielded a scroll also splits its spell pool')
           } finally {chance=oldChance;rng=oldRng;log=oldLog}
         })()`)
         delete win.__lootSave

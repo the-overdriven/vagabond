@@ -7028,17 +7028,26 @@ Within the ordinary branch, ATK, DEF, SPD and MF use these thresholds:
 
 | Bonus | Chance at generation MF 0, without monster quality |
 |---|---:|
-| +1 | 45% |
+| +1 | 43% |
 | +2 | 30% |
 | +3 | 15% |
 | +4 | 7% |
 | +5 | 2% |
-| +6–10 | 1% combined; 0.2% each |
+| +6 | 0.90% |
+| +7 | 0.73% |
+| +8 | 0.58% |
+| +9 | 0.45% |
+| +10 | 0.34% |
 
 Their inclusive 1–100 roll increases by `round(generation MF × 0.5)` plus the
-monster quality boost below, capped at 100 before applying the thresholds. MF
-changes probabilities, not the ordinary +10 maximum. At MF 10 without monster
-quality, +6–10 has 6% combined probability within the ordinary branch.
+monster quality boost below, capped at 100. Rolls of 98–100 enter the +6–10
+range. The baseline weights within it are **90:73:58:45:34** for both chest
+gear and monster gear. The range has **3%** total probability in the ordinary
+branch at MF 0 and **8%** at MF 10 without monster quality. MF and source-tier
+boosts increase the chance to enter the range. When exceptional flat-stat
+rolls are available, the ordinary +10 weight compensates for the larger
+exceptional branch. The exact chance of +10 per selected prefix stays at
+the baseline rate, including **0.33966%** for chest gear at MF 0.
 
 Resilient uses a seeded uniform `U` in `[0,1)`:
 
@@ -7062,17 +7071,12 @@ pricing amount.
 
 ## Exceptional bonuses and tier-5 promotion
 
-Each selected prefix first tests an exceptional gate. Without a monster source,
-or for a tier-1 monster, this is **0.10%**. Each additional monster tier adds
-**0.02 percentage points**, reaching **0.18%** at tier 5. MF never increases
-this gate; it can still increase the chance to receive a prefix at all.
-
-A tier-1 or tier-2 base item from a tier-4 or tier-5 monster instead has a
-**triple exceptional gate**: **0.48%** for tier 4 or **0.54%** for tier 5.
-The modifier-availability roll (40% at MF 0), weighted base selection and
-exceptional value distribution remain unchanged. Tier-3–5 base items and
-lower-tier enemies keep their original gates. Only the resulting bonus—not
-the base item stats—can promote the item to tier 5.
+Each selected prefix first tests an exceptional gate. Without a monster
+source, or for a tier-1 monster, this is **1%** for ATK, DEF, SPD and MF and
+**0.10%** for HP and XP. Each additional monster tier adds **0.02 percentage
+points** to the relevant gate. For tier-1 or tier-2 base gear from a tier-4
+or tier-5 monster, the resulting chance is tripled. MF can increase the
+chance that an item gets a prefix. Exceptional gates are independent of MF.
 
 Exceptional values are picked with decreasing weights:
 
@@ -7083,9 +7087,11 @@ weight(value) = maximum + 1 - value
 For ATK/DEF/SPD/MF, +11 has weight 10 and +20 weight 1 (total 55). For HP,
 +60 has weight 41 and +100 weight 1 (total 861). For XP, +16% has weight 15 and
 +30% weight 1 (total 120). The largest bonuses are therefore the rarest.
-At MF 0 with no monster boost, approximately one in 2,500 ordinary generated
-gear items enters the exceptional branch, counting all six prefix types. A
-specific Mighty +20 is approximately one in 825,000 such items. These are
+For chest gear, a selected flat-stat prefix has a **0.18182%** chance to
+give exactly +11 and a **0.01818%** chance to give exactly +20. At MF 0 with
+no monster boost, about one in 357 ordinary generated gear items enters
+the exceptional branch, counting all six prefix types. Mighty +20 occurs
+on about one in 82,500 such items. These are
 probabilities, not guarantees or pity counters.
 
 Any final bonus above its old ceiling (**+10 ATK/DEF/SPD/MF, +59 HP, +15% XP**)
@@ -7094,7 +7100,7 @@ red in inventory, equipment, trade and item logs. Base ATK/DEF, GRACE, speed
 penalties, hand requirements, base purchase value and base-icon lookup remain
 unchanged. Tier-based selling uses the promoted tier. A base stat above a
 ceiling alone does not promote an item; the comparison is against its prefix
-bonus. An ordinary +10 ATK, DEF, SPD or MF prefix also uses the tier-5 red
+bonus. An ordinary +6–10 ATK, DEF, SPD or MF prefix also uses the tier-5 red
 text color in inventory, equipment, trading and item logs. It keeps the
 base tier for its tier tag and all gameplay rules.
 
@@ -7114,13 +7120,13 @@ separate through normal AI movement after generation.
 The source monster's original tier improves ordinary quality slightly,
 independently of player MF. It also sets the exceptional chance:
 
-| Monster tier | Ordinary quality boost | Exceptional gate per selected prefix |
-|---|---:|---:|
-| 1 | +0 | 0.10% |
-| 2 | +1 | 0.12% |
-| 3 | +2 | 0.14% |
-| 4 | +3 | 0.16%, or 0.48% on tier-1/2 base gear |
-| 5 | +4 | 0.18%, or 0.54% on tier-1/2 base gear |
+| Monster tier | Ordinary quality boost | ATK / DEF / SPD / MF gate | HP / XP gate |
+|---|---:|---:|---:|
+| 1 | +0 | 1.00% | 0.10% |
+| 2 | +1 | 1.02% | 0.12% |
+| 3 | +2 | 1.04% | 0.14% |
+| 4 | +3 | 1.06%, or 3.18% on T1–T2 gear | 0.16%, or 0.48% on T1–T2 gear |
+| 5 | +4 | 1.08%, or 3.24% on T1–T2 gear | 0.18%, or 0.54% on T1–T2 gear |
 
 For flat stats, boost is added to the 1–100 roll; HP and XP use its normalized
 value before their amount formulas. Worn humanoid equipment is rolled once using
@@ -7140,48 +7146,31 @@ base pool.
 
 | Selected base item | Prefix | Equipped result | Chance of this prefix and exact bonus | Approximately 1 in |
 |---|---|---|---:|---:|
-| Prolonged Hammer: ATK 10, GRACE 1, tier 3 | Mighty +4 | ATK 14, GRACE 1, tier 3 | 0.46620000% | 215 |
-| Prolonged Hammer: ATK 10, GRACE 1, tier 3 | Mighty +20 | ATK 30, GRACE 1, **tier 5/red**, two-handed | 0.00012121% | 825,000 |
-| Armor: DEF 4, tier 2 | Sturdy +12 | DEF 16, **tier 5/red** | 0.00109091% | 91,667 |
-| Dagger: ATK 2, GRACE 5, tier 1 | Swift +11 | Player SPD +11; base ATK/GRACE unchanged; **tier 5/red** | 0.00121212% | 82,500 |
-| Shield: tier 1 | Lucky +15 | Player MF +15, **tier 5/red** | 0.00072727% | 137,500 |
+| Prolonged Hammer: ATK 10, GRACE 1, tier 3 | Mighty +4 | ATK 14, GRACE 1, tier 3 | 0.46200000% | 216 |
+| Prolonged Hammer: ATK 10, GRACE 1, tier 3 | Mighty +20 | ATK 30, GRACE 1, **tier 5/red**, two-handed | 0.00121212% | 82,500 |
+| Armor: DEF 4, tier 2 | Sturdy +12 | DEF 16, **tier 5/red** | 0.01090909% | 9,167 |
+| Dagger: ATK 2, GRACE 5, tier 1 | Swift +11 | Player SPD +11; base ATK/GRACE unchanged; **tier 5/red** | 0.01212121% | 8,250 |
+| Shield: tier 1 | Lucky +15 | Player MF +15, **tier 5/red** | 0.00727273% | 13,750 |
 | Armor at generation MF 10 | Resilient +62 | Maximum HP +62, **tier 5/red** | 0.04073653% | 2,455 |
 | Weapon: tier 2 | Profound +30% | 100 base XP becomes 130; **tier 5/red** | 0.00005556% | 1,800,000 |
 
 The MF-10 Resilient +62 chance counts both possible routes: the top ordinary
-MF-adjusted HP roll and an exceptional +62 roll. Mighty +4 includes the 99.9%
+MF-adjusted HP roll and an exceptional +62 roll. Mighty +4 includes the 99%
 chance of taking the ordinary branch. Exact maximum rolls are extremely rare;
 a +20 flat-stat bonus is not a reward to expect in a typical run.
 
 ## Actual exceptional gear drop chance per humanoid kill
 
-At player MF 0, with normal world traits and ordinary humanoid equipment rules,
-the two equipment-generation attempts give `1 - (1 - p)^2` chance of wearing
-gear, where `p = 45% + 3% × monster tier`. Worn equipment drops as the same
-item. The following probabilities count **any base item and any of the six
-prefixes**, but require the exceptional branch (+11–20 flat stats, +60–100 HP,
-or +16–30% XP):
+At player MF 0 with normal world traits, the two equipment-generation attempts
+give `1 − (1 − p)^2` chance of wearing gear, where `p = 45% + 3% × monster tier`.
+Worn equipment drops as the same item. At MF 0 the gear has a 40% chance to
+roll a prefix. The average exceptional gate for a selected base is
+`(4 × flat-stat gate + 2 × HP/XP gate) / 6`. Multiply these probabilities
+to obtain the chance per kill. For a T1 humanoid the result is **0.2043%**.
+For T4 and T5 humanoids, average the gate over the weighted base-item pool
+because T1–T2 bases have a higher gate. A particular base or prefix makes
+the chance lower.
 
-| Monster tier | Chance of wearing/dropping gear | Exceptional chance per selected prefix | Exceptional gear per kill | Approximately 1 in kills |
-|---|---:|---:|---:|---:|
-| 1 | 72.96% | 0.10% | 0.029184% | 3,427 |
-| 2 | 75.99% | 0.12% | 0.036475% | 2,742 |
-| 3 | 78.84% | 0.14% | 0.044150% | 2,265 |
-| 4 | 81.51% | 0.16% / 0.48% for tier-1/2 bases | 0.093502% | 1,069 |
-| 5 | 84.00% | 0.18% / 0.54% for tier-1/2 bases | 0.102191% | 979 |
-
-For a tier-5 humanoid at MF 0, a **Mighty +20 on any base item** has probability
-approximately **0.0003097%**, or **one in 322,924 kills**, including the extra
-exceptional opportunities on low-tier bases. Requiring a specific base weapon
-reduces that chance further according to the weapon-type and weighted base-item
-selection rules.
-
-These are generation probabilities, not a reroll on death. An enemy's equipment
-is stored when it is created. Already-worn gear, replacements and stolen items
-retain their own existing rolls. At nonzero player MF, gear availability can
-increase; ordinary chest HP rolls above +59 can also create tier-5 items without
-entering the exceptional branch. These figures are not general artifact, chest,
-or all-enemy drop rates.
 ---
 
 # 37. Artifacts
@@ -9245,7 +9234,7 @@ chests) are independent and retain their own generation rules.
 
 Visible enemy deaths, disarmed equipment and opened reward containers play
 one cue for the best newly awarded item. An artifact takes priority over
-gear with an exceptional modifier or an ordinary +10 ATK, DEF, SPD or MF
+gear with an exceptional modifier or an ordinary +6–10 ATK, DEF, SPD or MF
 prefix, then rare loot (the existing below-10% monster
 loot and modifier-quality rules), then ordinary weapons, armor and shields.
 Ordinary chest gear uses the same modifier-quality classification. Gold,
@@ -9933,18 +9922,19 @@ death removes the modifiers. Highscores uses permanent stats, excluding both
 potions and their GRACE penalties.
 
 Ordinary chests use the percentages above; guaranteed-artifact chests keep their
-artifact rule. On the surface, **85%** of the nine loose Invisibility-scroll
-slots instead become Identification, Fear, Chaos or Fireball scrolls with
-respective relative weights **5:2:1:1**; 15% remain Invisibility. This gives
-about 4.25 Identification and 1.35 Invisibility scrolls per world on average.
-Generic deep-cave provision slots contain Life Potions or Identification
-scrolls instead of Invisibility scrolls; their total counts are unchanged. The
-separate loose Speed-Potion slots keep their **40%** chance to become a tactical
-consumable (Stone Skin 3, Berserk 3, Fear 2, Chaos 1.5, Death Shield 0.5,
-Fireball 1.5). Total loose-item counts and Life Potions are unchanged. Both
-replacement tables are editable in `content/loot_tables.json`. Separately, the
-surface has one **5%** roll per world for one extra artifact-derived scroll,
-using tier-1 weights and the ordinary loose-supply placement rules.
+artifact rule. Surface loose supplies first use the ordinary replacement
+tables in `content/loot_tables.json`. The nine scroll slots have a **15%**
+Invisibility branch and an **85%** branch weighted **5:2:1:1** for
+Identification, Fear, Chaos and Fireball. The Speed Potion slots have a
+**40%** chance to become a tactical consumable.
+
+Each surface result that is a spell scroll then has an equal chance to
+retain the original spell or draw from the artifact-derived spells using
+**tier-1 weights**. This applies to spell scrolls from either set of loose
+supply slots. Identification keeps its original odds, averaging **4.25
+copies per world** across the nine scroll slots. The pool split adds no
+extra slots. Generic deep-cave provision slots contain Life Potions or
+Identification scrolls.
 
 Player potion timers, exact sampled bonuses and ready shield charge, plus each
 monster's remaining fear timer, initialize on new actors, persist in current

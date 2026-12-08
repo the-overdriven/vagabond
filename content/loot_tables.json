@@ -44,7 +44,6 @@
     "ruinsGoldReduction": 5,
     "chestArrowReduction": 0.5,
     "chaosChance": 1,
-    "surfaceChance": 0.05,
     "merchantChance": 0.2,
     "blinkWeightMultiplier": 1.2,
     "mazeMinPriceBonus": 475,
