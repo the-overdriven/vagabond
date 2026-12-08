@@ -1239,6 +1239,12 @@ more difficult:
       const dungeon = currentDungeonPackageId()
       if (dungeon === 'dwarvenMines') region = 'dwarvenMines'
       else if (dungeon === 'dwarvenRuins') region = 'dwarvenFort'
+      else if (currentZ === dwarvenRuin?.level) {
+        const fort = deepLevels[chainDepthForZ(currentZ) - 2]
+        const tile = fort?.caveMaps?.[dwarvenRuin.caveIndex]?.[y]?.[x]
+        if (fort?.kind === 'dwarvenFort' && map === fort.map && tile && tile !== 'cavewall')
+          region = 'dwarvenFort'
+      }
     }
     if (region) {
       // A landing at the same X/Y on another floor may show a different
@@ -4247,6 +4253,15 @@ more difficult:
       ? item.tier : null
   }
 
+  function hasMaximumOrdinaryGearModifier(item) {
+    return ['weapon','shield','armor'].includes(item?.kind) &&
+      ['atk','def','spd','mf'].includes(item.mod) && item.modAmt === 10
+  }
+
+  function itemColorTier(item) {
+    return hasMaximumOrdinaryGearModifier(item) ? 5 : visibleItemTier(item)
+  }
+
   function visibleItemTierTag(item) {
     const tier = visibleItemTier(item)
     return tier === null ? '' : ` [T${tier}]`
@@ -6155,7 +6170,7 @@ more difficult:
   function itemLogHighlight(item, displayName) {
     if (!item) return []
     const text = displayName || (item.kind === 'artifact' ? artifactDisplayName(item) : item.name)
-    return text ? [{text, tier:visibleItemTier(item)}] : []
+    return text ? [{text, tier:itemColorTier(item)}] : []
   }
 
   function equipmentLog(msg, items, cls = 'good') {
@@ -6165,7 +6180,7 @@ more difficult:
       const index = msg.indexOf(text, cursor)
       if (index < 0) return []
       cursor = index + text.length
-      return [{text, index, tier: visibleItemTier(item)}]
+      return [{text, index, tier: itemColorTier(item)}]
     })
     return log(msg, cls, highlights)
   }
@@ -6336,13 +6351,13 @@ more difficult:
        monsterGearQualityTailChance(item, sourceTier) < 0.10)
   }
 
-  // Priority is presentation only. Ordinary high-tier gear is not exceptional
-  // unless its actual modifier exceeds the existing ordinary quality ceiling.
+  // Priority is presentation only. Use the exceptional cue for exceptionally
+  // rolled gear and for ordinary +10 ATK/DEF/SPD/MF prefixes.
   function lootSoundPriority(item, sourceTier = 0, rare = false) {
     if (item?.kind === 'artifact') return 4
     if (['weapon','shield','armor'].includes(item?.kind)) {
-      if (item.mod === 'xp' ? item.xpBonus > 15 :
-          item.mod === 'hp' ? item.modAmt > 59 : item.mod && item.modAmt > 10) return 3
+      if (hasMaximumOrdinaryGearModifier(item) || (item.mod === 'xp' ? item.xpBonus > 15 :
+          item.mod === 'hp' ? item.modAmt > 59 : item.mod && item.modAmt > 10)) return 3
       return rare || isRareMonsterDrop(item, sourceTier) ? 2 : 1
     }
     return rare ? 2 : 0
@@ -10507,14 +10522,11 @@ more difficult:
       if (Waterskins.isSkin(item)) btn.disabled = !Waterskins.actionAvailable(action.handler,item)
       if (action.title) btn.title = action.title
       btn.onclick = () => ITEM_ACTION_HANDLERS[action.handler](idx)
-      if (SpellScrolls.isKind(item.kind)) {
-        row.appendChild(btn)
-        appendSpellScrollRead(row,item,idx,action.handler,btn)
-        continue
-      }
       if (action.handler === 'dropCrystal' || action.handler === 'dropItem')
         btn.classList.add('inventory-drop-btn')
       row.appendChild(btn)
+      if (itemDefinition(item.kind).spellAction === action.handler)
+        appendSpellScrollRead(row,item,idx,action.handler,btn)
     }
   }
 
@@ -13045,7 +13057,6 @@ more difficult:
       inspectedGround = true
     }
     if (inspectedGround) return
-    if (Crafting.nearby()) {log('A dwarven workshop. Use Forage to craft items.','info');return}
     // The stove occupies its own blocking tile, so inspections from an
     // adjacent walkable square must see it. Ash searching belongs to Inspect,
     // while the hand/F action opens cooking and resting.
@@ -13108,9 +13119,22 @@ more difficult:
       if (!groundByCell.has(cell)) groundByCell.set(cell, [])
       groundByCell.get(cell).push(g)
     }
-    const standingLabels = (groundByCell.get(keyXY(player.x, player.y)) || []).map(groundLabel)
+    const decorationsByCell = new Map()
+    for (const prop of caveDecorations) {
+      if (!onCurrentLevel(prop) || Math.max(Math.abs(prop.x-player.x), Math.abs(prop.y-player.y)) > 5 ||
+          !undergroundTileVisible(prop.x, prop.y)) continue
+      const label = RENDER_STYLE.caveDecorations[prop.kind]?.inspectionLabel
+      if (!label) continue
+      const cell = keyXY(prop.x, prop.y)
+      if (!decorationsByCell.has(cell)) decorationsByCell.set(cell, [])
+      decorationsByCell.get(cell).push(label)
+    }
+    const standingCell = keyXY(player.x, player.y)
+    const standingLabels = [
+      ...(groundByCell.get(standingCell) || []).map(groundLabel),
+      ...(decorationsByCell.get(standingCell) || [])
+    ]
     for (const label of new Set(standingLabels)) if (label) log(`You notice ${label} here.`, 'info')
-    // Report interactive terrain and furniture, not purely cosmetic props.
     const inspectableTerrain = new Set([
       'towerstairsup','towerstairsdown','dwarvenfortexit','dwarvenstairsup','dwarvenstairsdown',
       'dwarvenminessealed','dwarvenminesopen','dwarvendoorclosed','dwarvendooropen',
@@ -13157,9 +13181,8 @@ more difficult:
 
         if (enemy) addNote(`a ${enemy.name}`, direction)
 
-        // A tile can hold an item, monster, and interactive terrain at once.
-        // Inspect each layer independently so a dropped item never hides a
-        // lever, pressure plate, doorway, or other point of interest.
+        // Inspect each layer independently when several objects share a tile.
+        for (const label of decorationsByCell.get(keyXY(nx, ny)) || []) addNote(label, direction)
         for (const item of groundByCell.get(keyXY(nx, ny)) || []) {
           const label = groundLabel(item)
           if (label) addNote(label, direction)
@@ -17410,7 +17433,7 @@ more difficult:
     }
     const solidDecoration=caveDecorations.find(p=>solidDwarvenDecoration(p) && onCurrentLevel(p) && p.x===mx && p.y===my)
     if (solidDecoration) return Waterskins.isBarrel(solidDecoration)
-      ? {mini:true,enemy:null,html:`<div class="nm">Dwarven Ale Barrel</div><div>${solidDecoration.alePortions?solidDecoration.alePortions+' portions of ale':'Empty'}</div>`}
+      ? {mini:true,enemy:null,html:'<div class="nm">Dwarven Ale Barrel</div>'}
       : {mini:true,enemy:null,html:'<div class="nm">Dwarven Workshop</div><div>Use Forage from nearby to craft items.</div>'}
     const groundHere = groundItems.filter(gi => onCurrentLevel(gi) && gi.kind !== 'gear' &&
       gi.kind !== 'buriedgear' && gi.kind !== 'buriedartifact' &&
@@ -18612,7 +18635,7 @@ more difficult:
   }
 
   function setSlotLabel(element, item, fallback = '-') {
-    const tier = visibleItemTier(item)
+    const tier = itemColorTier(item)
     element.className = 'val' + (tier !== null ? ' ' + tierColorClass(tier) : '')
     element.textContent = item ? artifactDisplayName(item) : fallback
     if (item?.venomCoated) element.appendChild(venomMarker())
@@ -18900,7 +18923,7 @@ more difficult:
         (kind === 'shield' && best.shield.has(idx)) ||
         (kind === 'armor' && best.armor.has(idx))
       if (isBest) row.classList.add('best-slot')
-      const tier = visibleItemTier(it)
+      const tier = itemColorTier(it)
       const cls = tier !== null ? tierColorClass(tier) : ''
       const line = itemStatLine(it)
       const iconSvg = itemIconHTML(it)
@@ -18922,17 +18945,16 @@ more difficult:
       appendItemStatLine(suffix, it, countTag + (!cookedFood && line ? ' | ' : ''),
         cookedFood ? '' : line, (it.geomancyAegis ? ' | Aegis charged' : '') + visibleItemTierTag(it))
       nm.appendChild(suffix)
-      const spell = SpellScrolls.isKind(it.kind)
-      if (cookedFood || spell) {
+      if (cookedFood) {
         const detail = document.createElement('span')
         detail.className = 'inventory-food-detail'
-        detail.textContent = spell ? itemDefinition(it.kind).description : line
+        detail.textContent = line
         detail.hidden = true
         nm.appendChild(detail)
       }
       if (TACTICAL_CONSUMABLE_KINDS.includes(it.kind)) nm.title = itemDefinition(it.kind).description
       row.appendChild(nm)
-      if (cookedFood || spell) {
+      if (cookedFood) {
         const detail = nm.querySelector('.inventory-food-detail')
         const infoBtn = document.createElement('button')
         infoBtn.textContent = '?'
@@ -19512,7 +19534,7 @@ more difficult:
       visibleStock.forEach((it) => {
         const row = document.createElement('div')
         row.className = 'invitem'
-        const tier = visibleItemTier(it)
+        const tier = itemColorTier(it)
         const cls = tier !== null ? tierColorClass(tier) : ''
         const stackable = isStackableKind(it.kind)
         const countTag = it.bundleSize ? ` (bundle of ${it.bundleSize})` : stackable && it.count > 1 ? ' x' + it.count : ''
@@ -19561,7 +19583,7 @@ more difficult:
     sellable.forEach(({it, idx}) => {
       const row = document.createElement('div')
       row.className = 'invitem'
-      const tier = visibleItemTier(it)
+      const tier = itemColorTier(it)
       const cls = tier !== null ? tierColorClass(tier) : ''
       const stackable = isStackableKind(it.kind)
       const countTag = stackable && it.count > 1 ? ' x' + it.count : ''

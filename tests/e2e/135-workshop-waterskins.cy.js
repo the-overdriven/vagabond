@@ -15,7 +15,7 @@ describe('Workshop crafting and Waterskins', () => {
         player.race='human';player.hp=player.maxHp=1000;player.equip={};player.curseDebuffs=[];
         player.poisonTurns=0;player.berryRegenTurns=0;player.crafting=null;
         window.checkWorkshop=(ok,msg)=>{if(!ok)throw Error(msg)};
-        window.inspectStation=(station,text)=>{
+        window.inspectStation=(station,text,excluded)=>{
           // The hero's own tooltip takes precedence when standing on the prop.
           const origin={x:player.x,y:player.y}
           const approach=DIRS8.map(([dx,dy])=>({x:station.x+dx,y:station.y+dy}))
@@ -25,7 +25,9 @@ describe('Workshop crafting and Waterskins', () => {
             Object.assign(player,approach);invalidateUndergroundFov();snapCameraToPlayer()
             for(const tiles of [true,false]){
               USE_TILE_IMAGES=tiles;render()
-              checkWorkshop(tileInspectInfo(station.x,station.y)?.html.includes(text),'inspect '+text+' in both modes')
+              const html=tileInspectInfo(station.x,station.y)?.html
+              checkWorkshop(html?.includes(text),'inspect '+text+' in both modes')
+              if (excluded) checkWorkshop(!html.includes(excluded),'omit '+excluded+' from the tooltip')
             }
           } finally {
             Object.assign(player,origin);invalidateUndergroundFov();snapCameraToPlayer();render()
@@ -159,14 +161,31 @@ describe('Workshop crafting and Waterskins', () => {
       checkWorkshop(itemSellValue(first)===50,'empty skin resale value')
     })()`))
   })
-  it('shows barrel stock and the resolved Drunk mode in both rendering modes',()=>{
+  it('lists nearby barrels and workshops and shows Drunk in both rendering modes',()=>{
     cy.window().then(win=>win.eval(`(() => {
       window.testBarrel=caveDecorations.find(p=>Waterskins.isBarrel(p)&&p.level===-3)
       testBarrel.alePortions=Waterskins.barrelCapacity() // the fixture was saved when barrels held five
       const approach=DIRS8.map(([dx,dy])=>({x:testBarrel.x+dx,y:testBarrel.y+dy})).find(p=>isWalkableForPlayer(p.x,p.y))
       player.x=approach.x;player.y=approach.y;player.inventory=[createItem('waterskin')]
       invalidateUndergroundFov();snapCameraToPlayer()
-      inspectStation(testBarrel,'10 portions of ale')
+      inspectStation(testBarrel,'Dwarven Ale Barrel','portions of ale')
+      const originalLog=log, originalDecorations=caveDecorations, lines=[]
+      try {
+        log=message=>lines.push(message)
+        const level={level:currentZ,levelKind:currentLevelKind(),caveIndex:currentCave}
+        caveDecorations=[
+          {...level,x:player.x,y:player.y+1,kind:'alcohol-barrel',alePortions:10},
+          {...level,x:player.x+1,y:player.y,kind:'workshop'},
+          {...level,x:player.x-1,y:player.y,kind:'web'},
+          {...level,level:-4,x:player.x,y:player.y-1,kind:'minesupport'}
+        ]
+        describeSurroundings()
+        const summary=lines.find(line=>line.startsWith('You notice ')) || ''
+        checkWorkshop(summary.includes('a dwarven ale barrel to the south') &&
+          summary.includes('a dwarven workshop to the east') && summary.includes('a web to the west'),
+          'one inspection lists each visible decoration alongside other nearby objects')
+        checkWorkshop(!summary.includes('mine support'),'scenery from a different floor stays out of the summary')
+      } finally {log=originalLog;caveDecorations=originalDecorations}
       toggleInv(true)
     })()`))
     cy.contains('#invOverlay button','Fill').should('be.enabled').click()

@@ -86,6 +86,9 @@ describe('Dwarven Fort hole — continuous vertical coordinates', () => {
           'jump changes only z and never relocates x/y')
         check(!holeJumpOpen,'confirmation is closed on descent')
         check(map[player.y][player.x]==='marble','fort landing is an ordinary passable floor')
+        const background=playerTerrainBackgroundPath()
+        check(PLAYER_TERRAIN_BACKGROUNDS.dwarvenFort.includes(background),
+          'the portrait uses the Fort background on the shared z:-3 map')
         const saved=JSON.parse(JSON.stringify(buildSaveObject()))
         loadGameFromObject(saved,{isReplayInit:true})
         check(currentZ===-3 && player.x===hole.x && player.y===hole.y,
@@ -93,6 +96,7 @@ describe('Dwarven Fort hole — continuous vertical coordinates', () => {
         check(TILE[deepLevels[1].map[hole.y]?.[hole.x]]?.walk,
           'save restores the original Fort-floor landing')
         check(ensureDwarvenFortHoleLanding(hole.x,hole.y),'restored landing still reaches gate')
+        check(playerTerrainBackgroundPath()===background,'the Fort portrait background survives loading')
         // A blocked landing refuses the jump rather than relocating the hero.
         const blocker={alive:true,level:-3,levelKind:'chain',x:hole.x,y:hole.y}
         enemies.push(blocker)

@@ -50,7 +50,7 @@ const SpellScrolls = (() => {
         icon:'img/icons/scroll-'+id.replaceAll('_','-')+'.svg',
         category:'supplies',stackable:true,baseValue,sellValue:baseValue/2,
         spellPower:id,spellAction:domainActions[domain],
-        actions:[{label:'Read',handler:domainActions[domain]}]}
+        actions:[{label:'Read',handler:domainActions[domain]},{label:'?',handler:'inspect',title:'Inspect effect'}]}
       return kind
     })
     chestTables = [chestTable(loot.chestLoot,false),chestTable(loot.chestLoot,true)]

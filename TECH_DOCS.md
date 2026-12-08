@@ -7094,7 +7094,9 @@ red in inventory, equipment, trade and item logs. Base ATK/DEF, GRACE, speed
 penalties, hand requirements, base purchase value and base-icon lookup remain
 unchanged. Tier-based selling uses the promoted tier. A base stat above a
 ceiling alone does not promote an item; the comparison is against its prefix
-bonus.
+bonus. An ordinary +10 ATK, DEF, SPD or MF prefix also uses the tier-5 red
+text color in inventory, equipment, trading and item logs. It keeps the
+base tier for its tier tag and all gameplay rules.
 
 The rolled bonus and tier are ordinary item fields preserved through saves,
 replay starting snapshots, equipment swaps, theft and drops. No additional
@@ -9243,8 +9245,8 @@ chests) are independent and retain their own generation rules.
 
 Visible enemy deaths, disarmed equipment and opened reward containers play
 one cue for the best newly awarded item. An artifact takes priority over
-exceptional gear (modifier above the ordinary maximum: HP +59, XP +15%,
-other supported stats +10), then rare loot (the existing below-10% monster
+gear with an exceptional modifier or an ordinary +10 ATK, DEF, SPD or MF
+prefix, then rare loot (the existing below-10% monster
 loot and modifier-quality rules), then ordinary weapons, armor and shields.
 Ordinary chest gear uses the same modifier-quality classification. Gold,
 ordinary consumables, common materials and ammunition have no dedicated cue.
@@ -10035,8 +10037,8 @@ turn. Rush spends the scroll on its first successful step. Twist of Fate
 keeps its pending effect until it is resolved, even after the scroll is
 consumed. Time Shift respects Temporal Debt. Destiny’s Chosen clears an
 eligible debuff without an XP charge or a world turn. It leaves any prepared
-artifact prophecy intact. The inventory’s **?** button shows the spell
-description, adjusted for the scroll’s rules.
+artifact prophecy intact. The inventory’s **?** button writes the spell
+description to the message log, adjusted for the scroll’s rules.
 
 ## Scroll of Identification
 
@@ -10132,11 +10134,10 @@ accelerated by resting at a lit fireplace as with other food.
 
 Every newly generated alcohol barrel in the Dwarven Fort and Ruins starts with
 **10 portions** of ale. Use the same Fill action in the inventory, or **F**,
-while beside a reachable barrel. The barrel itself is impassable; inspection
-shows its remaining stock instead of describing the floor underneath. One turn fills as much of the available
-capacity as its remaining stock allows. With several legal barrels,
-the closest nonempty barrel is chosen, with ties resolved by row then
-column. Inspecting a barrel shows the remaining portions. Its supply
+while beside a reachable barrel. The barrel itself is impassable. Its tooltip
+shows its name. One turn fills as much of the available capacity as its remaining
+stock allows. With several legal barrels, the closest nonempty barrel is chosen,
+with ties resolved by row then column. Its supply
 does not regenerate when changing floors or loading a save. A filled
 Waterskin is displayed as Dwarven Ale with its distinct icon.
 
@@ -10386,10 +10387,11 @@ tracking, NPC dialogue, creature calls and treasure-map clues. Cardinal
 directions are unchanged.
 
 Ordinary surroundings inspection only runs when no higher-priority special
-inspection has handled the current tile/object. It reports nearby nondecorative
-ground objects (including campfires and stoves), visible enemies, items,
-doors, furniture, traps and other interactive terrain without suppressing an
-object simply because an enemy or item occupies the same location. Multiple
+inspection has handled the current tile/object. It reports nearby ground
+objects, doors, furniture and other interactive terrain, as well as visible
+enemies and scenery such as ale barrels, workshops and wall torches. It lists
+the scenery alongside the other objects in the direction summary, even when
+they occupy the same tile. Multiple
 items on one tile are all reported, including ordinary loot beneath the player;
 buried objects remain hidden until found through digging.
 Invisible or concealed creatures are not revealed by inspecting their tile.
@@ -12314,6 +12316,8 @@ active-status badges. Very tall status strips may therefore overlap the log. Its
 panel background is lightly transparent so terrain remains perceptible beneath
 it, with brighter informational text and gentler fading of older messages. The
 log remains scrollable and continues to intercept pointer/wheel input normally.
+The desktop inventory backdrop sits below the message log, so messages stay
+at normal brightness and can be scrolled while the inventory is open.
 A top-right resize grip lets the player change both width and height without
 resizing the game camera; the grip is inset from the native vertical scrollbar
 so the scrollbar cannot cover its visible or clickable area. The default is

@@ -1594,12 +1594,14 @@
   },
   "caveDecorations": {
     "dwarven-wall-torch": {
+      "inspectionLabel": "a dwarven wall torch",
       "image": "img/tiles/dwarven-wall-torch.png",
       "frames": ["img/tiles/dwarven-wall-torch.png", "img/tiles/dwarven-wall-torch-1.png", "img/tiles/dwarven-wall-torch-2.png", "img/tiles/dwarven-wall-torch-3.png", "img/tiles/dwarven-wall-torch-4.png", "img/tiles/dwarven-wall-torch-5.png"],
       "frameDuration": 180,
       "tileOnly": true
     },
     "web": {
+      "inspectionLabel": "a web",
       "glyph": "%",
       "color": "#aaa69a",
       "image": "img/tiles/cave-web.png",
@@ -1607,171 +1609,204 @@
       "filter": "brightness(1.8)"
     },
     "stalagmites": {
+      "inspectionLabel": "stalagmites",
       "glyph": "^",
       "color": "#8e877d",
       "image": "img/tiles/cave-stalagmites.png",
       "scale": 1
     },
     "mushrooms": {
+      "inspectionLabel": "mushrooms",
       "glyph": "♣",
       "color": "#b4a37e",
       "image": "img/tiles/cave-mushrooms.png",
       "scale": 0.8
     },
     "minesupport": {
+      "inspectionLabel": "a mine support",
       "glyph": "Π",
       "color": "#aa7443",
       "image": "img/tiles/mine-support.png",
       "scale": 1
     },
     "workshop": {
+      "inspectionLabel": "a dwarven workshop",
       "image": "img/tiles/workshop.png",
       "scale": 1,
       "glyph": "⌑",
       "color": "#c6a279"
     },
     "alcohol-barrel": {
+      "inspectionLabel": "a dwarven ale barrel",
       "image": "img/tiles/alcohol-barrel.png",
       "scale": 1,
       "glyph": "◉",
       "color": "#b88a55"
     },
     "banana-peel": {
+      "inspectionLabel": "a banana peel",
       "image": "img/tiles/banana-peel.png",
       "scale": 1,
       "tileOnly": true
     },
     "beast-skeleton-large": {
+      "inspectionLabel": "a large beast skeleton",
       "image": "img/tiles/beast-skeleton-large.png",
       "scale": 1,
       "tileOnly": true
     },
     "beast-skeleton-small": {
+      "inspectionLabel": "a small beast skeleton",
       "image": "img/tiles/beast-skeleton-small.png",
       "scale": 1,
       "tileOnly": true
     },
     "broken-sword": {
+      "inspectionLabel": "a broken sword",
       "image": "img/tiles/broken-sword.png",
       "scale": 1,
       "tileOnly": true
     },
     "cave-remains": {
+      "inspectionLabel": "old remains",
       "image": "img/tiles/cave-remains.png",
       "scale": 1,
       "tileOnly": true
     },
     "debris-bones": {
+      "inspectionLabel": "scattered bones",
       "image": "img/tiles/debris-bones.png",
       "scale": 1,
       "tileOnly": true
     },
     "debris-cloth": {
+      "inspectionLabel": "scraps of cloth",
       "image": "img/tiles/debris-cloth.png",
       "scale": 1,
       "tileOnly": true
     },
     "dwarven-wall-relief": {
+      "inspectionLabel": "a dwarven wall relief",
       "image": "img/tiles/dwarven-wall-relief.png",
       "scale": 1,
       "tileOnly": true
     },
     "fallen-branch-dry": {
+      "inspectionLabel": "a dry fallen branch",
       "image": "img/tiles/fallen-branch-dry.png",
       "scale": 1,
       "tileOnly": true
     },
     "fallen-branch-leafy": {
+      "inspectionLabel": "a leafy fallen branch",
       "image": "img/tiles/fallen-branch-leafy.png",
       "scale": 1,
       "tileOnly": true
     },
     "fishbone": {
+      "inspectionLabel": "fish bones",
       "image": "img/tiles/fishbone.png",
       "scale": 1,
       "tileOnly": true
     },
     "gnawed-bone": {
+      "inspectionLabel": "a gnawed bone",
       "image": "img/tiles/gnawed-bone.png",
       "scale": 1,
       "tileOnly": true
     },
     "lily-flowering": {
+      "inspectionLabel": "a flowering water lily",
       "image": "img/tiles/lily-flowering.png",
       "scale": 1,
       "tileOnly": true
     },
     "lily-pads": {
+      "inspectionLabel": "lily pads",
       "image": "img/tiles/lily-pads.png",
       "scale": 1,
       "tileOnly": true
     },
     "mountain-water": {
+      "inspectionLabel": "a mountain spring",
       "image": "img/tiles/mountain-water.png",
       "scale": 1,
       "tileOnly": true
     },
     "plant-blue-flower": {
+      "inspectionLabel": "blue flowers",
       "image": "img/tiles/plant-blue-flower.png",
       "scale": 1,
       "tileOnly": true
     },
     "plant-spiky": {
+      "inspectionLabel": "a spiky plant",
       "image": "img/tiles/plant-spiky.png",
       "scale": 1,
       "tileOnly": true
     },
     "quarry-rocks": {
+      "inspectionLabel": "quarry rocks",
       "image": "img/tiles/quarry-rocks.png",
       "scale": 1,
       "tileOnly": true
     },
     "skull": {
+      "inspectionLabel": "a skull",
       "image": "img/tiles/skull.png",
       "scale": 1,
       "tileOnly": true
     },
     "standing-stone-blunt": {
+      "inspectionLabel": "a blunt standing stone",
       "image": "img/tiles/standing-stone-blunt.png",
       "scale": 1,
       "tileOnly": true
     },
     "standing-stone-leaning": {
+      "inspectionLabel": "a leaning standing stone",
       "image": "img/tiles/standing-stone-leaning.png",
       "scale": 1,
       "tileOnly": true
     },
     "standing-stone-split": {
+      "inspectionLabel": "a split standing stone",
       "image": "img/tiles/standing-stone-split.png",
       "scale": 1,
       "tileOnly": true
     },
     "stone-brown": {
+      "inspectionLabel": "a brown stone",
       "image": "img/tiles/stone-brown.png",
       "scale": 1,
       "tileOnly": true
     },
     "stone-grey": {
+      "inspectionLabel": "a grey stone",
       "image": "img/tiles/stone-grey.png",
       "scale": 1,
       "tileOnly": true
     },
     "stone-skull-altar": {
+      "inspectionLabel": "a stone altar with skulls",
       "image": "img/tiles/stone-skull-altar.png",
       "scale": 1,
       "tileOnly": true
     },
     "trash-wood": {
+      "inspectionLabel": "wooden debris",
       "image": "img/tiles/trash-wood.png",
       "scale": 1,
       "tileOnly": true
     },
     "tree-cage": {
+      "inspectionLabel": "a cage hanging from a tree",
       "image": "img/tiles/tree-cage.png",
       "scale": 1,
       "tileOnly": true
     },
     "wall-mushrooms": {
+      "inspectionLabel": "mushrooms growing on the wall",
       "image": "img/tiles/wall-mushrooms.png",
       "scale": 1,
       "tileOnly": true
