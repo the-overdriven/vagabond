@@ -293,12 +293,14 @@ describe('Dwarven rubble and column floor layers', () => {
           check(owningMasks.every(caveMap=>caveMap[y][x]===floor),
             'every matching cave mask follows the authoritative Z-level change')
           check(!Object.hasOwn(tileUnderlays,key),'removed rubble underlay is not retained')
-          level.caveMaps=originalMasks
           const saved=buildSaveObject()
+          check(saved.deepLevels[index].caveMaps[0]===null,
+            'uncarved cave slots serialize without a terrain grid')
           const savedMasks=saved.deepLevels[index].caveMaps.map(cm=>decodeTileGrid(cm,'cavewall'))
           check(savedMasks.some(cm=>cm?.[y]?.[x]===floor) &&
             savedMasks.every(cm=>cm?.[y]?.[x]!=='dwarvenrubble'),
             'serialized cave maps capture the cleared floor')
+          level.caveMaps=originalMasks
           check(rngState===oldRng,'clearing rubble consumes no RNG')
           // Crypt 2 is the legacy separate-map exception: its rubble must not
           // rewrite the ordinary cave at the same x/y/z.

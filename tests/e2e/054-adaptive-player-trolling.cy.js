@@ -1481,9 +1481,9 @@ describe('Adaptive Player Trolling', () => {
       let called=0
       try {
         chance=()=>{called++;return true}
-        const rngBefore=rngState, count=enemies.length
+        const sanctuaryRngState=rngState, count=enemies.length
         maybeSpawnForestAmbush(x,y)
-        check(called===0 && rngBefore===rngState && enemies.length===count,'protected forest tile has no ambush roll')
+        check(called===0 && sanctuaryRngState===rngState && enemies.length===count,'protected forest tile has no ambush roll')
         // Just outside the protected boundary, an ambush roll is allowed, but
         // it must never place an attacker one tile inside the retreat zone.
         const edge=spawnPoint.x+FLEE_DISTANCE+1

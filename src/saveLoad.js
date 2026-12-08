@@ -133,7 +133,7 @@ function buildSaveObject() {
       minePockets: structuredClone(lvl.minePockets || []),
       mineMineralValue: lvl.mineMineralValue ?? null,
       mineMineralBudget: lvl.mineMineralBudget ?? null,
-      caveMaps: lvl.caveMaps.map(cm => encodeTileGrid(cm, '#')),
+      caveMaps: lvl.caveMaps.map(cm => cm ? encodeTileGrid(cm, '#') : null),
       dungeonPackage: lvl.dungeonPackage || lvl.caves?.[0]?.dungeonPackage || null,
       traps: structuredClone(lvl.traps || []),
       hazards: structuredClone(lvl.hazards || []),
