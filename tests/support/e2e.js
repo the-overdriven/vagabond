@@ -6,6 +6,10 @@ beforeEach(() => {
 })
 
 Cypress.on('window:before:load', win => {
+  // Keep browser E2E runs silent without changing the game's mute state or audio UI.
+  win.HTMLMediaElement.prototype.play = () => Promise.resolve()
+  win.AudioContext = undefined
+  win.webkitAudioContext = undefined
   let currentGeneration = null
   win.addEventListener('vagabond:world-generation', event => {
     const {seed, width, height, traits} = event.detail

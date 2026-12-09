@@ -1800,7 +1800,10 @@ describe('Adaptive Player Trolling', () => {
         AdaptivePlayerTrolling.reset()
         player.inventory=[];player.killsBySpecies={}
         currentZ=-1;currentCave=-1;map=undergroundMap;undergroundDiscovered=undergroundDiscoveredL1
-        player.x=40;player.y=40
+        const site=[[40,40],[25,25],[25,65],[65,25],[65,65]]
+          .find(([x,y])=>!TowerMaze.inRegion(-1,x,y))
+        check(!!site,'potion test needs a site outside the tower labyrinth')
+        player.x=site[0];player.y=site[1]
         for(let y=24;y<=68;y++)for(let x=24;x<=68;x++)map[y][x]='cavefloor'
         enemies=[];groundItems=[];occupied=new Set()
         rebuildActiveLevelOccupancy();invalidateUndergroundFov()

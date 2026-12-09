@@ -8,6 +8,11 @@ module.exports = defineConfig({
     excludeSpecPattern: 'tests/e2e/world-encounter-fixes.cy.js',
     supportFile: 'tests/support/e2e.js',
     setupNodeEvents(on) {
+      on('before:browser:launch', (browser, launchOptions) => {
+        if (browser.family === 'chromium' && browser.name !== 'electron')
+          launchOptions.args.push('--mute-audio')
+        return launchOptions
+      })
       on('task', {
         logHighscoresCheckpoint(step) {
           console.log(`[highscores-exclusion] ${step}`)
