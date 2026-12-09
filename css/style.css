@@ -1416,6 +1416,38 @@ body.hint-collapsed #hint .panel-toggle {
   min-width: 30px;
 }
 
+.audio-menu {
+  position: relative;
+  display: flex;
+}
+
+#audioControls:not([hidden]) {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 1;
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.music-volume {
+  display: grid;
+  gap: 2px;
+  color: var(--parchment);
+}
+
+#musicVolume {
+  width: 116px;
+  min-height: 24px;
+  margin: 0;
+  accent-color: var(--ember-bright);
+}
+
 .slbtn:hover {
   background: var(--ember);
   color: #1a0f05;

@@ -229,21 +229,22 @@ const DungeonTraps = (() => {
     if (glancing) damage = Math.floor(damage / 3)
     else if (critical) damage *= 2
     const wasEnraged = !isPlayer && enemyIsEnraged(target)
+    let lost
     if (isPlayer) {
       damage = Math.round(damage * (1 - ArtifactCraftwork.incomingReduction(trap.type === 'projectile' ? 'projectile' : 'direct')))
-      artifactLosePlayerHp(damage,{trap:true})
+      lost = artifactLosePlayerHp(damage,{trap:true})
       absorbPlayerFatalDamage()
       checkPlayerHealthWarning()
       // Fatal outcomes resolve after triggerTrap logs the damage.
     } else {
-      damageEnemyHp(target,damage)
+      lost = damageEnemyHp(target,damage)
       if (damage > 0) breakEnemyFear(target)
       absorbEnemyFatalHit(target)
       triggerEnemyShellRetreat(target)
       logEnemyEnrageTransition(target, wasEnraged)
       // Defer removal until the hit's damage message has been logged.
     }
-    return {damage, missed:false, glancing, critical:critical && !glancing, fatal:target.hp <= 0}
+    return {damage, lost, missed:false, glancing, critical:critical && !glancing, fatal:target.hp <= 0}
   }
 
   function triggerTrap(trap, actor) {
@@ -266,9 +267,11 @@ const DungeonTraps = (() => {
     }
     const at = target ? {x:target.x, y:target.y} : null
     const result = target ? hit(target, trap) : null
-    // Nothing below changes gameplay or consumes gameplay RNG.
-    if (path && path.length > 1) spawnProjectileAnim(path, 'arrow')
+    const impactDelay = path?.length > 1 ? RANGED_CONFIG.projectileAnimationMs : 0
+    if (path?.length > 1) spawnProjectileAnim(path, 'arrow')
     if (!target) { log('A wall mechanism fires an arrow through the ruins.', 'info'); return }
+    if (trap.type === 'projectile' && result.lost > 0 &&
+        (target === player || enemyIsVisibleOnMainView(target))) playLootSound('arrowHit', impactDelay)
     spawnDamageNumber(at.x, at.y, result.immune ? 'Immune!' : result.missed ? 'Miss!' : result.damage,
       target === player ? RENDER_STYLE.damage.playerHit : RENDER_STYLE.damage.enemyHit)
     const who = target === player ? 'You' : target.name
@@ -277,8 +280,8 @@ const DungeonTraps = (() => {
       `${who} take${target === player ? '' : 's'} ${result.damage} damage from ${trap.type === 'spikes' ? 'the spikes' : 'a wall arrow'}${result.glancing ? ' (glancing)' : result.critical ? ' (critical)' : ''}.`,
       target === player ? 'bad' : 'info')
     if (result.fatal) {
-      if (target === player) die(null, 'dungeon trap')
-      else killEnemy(target, false)
+      if (target === player) die(null, 'dungeon trap', impactDelay)
+      else killEnemy(target, false, 'trap', impactDelay)
     }
   }
 

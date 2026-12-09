@@ -274,6 +274,7 @@ const ArtifactCraftwork = (() => {
     const damage = roll * (chance(enemyCriticalHitChance(attacker)) ? 2 : 1)
     const breaks = damage * (1-incomingReduction(impact,[shield])) >= shieldDefense(shield)
     if (breaks) removeOrbitingShield(shield)
+    playLootSound('combatBlock', delay)
     log('Your orbiting ' + shield.name + (breaks ? ' shatters absorbing the hit.' : ' absorbs the hit.'),'good')
     spawnDamageNumber(player.x,player.y,breaks ? 'Shattered!' : 'Absorbed!','#8dc4e8',delay)
     if (melee) onMeleeReceived(attacker,[shield])

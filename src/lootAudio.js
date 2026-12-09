@@ -1,76 +1,206 @@
 // Presentation only: no game RNG, turn processing, save fields or replay actions.
 const LootAudio = (() => {
-  const files = [null, 'gear-drop', 'rare-drop', 'exceptional-prefix-drop', 'artifact-drop']
+  const files = new Map([
+    [1, ['gear-drop.wav']],
+    ['gearPickup', ['872675_19311584-lq.mp3']],
+    [2, ['rare-drop.wav']],
+    [3, ['exceptional-prefix-drop.wav']],
+    [4, ['artifact-drop.wav']],
+    ['gold', [
+      'alexzavesa-clinking-coins-1-468432.mp3',
+      'alexzavesa-clinking-coins-5-468425.mp3',
+      'alexzavesa-clinking-coins-8-468434.mp3',
+      'freesound_gamestudio-drop-coin-384921.mp3',
+      'yodguard-coin-collect-3-540190.mp3'
+    ]],
+    ['paper', [
+      'freesound_community-paper-98966.mp3',
+      'makigai_maimai-paper-245786.mp3'
+    ]],
+    ['fallback', [
+      'floraphonic-slime-splatter-3-220268.mp3',
+      'floraphonic-slime-splatter-8-220266.mp3'
+    ]],
+    ['arrows', ['arrow-pickup.wav']],
+    ['bow', ['bow-pickup.wav']],
+    ['potion', ['freesound_community-085594_potion-35983.mp3']],
+    ['key', ['freesound_community-key-get-39925.mp3']],
+    ['gem', ['freesound_community-diamond-slot-35963.mp3']],
+    ['plants', ['freesound_community-rustling-grass-1-101282.mp3']],
+    ['bowDrop', ['bow-drop.wav']],
+    ['crateBreak', ['freesound_community-crate-break-1-93926.mp3', 'freesound_community-box-crash-106687.mp3']],
+    ['pickaxe', ['creatorshome-pickaxe-blow-333695.mp3']],
+    ['waterFill', ['freesound_community-water-drop-3-84577.mp3']],
+    ['theft', ['lesiakower-coin-collect-retro-8-bit-sound-effect-145251.mp3']],
+    ['doorClose', ['dragon-studio-door-slam-478362.mp3']],
+    ['doorBash', ['soundreality-door-slam-172171.mp3']],
+    ['doorBreach', ['universfield-door-slam-229310.mp3']],
+    ['doorUnlock', ['freesound_community-unlock-the-door-1-46012.mp3']],
+    ['doorOpen', ['dragon-studio-door-opening-397990.mp3', 'soundreality-opening-door-411632.mp3']],
+    ['doorLocked', ['dragon-studio-door-closed-382707.mp3']],
+    ['corpseLoot', ['tommasomotteran-item-pickup-game-ui-collect-sfx-553942.mp3']],
+    ['combatHit', ['620354_13732472-lq.mp3']],
+    ['arrowHit', ['djartmusic-arrow-twang_01-306041.mp3']],
+    ['combatGlance', ['54427377-sword-slash-476148.mp3']],
+    ['combatBlock', ['daviddumaisaudio-sword-slash-with-metal-shield-impact-185433.mp3']],
+    ['combatMiss', ['universfield-fast-swoosh-383967.mp3']],
+    ['enemyDeath', ['universfield-character-fall-impact-352287.mp3', 'universfield-fatal-body-fall-thud-352716.mp3']],
+    ['playerDeath', ['tommasomotteran-game-over-orchestral-stinger-cartoon-defeat-546515.mp3']],
+  ])
+  const allFiles = [...files.values()].flat()
+  const actionCues = new Set([
+    'bowDrop', 'crateBreak', 'pickaxe', 'waterFill',
+    'doorClose', 'doorBash', 'doorBreach', 'doorUnlock', 'doorOpen', 'doorLocked', 'corpseLoot'
+  ])
+  const lastVariant = new Map()
+  const combatCues = new Set(['combatHit', 'combatGlance', 'combatBlock', 'combatMiss', 'arrowHit'])
+  const active = new Map()
+  const activeCombat = new Set()
+  const scheduled = new Set()
+  const laneGain = {loot:0.45, action:0.30, theft:0.25, combat:0.38, death:0.42}
   const storageKey = 'vagabond_sound_muted'
   const AudioContextClass = window.AudioContext || window.webkitAudioContext
   const button = document.getElementById('btnSound')
+  const controls = document.getElementById('audioControls')
+  const muteButton = document.getElementById('btnMute')
+  const musicVolume = document.getElementById('musicVolume')
+  const musicVolumeKey = 'vagabond_music_volume'
   const buffers = new Map()
   let muted = false
-  let context = null, active = null
-  let loading = false
+  let context = null
+  let nextLoadAt = 0
   try { muted = localStorage.getItem(storageKey) === '1' } catch { /* Storage is optional. */ }
+
+  if (musicVolume) {
+    try {
+      const saved = localStorage.getItem(musicVolumeKey)
+      if (saved !== null && /^(?:100|[0-9]{1,2})$/.test(saved)) musicVolume.value = saved
+    } catch { /* Storage is optional. */ }
+    MusicAudio.setVolume(Number(musicVolume.value) / 100)
+    musicVolume.addEventListener('input', () => {
+      MusicAudio.setVolume(Number(musicVolume.value) / 100)
+      try { localStorage.setItem(musicVolumeKey, musicVolume.value) } catch { /* Optional. */ }
+    })
+  }
 
   function updateButton() {
     button.textContent = muted ? '🔇' : '🔊'
-    button.setAttribute('aria-pressed', String(!muted))
-    button.title = muted ? 'Enable sound' : 'Mute sound'
+    muteButton.textContent = muted ? 'Unmute sound' : 'Mute sound'
   }
 
-  function stop() {
-    const previous = active
-    active = null
+  function showControls(open) {
+    controls.hidden = !open
+    button.setAttribute('aria-expanded', String(open))
+  }
+
+  function stopLane(lane) {
+    const previous = active.get(lane)
+    active.delete(lane)
     if (previous) {
       try { previous.source.stop() } catch { /* Already ended. */ }
     }
   }
 
+  function stop() {
+    for (const timer of scheduled) clearTimeout(timer)
+    scheduled.clear()
+    for (const lane of active.keys()) stopLane(lane)
+    for (const source of activeCombat) {
+      try { source.stop() } catch { /* Already ended. */ }
+    }
+    activeCombat.clear()
+  }
+
   function unlock(event) {
-    // Do not start playback just before the speaker's own mute click.
-    if (event?.target?.closest?.('#btnSound')) return
-    MusicAudio.sync(!muted, true)
+    if (!controls.hidden && event?.type === 'keydown' && event.key === 'Escape') {
+      showControls(false)
+      button.focus()
+      event.preventDefault()
+      event.stopPropagation()
+      return
+    }
+    if (!controls.hidden && event?.type === 'pointerdown' && !event.target?.closest?.('.audio-menu'))
+      showControls(false)
+    // Avoid starting playback just before a mute click.
+    if (event?.target?.closest?.('#btnMute')) return
     unlockEffects()
+    MusicAudio.sync(!muted, true)
   }
 
   function unlockEffects() {
     if (muted || !AudioContextClass) return
     try {
       if (!context) context = new AudioContextClass()
+      MusicAudio.useContext(context)
       if (context.state !== 'running') context.resume().catch(() => {})
-      if (loading || buffers.size === files.length - 1) return
-      loading = true
-      // Begin on the first user gesture, before any loot is normally awarded.
-      // Failed assets are retried on a later gesture, without blocking play.
-      Promise.all(files.slice(1).map(async (name, index) => {
-        const priority = index + 1
-        if (buffers.has(priority)) return
+      if (Date.now() < nextLoadAt || buffers.size === allFiles.length) return
+      nextLoadAt = Infinity
+      // Begin on the first gesture. Back off before retrying missing files so
+      // offline games do not issue a new request for each missing clip per move.
+      Promise.all(allFiles.map(async name => {
+        if (buffers.has(name)) return
         try {
-          const response = await fetch(`audio/loot/${name}.wav`)
-          if (response.ok) buffers.set(priority, await context.decodeAudioData(await response.arrayBuffer()))
+          const response = await fetch(`audio/loot/${name}`)
+          if (response.ok) buffers.set(name, await context.decodeAudioData(await response.arrayBuffer()))
         } catch { /* Audio failures must never interrupt the game. */ }
-      })).finally(() => { loading = false })
+      })).finally(() => { nextLoadAt = Date.now() + 15_000 })
     } catch { /* Audio may be unavailable or blocked by the browser. */ }
   }
 
-  function play(priority) {
-    if (muted || document.hidden || !priority || context?.state !== 'running' ||
-        !buffers.has(priority)) return
-    // Do not stack many simultaneous loot sounds. An ongoing rarer cue wins.
-    if (active && active.priority > priority) return
-    stop()
+  function priority(cue) {
+    if (typeof cue === 'number') return cue
+    if (cue === 'fallback') return 0.5
+    if (cue === 'gold') return 0.75
+    return cue === 'bow' || cue === 'gearPickup' ? 1 : 0.9
+  }
+
+  function preferred(first, second) {
+    return priority(second) > priority(first) ? second : first
+  }
+
+  function play(cue, delay = 0) {
+    const variants = files.get(cue)
+    if (muted || document.hidden || !variants || context?.state !== 'running') return
+    if (delay > 0) {
+      const level = currentZ, levelMap = map
+      const timer = setTimeout(() => {
+        scheduled.delete(timer)
+        if (currentZ === level && map === levelMap) play(cue)
+      }, delay)
+      scheduled.add(timer)
+      return
+    }
+    const lane = cue === 'playerDeath' || cue === 'enemyDeath' ? 'death' :
+      combatCues.has(cue) ? 'combat' : cue === 'theft' ? 'theft' : actionCues.has(cue) ? 'action' : 'loot'
+    // For simultaneous loot, rarity matters. Common sounds from successive
+    // actions may replace one another regardless of the reward type.
+    const strength = typeof cue === 'number' ? cue : cue === 'playerDeath' ? 2 : 1
+    if (active.get(lane)?.priority > strength) return
+    const available = variants.filter(name => buffers.has(name))
+    if (!available.length) return
+    const last = lastVariant.get(cue)
+    const choices = available.length > 1 ? available.filter(name => name !== last) : available
+    // Variant selection belongs to presentation, never the replay RNG.
+    const name = choices.length === 1 ? choices[0] : choices[Math.floor(Math.random() * choices.length)]
+    const overlaps = lane === 'combat'
+    if (!overlaps) stopLane(lane)
     try {
       const source = context.createBufferSource()
       const gain = context.createGain()
-      source.buffer = buffers.get(priority)
-      gain.gain.value = 0.45
+      source.buffer = buffers.get(name)
+      gain.gain.value = laneGain[lane]
       source.connect(gain)
       gain.connect(context.destination)
       source.onended = () => {
-        if (active?.source === source) active = null
+        if (overlaps) activeCombat.delete(source)
+        else if (active.get(lane)?.source === source) active.delete(lane)
         source.disconnect()
         gain.disconnect()
       }
       source.start()
-      active = {source, priority}
+      if (overlaps) activeCombat.add(source)
+      else active.set(lane, {source, priority: strength})
+      lastVariant.set(cue, name)
     } catch { /* A failed cue does not affect loot. */ }
   }
 
@@ -78,19 +208,20 @@ const LootAudio = (() => {
     muted = !muted
     try { localStorage.setItem(storageKey, muted ? '1' : '0') } catch { /* Optional. */ }
     updateButton()
-    MusicAudio.sync(!muted, true)
     if (muted) stop()
     else unlockEffects()
+    MusicAudio.sync(!muted, true)
   }
 
   updateButton()
-  button.addEventListener('click', toggle)
+  button.addEventListener('click', () => showControls(controls.hidden))
+  muteButton.addEventListener('click', toggle)
   // Touch browsers may require pointerup or click instead of pointerdown.
   for (const type of ['pointerdown', 'pointerup', 'keydown', 'click'])
-    document.addEventListener(type, unlock, {capture:true, passive:true})
+    document.addEventListener(type, unlock, {capture:true, passive:type!=='keydown'})
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stop()
     MusicAudio.sync(!muted)
   })
-  return {play, stop, syncMusic: () => MusicAudio.sync(!muted)}
+  return {play, preferred, stop, syncMusic: () => MusicAudio.sync(!muted)}
 })()

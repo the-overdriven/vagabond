@@ -72,7 +72,17 @@ describe('One-time monster theft', () => {
         resetTheftArena();const e=makeThief()
         const item={kind:'weapon',name:'Lost Blade',tier:2,atk:7,identified:false,
           hunterQuestId:'exact-quest',modifiers:[{key:'vital',value:2}],lore:'Remember me'}
-        player.inventory=[item];tryEnemyTheft(e)
+        player.inventory=[item]
+        const play=LootAudio.play, sounds=[]
+        const animationsDisabled=replayAnimationsDisabled
+        try {
+          LootAudio.play=cue=>sounds.push(cue)
+          replayAnimationsDisabled=false
+          chance=()=>false;tryEnemyTheft(e)
+          theftCheck(sounds.length===0,'failed theft is silent')
+          chance=()=>true;tryEnemyTheft(e)
+          theftCheck(sounds.length===1 && sounds[0]==='theft','successful theft plays its own cue')
+        } finally {LootAudio.play=play;replayAnimationsDisabled=animationsDisabled}
         theftCheck(!player.inventory.length && JSON.stringify(e.stolenItem)===JSON.stringify(item),'exact item metadata')
         item.modifiers[0].value=99
         theftCheck(e.stolenItem.modifiers[0].value===2,'independent item snapshot')

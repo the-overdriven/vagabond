@@ -4788,7 +4788,7 @@ const AdaptivePlayerTrolling = (() => {
       const index=player.inventory.findIndex(item=>item.kind===cfg.itemKind)
       if (index<0) return false
       player.inventory.splice(index,1)
-      player.gold+=cfg.rewardGold
+      receiveLootGold(cfg.rewardGold)
       state.completed.push('fort_quest')
       debugEvent('Fort Quest completed and paid; no repeat reward.')
       log(`Merchant says: The old trade records! That is exactly what I needed. Here are your ${cfg.rewardGold} gold, as promised.`, 'good')

@@ -93,9 +93,12 @@ describe('Sealed Dwarven gas chambers', () => {
       check(groundItems.some(g=>g.kind==='skeleton'&&g.x===doors[1].x),'items on doors remain')
       // Keep the actor outside the hazard while testing the emergency mechanism.
       player.x=doors[0].x;player.y=doors[0].y-1
-      const oldChance=chance
+      const oldChance=chance, play=LootAudio.play
+      const animationsDisabled=replayAnimationsDisabled, sounds=[]
       chance=()=>true
       try {
+        replayAnimationsDisabled=false
+        LootAudio.play=cue=>sounds.push(cue)
         check(DungeonHazards.onDoorInteraction(doors[0].x,doors[0].y,false),'unarmed message')
         check(h.successfulHits===0,'no bare-fist breach')
         DungeonHazards.onDoorInteraction(doors[0].x,doors[0].y,true)
@@ -104,7 +107,9 @@ describe('Sealed Dwarven gas chambers', () => {
         check(h.successfulHits===2 && doors.every(p=>map[p.y][p.x]==='dwarvendoorbreached'),
           'second shared strike opens BOTH leaves')
         check(h.state==='active','breaching does not vent gas itself')
-      } finally {chance=oldChance}
+        check(JSON.stringify(sounds)==='["doorBash","doorBreach"]',
+          'only actual strikes play audio and the final blow uses its own cue')
+      } finally {chance=oldChance;LootAudio.play=play;replayAnimationsDisabled=animationsDisabled}
       for(let n=0;n<16;n++){turnCount++;DungeonHazards.onPlayerTurnConsumed(turnCount)}
       check(h.state==='vented' && h.remainingTurns===0,'15 action expiry does not softlock')
       check(DungeonHazards.validate(deepLevels[3]),'valid final geometry')

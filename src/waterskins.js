@@ -86,6 +86,7 @@ const Waterskins = (() => {
       if (barrel) barrel.alePortions -= take
       item.liquid = source
       item.portions += take
+      if (source === 'water') playLootSound('waterFill')
       log(source === 'water' ? 'You fill your waterskin with water.' :
         `You fill your waterskin with ${take} portion${take===1?'':'s'} of dwarven ale.`, 'good')
     })

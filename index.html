@@ -345,7 +345,16 @@ more difficult:
       <button class="slbtn" id="btnLoad" title="Load game from a .json file">📂 Load</button>
       <button class="slbtn" id="btnReplay" title="Play Replay" aria-label="Play Replay" style="display:none">▶</button>
       <button class="slbtn" id="btnGraveyard" type="button" aria-label="Graveyard" title="Graveyard">💀</button>
-      <button class="slbtn" id="btnSound" type="button" aria-label="Sound" aria-pressed="true" title="Mute sound">🔊</button>
+      <div class="audio-menu">
+        <button class="slbtn" id="btnSound" type="button" aria-label="Sound settings"
+          aria-controls="audioControls" aria-expanded="false" title="Sound settings">🔊</button>
+        <div id="audioControls" hidden>
+          <label class="music-volume">Music volume
+            <input id="musicVolume" type="range" min="0" max="100" value="12">
+          </label>
+          <button class="slbtn" id="btnMute" type="button">Mute sound</button>
+        </div>
+      </div>
       <button class="slbtn" id="btnHighscores" type="button" aria-label="Highscores" title="Highscores">🏆</button>
       <input type="file" id="fileLoad" accept="application/json,.json" class="visually-hidden">
     </div>
@@ -402,7 +411,7 @@ more difficult:
           </div>
           <span id="raceError"></span>
           <div class="race-footer-actions">
-            <a class="music-credits-link" href="https://github.com/the-overdriven/vagabond/blob/HEAD/CREDITS.md" target="_blank" rel="noopener">Music credits</a>
+            <a class="music-credits-link" href="https://github.com/the-overdriven/vagabond/blob/HEAD/CREDITS.md" target="_blank" rel="noopener">Audio credits</a>
             <button class="slbtn" id="btnCrashReport" type="button" hidden>Download crash report</button>
             <span class="inline-actions race-start-actions">
               <button class="slbtn" id="btnRaceRecover" type="button" hidden title="Load the latest manual save stored on this device">Load local save</button>
@@ -2033,6 +2042,7 @@ more difficult:
         return true
       }
       map[player.y][player.x]='dwarvenminesopen'
+      playLootSound('pickaxe')
       log('You clear the collapsed passage with your pickaxe.', 'good')
       consecutiveWaitTurns=0
       enemyTurn()
@@ -2231,6 +2241,7 @@ more difficult:
     if (!replayAnimationsDisabled && (cameraAnimating || attackAnim || chargeAnimationPending() || enemyAttackPresentationPending())) return false
     const closingGate = map[y]?.[x] === 'dwarvengateopen'
     if (!closeDungeonDoorAt(x, y)) return false
+    playLootSound('doorClose')
     clearAutoPath()
     hoveredAutoPath = null
     consecutiveWaitTurns = 0
@@ -2360,6 +2371,7 @@ more difficult:
     target.crate.hp = Math.max(0, target.crate.hp - damage)
     const broken = target.crate.hp === 0
     if (broken) {
+      playLootSound('crateBreak')
       map[y][x] = 'dwarvencratepieces'
       ArtifactProfanum.refreshTripwire()
       target.level.crates.splice(target.index, 1)
@@ -2422,6 +2434,7 @@ more difficult:
     if (!TILE[floor]?.walk) return 0
     const key = rubbleStrikeKey(x, y)
     const strikes = (rubbleStrikes[key] || 0) + 1
+    playLootSound('pickaxe')
     if (strikes < rubbleStrikesRequired(x, y)) {
       rubbleStrikes[key] = strikes
       return 1
@@ -6392,15 +6405,42 @@ more difficult:
     return rare ? 2 : 0
   }
 
-  function playLootSound(priority) {
-    if (priority && !replayPlaying && !replaySimulationMode && !replayAnimationsDisabled)
-      LootAudio.play(priority)
+  function lootCue(item, sourceTier = 0, rare = false, {monsterDrop = false} = {}) {
+    const quality = lootSoundPriority(item, sourceTier, rare)
+    if (quality > 1) return quality
+    if (item.rangedAtk) return 'bow'
+    if (quality) return monsterDrop ? quality : 'gearPickup'
+    const {kind} = item
+    if (isScrollKind(kind) || ['treasuremap','tauntingNote','dwarvenTradeLedger'].includes(kind)) return 'paper'
+    if (kind.toLowerCase().endsWith('potion')) return 'potion'
+    if (kind === 'arrows') return 'arrows'
+    if (['blackkey','dwarvenkey'].includes(kind)) return 'key'
+    if (kind === 'amber' || Mining.isMineralKind(kind)) return 'gem'
+    if (['herb','berries','mushroom','ediblemushroom','brushwood'].includes(kind)) return 'plants'
+    return 'fallback'
+  }
+
+  function playLootSound(cue, delay = 0) {
+    if (cue && !replayPlaying && !replaySimulationMode && !replayAnimationsDisabled)
+      LootAudio.play(cue, delay)
+  }
+
+  function receiveLootGold(amount) {
+    player.gold += amount
+    if (amount > 0) playLootSound('gold')
+  }
+
+  function receiveLootItem(kind, overrides) {
+    const item = addInventoryItem(kind, overrides)
+    playLootSound(lootCue(item))
   }
 
   function enemyLootSubject(e) {
     return e.adaptiveEventId==='last_survivor' && e.name?.endsWith(', Last Survivor')
       ? e.name : `The ${e.name}`
   }
+
+  const ENEMY_LOOT_SOUND_DELAY_MS = 1000 / 3
 
   function lootFromEnemy(e, onGround = false, visibleAtDeath = false, deathFxDelay = 0, deathContext = null) {
     const report=(message,tone)=>{if(!deathContext?.hiddenLinkedDeath) log(message,tone)}
@@ -6409,9 +6449,12 @@ more difficult:
     const strength = deathContext?.strength ?? (enemyArtifactLootEligible(e)
       ? monsterLootStrength(enemyPermanentStats(e)) : 0)
     let rareFxQueued = false
-    let soundPriority = 0
+    let soundCue = 0
     const noteLootSound = (item, rare = false) => {
-      if (visibleAtDeath) soundPriority = Math.max(soundPriority, lootSoundPriority(item, e.tier, rare))
+      if (!visibleAtDeath) return
+      const cue = onGround ? lootSoundPriority(item, e.tier, rare) :
+        lootCue(item, e.tier, rare, {monsterDrop:true})
+      soundCue = LootAudio.preferred(soundCue, cue)
     }
     const showRareDrop = rare => {
       if (!rare || rareFxQueued || !visibleAtDeath) return
@@ -6426,6 +6469,7 @@ more difficult:
       if (remaining) {
         if (onGround) placeEnemyLootOnGround(e, createItem('arrows', {count:remaining}))
         else addInventoryItem('arrows', {count:remaining})
+        noteLootSound({kind:'arrows'})
         report(onGround
           ? `${enemyLootSubject(e)} drops ${remaining} arrow${remaining === 1 ? '' : 's'} on the ground.`
           : `You collect ${remaining} arrow${remaining === 1 ? '' : 's'} from the ${e.name}.`, 'loot')
@@ -6482,7 +6526,7 @@ more difficult:
       const name = itemDefinition(selected.kind).name
       report(`${enemyLootSubject(e)} dropped ${count === 1 ? name : count + ' × ' + name}.`, 'loot')
       showRareDrop(selected.chance < 0.10)
-      noteLootSound(null, selected.chance < 0.10)
+      noteLootSound({kind:selected.kind}, selected.chance < 0.10)
     }
 
     // Fungus always yields ordinary unidentified mushrooms. Keep this separate
@@ -6494,13 +6538,14 @@ more difficult:
         if (onGround) placeEnemyLootOnGround(e, createItem('mushroom'))
         else addMushroom()
       }
+      noteLootSound({kind:'mushroom'})
       report(`${enemyLootSubject(e)} dropped ${mushroomCount} mushroom${mushroomCount === 1 ? '' : 's'}.`, 'loot')
     }
 
     // Gold drops from enemies have been disabled (per design decision) -
     // code kept/commented for easy reinstatement rather than deleted.
     // player.gold += Math.max(1, Math.round(randInt(1,5)*e.tier*(1+mf*0.05)));
-    maybeDropTombstone(e, onGround, deathContext?.hiddenLinkedDeath)
+    if (maybeDropTombstone(e, onGround, deathContext?.hiddenLinkedDeath)) noteLootSound({kind:'tombstone'})
     // Independent trinket roll first, then the one stored equipment attempt.
     // Preserve the existing trinket death-credit rules (including trap deaths).
     if (enemyArtifactLootEligible(e) && Number.isFinite(strength) &&
@@ -6525,7 +6570,7 @@ more difficult:
       reportLoot(`${enemyLootSubject(e)} dropped ${label}.`, item, label)
       showRareDrop(isRareMonsterDrop(item, e.tier))
       noteLootSound(item)
-      playLootSound(soundPriority)
+      playLootSound(soundCue, deathFxDelay + ENEMY_LOOT_SOUND_DELAY_MS)
       // Adaptive enemies' enchanted gear is a visible ground pickup, not
       // silently added to inventory or auto-equipped after a melee kill.
       if (onGround || e.adaptiveEventId === 'fan_club' && AdaptivePlayerTrolling.active()) {
@@ -6536,7 +6581,7 @@ more difficult:
       carryItem(item)
       return
     }
-    playLootSound(soundPriority)
+    playLootSound(soundCue, deathFxDelay + ENEMY_LOOT_SOUND_DELAY_MS)
   }
 
   function xpForEnemy(e) {
@@ -6746,6 +6791,7 @@ more difficult:
       e.theftEscapeSteps = 0
       e.attackStart = undefined
       log(`${e.name} steals ${amount} gold and runs away!`, 'bad')
+      playLootSound('theft')
       tryWoundedEnemyFlee(e, true)
       updateHud()
       return true
@@ -6766,6 +6812,7 @@ more difficult:
     ArtifactWayfaring.inventoryChanged(stolen.item)
     e.theftUsed = true
     beginStolenItemEscape(e,stolenItem,`${e.name} has snatched ${artifactDisplayName(stolenItem)} from you and runs away!`)
+    playLootSound('theft')
     tryWoundedEnemyFlee(e, true)
     updateHud()
     if (invOpen) renderInventory()
@@ -6913,10 +6960,17 @@ more difficult:
     }
     const strikeWeapon = isBreachWeapon(player.equip.weapon) ? player.equip.weapon : null
     const masterwork = !!strikeWeapon && !isExtraAttack && !strike.single && !strike.forced && masterworkOpening(e)
-    if (!masterwork && tryEvadePlayerAttack(e,strike.dodgeMultiplier ?? 1)) {ArtifactOmens.missed(e,'evaded',extraAttackKind);artifactClearGrowingMalice(); ArtifactOmens.finishAttempt(luck); return false}
+    if (!masterwork && tryEvadePlayerAttack(e,strike.dodgeMultiplier ?? 1)) {
+      playLootSound('combatMiss')
+      ArtifactOmens.missed(e,'evaded',extraAttackKind)
+      artifactClearGrowingMalice()
+      ArtifactOmens.finishAttempt(luck)
+      return false
+    }
     const trainedMiss = Math.max(0, missChance(playerSpd(), enemySpd(e)) - oneHandedMissReduction()) * (strike.dodgeMultiplier ?? 1)
     const miss = targetWasInvisible ? Math.max(MONSTER_INVISIBILITY_MISS_CHANCE, trainedMiss) : trainedMiss
     if (!masterwork && ArtifactOmens.playerMiss(Waterskins.adjustMiss(miss-(juggled?artifactRule('juggler','hitBonus'):0)))) {
+      playLootSound('combatMiss')
       ArtifactOmens.missed(e,'ordinary',extraAttackKind)
       artifactClearGrowingMalice()
       spawnDamageNumber(e.x, e.y, 'Miss!', RENDER_STYLE.damage.miss)
@@ -6978,6 +7032,7 @@ more difficult:
         `Blood Pact consumes ${bloodPactCost} HP and adds ${bloodPactBonus} damage!`,
         `Your weapon draws ${bloodPactCost} HP from you!`)
     }
+    playLootSound(glancing ? 'combatGlance' : 'combatHit')
     const pactFatal = player.hp <= 0
     const beforeHitHp = e.hp
     const effectiveDamage = Math.min(Math.max(0,e.hp),dmg)
@@ -7111,6 +7166,7 @@ more difficult:
       : charge ? missChance(enemySpd(e), playerSpd()) / 2
       : 1 - (1 - missChance(enemySpd(e), playerSpd())) * hitMultiplier,luck),fate,null,'dodge'))) {
       spawnDamageNumber(player.x, player.y, 'Miss!', RENDER_STYLE.damage.miss, attackPresentation.delay + 100)
+      playLootSound('combatMiss', attackPresentation.delay + 100)
       log(`The ${e.name} attacks${weaponText} but misses you.`, 'good')
       ArtifactWayfaring.onDodge()
       if (playerHasArtifactAbility('elusive') && !player.artifactElusiveReady) {
@@ -7132,7 +7188,11 @@ more difficult:
     if (fate.critical) dmg = Math.round(dmg * 2)
     if (glancing || blocked) dmg = Math.floor(dmg / 3)
     const incoming = artifactIncomingHit(dmg, e, fate, true, 'melee')
-    if (incoming.evaded) {ArtifactOmens.finishAttempt(luck);return false}
+    if (incoming.evaded) {
+      playLootSound('combatMiss', attackPresentation.delay + 100)
+      ArtifactOmens.finishAttempt(luck)
+      return false
+    }
     const intervention = ArtifactOmens.divineIntervention(e, incoming, fate, {glancing,blocked})
     if (intervention.cancelled) {
       ArtifactOmens.finishAttempt(luck); updateHud()
@@ -7142,6 +7202,8 @@ more difficult:
       glancing = intervention.defense==='glance'; blocked = intervention.defense==='block'
       fate.critical=false
     }
+    if (!incoming.absorbed || blocked)
+      playLootSound(blocked ? 'combatBlock' : glancing ? 'combatGlance' : 'combatHit', attackPresentation.delay + 100)
     const shieldAtBlock=blocked ? player.equip.shield : null
     incoming.commit?.(intervention.rawDamage)
     const critical=fate.critical
@@ -7330,10 +7392,12 @@ more difficult:
       log(`Your arrow passes harmlessly through the ${e.name}!`, 'bad')
       spawnDamageNumber(e.x, e.y, 'Immune!', RENDER_STYLE.damage.miss, deathFxDelay)
     } else if (!masterwork && tryEvadePlayerAttack(e)) {
+      playLootSound('combatMiss', deathFxDelay)
       ArtifactOmens.missed(e,'evaded')
       log(`Your arrow misses the dodging ${e.name}.`, 'info')
     } else if (!masterwork && ArtifactOmens.playerMiss(Waterskins.adjustMiss(marksmanshipMissChance(missChance(playerSpd(), enemySpd(e))) -
         (playerHasArtifactAbility('deadeye') && playerHeldPosition() ? artifactRule('deadeye','hitBonus') : 0)))) {
+      playLootSound('combatMiss', deathFxDelay)
       ArtifactOmens.missed(e,'ordinary')
       log(`You shoot at the ${e.name} but miss.`, 'info')
       spawnDamageNumber(e.x, e.y, 'Miss!', RENDER_STYLE.damage.miss, deathFxDelay)
@@ -7368,7 +7432,9 @@ more difficult:
       const dmg = damages.reduce((total, damage) => total + damage, 0)
       const directDamage = Math.min(Math.max(0,e.hp),dmg)
       const cruelPower=ArtifactOmens.cruelDestinyHit(e,bow,true,directDamage)
-      damageEnemyHp(e,dmg,{playerCredit:true,direct:true})
+      const lost = damageEnemyHp(e,dmg,{playerCredit:true,direct:true})
+      const cue = lost > 0 ? 'arrowHit' : shield?.absorbed ? 'combatBlock' : glancing ? 'combatGlance' : 'combatHit'
+      playLootSound(cue, deathFxDelay)
       if (directDamage > 0) artifactOnDirectPlayerHit()
       trainCombatSkill('marksmanship', e, dmg)
       if (targetWasInvisible) revealEnemyInvisibility(e)
@@ -7515,6 +7581,7 @@ more difficult:
       spawnProjectileAnim(projectilePath, projectile, animationDelay, presentation.delay)
       spawnPlayerProjectileDodge(e, presentation.start + animationDelay - dodgeLead)
       spawnDamageNumber(player.x, player.y, 'Miss!', RENDER_STYLE.damage.miss, presentation.delay + animationDelay)
+      playLootSound('combatMiss', presentation.delay + animationDelay)
       log(`You dodge the ${possessive}.`, 'good')
       ArtifactWayfaring.onDodge()
       const impactDelay = presentation.delay + animationDelay
@@ -7535,6 +7602,7 @@ more difficult:
     else dmg = Math.max(1, dmg)
     const incoming = artifactIncomingHit(dmg, e, fate, true, spellAttack ? 'magic' : 'projectile')
     if (incoming.evaded) {
+      playLootSound('combatMiss', animationDelay)
       ArtifactProfanum.catchArrow(projectile, spellAttack)
       ArtifactOmens.finishAttempt(luck)
       return false
@@ -7543,8 +7611,10 @@ more difficult:
     if (intervention.cancelled) {
       const presentation = queueEnemyAttackPresentation(animationDelay, !spellAttack)
       spawnProjectileAnim(projectilePath, projectile, animationDelay, presentation.delay)
-      if (['dodge', 'evade'].includes(intervention.defense))
+      if (['dodge', 'evade'].includes(intervention.defense)) {
+        playLootSound('combatMiss', presentation.delay + animationDelay)
         ArtifactProfanum.catchArrow(projectile, spellAttack, presentation.delay + animationDelay)
+      }
       ArtifactOmens.finishAttempt(luck); updateHud()
       return player.hp<=0 || !!deathTransition
     }
@@ -7560,6 +7630,9 @@ more difficult:
     spawnProjectileAnim(projectilePath, projectile, animationDelay, presentation.delay)
     if (critical) spawnDamageNumber(player.x, player.y, 'Crit!', RENDER_STYLE.damage.critical, presentation.delay + animationDelay)
     spawnDamageNumber(player.x, player.y, dmg, RENDER_STYLE.damage.playerHit, presentation.delay + animationDelay + (critical ? 120 : 0))
+    const arrowHit = !spellAttack && projectile === 'arrow' && effectiveDamage > 0
+    if (arrowHit || !incoming.absorbed)
+      playLootSound(arrowHit ? 'arrowHit' : glancing ? 'combatGlance' : 'combatHit', presentation.delay + animationDelay)
     if (incoming.absorbed) {
       // Aegis has already logged its activation at impact.
     } else if (glancing) {
@@ -7670,6 +7743,7 @@ more difficult:
       if (!vesselGhost && cause === 'trap') log(`The ${e.name} is killed by a trap.`, 'info')
     }
     e.alive = false
+    if (visibleAtDeath) playLootSound('enemyDeath', deathFxDelay)
     ArtifactOmens.grimEnemyKilled(e) // Fulfill an existing survival pact even for a rewardless enemy.
     if (vesselGhost) ArtifactSpirits.recoverSoul(e)
     if (e.id && e.id === player.artifactMaliceTargetId) artifactClearGrowingMalice()
@@ -7716,7 +7790,7 @@ more difficult:
         kind:'stolenloot',gold:e.stolenGold})
       e.stolenGold=0
     }
-    if (!vesselGhost && !e.artifactSoulGhost && cause !== 'sacrifice' && !Mimics.deathLoot(e, visibleAtDeath)) {
+    if (!vesselGhost && !e.artifactSoulGhost && cause !== 'sacrifice' && !Mimics.deathLoot(e, visibleAtDeath, deathFxDelay)) {
       const distance = Math.max(Math.abs(e.x - player.x), Math.abs(e.y - player.y))
       lootFromEnemy(e, indirectSpiritDeath || cause === 'drowning' || (cause === 'aftershock' && !onCurrentLevel(e)) ||
         (playerCredit && ['arrow', 'fireball', 'poison', 'aftershock', 'anvil_echo','call_to_arms'].includes(cause) && distance > ATTACK_RANGE),
@@ -8035,6 +8109,7 @@ more difficult:
 
   function die(killer = null, cause = 'environment', impactDelay = 0) {
     if (deathTransition) return
+    playLootSound('playerDeath', impactDelay)
     ArtifactCunning.reset()
     ArtifactCraftwork.finishMadness()
     ArtifactCraftwork.releaseShieldsOnDeath()
@@ -8367,7 +8442,10 @@ more difficult:
 
   function enemyOpenDoorInsteadOfMove(e, x, y) {
     if (!enemyCanOpenDungeonDoor(e, x, y) || !openDungeonDoorAt(x, y)) return false
-    if (enemyIsVisibleOnMainView(e)) log(`The ${e.name} opens a dwarven door.`, 'info')
+    if (enemyIsVisibleOnMainView(e)) {
+      if (undergroundTileVisible(x, y)) playLootSound('doorOpen')
+      log(`The ${e.name} opens a dwarven door.`, 'info')
+    }
     return true
   }
 
@@ -10420,6 +10498,7 @@ more difficult:
       levelKind:currentLevelKind(), caveIndex:currentCave, kind:'droppeditem', item:dropped,
       playerDropped:true})
     finishInventoryDrop(item)
+    if (item.rangedAtk) playLootSound('bowDrop')
     log(`You place ${artifactDisplayName(item)} on the ground.`, 'info')
     consumeItemTurn()
   }
@@ -10580,16 +10659,8 @@ more difficult:
     addInventoryItem('scrollOfInvisibility')
   }
 
-  function addHomecomingScroll() {
-    addInventoryItem('homecomingscroll')
-  }
-
   function addIdScroll() {
     addInventoryItem('idscroll')
-  }
-
-  function addSpeedPotion() {
-    addInventoryItem('speedpotion')
   }
 
   function addHerb() {
@@ -10641,7 +10712,7 @@ more difficult:
     if (campfire.searched) return false
     campfire.searched = true
     if (chance(0.3)) {
-      addPotato()
+      receiveLootItem('potato')
       log('You search the ashes and find a potato. It is just a potato.', 'loot')
       if (invOpen) renderInventory()
     } else {
@@ -10847,7 +10918,10 @@ more difficult:
     }
     (FORAGE_RESULT_HANDLERS[result] || FORAGE_RESULT_HANDLERS.nothing)()
     const gatheredWood = Campfires.gather()
-    if (gatheredWood || ['berries', 'herb', 'mushroom'].includes(result)) spawnForageFoundAnim()
+    if (gatheredWood || ['berries', 'herb', 'mushroom'].includes(result)) {
+      playLootSound('plants')
+      spawnForageFoundAnim()
+    }
     enemyTurn()
     npcTurn()
     updateHud()
@@ -10898,7 +10972,7 @@ more difficult:
         log('You have already unearthed the old rotten casket.', 'info')
         return
       }
-      addInventoryItem('treasurecasket')
+      receiveLootItem('treasurecasket')
       completeTreasureMapBurial()
       log('Your shovel strikes something hard. Beneath the sand lies an old rotten casket.', 'loot')
       spawnForageFoundAnim(digX,digY,digZ,digKind)
@@ -10917,6 +10991,7 @@ more difficult:
         const displayName = item.kind === 'artifact' ? artifactDisplayName(item) : item.name
         lootLog(`Your shovel strikes something buried. You unearth ${displayName}.`, item, displayName)
         if (!(item.kind === 'weapon' && maybeAutoEquipWeapon(item, true))) carryItem(item)
+        playLootSound(lootCue(item))
         spawnForageFoundAnim(digX,digY,digZ,digKind)
       } else {
         log('Your shovel finds the outline of something long since ruined.', 'loot')
@@ -10926,7 +11001,7 @@ more difficult:
       return
     }
     if (chance(0.005)) {
-      addPotato()
+      receiveLootItem('potato')
       log('You dig up a Potato!', 'loot')
       spawnForageFoundAnim(digX,digY,digZ,digKind)
       updateHud()
@@ -10936,13 +11011,13 @@ more difficult:
     const roll = Math.ceil(fineRoll / 2)
     if (roll <= 5) log('You hit something hard. It turns out to be a stone.', 'loot')
     else if (roll <= 8) {
-      player.gold += 1
+      receiveLootGold(1)
       log('Your shovel uncovers a gold coin.', 'loot')
     } else if (roll <= 9) {
-      addInventoryItem('amber')
+      receiveLootItem('amber')
       log('You uncover a piece of amber.', 'loot')
     } else if (roll <= 10) {
-      addInventoryItem('seashell')
+      receiveLootItem('seashell')
       log('You uncover a pretty seashell.', 'loot')
     } else if (roll <= 11) log('You dig up a rusted fork. Judging by its condition, someone has been waiting a very long time for dinner.', 'loot')
     else if (roll <= 12) log('You find a pair of old, worn boots. They are beyond saving, so you throw them away.', 'loot')
@@ -10986,7 +11061,7 @@ more difficult:
         log('Something bursts from the sand beside you - a scarab!', 'bad')
       } else log('You hear something moving beneath the sand, but nothing emerges.', 'info')
     } else if (roll === 17) log('You dig up a silver spoon. Someone threw away a good spoon.', 'loot')
-    else if (fineRoll === 35) { addInventoryItem('flint'); log('You dig up a Flint Stone.', 'loot') }
+    else if (fineRoll === 35) { receiveLootItem('flint'); log('You dig up a Flint Stone.', 'loot') }
     else log('You dig carefully, but find nothing.', 'info')
     // Both recoverable loot and named, flavour-only finds count; an empty
     // search or emerging creature is not a discovery label.
@@ -11029,7 +11104,7 @@ more difficult:
     const gold = randInt(30, 100)
     player.gold += gold
     player.inventory.splice(idx, 1)
-    addInventoryItem('blackkey')
+    receiveLootItem('blackkey')
     log(`You open the old rotten casket. It falls apart, spilling ${gold} gold and a Black Key into your hands.`, 'loot')
     render()
     updateHud()
@@ -11117,7 +11192,7 @@ more difficult:
         const take = Math.min(item.count || 1, Campfires.FUEL_LIMIT-Campfires.count('brushwood'))
         if (take <= 0) { log('You can carry at most five bundles of brushwood.', 'info'); return }
         ArtifactProfanum.baitRemoved(dropped)
-        addInventoryItem('brushwood',{count:take})
+        receiveLootItem('brushwood',{count:take})
         item.count = (item.count || 1)-take
         if (item.count <= 0) groundItems.splice(groundItems.indexOf(dropped),1)
         log(`You pick up ${take} bundle(s) of brushwood.`, 'loot')
@@ -11134,6 +11209,7 @@ more difficult:
         else carryItem(item)
       } else carryItem(item)
       groundItems.splice(groundItems.indexOf(dropped), 1)
+      playLootSound(lootCue(item))
       log(`You pick up ${item.count > 1 ? item.count + ' × ' : ''}${artifactDisplayName(item)}.`, 'loot')
       spawnPickupAnim(dropped)
       consumeItemTurn()
@@ -11141,7 +11217,7 @@ more difficult:
     }
     if (crystal) {
       const count = crystal.count || 1
-      addInventoryItem(crystal.kind, {count})
+      receiveLootItem(crystal.kind, {count})
       groundItems.splice(groundItems.indexOf(crystal), 1)
       invalidateUndergroundFov()
       log(`You pick up ${count > 1 ? count + ' ' : 'a '}${itemDefinition(crystal.kind).name}${count > 1 ? ' crystals' : ''}.`, 'loot')
@@ -11150,7 +11226,7 @@ more difficult:
       return
     }
     if (tomb?.odd) {
-      addInventoryItem('oddTombstone', {
+      receiveLootItem('oddTombstone', {
         tombName: tomb.name,
         tombBirth: tomb.birth,
         tombDeath: tomb.death,
@@ -11179,7 +11255,7 @@ more difficult:
         log('The enormous bell is far too heavy to move by hand.', 'info')
         return
       }
-      addInventoryItem('bigbell')
+      receiveLootItem('bigbell')
       map[player.y][player.x] = tileUnderlays[keyXY(player.x, player.y)] || 'hill'
       bigBellPos = null
       log('With considerable effort, you hoist the enormous bell onto the wheelbarrow. Somehow, it holds. Pushing it will be slow, but possible.', 'loot')
@@ -11188,7 +11264,7 @@ more difficult:
     }
     const wheelbarrow = groundItems.find(g => onCurrentLevel(g) && g.kind === 'wheelbarrow' && g.x === player.x && g.y === player.y)
     if (wheelbarrow) {
-      addInventoryItem('wheelbarrow', {description: wheelbarrow.description})
+      receiveLootItem('wheelbarrow', {description: wheelbarrow.description})
       groundItems.splice(groundItems.indexOf(wheelbarrow), 1)
       log('You pick up the surprisingly light wheelbarrow.', 'loot')
       updateHud()
@@ -11202,7 +11278,7 @@ more difficult:
         return
       }
       explorer.looted = true
-      addInventoryItem('treasuremap')
+      receiveLootItem('treasuremap')
       log('Tucked beneath the ribs, you find a weathered, folded map.', 'loot')
       spawnForageFoundAnim(explorer.x,explorer.y)
       return
@@ -11216,10 +11292,11 @@ more difficult:
     const stolenLoot = groundItems.find(g => onCurrentLevel(g) && g.kind === 'stolenloot' && g.x === player.x && g.y === player.y)
     if (stolenLoot) {
       if (Number.isInteger(stolenLoot.gold) && stolenLoot.gold > 0) {
-        player.gold += stolenLoot.gold
+        receiveLootGold(stolenLoot.gold)
         log(`You recover ${stolenLoot.gold} stolen gold from the thief's bag.`, 'loot')
       } else {
         carryItem(stolenLoot.item)
+        playLootSound(lootCue(stolenLoot.item))
         lootLog(`You recover ${artifactDisplayName(stolenLoot.item)} from the thief's bag.`, stolenLoot.item, artifactDisplayName(stolenLoot.item))
       }
       spawnPickupAnim(stolenLoot)
@@ -11229,8 +11306,9 @@ more difficult:
       return
     }
     if (playerRemains) {
-      if (playerRemains.item) carryItem(playerRemains.item)
+      playLootSound(playerRemains.item ? lootCue(playerRemains.item) : 'corpseLoot')
       if (playerRemains.item) {
+        carryItem(playerRemains.item)
         lootLog(`You recover ${artifactDisplayName(playerRemains.item)} from your remains.`, playerRemains.item)
         spawnForageFoundAnim(playerRemains.x,playerRemains.y)
       } else log('Nothing remains to recover.', 'loot')
@@ -11249,6 +11327,9 @@ more difficult:
       deadBody.looted = true
       if (deadBody.gear) player.inventory.push(deadBody.gear)
       if (deadBody.gold) player.gold += deadBody.gold
+      const goldCue = deadBody.gold > 0 ? 'gold' : 0
+      const gearCue = deadBody.gear ? lootCue(deadBody.gear) : 0
+      playLootSound(LootAudio.preferred(goldCue, gearCue) || 'corpseLoot')
       if (deadBody.gear && deadBody.gold) lootLog(`You retrieve ${deadBody.gear.name} and ${deadBody.gold} gold.`, deadBody.gear)
       else if (deadBody.gear) lootLog(`You retrieve ${deadBody.gear.name}.`, deadBody.gear)
       else if (deadBody.gold) log(`You retrieve ${deadBody.gold} gold.`, 'loot')
@@ -11271,7 +11352,7 @@ more difficult:
       const roll = rng()
       if (roll < 0.14) {
         const gold = randInt(5, 25)
-        player.gold += gold
+        receiveLootGold(gold)
         AdaptivePlayerTrolling.onDwarvenRemainsGoldFound(gold)
         log(`You search the dwarven remains and find ${gold} gold.`, 'loot')
       } else if (roll < 0.22) {
@@ -11281,6 +11362,7 @@ more difficult:
           AdaptivePlayerTrolling.tagDwarvenRemainsLoot(foundArrows)
           player.inventory.push(foundArrows)
         } else addInventoryItem('arrows', {count: arrows})
+        playLootSound('arrows')
         log(`You search the dwarven remains and find ${arrows} arrows.`, 'loot')
       } else if (roll < 0.27) {
         const mineral = pick(['quartz', 'quartz', 'amethyst', 'topaz'])
@@ -11289,6 +11371,7 @@ more difficult:
           AdaptivePlayerTrolling.tagDwarvenRemainsLoot(foundCrystal)
           player.inventory.push(foundCrystal)
         } else addInventoryItem(mineral)
+        playLootSound('gem')
         log(`You find ${itemDefinition(mineral).name} among the dwarven remains.`, 'loot')
       } else if (roll < 0.31) {
         const kind = pick(['weapon', 'armor', 'shield'])
@@ -11296,8 +11379,12 @@ more difficult:
           kind === 'armor' ? makeArmorItem(2) : makeShieldItem(2)
         AdaptivePlayerTrolling.tagDwarvenRemainsLoot(equipment)
         player.inventory.push(equipment)
+        playLootSound(lootCue(equipment))
         lootLog(`You search the dwarven remains and recover ${equipment.name}.`, equipment)
-      } else log('You search the dwarven remains, but find nothing.', 'info')
+      } else {
+        playLootSound('corpseLoot')
+        log('You search the dwarven remains, but find nothing.', 'info')
+      }
       if (roll < 0.31) {
         AdaptivePlayerTrolling.onDwarvenRemainsSearched()
         spawnForageFoundAnim(dwarvenRemains.x,dwarvenRemains.y)
@@ -11316,7 +11403,7 @@ more difficult:
         (currentZ === -3 && map === depthUndergroundMap(3)) ||
         currentDungeonPackageId() === 'dwarvenRuins')
       if (skeleton.dungeonKey?.keyId) {
-        addInventoryItem('dwarvenkey', {keyId:skeleton.dungeonKey.keyId, progressionKey:!!skeleton.dungeonKey.progressionKey})
+        receiveLootItem('dwarvenkey', {keyId:skeleton.dungeonKey.keyId, progressionKey:!!skeleton.dungeonKey.progressionKey})
         skeleton.dungeonKey = null
         if (qualifyingDwarvenSkeleton) AdaptivePlayerTrolling.onDwarvenRemainsSearched()
         log('Beneath the dead dwarf’s ribs, you find a Dwarven Key.', 'loot')
@@ -11325,6 +11412,7 @@ more difficult:
         return
       }
       if (skeleton.hasLoot === false) {
+        playLootSound('corpseLoot')
         log('You search the skeletal remains, but find nothing.', 'info')
         return
       }
@@ -11407,6 +11495,7 @@ more difficult:
       lastLootResult = `${gold} gold.`
       lastLootHighlights = []
       if (!suppressLootLog) log(`You open a chest and find ${gold} gold!`, 'loot')
+      return 'gold'
     },
     arrows: (chestTier, mf, entry) => {
       const count = randInt(entry.countMin, entry.countMax)
@@ -11414,6 +11503,7 @@ more difficult:
       lastLootResult = `${count} arrows.`
       lastLootHighlights = []
       if (!suppressLootLog) log(`You open a chest and find ${count} arrows!`, 'loot')
+      return 'arrows'
     },
     shortBow: (chestTier, mf) => {
       const item = makeShortBowItem(mf, chestTier, true)
@@ -11421,7 +11511,7 @@ more difficult:
       lastLootHighlights = itemLogHighlight(item)
       if (!suppressLootLog) lootLog(`You open a chest and find a ${item.name}.`, item)
       if (!maybeAutoEquipWeapon(item, true)) carryItem(item)
-      playLootSound(lootSoundPriority(item, chestTier))
+      return lootCue(item, chestTier)
     },
     chitin: (chestTier, mf, entry) => {
       const count = randInt(entry.countMin, entry.countMax)
@@ -11429,6 +11519,7 @@ more difficult:
       lastLootResult = `${count} Chitin.`
       lastLootHighlights = []
       if (!suppressLootLog) log(`You open a chest and find ${count} Chitin!`, 'loot')
+      return 'fallback'
     },
     gear: (chestTier, mf, entry) => {
       const itemTier = Math.min(chestTier, entry.gearMaxTier || chestTier)
@@ -11443,41 +11534,46 @@ more difficult:
       if (!(item.kind === 'weapon' && maybeAutoEquipWeapon(item, true))) {
         carryItem(item)
       }
-      playLootSound(lootSoundPriority(item))
+      return lootCue(item)
     },
     potion: () => {
-      addPotion()
+      addInventoryItem('potion')
       lastLootResult = 'a Life Potion.'
       lastLootHighlights = []
       if (!suppressLootLog) log(`You open a chest and find a Life Potion!`, 'loot')
+      return 'potion'
     },
     scrollOfInvisibility: () => {
-      addInvisibilityScroll()
+      addInventoryItem('scrollOfInvisibility')
       lastLootResult = 'a Scroll of Invisibility.'
       lastLootHighlights = []
       if (!suppressLootLog) log(`You open a chest and find a Scroll of Invisibility!`, 'loot')
+      return 'paper'
     },
     speedpotion: () => {
-      addSpeedPotion()
+      addInventoryItem('speedpotion')
       lastLootResult = 'a Potion of Speed.'
       lastLootHighlights = []
       if (!suppressLootLog) log(`You open a chest and find a Potion of Speed!`, 'loot')
+      return 'potion'
     },
     idscroll: () => {
-      addIdScroll()
+      addInventoryItem('idscroll')
       lastLootResult = 'a Scroll of Identification.'
       lastLootHighlights = []
       if (!suppressLootLog) log(`You open a chest and find a Scroll of Identification!`, 'loot')
+      return 'paper'
     },
   }
 
   for (const kind of TACTICAL_CONSUMABLE_KINDS) CHEST_LOOT_HANDLERS[kind] = () => grantChestConsumable(kind)
 
   function grantChestConsumable(kind) {
-    addInventoryItem(kind)
+    const item = addInventoryItem(kind)
     lastLootResult = `a ${itemDefinition(kind).name}.`
     lastLootHighlights = []
     if (!suppressLootLog) log(`You open a chest and find a ${itemDefinition(kind).name}!`, 'loot')
+    return lootCue(item)
   }
 
   function checkGroundAt(x, y) {
@@ -11510,7 +11606,7 @@ more difficult:
           lastLootHighlights=itemLogHighlight(item,name)
           if(!suppressLootLog)lootLog(`You open the labyrinth chest: ${name}, ${gold} gold, and ${bonuses.join(' and ')}.`,item,name)
           if(!(item.kind==='weapon'&&maybeAutoEquipWeapon(item,true)))carryItem(item)
-          playLootSound(lootSoundPriority(item))
+          playLootSound(lootCue(item))
           spawnPickupAnim(g)
           groundItems.splice(i,1)
           continue
@@ -11541,7 +11637,7 @@ more difficult:
           lastLootHighlights = itemLogHighlight(item,name)
           if (!suppressLootLog) lootLog(`You open the royal treasury chest and find ${name} and ${gold} gold!`,item,name)
           if (!(item.kind === 'weapon' && maybeAutoEquipWeapon(item,true))) carryItem(item)
-          playLootSound(lootSoundPriority(item))
+          playLootSound(lootCue(item))
           Campfires.findFlint(0.005)
           spawnPickupAnim(g)
           groundItems.splice(i,1)
@@ -11553,13 +11649,14 @@ more difficult:
           lastLootResult = `${artifactDisplayName(art)}.`
           lastLootHighlights = itemLogHighlight(art, artifactDisplayName(art))
           if (!suppressLootLog) lootLog(`You open the chest. Inside rests ${artifactDisplayName(art)}.`, art, artifactDisplayName(art))
-          playLootSound(lootSoundPriority(art))
+          playLootSound(lootCue(art))
           Campfires.findFlint(0.005)
           spawnPickupAnim(g)
           groundItems.splice(i, 1)
           continue
         }
         const reward = rollOrdinaryChestMainReward(g.tier, mf, !g.remainsLoot, currentDungeonPackageId()==='dwarvenRuins')
+        let rewardCue
         if (reward.result === 'artifact') {
           const item = reward.item
           const label = artifactDisplayName(item)
@@ -11568,12 +11665,13 @@ more difficult:
           lastLootHighlights = itemLogHighlight(item, label)
           if (!suppressLootLog) lootLog(`You open a chest and find ${label}.`, item, label)
           spawnRareDropAnim(g)
-          playLootSound(lootSoundPriority(item))
+          rewardCue = lootCue(item)
         } else if (SpellScrolls.isKind(reward.result)) {
-          grantChestConsumable(reward.result)
+          rewardCue = grantChestConsumable(reward.result)
         } else {
-          (CHEST_LOOT_HANDLERS[reward.result] || CHEST_LOOT_HANDLERS.idscroll)(chestTier, mf, reward.entry)
+          rewardCue = (CHEST_LOOT_HANDLERS[reward.result] || CHEST_LOOT_HANDLERS.idscroll)(chestTier, mf, reward.entry)
         }
+        playLootSound(rewardCue)
 
         Campfires.findFlint(0.005)
         if (chance(0.005)) { addPotato(); log('You find a Potato tucked away in the chest.', 'loot') }
@@ -11584,42 +11682,42 @@ more difficult:
       } else if (g.kind === 'skeleton' || g.kind === 'dwarvenremains' || g.kind === 'ruinprop' || g.kind === 'anvil' || Campfires.isFire(g) || g.kind === 'explorerremains') {
         continue
       } else if (TACTICAL_CONSUMABLE_KINDS.includes(g.kind) || SpellScrolls.isKind(g.kind)) {
-        addInventoryItem(g.kind)
+        receiveLootItem(g.kind)
         log(`You pick up a ${itemDefinition(g.kind).name}.`, 'loot')
         spawnPickupAnim(g)
         groundItems.splice(i, 1)
       } else if (g.kind === 'potion') {
-        addPotion()
+        receiveLootItem('potion')
         log(`You pick up a Life Potion.`, 'loot')
         spawnPickupAnim(g)
         groundItems.splice(i, 1)
       } else if (g.kind === 'speedpotion') {
-        addSpeedPotion()
+        receiveLootItem('speedpotion')
         log(`You pick up a Potion of Speed.`, 'loot')
         spawnPickupAnim(g)
         groundItems.splice(i, 1)
       } else if (g.kind === 'scrollOfInvisibility') {
-        addInvisibilityScroll()
+        receiveLootItem('scrollOfInvisibility')
         log(`You pick up a Scroll of Invisibility.`, 'loot')
         spawnPickupAnim(g)
         groundItems.splice(i, 1)
       } else if (g.kind === 'idscroll') {
-        addIdScroll()
+        receiveLootItem('idscroll')
         log('You pick up a Scroll of Identification.', 'loot')
         spawnPickupAnim(g)
         groundItems.splice(i, 1)
       } else if (g.kind === 'homecomingscroll') {
-        addHomecomingScroll()
+        receiveLootItem('homecomingscroll')
         log('You pick up a Scroll of Homecoming.', 'loot')
         spawnPickupAnim(g)
         groundItems.splice(i, 1)
       } else if (g.kind === 'dwarvenkey') {
-        addInventoryItem('dwarvenkey', {keyId: g.keyId})
+        receiveLootItem('dwarvenkey', {keyId: g.keyId})
         log(`You pick up a Dwarven Key.`, 'loot')
         spawnPickupAnim(g)
         groundItems.splice(i, 1)
       } else if (g.kind === 'pickaxe') {
-        addInventoryItem('pickaxe')
+        receiveLootItem('pickaxe')
         log('You pick up a Pickaxe.', 'loot')
         spawnPickupAnim(g)
         groundItems.splice(i, 1)
@@ -12588,6 +12686,7 @@ more difficult:
     // which lever moves it. Like bumping any impassable wall, it costs no turn.
     if (['towerentrancesealed', 'mazegatesealed'].includes(map[ny]?.[nx])) {
       clearAutoPath()
+      playLootSound('doorLocked')
       log("The door won't budge.", 'info')
       render(); updateTooltip(); flushPendingMove()
       return
@@ -12595,6 +12694,7 @@ more difficult:
     if (isClosedDungeonDoorTile(map[ny]?.[nx])) {
       const openingGate = map[ny]?.[nx] === 'dwarvengateclosed'
       if (openDungeonDoorAt(nx, ny)) {
+        playLootSound('doorOpen')
         consecutiveWaitTurns = 0
         log(openingGate ? 'You open the dwarven gate.' : 'You open the door.', 'info')
         // Auto-travel already shifted this step before tryMove(). Only walk
@@ -12629,6 +12729,7 @@ more difficult:
       if (keyed) {
         const opened = openDungeonLockWithKeyAt(nx, ny)
         if (opened) {
+          playLootSound('doorUnlock')
           consecutiveWaitTurns = 0
           log(lockInfo.kind === 'gate'
             ? 'The Dwarven Key turns in the old lock. You unlock and open the gate.'
@@ -12649,6 +12750,7 @@ more difficult:
       }
       clearAutoPath()
       if (!lockInfo.breachable) {
+        playLootSound('doorLocked')
         log('The dwarven gate is locked. It cannot be breached; you need its key.', 'info')
         render()
         updateTooltip()
@@ -12658,6 +12760,7 @@ more difficult:
       const lockId = dungeonLockIdAt(nx, ny)
       if (!inspectedDungeonLocks.has(lockId)) {
         inspectedDungeonLocks.add(lockId)
+        playLootSound('doorLocked')
         log('The dwarven door is locked. Strike it again to attempt a breach.', 'info')
         render()
         updateTooltip()
@@ -12677,6 +12780,7 @@ more difficult:
       consecutiveWaitTurns = 0
       if (!replayAnimationsDisabled && !replaySimulationMode) void animateAttackLunge(player.x, player.y, nx, ny)
       const breach = breachDungeonDoorAt(nx, ny)
+      if (breach.attempted) playLootSound(breach.success ? 'doorBreach' : 'doorBash')
       if (breach.success)
         log(`You smash through the locked dwarven door with your ${weapon.name}.`, 'good')
       else
@@ -13002,12 +13106,13 @@ more difficult:
         hut.startingWeaponTaken = true
         lootLog(`This thatched hut belongs to a human peasant ${hut.name}. Inside, you found a ${name}. Sturdy enough to be used as a weapon. Better than bare hands, at least.`, item, name)
         if (!maybeAutoEquipWeapon(item)) carryItem(item)
+        playLootSound(lootCue(item))
         updateHud()
         return
       }
       if (hut?.goldLoot && !hut.goldLootTaken) {
         hut.goldLootTaken = true
-        player.gold += hut.goldLoot
+        receiveLootGold(hut.goldLoot)
         log(`This thatched hut belongs to a human peasant ${hut.name}. Inside, you found ${hut.goldLoot} gold.`, 'loot')
         updateHud()
         return
@@ -15552,6 +15657,7 @@ more difficult:
   }
 
   function render(now, terrainCells = null, refreshAlarms = true) {
+    MusicAudio.syncLevel()
     if (surfaceCatchupBusy) return
     if (now === undefined) updatePlayerStatuses()
     if (!gameCanvasLost && ctx?.isContextLost?.()) handleGameCanvasLoss()
@@ -17760,10 +17866,11 @@ more difficult:
       void tryMove(mx-player.x,my-player.y)
       return
     }
-    // A tap on a sealed, adjacent entrance acts like a bump. Don't let a
-    // failed path request swallow the door feedback on desktop or mobile.
-    if (['towerentrancesealed', 'mazegatesealed'].includes(map[my]?.[mx]) &&
-      Math.max(Math.abs(mx-player.x),Math.abs(my-player.y))===1 &&
+    // Nearby blocked entrances give the same feedback for a bump or tap.
+    const doorTile = map[my]?.[mx]
+    if (Math.max(Math.abs(mx-player.x),Math.abs(my-player.y))===1 &&
+      (['towerentrancesealed', 'mazegatesealed'].includes(doorTile) ||
+        (doorTile === 'dwarvengatelocked' && !matchingDungeonKeyAt(mx,my))) &&
       (currentZ===0 || undergroundTileVisible(mx,my))) {
       clearAutoPath()
       void tryMove(mx-player.x,my-player.y)
@@ -21099,7 +21206,8 @@ more difficult:
   }
 
   window.addEventListener('keydown', (ev) => {
-    if (ev.target?.id === 'btnSound' && ['Enter', ' ', 'Spacebar'].includes(ev.key)) return
+    if (ev.target?.id === 'musicVolume') return
+    if (['btnSound', 'btnMute'].includes(ev.target?.id) && ['Enter', ' ', 'Spacebar'].includes(ev.key)) return
     if (Highscores.isOpen()) {
       Highscores.handleKeydown(ev)
       return
@@ -21325,7 +21433,7 @@ more difficult:
   // status strip receive input, but don't let another UI action interleave.
   function guardRushPointerAction(ev) {
     if (!player.wayfaring.rush || AdaptivePlayerTrolling.pendingDebtCollector()) return
-    if (ev.target.closest?.('#game, .dpad button[data-dx], #playerStatuses, #btnSound')) return
+    if (ev.target.closest?.('#game, .dpad button[data-dx], #playerStatuses, .audio-menu')) return
     ev.preventDefault()
     ev.stopImmediatePropagation()
   }

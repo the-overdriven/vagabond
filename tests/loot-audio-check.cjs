@@ -5,10 +5,14 @@ const fs = require('node:fs'), vm = require('node:vm'), path = require('node:pat
 const root = path.resolve(__dirname, '..')
 
 test('loot audio unlock, priority, mute, background and persistent preference', async () => {
-  const listeners = {}, buttonEvents = {}, attributes = {}, sources = []
+  const listeners = {}, buttonEvents = {}, muteEvents = {}, attributes = {}, sources = []
   const storage = new Map()
-  const button = {setAttribute(k,v){attributes[k]=v},addEventListener(k,v){buttonEvents[k]=v}}
-  const document = {hidden:false,getElementById:()=>button,addEventListener(k,v){listeners[k]=v}}
+  const button = {setAttribute(k,v){attributes[k]=v},addEventListener(k,v){buttonEvents[k]=v},
+    focus(){this.focused=true}}
+  const controls = {hidden:true}
+  const muteButton = {addEventListener(k,v){muteEvents[k]=v}}
+  const elements = {btnSound:button,audioControls:controls,btnMute:muteButton}
+  const document = {hidden:false,getElementById:id=>elements[id],addEventListener(k,v){listeners[k]=v}}
   class MockAudioContext {
     constructor(){this.state='suspended'; this.destination={}}
     async resume(){this.state='running'}
@@ -20,33 +24,108 @@ test('loot audio unlock, priority, mute, background and persistent preference', 
       return source
     }
   }
+  const impactTimers = new Map()
+  let nextImpactTimer = 0
   const ctx=vm.createContext({document,window:{AudioContext:MockAudioContext},
+    currentZ:0,map:[],setTimeout:fn=>{impactTimers.set(++nextImpactTimer,fn);return nextImpactTimer},
+    clearTimeout:id=>impactTimers.delete(id),
     localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
     fetch:async url=>({ok:true,arrayBuffer:async()=>fs.readFileSync(path.join(root,url))})})
   const code=['musicAudio.js','lootAudio.js'].map(name=>fs.readFileSync(path.join(root,'src',name),'utf8')).join('\n')
   const run=code=>vm.runInContext(code,ctx)
   run(code)
   assert.equal(button.textContent,'🔊')
+  assert.equal(controls.hidden,true)
   run('LootAudio.play(4)')
   assert.equal(sources.length,0,'no audio before user gesture')
+  buttonEvents.click()
+  assert.equal(controls.hidden,false)
+  assert.equal(attributes['aria-expanded'],'true')
+  assert.equal(button.textContent,'🔊','opening the panel does not mute audio')
+  listeners.keydown({type:'keydown',key:'Escape',preventDefault(){},stopPropagation(){}})
+  assert.equal(controls.hidden,true)
+  assert.equal(button.focused,true)
+  buttonEvents.click()
+  listeners.pointerdown({type:'pointerdown',target:{closest:()=>true}})
+  assert.equal(controls.hidden,false,'interacting inside keeps the controls open')
+  listeners.pointerdown({type:'pointerdown',target:{closest:()=>false}})
+  assert.equal(controls.hidden,true)
+  assert.equal(attributes['aria-expanded'],'false')
+  assert.equal(sources.length,0,'the controls do not play a loot cue')
   listeners.pointerdown()
   await new Promise(resolve=>setImmediate(resolve))
   run('LootAudio.play(1); LootAudio.play(4); LootAudio.play(2)')
   assert.equal(sources.length,2,'a higher cue replaces existing audio; lower cue is ignored')
   assert.equal(sources[0].stopped,true)
   assert.equal(sources[1].stopped,undefined)
-  buttonEvents.click()
+  muteEvents.click()
   assert.equal(sources[1].stopped,true)
   assert.equal(button.textContent,'🔇')
-  assert.equal(attributes['aria-pressed'],'false')
+  assert.equal(muteButton.textContent,'Unmute sound')
   assert.equal(storage.get('vagabond_sound_muted'),'1')
   run('LootAudio.play(4)'); assert.equal(sources.length,2)
-  buttonEvents.click()
+  muteEvents.click()
   run('LootAudio.play(2)'); assert.equal(sources.length,3)
   document.hidden=true;listeners.visibilitychange()
   assert.equal(sources[2].stopped,true)
   run('LootAudio.play(4)');assert.equal(sources.length,3)
-  buttonEvents.click()
+  document.hidden=false;listeners.visibilitychange()
+  const contents = name => fs.readFileSync(path.join(root,'audio','loot',name))
+  const theftClip = contents('lesiakower-coin-collect-retro-8-bit-sound-effect-145251.mp3')
+  run('LootAudio.play(4); LootAudio.play("pickaxe"); LootAudio.play("theft")')
+  const [artifact, pickaxe, theft] = sources.slice(-3)
+  assert.ok([artifact, pickaxe, theft].every(source=>!source.stopped), 'the three cue types can coexist')
+  assert.deepEqual(pickaxe.buffer, contents('creatorshome-pickaxe-blow-333695.mp3'))
+  assert.deepEqual(theft.buffer, theftClip)
+  run('LootAudio.play("pickaxe")')
+  assert.equal(pickaxe.stopped,true,'each new pickaxe use starts a new cue')
+  assert.equal(theft.stopped,undefined,'another action does not cut off the robbery alert')
+  document.hidden=true;listeners.visibilitychange()
+  assert.equal(artifact.stopped,true)
+  assert.equal(theft.stopped,true)
+  assert.equal(sources.at(-1).stopped,true)
+  document.hidden=false;listeners.visibilitychange()
+  for (const [cue, pattern, count] of [
+    ['gold',/clinking-coins|drop-coin|yodguard-coin/,5],
+    ['paper',/-paper-/,2],
+    ['fallback',/-slime-splatter-/,2],
+    ['doorOpen',/door-opening-|opening-door-/,2],
+    ['crateBreak',/crate-break-1|box-crash-/,2],
+    ['enemyDeath',/character-fall-impact|fatal-body-fall-thud/,2]
+  ]) {
+    const candidates=fs.readdirSync(path.join(root,'audio','loot')).filter(name=>pattern.test(name)).map(contents)
+    assert.equal(candidates.length,count)
+    let last
+    for (let i=0;i<8;i++) {
+      run(`LootAudio.play(${JSON.stringify(cue)})`)
+      const sample=sources.at(-1).buffer
+      assert.ok(candidates.some(candidate=>candidate.equals(sample)))
+      assert.ok(!sample.equals(theftClip),'normal pickups never use the robbery clip')
+      if (last) assert.ok(!sample.equals(last),'a cue never repeats its previous variant')
+      last=sample
+    }
+  }
+  run('LootAudio.play("combatHit"); LootAudio.play("combatHit", 100)')
+  assert.equal(impactTimers.size,1,'the counterattack waits for its impact')
+  const [impactId, impact] = impactTimers.entries().next().value
+  impactTimers.delete(impactId)
+  impact()
+  const [attack, counterattack] = sources.slice(-2)
+  assert.notEqual(attack,counterattack)
+  const hitClip = contents('620354_13732472-lq.mp3')
+  assert.deepEqual(attack.buffer,hitClip)
+  assert.deepEqual(counterattack.buffer,hitClip)
+  assert.equal(attack.stopped,undefined,'the counterattack does not cut off the first hit')
+
+  attack.onended()
+  run('LootAudio.play("combatGlance"); LootAudio.play("combatBlock", 100)')
+  const glance = sources.at(-1)
+  assert.equal(counterattack.stopped,undefined,'another strike can overlap the counterattack')
+  muteEvents.click()
+  assert.equal(attack.stopped,undefined,'ended sources are removed from the mixer')
+  assert.equal(counterattack.stopped,true)
+  assert.equal(glance.stopped,true)
+  assert.equal(impactTimers.size,0,'muting cancels queued impacts too')
   vm.runInNewContext(code,{document,window:{},localStorage:{getItem:k=>storage.get(k)}})
   assert.equal(button.textContent,'🔇','a new page restores the preference even without Web Audio')
 })
@@ -75,10 +154,215 @@ test('live loot classifier and replay guard', async () => {
   ])`),'[1,null,1,1]')
 })
 
+test('real loot and tool actions request the appropriate cues', async () => {
+  const runtime = './helpers/node-game-runtime.cjs'
+  delete require.cache[require.resolve(runtime)]
+  const {run, context} = require(runtime)
+  context.fixture = require('./saves/Tester_start.json')
+  await run('loadContent()')
+  run(`loadGameFromObject(structuredClone(fixture),{isReplayInit:true});
+    currentZ=0;currentCave=-1;map=surfaceMap;
+    player.x=40;player.y=40;player.hp=player.maxHp=1000;
+    player.equip={weapon:null,shield:null,armor:null,blackkey:null};
+    player.inventory=[];groundItems=[];enemies=[];npcs=[];occupied=new Set();
+    for(let y=38;y<=42;y++) for(let x=38;x<=44;x++)map[y][x]='grass';
+    replayPlaying=false;replaySimulationMode=false;replayAnimationsDisabled=false;replayRecording=false;
+    log=()=>{};renderInventory=()=>{};
+    globalThis.cues=[];globalThis.cueDelays=[];
+    LootAudio.play=(cue,delay)=>{cues.push(cue);cueDelays.push([cue,delay])};
+    globalThis.cueList=()=>JSON.stringify(cues.splice(0));
+    globalThis.ground=(kind,props={})=>({kind,x:40,y:40,level:0,levelKind:'surface',...props});
+    globalThis.foraged=(kind)=>{groundItems=[ground('droppeditem',{item:createItem(kind)})];lootSkeletonOrForage()};
+    enemyTurn=()=>{turnCount++};npcTurn=()=>{};`)
+  assert.deepEqual(JSON.parse(run(`JSON.stringify(Object.keys(ITEM_DEFINITIONS).reduce((result, kind) => {
+    const cue=lootCue({kind}); (result[cue] ||= []).push(kind); return result
+  },{}))`)).gem, ['amber','quartz','amethyst','topaz','aquamarine','emerald','sapphire','ruby'])
+  run(`for (const kind of ['meat','sapphire','berries','dwarvenTradeLedger','idscroll','arrows','blackkey','stoneSkinPotion'])
+    foraged(kind)`)
+  assert.equal(run('cueList()'),'["fallback","gem","plants","paper","paper","arrows","key","potion"]')
+  run(`groundItems=[ground('stolenloot',{gold:12})];lootSkeletonOrForage();
+    groundItems=[ground('potion')];checkGroundAt(40,40);checkGroundAt(40,40)`)
+  assert.equal(run('cueList()'),'["gold","potion"]')
+  run(`const corpseRng=rng;
+    try {
+      rng=()=>.01;
+      for (const [kind, props] of [
+        ['deadbody',{gold:2}], ['deadbody',{}],
+        ['playerremains',{item:createItem('meat')}], ['playerremains',{}],
+        ['skeleton',{hasLoot:false}], ['skeleton',{hasLoot:true}],
+        ['skeleton',{dungeonKey:{keyId:'corpse-key'}}], ['explorerremains',{}]
+      ]) {
+        groundItems=[ground(kind,props)];lootSkeletonOrForage();lootSkeletonOrForage()
+      }
+    } finally {rng=corpseRng}`)
+  assert.deepEqual(JSON.parse(run('cueList()')),
+    ['gold','corpseLoot','fallback','corpseLoot','corpseLoot','gold','key','paper'])
+  run(`
+    try {
+      for (const [kind, roll] of [['dwarvenremains',.99],['ruinprop',.01]]) {
+        rng=()=>roll;groundItems=[ground(kind)];lootSkeletonOrForage();lootSkeletonOrForage()
+      }
+    } finally {rng=corpseRng}`)
+  assert.equal(run('cueList()'),'["corpseLoot","gold"]')
+  run(`const bow=makeBowItem('Short Bow');
+    player.inventory=[bow];groundItems=[ground('skeleton')];dropInventoryItem(0);
+    groundItems=[];dropInventoryItem(0);lootSkeletonOrForage()`)
+  assert.equal(run('cueList()'),'["bowDrop","bow"]')
+  run(`const plainGear=makeImprovisedWeapon('Club');
+    groundItems=[ground('droppeditem',{item:plainGear})];lootSkeletonOrForage();
+    const rewardRoll=rollOrdinaryChestMainReward, weaponRoll=makeWeaponItem;
+    try {
+      rollOrdinaryChestMainReward=()=>({result:'gear',entry:{weaponChance:1}});
+      makeWeaponItem=()=>plainGear;
+      groundItems=[ground('chest',{tier:1})];checkGroundAt(40,40);
+    } finally {rollOrdinaryChestMainReward=rewardRoll;makeWeaponItem=weaponRoll}`)
+  assert.equal(run('cueList()'),'["gearPickup","gearPickup"]')
+  assert.equal(run('lootCue(plainGear,1,false,{monsterDrop:true})'),1)
+  assert.equal(run('lootCue({...plainGear,mod:"atk",modAmt:7})'),3)
+  assert.equal(run('LootAudio.preferred("arrows", "bow")'),'bow','the bow cue wins when a bow and arrows are looted together')
+  assert.equal(run('LootAudio.preferred("bow", 2)'),2,'rare loot keeps priority')
+  run(`player.inventory=[createItem('waterskin')];
+    Waterskins.fill(0);map[40][41]='river';Waterskins.fill(0);Waterskins.fill(0)`)
+  assert.equal(run('cueList()'),'["waterFill"]')
+  run(`map[40][41]='boulder';player.inventory=[createItem('pickaxe')];
+    player.miningTutorialSeen=false;Mining.strike(41,40);
+    map[40][40]='water';Mining.strike(41,40);map[40][40]='grass';
+    tileUnderlays[tileUnderlayKey(41,40,0)]='grass';Mining.strike(41,40);
+    map[40][41]='cryptrubble';clearRubbleAt(41,40);clearRubbleAt(41,40);`)
+  assert.equal(run('cueList()'),'["pickaxe","pickaxe","pickaxe"]')
+  run(`player.inventory=[createItem('potion')];map[40][41]='grass';rebuildActiveLevelOccupancy();
+    const imp=addEnemy({...ENEMY_TEMPLATE_BY_NAME.Imp,x:41,y:40,homeX:41,homeY:40,
+      level:0,levelKind:'surface',homeTileType:'grass',alive:true,hp:10,maxHp:10,
+      baseName:'Imp',name:'Imp',abilities:['thief'],aware:true,wander:false});
+    const originalChance=chance;
+    chance=()=>false;tryEnemyTheft(imp);chance=()=>true;tryEnemyTheft(imp);tryEnemyTheft(imp);
+    chance=originalChance;`)
+  assert.equal(run('cueList()'),'["theft"]')
+  run(`enemies=[];occupied=new Set();player.gold=100;
+    const greedy=addEnemy({...ENEMY_TEMPLATE_BY_NAME.Imp,x:41,y:40,homeX:41,homeY:40,
+      level:0,levelKind:'surface',homeTileType:'grass',alive:true,hp:10,maxHp:10,
+      baseName:'Imp',name:'Greedy Imp',abilities:['thief'],aware:true,wander:false,adaptiveEventId:'gold_imp'});
+    const active=AdaptivePlayerTrolling.active, amount=AdaptivePlayerTrolling.goldImpStealAmount;
+    try {
+      AdaptivePlayerTrolling.active=()=>true;AdaptivePlayerTrolling.goldImpStealAmount=()=>12;
+      chance=()=>true;tryEnemyTheft(greedy);
+    } finally {chance=originalChance;AdaptivePlayerTrolling.active=active;AdaptivePlayerTrolling.goldImpStealAmount=amount;}`)
+  assert.equal(run('player.gold'),88)
+  assert.equal(run('cueList()'),'["theft"]')
+  run(`currentZ=-4;currentCave=-1;map=deepLevels[2].map;
+    player.x=100;player.y=100;groundItems=[];enemies=[];
+    map[100][100]='marble';map[100][101]='dwarvencrate';
+    deepLevels[2].crates=[{x:101,y:100,hp:100,lootKind:'potion'}];
+    player.equip.weapon=makeImprovisedWeapon('Club');
+    strikeDwarvenCrateAt(101,100);deepLevels[2].crates[0].hp=1;
+    strikeDwarvenCrateAt(101,100);strikeDwarvenCrateAt(101,100);checkGroundAt(101,100)`)
+  assert.equal(run('cueList()'),'["crateBreak","potion"]')
+  await run(`(async()=>{
+    raceOpen=false;invOpen=false;mapOpen=false;tradeOpen=false;npcMenuOpen=false;
+    deathTransition=null;deepLevels[2].hazards=[];
+    player.x=100;player.y=100;player.rootTurns=0;player.inventory=[];
+    animateAttackLunge=async()=>{};stopCameraAnimation();
+    for(let y=99;y<=101;y++)for(let x=99;x<=102;x++)map[y][x]='marble';
+    map[100][101]='dwarvendoorclosed';
+    await tryMove(1,0);tryCloseDungeonDoorAt(102,100);tryCloseDungeonDoorAt(101,100);
+    map[100][101]='dwarvendoorlocked';
+    player.inventory=[createItem('dwarvenkey',{keyId:dungeonLockIdAt(101,100)})];
+    await tryMove(1,0);
+    map[100][101]='dwarvendoorlocked';inspectedDungeonLocks.clear();
+    const weapon=player.equip.weapon;
+    player.equip.weapon=null;
+    await tryMove(1,0);await tryMove(1,0);
+    player.equip.weapon=weapon;
+    chance=()=>false;await tryMove(1,0);
+    chance=()=>true;await tryMove(1,0);chance=originalChance;
+    if(map[100][101]!=='dwarvendoorbreached')throw Error('door did not breach')
+    map[100][101]='dwarvendoorclosed';
+    replayAnimationsDisabled=true;await tryMove(1,0)
+    if(map[100][101]!=='dwarvendooropen')throw Error('door did not open in silent mode')
+  })()`)
+  assert.equal(run('cueList()'),'["doorOpen","doorClose","doorUnlock","doorLocked","doorBash","doorBreach"]')
+  run(`replayAnimationsDisabled=false;
+    const gas={type:'gas',state:'active',successfulHits:0,geometry:{doors:[{x:101,y:100},{x:101,y:101}]}};
+    deepLevels[2].hazards=[gas];
+    for (const {x,y} of gas.geometry.doors) map[y][x]='dwarvendoorlocked';
+    chance=()=>true;
+    DungeonHazards.onDoorInteraction(101,100,false);
+    DungeonHazards.onDoorInteraction(101,100,true);
+    DungeonHazards.onDoorInteraction(101,101,true);
+    chance=originalChance;`)
+  assert.equal(run('cueList()'),'["doorBash","doorBreach"]')
+  assert.equal(run('gas.geometry.doors.every(({x,y})=>map[y][x]==="dwarvendoorbreached")'),true)
+  await run(`(async()=>{
+    deepLevels[2].hazards=[];map[100][101]='dwarvengatelocked';
+    const turn=turnCount;player.inventory=[];
+    await tryMove(1,0);await tryMove(1,0);
+    if(turnCount!==turn || map[100][101]!=='dwarvengatelocked')throw Error('gate attempt changed the rules');
+    player.inventory=[createItem('dwarvenkey',{keyId:dungeonLockIdAt(101,100)})];
+    await tryMove(1,0);
+  })()`)
+  assert.equal(run('cueList()'),'["doorLocked","doorLocked","doorUnlock"]')
+  run(`map[100][99]='marble';map[100][100]='marble';map[100][101]='marble';
+    const trap={type:'projectile',trigger:{x:100,y:100},emitter:{x:99,y:100},direction:{dx:1,dy:0},range:3};
+    deepLevels[2].traps=[trap];cueDelays.length=0;
+    chance=()=>false;DungeonTraps.onEntry(player,99,100);
+    chance=()=>true;DungeonTraps.onEntry(player,99,100);
+    chance=originalChance;deepLevels[2].traps=[];`)
+  assert.equal(run('cueList()'),'["arrowHit"]')
+  assert.deepEqual(JSON.parse(run('JSON.stringify(cueDelays)')),
+    [['arrowHit',run('RANGED_CONFIG.projectileAnimationMs')]])
+  await run(`(async()=>{
+    currentZ=0;map=surfaceMap;currentCave=-1;player.x=40;player.y=40;
+    player.equip={weapon:makeImprovisedWeapon('Club'),armor:null,shield:null,blackkey:null};
+    player.inventory=[];groundItems=[];enemies=[];npcs=[];occupied=new Set();
+    map[40][40]='grass';map[40][41]='grass';deathTransition=null;
+    const target=addEnemy({...ENEMY_TEMPLATE_BY_NAME.Goblin,x:41,y:40,homeX:41,homeY:40,
+      level:0,levelKind:'surface',homeTileType:'grass',alive:true,hp:1000,maxHp:1000,
+      baseName:'Goblin',name:'Goblin',abilities:[],aware:true,wander:false,summonedTurn:-1});
+    const evade=tryEvadePlayerAttack, miss=ArtifactOmens.playerMiss, defense=ArtifactOmens.defenseRoll;
+    const visible=enemyIsVisibleOnMainView, blockChance=shieldingBlockChance;
+    try {
+      tryEvadePlayerAttack=()=>false;ArtifactOmens.playerMiss=()=>true;
+      await playerAttackEnemy(target,null,{single:true});
+      ArtifactOmens.playerMiss=()=>false;chance=()=>false;
+      await playerAttackEnemy(target,null,{single:true});
+      target.equipment=makeArmorItem(1);chance=()=>true;
+      await playerAttackEnemy(target,null,{single:true});
+      target.equipment=null;player.equip.shield=makeShieldItem(1);
+      ArtifactOmens.defenseRoll=(p,fate,context,kind)=>kind==='block';
+      shieldingBlockChance=()=>1;enemyAttackPlayer(target,true);
+      chance=()=>false;
+      const testBow=makeShortBowItem();
+      resolvePlayerBowShot(target,testBow,{primary:true,venomArrow:false,impactAt:performance.now()+80});
+      const archer=addEnemy({...ENEMY_TEMPLATE_BY_NAME.Kobold,name:'Kobold',baseName:'Kobold',
+        level:0,levelKind:'surface',x:42,y:40,alive:true,hp:100,maxHp:100,aware:true});
+      archer.shooterMode='ranged';archer.shooterAbility='shooterArrows';archer.shotsRemaining=5;
+      enemyRangedAttackPlayer(archer,[{x:42,y:40},{x:41,y:40},{x:40,y:40}]);
+      enemyIsVisibleOnMainView=()=>true;target.equipment=plainGear;
+      cueDelays.length=0;killEnemy(target,false,'arrow',180);
+      player.hp=0;die();
+    } finally {
+      tryEvadePlayerAttack=evade;ArtifactOmens.playerMiss=miss;ArtifactOmens.defenseRoll=defense;
+      enemyIsVisibleOnMainView=visible;shieldingBlockChance=blockChance;chance=originalChance;
+    }
+  })()`)
+  assert.deepEqual(JSON.parse(run('cueList()')).filter(cue=>typeof cue==='string' && /combat|Death|arrowHit/.test(cue)),
+    ['combatMiss','combatHit','combatGlance','combatBlock','arrowHit','arrowHit','enemyDeath','playerDeath'])
+  assert.deepEqual(JSON.parse(run('JSON.stringify(cueDelays.slice(0,2))')),
+    [['enemyDeath',180],[1,180 + 1000 / 3]])
+  run(`cueDelays.length=0;
+    Mimics.deathLoot({name:'Mimic',mimicLoot:{gold:5,items:[]}},true,75);
+    Mimics.deathLoot({name:'Mimic',mimicLoot:{gold:5,items:[]}},false,75);`)
+  assert.deepEqual(JSON.parse(run('JSON.stringify(cueDelays)')),[['gold',75 + 1000 / 3]])
+})
+
 test('soundtrack waits for interaction, advances immediately and shares mute', async () => {
-  const listeners = {}, attrs = {}, buttonEvents = {}, timers = new Map()
-  const button = {setAttribute(k,v){attrs[k]=v},addEventListener(k,v){buttonEvents[k]=v}}
-  const document = {hidden:false,getElementById:()=>button,addEventListener(k,v){listeners[k]=v}}
+  const listeners = {}, muteEvents = {}, timers = new Map()
+  const button = {setAttribute(){},addEventListener(){}}
+  const volumeEvents = {}, storage = new Map()
+  const slider = {value:'12',addEventListener(k,v){volumeEvents[k]=v}}
+  const muteButton = {addEventListener(k,v){muteEvents[k]=v}}
+  const elements = {btnSound:button,audioControls:{hidden:true},musicVolume:slider,btnMute:muteButton}
+  const document = {hidden:false,getElementById:id=>elements[id],addEventListener(k,v){listeners[k]=v}}
   let now = 1, timerId = 0, audio
   class MockAudio {
     constructor(){ audio=this; this.paused=true; this.events={}; this.plays=0; this.loads=0 }
@@ -89,8 +373,9 @@ test('soundtrack waits for interaction, advances immediately and shares mute', a
     finish(){ this.paused=true; this.events.ended() }
     fail(){ this.paused=true; this.events.error() }
   }
-  const ctx=vm.createContext({document,window:{Audio:MockAudio},localStorage:{getItem:()=>null,setItem(){}},
-    replayPlaying:false,replaySimulationMode:false,replayAnimationsDisabled:false,
+  const ctx=vm.createContext({document,window:{Audio:MockAudio},
+    localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},
+    currentZ:0,replayPlaying:false,replaySimulationMode:false,replayAnimationsDisabled:false,
     Date:{now:()=>now},setTimeout:(fn,ms)=>{timers.set(++timerId,{fn,at:now+ms});return timerId},
     clearTimeout:id=>timers.delete(id)})
   const run=code=>vm.runInContext(code,ctx)
@@ -99,15 +384,26 @@ test('soundtrack waits for interaction, advances immediately and shares mute', a
   async function advance(ms){now+=ms; for(const [id,t] of timers) if(t.at<=now){timers.delete(id);t.fn()} await settle()}
   await advance(999999)
   assert.equal(audio.plays,0)
-  listeners.pointerdown({target:{closest:()=>button}})
-  assert.equal(audio.plays,0,'speaker gesture does not start audio before toggle')
+  listeners.pointerdown({target:{closest:()=>muteButton}})
+  assert.equal(audio.plays,0,'mute gesture does not start audio before toggle')
   audio.rejectPlay=true; listeners.pointerdown(); await settle()
   assert.equal(audio.plays,1); assert.equal(audio.paused,true)
   audio.rejectPlay=false; listeners.pointerup(); listeners.click(); await settle()
   assert.equal(audio.plays,2); assert.equal(audio.loads,1)
-  assert.equal(audio.volume,0.25)
-  audio.currentTime=55; buttonEvents.click(); assert.equal(audio.paused,true)
-  buttonEvents.click(); await settle(); assert.equal(audio.currentTime,55); assert.equal(audio.plays,3)
+  assert.equal(audio.volume,0.12)
+  slider.value='18';volumeEvents.input()
+  assert.equal(audio.volume,0.18)
+  assert.equal(storage.get('vagabond_music_volume'),'18')
+  const musicGain={gain:{},connect(){}}
+  ctx.mixer={destination:{},createGain:()=>musicGain,createMediaElementSource:()=>({connect(){}})}
+  run('MusicAudio.useContext(mixer)')
+  assert.equal(audio.volume,1)
+  assert.equal(musicGain.gain.value,0.18)
+  slider.value='0';volumeEvents.input()
+  assert.equal(musicGain.gain.value,0)
+  assert.equal(audio.paused,false,'zero music volume does not stop playback')
+  audio.currentTime=55; muteEvents.click(); assert.equal(audio.paused,true)
+  muteEvents.click(); await settle(); assert.equal(audio.currentTime,55); assert.equal(audio.plays,3)
   audio.finish(); await settle(); assert.equal(timers.size,0)
   assert.equal(audio.plays,4,'next track starts immediately'); assert.equal(audio.loads,2)
   listeners.click(); assert.equal(audio.plays,4,'input does not restart the next track')
@@ -117,88 +413,111 @@ test('soundtrack waits for interaction, advances immediately and shares mute', a
   listeners.click(); assert.equal(audio.plays,5)
   run('replayPlaying=false; LootAudio.syncMusic()'); await settle(); assert.equal(audio.plays,6)
   audio.finish(); await settle(); assert.equal(audio.plays,7)
-  buttonEvents.click(); assert.equal(timers.size,0); assert.equal(audio.paused,true)
+  muteEvents.click(); assert.equal(timers.size,0); assert.equal(audio.paused,true)
   await advance(120000); assert.equal(audio.plays,7)
-  buttonEvents.click(); await settle(); assert.equal(audio.plays,8)
+  muteEvents.click(); await settle(); assert.equal(audio.plays,8)
   const beforeFailure = audio.file
   audio.fail(); await settle(); assert.equal(audio.plays,9,'unavailable media skips immediately')
   assert.notEqual(audio.file,beforeFailure)
-  // An offline session with no cached audio must not loop over failed assets
-  // indefinitely. Wait after a playlist-length streak, even across a shuffle.
-  for(let i=1;i<17;i++){ audio.fail(); await settle() }
-  assert.equal(audio.plays,24)
+  // A failure streak tries only local tracks and pauses before a new round.
+  for(let i=1;i<7;i++){ audio.fail(); await settle() }
+  assert.equal(audio.plays,14)
   assert.equal(timers.size,1)
-  await advance(119999); assert.equal(audio.plays,24)
-  await advance(1); assert.equal(audio.plays,25)
+  run('currentZ=-1; MusicAudio.syncLevel()'); await settle()
+  assert.equal(audio.plays,15,'the overworld backoff does not delay underworld music')
+  assert.equal(timers.size,0,'the outgoing retry timer was cancelled')
+  const undergroundTrack = audio.file
+  run('currentZ=-2; MusicAudio.syncLevel()'); await settle()
+  assert.equal(audio.plays,15,'changing depth in the underworld leaves the track playing')
+  audio.fail(); await settle()
+  assert.notEqual(audio.file,undergroundTrack)
+  assert.equal(audio.plays,16,'the underworld retries its own tracks')
+  run('currentZ=0; MusicAudio.syncLevel()')
+  assert.equal(audio.paused,true,'a crossing pauses the outgoing track even during backoff')
+  assert.equal(timers.size,1)
+  await advance(119999); assert.equal(audio.plays,16)
+  await advance(1); assert.equal(audio.plays,17)
+  const surfaceTrack = audio.file
+  run('currentZ=1; MusicAudio.syncLevel()'); await settle()
+  assert.equal(audio.plays,17,'tower uses the overworld playlist')
+  audio.currentTime = 42
+  muteEvents.click()
+  run('currentZ=-1; MusicAudio.syncLevel()')
+  assert.equal(audio.file,surfaceTrack,'crossing while muted does not request a track')
+  muteEvents.click(); await settle()
+  assert.equal(audio.plays,18)
+  assert.notEqual(audio.file,surfaceTrack)
+  run('currentZ=0; MusicAudio.syncLevel()'); await settle()
+  assert.equal(audio.file,surfaceTrack,'returning keeps the same place in the shuffle')
+  assert.equal(audio.currentTime,0,'the interrupted track restarts')
 })
 
-test('soundtrack shuffles on startup and each round without repeating a boundary track', async () => {
+test('each regional playlist shuffles separately and plays only its assigned tracks', async () => {
   const code = fs.readFileSync(path.join(root,'src','musicAudio.js'),'utf8')
-  // The downloaded assets retain their published filenames, including spaces,
-  // apostrophes, and literal percent escapes in one MP3 filename.
-  const filenames = [
-    "dark-fantasy-gothic-dungeon.mp3",
-    "RPG - Misty Mountains.mp3",
-    "RPG_Lost_In_Time.mp3",
-    "Temple%20of%20the%20Manes.mp3",
-    "rpg_ambience_-_exploration.mp3",
-    "RPG - The Enchanted Forest of Min.mp3",
-    "Kokopelli's Labyrinth Theme ~ Full.mp3",
-    "012_Sirens_in_Darkness.mp3",
-    "lonely_mournful_tune.mp3",
-    "RPG - The Cave (Ambient).mp3",
-    "RPG - Dungeon Exploration Music (The Black Temple).mp3",
-    "devilish-design.mp3",
-    "A Darkness Opus.mp3",
-    "sunset_plains.mp3",
-    "GameMusic_ForestTheme_24.mp3",
-    "RPG The Lost Town.mp3",
-    "RPG - The Great Collapse.mp3"
+  const playlists = [
+    {z: 0, filenames: [
+      "012_Sirens_in_Darkness.mp3",
+      "RPG - Misty Mountains.mp3",
+      "RPG - The Enchanted Forest of Min.mp3",
+      "RPG - The Great Collapse.mp3",
+      "RPG The Lost Town.mp3",
+      "rpg_ambience_-_exploration.mp3",
+      "sunset_plains.mp3"
+    ]},
+    {z: -1, filenames: [
+      "A Darkness Opus.mp3",
+      "dark-fantasy-gothic-dungeon.mp3",
+      "GameMusic_ForestTheme_24.mp3",
+      "devilish-design.mp3",
+      "Kokopelli's Labyrinth Theme ~ Full.mp3",
+      "lonely_mournful_tune.mp3",
+      "RPG - Dungeon Exploration Music (The Black Temple).mp3",
+      "RPG - The Cave (Ambient).mp3",
+      "RPG_Lost_In_Time.mp3",
+      "Temple%20of%20the%20Manes.mp3"
+    ]}
   ]
-  assert.equal(filenames.length,17)
-  assert.ok(filenames.every(file => file.endsWith('.mp3')))
-  const expected = filenames.map(file => 'audio/music/'+encodeURIComponent(file))
-  assert.equal(new Set(expected).size,expected.length)
   const credits = fs.readFileSync(path.join(root,'CREDITS.md'),'utf8')
-  for(const file of filenames) assert.ok(credits.includes('`'+file+'`') ||
-    credits.includes('`audio/music/'+file+'`'),`missing music credit: ${file}`)
-  assert.ok(expected.includes('audio/music/Temple%2520of%2520the%2520Manes.mp3'))
-  const ctx = vm.createContext({document:{hidden:false},window:{},
-    replayPlaying:false,replaySimulationMode:false,replayAnimationsDisabled:false})
-  vm.runInContext(`
-    let now=0, timer, audio, rngCalls=0, randomQueue=[];
-    function rng(){rngCalls++; throw Error('game RNG used for music')}
-    Math.random=()=>randomQueue.length ? randomQueue.shift() : 0;
-    Date.now=()=>now;
-    function setTimeout(fn){timer=fn;return 1}
-    function clearTimeout(){timer=null}
-    window.Audio=class {
-      constructor(){audio=this;this.paused=true;this.events={};this.files=[]}
-      set src(value){this.files.push(value);this.paused=true}
-      addEventListener(name,fn){this.events[name]=fn}
-      play(){this.paused=false;return Promise.resolve()}
-      pause(){this.paused=true}
-    };
-  `,ctx)
-  vm.runInContext(code,ctx)
-  vm.runInContext('MusicAudio.sync(true,true)',ctx)
-  const settle=()=>new Promise(resolve=>setImmediate(resolve))
-  for(let i=1;i<expected.length*2;i++){
-    await settle()
-    // Force the previous round's last track into the first slot, then
-    // force the boundary guard to swap it with a different track.
-    if(i===expected.length) vm.runInContext('randomQueue=[0,...Array(15).fill(0.999),0.5]',ctx)
-    vm.runInContext('audio.paused=true; audio.events.ended()',ctx)
+  for (const {z, filenames} of playlists) {
+    const expected = filenames.map(file => 'audio/music/'+encodeURIComponent(file))
+    for (const file of filenames) assert.ok(credits.includes('`'+file+'`') ||
+      credits.includes('`audio/music/'+file+'`'),`missing music credit: ${file}`)
+    const ctx = vm.createContext({document:{hidden:false},window:{},currentZ:z,
+      replayPlaying:false,replaySimulationMode:false,replayAnimationsDisabled:false})
+    const run = code => vm.runInContext(code,ctx)
+    run(`
+      let audio, rngCalls=0, randomQueue=[];
+      function rng(){rngCalls++; throw Error('game RNG used for music')}
+      Math.random=()=>randomQueue.length ? randomQueue.shift() : 0;
+      window.Audio=class {
+        constructor(){audio=this;this.paused=true;this.events={};this.files=[]}
+        set src(value){this.files.push(value);this.paused=true}
+        addEventListener(name,fn){this.events[name]=fn}
+        play(){this.paused=false;return Promise.resolve()}
+        pause(){this.paused=true}
+      };
+    `)
+    run(code)
+    run('MusicAudio.sync(true,true)')
+    const settle=()=>new Promise(resolve=>setImmediate(resolve))
+    for(let i=1;i<expected.length*2;i++){
+      await settle()
+      // Put the previous round's last track in the first slot, then force
+      // the boundary guard to swap it with a different track.
+      if(i===expected.length)
+        run(`randomQueue=[0,...Array(${expected.length-2}).fill(0.999),0.5]`)
+      run('audio.paused=true; audio.events.ended()')
+    }
+    const files=JSON.parse(run('JSON.stringify(audio.files)'))
+    assert.equal(files.length,expected.length*2)
+    assert.notDeepEqual(files.slice(0,expected.length),expected,'first round is shuffled')
+    assert.deepEqual(files.slice(0,expected.length).sort(),[...expected].sort())
+    assert.deepEqual(files.slice(expected.length).sort(),[...expected].sort())
+    assert.notEqual(files[expected.length-1],files[expected.length])
+    assert.notDeepEqual(files.slice(0,expected.length),files.slice(expected.length))
+    assert.equal(run('rngCalls'),0)
+    assert.equal(run('randomQueue.length'),0,'boundary guard drew an extra random value')
   }
-  const files=JSON.parse(vm.runInContext('JSON.stringify(audio.files)',ctx))
-  assert.equal(files.length,expected.length*2)
-  assert.notDeepEqual(files.slice(0,expected.length),expected,'first round is shuffled')
-  assert.deepEqual(files.slice(0,expected.length).sort(),[...expected].sort())
-  assert.deepEqual(files.slice(expected.length).sort(),[...expected].sort())
-  assert.notEqual(files[expected.length-1],files[expected.length])
-  assert.notDeepEqual(files.slice(0,expected.length),files.slice(expected.length))
-  assert.equal(vm.runInContext('rngCalls',ctx),0)
-  assert.equal(vm.runInContext('randomQueue.length',ctx),0,'boundary guard drew an extra random value')
 })
 
 test('offline audio serves full files and valid byte ranges', async () => {
@@ -220,7 +539,7 @@ test('offline audio serves full files and valid byte ranges', async () => {
 })
 
 
-test('worker precaches and serves all soundtrack and loot files without a network', async () => {
+test('worker serves the regional soundtrack fallbacks and loot cues without a network', async () => {
   const hooks = {}, files = new Map(), fetches = []
   const cache = {
     async match(req) { return files.get(req.url)?.clone() },
@@ -237,7 +556,10 @@ test('worker precaches and serves all soundtrack and loot files without a networ
   const sourceFiles = ['musicAudio.js','lootAudio.js']
   ctx.html=fs.readFileSync(path.join(root,'index.html'),'utf8')
   for (const name of sourceFiles) assert.ok(vm.runInContext('requiredFiles(html)',ctx).includes('./src/'+name))
-  assert.equal(assets.length,5)
+  assert.equal(assets.length,44)
+  assert.equal(assets.filter(asset => asset.startsWith('./audio/loot/')).length,42)
+  assert.ok(assets.includes('./audio/music/rpg_ambience_-_exploration.mp3'))
+  assert.ok(assets.includes('./audio/music/dark-fantasy-gothic-dungeon.mp3'))
   for(const asset of assets){
     const bytes=fs.readFileSync(path.join(root,asset))
     const url=new URL(asset,'https://example.com/vagabond/').href

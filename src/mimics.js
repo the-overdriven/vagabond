@@ -213,22 +213,25 @@ const Mimics = (() => {
     return groundItems.find(g=>g.isMimic&&onCurrentLevel(g)&&g.x===x&&g.y===y)
   }
   function revealBump(x,y) { return reveal(hiddenAt(x,y)) }
-  function deathLoot(e, visibleAtDeath = false) {
+  function deathLoot(e, visibleAtDeath = false, deathFxDelay = 0) {
     if(!e.mimicLoot)return false
     const loot=e.mimicLoot
     const gold=(loot.gold||0)+Math.max(1,Math.round(BONUS_GOLD*WORLD_GEN_CONFIG.lootRules.worldGoldMultiplier))
     if(gold){player.gold+=gold;log(`You recover ${gold} gold from the ${e.name}.`,'loot')}
-    let soundPriority = 0
+    let soundCue = visibleAtDeath && gold > 0 ? 'gold' : 0
     for(const item of loot.items||[]) {
       // These are precisely the pre-rolled contents of the disguised chest.
       if(isStackableKind(item.kind))addInventoryItem(item.kind,{count:item.count||1})
       else carryItem(item)
       const label = item.kind === 'artifact' ? artifactDisplayName(item) : item.name || itemDefinition(item.kind)?.name || item.kind
       lootLog(`The ${e.name} contained ${label}.`,item,label)
-      if (visibleAtDeath) soundPriority = Math.max(soundPriority, lootSoundPriority(item, item.rangedAtk ? e.tier : 0))
+      if (visibleAtDeath) {
+        const cue = lootCue(item, item.rangedAtk ? e.tier : 0, false, {monsterDrop:true})
+        soundCue = LootAudio.preferred(soundCue, cue)
+      }
       if (item.kind === 'artifact' && visibleAtDeath) spawnRareDropAnim(e)
     }
-    playLootSound(soundPriority)
+    playLootSound(soundCue, deathFxDelay + ENEMY_LOOT_SOUND_DELAY_MS)
     return true
   }
   return {initialize,update,onLoad,onLevelChange,revealAdjacent,hiddenAt,revealBump,revealBySpell,deathLoot,

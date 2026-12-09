@@ -83,3 +83,51 @@
 The music remains under its own license, independent of the game's code.
 The soundtrack is distributed as MP3 files. Tracks have been converted or
 loudness-normalized for consistent playback.
+
+## Loot and action sound effects
+
+The following clips were sourced from Pixabay and used as part of the game
+under the [Pixabay Content License](https://pixabay.com/service/license-summary/).
+The numbers in the filenames are the Pixabay asset IDs.
+
+| Uploader | Files in `audio/loot/` |
+| --- | --- |
+| AleXZavesa | `alexzavesa-clinking-coins-1-468432.mp3`, `alexzavesa-clinking-coins-5-468425.mp3`, `alexzavesa-clinking-coins-8-468434.mp3` |
+| freesound_gamestudio | `freesound_gamestudio-drop-coin-384921.mp3` |
+| Yodguard | `yodguard-coin-collect-3-540190.mp3` |
+| lesiakower | `lesiakower-coin-collect-retro-8-bit-sound-effect-145251.mp3` |
+| makigai_maimai | `makigai_maimai-paper-245786.mp3` |
+| Floraphonic | `floraphonic-slime-splatter-3-220268.mp3`, `floraphonic-slime-splatter-8-220266.mp3` |
+| creatorshome | `creatorshome-pickaxe-blow-333695.mp3` |
+| freesound_community | `freesound_community-paper-98966.mp3`, `freesound_community-085594_potion-35983.mp3`, `freesound_community-key-get-39925.mp3`, `freesound_community-diamond-slot-35963.mp3`, `freesound_community-rustling-grass-1-101282.mp3`, `freesound_community-crate-break-1-93926.mp3`, `freesound_community-water-drop-3-84577.mp3` |
+
+The arrow pickup and both bow cues were synthesized for Vagabond.
+
+| Door sound uploader | Files in `audio/loot/` |
+| --- | --- |
+| Dragon Studio | `dragon-studio-door-slam-478362.mp3`, `dragon-studio-door-opening-397990.mp3`, `dragon-studio-door-closed-382707.mp3` |
+| SoundReality | `soundreality-door-slam-172171.mp3`, `soundreality-opening-door-411632.mp3` |
+| Universfield | `universfield-door-slam-229310.mp3` |
+| freesound_community | `freesound_community-unlock-the-door-1-46012.mp3` |
+
+### Combat and corpse audio
+
+| Pixabay uploader | Files in `audio/loot/` |
+| --- | --- |
+| Coghezzi (Tommaso Motteran) | `tommasomotteran-item-pickup-game-ui-collect-sfx-553942.mp3`, `tommasomotteran-game-over-orchestral-stinger-cartoon-defeat-546515.mp3` |
+| freesound_community | `freesound_community-box-crash-106687.mp3` |
+| 54427377 | `54427377-sword-slash-476148.mp3` |
+| DavidDumaisAudio | `daviddumaisaudio-sword-slash-with-metal-shield-impact-185433.mp3` |
+| Universfield | `universfield-fast-swoosh-383967.mp3`, `universfield-character-fall-impact-352287.mp3`, `universfield-fatal-body-fall-thud-352716.mp3` |
+
+[Whoosh+Sword_Hit Flesh.wav](https://freesound.org/people/marb7e/sounds/620354/)
+by marb7e is used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The game uses the Freesound MP3 preview as `audio/loot/620354_13732472-lq.mp3`.
+
+[Click iron (Fantasy UI SFX Free)](https://freesound.org/people/heyheytheree/sounds/872675/)
+by heyheytheree is used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The game uses the Freesound MP3 preview as `audio/loot/872675_19311584-lq.mp3`.
+
+| Pixabay uploader | Arrow impact in `audio/loot/` |
+| --- | --- |
+| DJArtMusic | `djartmusic-arrow-twang_01-306041.mp3` |

@@ -361,8 +361,10 @@ const DungeonHazards = (() => {
     if (succeeded) h.successfulHits++
     if (h.successfulHits >= (cfg.breachSuccessfulHits||2)) {
       openOwnedDoors(h,true)
+      playLootSound('doorBreach')
       log('The final blow destroys the emergency seal. The doors break open!', 'good')
     } else {
+      playLootSound('doorBash')
       log(succeeded?`The mechanism cracks (${h.successfulHits}/${cfg.breachSuccessfulHits||2}). Strike again!`:
         'You strike the emergency seal, but the mechanism holds.', 'info')
       // Standard noisy breaching rules still apply.

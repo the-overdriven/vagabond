@@ -60,7 +60,15 @@ describe('Normal-death remains map markers', () => {
       win.eval(`
         const remains = groundItems.find(g => g.kind === 'playerremains')
         player.x = remains.x; player.y = remains.y
-        lootSkeletonOrForage()
+        const play = LootAudio.play, animationsDisabled = replayAnimationsDisabled
+        const sounds = []
+        try {
+          replayAnimationsDisabled = false
+          LootAudio.play = cue => sounds.push(cue)
+          lootSkeletonOrForage()
+        } finally {LootAudio.play = play; replayAnimationsDisabled = animationsDisabled}
+        if (JSON.stringify(sounds) !== '["fallback"]')
+          throw Error('Recovering fish from your remains plays only its pickup sound')
       `)
       expect(win.eval("groundItems.filter(g => g.kind === 'playerremains')")).to.have.length(0)
       expect(redrawBothMaps(win)).to.have.length(0)

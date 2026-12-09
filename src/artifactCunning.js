@@ -192,8 +192,10 @@ const ArtifactCunning = (() => {
         const duration=Math.round(RANGED_CONFIG.projectileAnimationMs * (ray.length-1) / reach)
         spawnProjectileAnim(ray,shot.projectile,duration,impactDelay)
         const delay = replayAnimationsDisabled || replaySimulationMode ? 0 : impactDelay+duration
-        if (harm(enemy,id,shot.atk,delay) > 0)
+        if (harm(enemy,id,shot.atk,delay) > 0) {
+          if (shot.projectile === 'arrow') playLootSound('arrowHit', delay)
           artifactAbilityMessage(id,'Crossfire sends the shot into another foe!','The missed shot strikes another foe!','good',delay)
+        }
       }
       break
     }

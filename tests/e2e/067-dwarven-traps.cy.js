@@ -35,7 +35,11 @@ describe('Dwarven Ruins reusable traps', () => {
       // Keep the player out of the arrow's path: otherwise the first hit
       // lands on the player, not on the DEF comparison target.
       player.x=10; player.y=14
-      const originalRng=rng
+      const originalRng=rng, audio=LootAudio.play, visible=enemyIsVisibleOnMainView
+      const animationsDisabled=replayAnimationsDisabled, sounds=[]
+      replayAnimationsDisabled=false
+      LootAudio.play=(cue,delay)=>sounds.push([cue,delay])
+      enemyIsVisibleOnMainView=()=>true
       rng=()=>0.5
       try {
         const template={id:'def-test',name:'Enemy',baseName:'Enemy',alive:true,level:-4,
@@ -53,7 +57,13 @@ describe('Dwarven Ruins reusable traps', () => {
           const unarmored=damage(type,0), protectedTarget=damage(type,100)
           check(unarmored>0 && unarmored===protectedTarget,type+' must ignore numeric DEF')
         }
-      } finally {rng=originalRng}
+        check(sounds.length===2 && sounds.every(([cue,delay])=>
+          cue==='arrowHit' && delay===RANGED_CONFIG.projectileAnimationMs),
+          'each damaging wall arrow plays the impact cue and spikes do not')
+      } finally {
+        rng=originalRng;LootAudio.play=audio;enemyIsVisibleOnMainView=visible
+        replayAnimationsDisabled=animationsDisabled
+      }
     })()`))
   })
 

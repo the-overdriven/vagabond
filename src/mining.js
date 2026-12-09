@@ -669,12 +669,12 @@ const Mining = (() => {
           delete miningSurfaceProgress[surfaceKey]
           grantXp(0,true)
           log('You clear the boulder.', 'good')
-          Campfires.findFlint(0.025)
+          if (Campfires.findFlint(0.025)) playLootSound('fallback')
         } else {
           target.removed = true
           if (target.kind !== 'exposed') map[y][x] = 'cavefloor2'
           if (target.mineral) {
-            addInventoryItem(target.mineral)
+            receiveLootItem(target.mineral)
             const mineral = config().minerals[target.mineral]
             grantXp(config().skill.xp[mineral.tier])
             log(`You extract ${mineral.name}.`, 'loot')
@@ -693,6 +693,7 @@ const Mining = (() => {
     }
     // Rules resolve before enemy movement. Animations never change results.
     sound(x, y, target)
+    playLootSound('pickaxe')
     // The action has committed and nearby enemies have already heard it.
     // New adaptive ambushers cannot act until the next player response.
     if (extractedMineral) AdaptivePlayerTrolling.onMineMineralExtracted(x, y)

@@ -37,7 +37,7 @@ describe('Exceptional prefixes and monster loot quality', () => {
       const check=(ok,msg)=>{if(!ok)throw Error(msg)}
       const old={chance,rng,lootLog,spawnRareDropAnim,maybeAutoEquipWeapon,makeArtifactItem,
         inventory:player.inventory,play:LootAudio.play,replayPlaying}
-      const sounds=[],effects=[],victim={...ENEMY_TEMPLATE_BY_NAME.Goblin,name:'Goblin',baseName:'Goblin',humanoid:true,tier:1,
+      const sounds=[],delays=[],effects=[],victim={...ENEMY_TEMPLATE_BY_NAME.Goblin,name:'Goblin',baseName:'Goblin',humanoid:true,tier:1,
         maxHp:ENEMY_TEMPLATE_BY_NAME.Goblin.hp,
         x:player.x+1,y:player.y,level:currentZ,levelKind:currentLevelKind()}
       try {
@@ -52,7 +52,7 @@ describe('Exceptional prefixes and monster loot quality', () => {
         check(isRareMonsterDrop({kind:'artifact'},1),'all artifacts qualify')
         check(!isRareMonsterDrop({kind:'weapon',base:'Dagger',tier:5},5),
           'ordinary high-tier gear does not qualify on tier alone')
-        LootAudio.play=priority=>sounds.push(priority)
+        LootAudio.play=(priority,delay)=>{sounds.push(priority);delays.push(delay)}
         spawnRareDropAnim=(e,delay)=>effects.push({x:e.x,delay})
         maybeAutoEquipWeapon=()=>false; lootLog=()=>{}
         rng=()=>{throw Error('animation classifier consumed gameplay RNG')}
@@ -81,8 +81,11 @@ describe('Exceptional prefixes and monster loot quality', () => {
         check(groupDraws===1,'group loot selects its item without extra presentation RNG')
         rng=()=>{throw Error('animation classifier consumed gameplay RNG')}
         check(effects.length===3,'6.6% group drop also receives a sparkle')
+        check(lootCue(gear(2))==='gearPickup','ordinary gear pickup has its own cue')
         check(JSON.stringify(sounds)==='[2,1,4,2]',
           'one cue per visible death; artifact wins and offscreen loot stays silent')
+        check(delays[0]===240+1000/3 && delays.slice(1).every(delay=>delay===1000/3),
+          'loot audio follows death by one third of a second, including projectile travel')
         chance=()=>false
         lootFromEnemy({...victim,equipment:gear(13)},false,true)
         check(sounds.at(-1)===3,'exceptional modifier has a distinct cue')

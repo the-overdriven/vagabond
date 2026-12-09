@@ -247,8 +247,13 @@ const ArtifactSpirits = (() => {
     else if (crit) damage=Math.round(damage*2)
     const lost=damageEnemyHp(target,damage,{playerCredit:credit,command:true})
     absorbEnemyFatalHit(target,!visible)
-    if (visible && lost>0) spawnDamageNumber(target.x,target.y,`-${lost}`,'#B4D7FF')
-    if (target.alive && target.hp<=0) killEnemy(target,credit,'command')
+    const arrowHit = shot?.projectile === 'arrow' && visible && lost > 0
+    const arrowDelay = arrowHit ? RANGED_CONFIG.projectileAnimationMs : 0
+    if (visible && lost>0) {
+      if (arrowHit) playLootSound('arrowHit', arrowDelay)
+      spawnDamageNumber(target.x,target.y,`-${lost}`,'#B4D7FF')
+    }
+    if (target.alive && target.hp<=0) killEnemy(target,credit,'command',arrowDelay)
     else if (target.alive && lost>0) {breakEnemyFear(target);triggerEnemyShellRetreat(target)}
   }
   function commandTurn(e) {

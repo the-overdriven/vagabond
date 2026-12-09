@@ -1,7 +1,16 @@
 describe('Compact HUD buttons', () => {
   it('has accessible HUD buttons and music credits on desktop and narrow screens', () => {
+    let soundtrack
     cy.viewport(390, 844)
-    cy.visit('/')
+    cy.visit('/', {onBeforeLoad(win) {
+      Object.defineProperty(win.document, 'hidden', {configurable: true, value: false})
+      win.Audio = class {
+        constructor() { soundtrack = this; this.paused = true }
+        addEventListener() {}
+        play() { this.paused = false; return Promise.resolve() }
+        pause() { this.paused = true }
+      }
+    }})
     cy.get('#raceOverlay .panelbox').should('be.visible')
     cy.window().then(win => {
       Object.defineProperty(win.navigator, 'onLine', {configurable: true, value: false})
@@ -11,6 +20,7 @@ describe('Compact HUD buttons', () => {
       cy.viewport(width, width === 390 ? 844 : 900)
       cy.get('#btnRaceLoad').should('not.exist')
       cy.get('#btnLoad').should('be.visible')
+      cy.get('#musicVolume').should('not.be.visible')
       cy.get('.race-footer-actions .music-credits-link').scrollIntoView().should('be.visible').should($link => {
         const link = $link[0]
         const footer = link.parentElement
@@ -33,10 +43,20 @@ describe('Compact HUD buttons', () => {
         }
       }).and('have.attr', 'href').and('include', '/CREDITS.md')
       cy.get('#btnSound').should('be.visible').and('have.text', '🔊')
-        .and('have.attr', 'aria-pressed', 'true').click()
-        .should('have.text', '🔇').and('have.attr', 'aria-pressed', 'false')
+        .and('have.attr', 'aria-expanded', 'false').click()
+        .should('have.attr', 'aria-expanded', 'true').and('have.text', '🔊')
+      cy.get('#musicVolume').should('be.visible').and('have.value', '12')
+      if (width === 1440) cy.get('#audioControls').then($panel => {
+        const panel = $panel[0]
+        const speaker = panel.ownerDocument.getElementById('btnSound')
+        expect(panel.getBoundingClientRect().top).to.be.greaterThan(speaker.getBoundingClientRect().bottom)
+      })
+      cy.get('#btnMute').click().should('have.text', 'Unmute sound')
+      cy.get('#btnSound').should('have.text', '🔇')
       cy.window().then(win => expect(win.localStorage.getItem('vagabond_sound_muted')).to.equal('1'))
-      cy.get('#btnSound').click().should('have.text', '🔊')
+      cy.get('#btnMute').click().should('have.text', 'Mute sound')
+      cy.get('#btnSound').should('have.text', '🔊').click()
+      cy.get('#musicVolume').should('not.be.visible')
       cy.get('#btnGraveyard')
         .should('be.visible')
         .and('have.text', '💀')
@@ -57,9 +77,28 @@ describe('Compact HUD buttons', () => {
       cy.get('#btnHighscoresClose').click()
       cy.get('#raceOverlay').should('have.class', 'show')
     }
-    cy.get('#btnSound').click().should('have.text', '🔇')
+    cy.window().then(win => {
+      expect(soundtrack.paused).to.equal(false)
+      const surfaceTrack = soundtrack.src
+      expect(surfaceTrack).to.include('audio/music/')
+      win.eval('currentZ = -1; render(performance.now())')
+      const undergroundTrack = soundtrack.src
+      expect(undergroundTrack).to.include('audio/music/').and.not.equal(surfaceTrack)
+      expect(soundtrack.paused).to.equal(false)
+      win.eval('currentZ = -2; render(performance.now())')
+      expect(soundtrack.src).to.equal(undergroundTrack)
+      win.eval('currentZ = 0; render(performance.now())')
+      expect(soundtrack.src).to.equal(surfaceTrack)
+      expect(soundtrack.paused).to.equal(false)
+    })
+    cy.get('#btnSound').click()
+    cy.get('#musicVolume').invoke('val', 17).trigger('input')
+    cy.get('#btnMute').click()
     cy.reload()
-    cy.get('#btnSound').should('have.text', '🔇').and('have.attr', 'aria-pressed', 'false')
-    cy.get('#btnSound').click().should('have.text', '🔊')
+    cy.get('#musicVolume').should('not.be.visible')
+    cy.get('#btnSound').should('have.text', '🔇').and('have.attr', 'aria-expanded', 'false').click()
+    cy.get('#musicVolume').should('be.visible').and('have.value', '17')
+    cy.get('#btnMute').click()
+    cy.get('#btnSound').should('have.text', '🔊')
   })
 })

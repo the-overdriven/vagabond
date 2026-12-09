@@ -1518,10 +1518,10 @@ population checks exclude these separate residents and treasure. The lever,
 gates and strengthened stone have visible/inspectable distinctions without
 identifying connections or solutions in tooltips or messages. Lever use only
 reports the distant sound of closing doors, regardless of the resulting state.
-Attempting to open either lever-sealed gate by bumping or tapping it gives only
-**"The door won't budge."** without using a turn or revealing its cause. Tile
-descriptions and inspection text reveal no puzzle solution; no native browser
-alert is used.
+Bumping or tapping either sealed gate plays the ordinary locked-door sound
+and reports **"The door won't budge."** without spending a turn or revealing
+what sealed it. Tile descriptions and inspection text reveal no puzzle
+solution. The message appears in the game log.
 
 | Maze level | Initial monsters | Tier distribution per monster |
 |---|---:|---|
@@ -9232,21 +9232,52 @@ chests) are independent and retain their own generation rules.
 
 ## Loot audio
 
-Visible enemy deaths, disarmed equipment and opened reward containers play
-one cue for the best newly awarded item. An artifact takes priority over
-gear with an exceptional modifier or an ordinary +6–10 ATK, DEF, SPD or MF
-prefix, then rare loot (the existing below-10% monster
-loot and modifier-quality rules), then ordinary weapons, armor and shields.
-Ordinary chest gear uses the same modifier-quality classification. Gold,
-ordinary consumables, common materials and ammunition have no dedicated cue.
-A rare consumable or material still qualifies for the generic rare cue.
+Picking up a loose item, opening a chest, and receiving loot from a visible
+enemy play a cue for the reward. Gold, arrows, bows,
+potions, keys, gems, forage plants and paper items have dedicated cues.
+Meat and items without a dedicated cue share the same fallback. Gold,
+paper items and the fallback each have several variants, selected randomly
+without repeating the last variant of that cue when more than one is available.
 
-A death outside the current visible main view is silent, including hidden
-Mimic rewards. Merely generating or loading loot, seeing a closed chest or
-collecting an already-dropped item does not play a cue. Sound does not expose
-an artifact's powers or identification outcome. Audio is presentation only;
-loot resolution does not wait for playback or consume additional RNG. Replay
-and background tabs are silent. Overlapping cues favor the higher priority.
+When an event yields several items, an artifact takes priority over exceptional
+gear and ordinary +6–10 ATK, DEF, SPD or MF prefixes, followed by rare loot
+under the existing below-10% rules. Ordinary equipment and dedicated item cues
+take priority over gold and the fallback in a mixed reward. When an enemy
+drops ordinary equipment, it plays the gear-drop cue. Opening a chest
+or picking up ordinary equipment uses the gear pickup cue. Bow and
+higher-rarity cues keep their usual priority. The cue
+reveals no artifact powers or identification outcome. Offscreen enemy deaths,
+including hidden Mimic rewards, stay silent. Loot from visible enemy deaths,
+including Mimics, sounds one third of a second after the death cue. For
+projectiles, this offset starts at impact. Loot is awarded immediately.
+
+The first search of a corpse or set of remains plays one cue. When the search
+yields loot, it plays the reward cue. When the remains are empty, it plays
+the corpse search cue. Repeat searches are silent.
+Crate breaking has two alternating variants. Dropping a bow, breaking a crate,
+filling a waterskin with water and each
+committed pickaxe use have action sounds. The pickaxe cue covers mining,
+rubble strikes and clearing the collapsed mines entrance. Successful thief
+robberies use their own cue, including both inventory theft and stolen gold.
+Door actions have distinct sounds for closing, opening without a key,
+unlocking with a key, and attempting to open a locked door without its key.
+Breachable doors play the locked cue on first contact. A locked progression
+gate plays it each time the player bumps or taps it without the matching key.
+A blow that leaves the door standing sounds different from the blow that
+breaks it open. This also applies to strikes against a sealed chamber door.
+Unlocked openings alternate between two variants without immediate repeats.
+Visible humanoid openings use the same cue as an unlocked player opening.
+Action and theft sounds can play alongside the loot cue. Melee and projectile
+combat distinguish landed hits, glances, shield blocks and misses, including
+dodges. Arrows that deal damage use a distinct impact cue, including arrows
+fired by wall traps. Enemy deaths visible on the current level use two variants. Player
+deaths use a separate stinger for both ordinary death and permadeath.
+Successive combat cues overlap so both a hit and its counterattack can play
+to completion. Combat and death cues can play alongside loot. Impact timing
+follows attack presentation where applicable and never delays the game rules.
+
+Audio is presentation only. It consumes no gameplay RNG, changes no
+save data, and stays silent during replay and in background tabs.
 
 ---
 
@@ -12158,27 +12189,32 @@ Therefore:
 
 # 69. UI Controls
 
-The compact speaker button in the top HUD toggles loot audio and background
-music in both desktop and touch layouts. Sound starts enabled; the browser
-retains the preference locally across sessions, independently of character
-saves and replays. Muting immediately stops the current cue, pauses music and
-costs no turn.
+Clicking or tapping the speaker icon opens the audio controls below it.
+The panel contains the soundtrack volume slider and the master mute button.
+Click outside the panel, press Escape, or use the speaker icon again to close
+it. Sound starts enabled and music volume starts at 12%. The browser remembers
+both settings across sessions independently of saves and replays. Muting
+stops active effects, clears queued effects, pauses music and costs no turn.
 
 Background music begins after the first user interaction and plays complete
-tracks at low volume, starting the next track immediately when one ends. The
-playlist is shuffled on page load and again after each round; every track is
-attempted once per round, with no immediate repeat between rounds. Music
-pauses when muted, in a hidden tab or during replay and resumes when permitted.
-The original soundtrack track and loot cues are precached. Additional MP3
-tracks are fetched and cached on demand by the existing service worker,
-including support for partial media requests. The explicit playlist uses actual
-asset filenames; directory contents are not discovered automatically.
-Unavailable tracks are skipped immediately; after a playlist-length streak of
-failures, playback waits two minutes before retrying to avoid repeated failed
-requests. Music is presentation only and never affects the turn counter, game
+tracks at low volume, starting the next track immediately when one ends.
+The overworld playlist plays at Z ≥ 0, including the tower. The underworld
+playlist plays at Z < 0, including the crypt. Crossing between them stops
+the outgoing track immediately. Each playlist remembers its place in the
+shuffle, and an interrupted track starts from the beginning on return.
+Each playlist shuffles on page load and after each round, attempting every
+track once per round and avoiding immediate repeats between rounds.
+Music pauses when muted, in a hidden tab or during replay and resumes when
+permitted. One track from each playlist and the loot cues are precached.
+The service worker fetches and caches the remaining tracks on demand and
+supports partial media requests. Each playlist lists the asset filenames
+explicitly.
+Unavailable tracks are skipped within the current playlist. After a
+playlist-length streak of failures, that playlist waits two minutes before
+retrying. Music is presentation only and never affects the turn counter, game
 RNG or save data.
 A discreet link in the bottom-left corner of the character creation panel
-opens the music attribution in `CREDITS.md`. The journey and local recovery
+opens the audio credits in `CREDITS.md`. The journey and local recovery
 buttons are aligned to the right of the footer, wrapping on narrow screens.
 
 Wide, fine-pointer desktop layouts use a UI font scale of **1.1**; narrow
