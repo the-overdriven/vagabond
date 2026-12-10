@@ -10746,6 +10746,8 @@ hunt keeps its edge-biome selection and difficulty, and its opening names the
 quarry as “<monster name>, they call it.” Monster names retain their exact
 configured spelling and capitalization.
 
+Individual hunts credit only the designated enemy ID, not another monster with the same name. Group hunts require the full number of designated targets. Save/load and replay restore quest progress and target IDs directly; a missing target is not evidence of a player kill.
+
 Quest progress is persisted in the save data. Completed objectives become ready
 for turn-in, and turning in a quest grants the configured reward and marks the
 quest completed. Hunter delivery candidates must be actual named, nonstackable

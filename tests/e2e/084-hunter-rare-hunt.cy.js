@@ -67,6 +67,33 @@ describe('Old Hunter rare Tracking hunt and Echo-Blight Horn', () => {
     })()`))
   })
 
+  it('preserves active hunts on load and credits only the required targets', () => {
+    cy.window().then(win => win.eval(`(() => {
+      const target = enemies.find(e => e.alive && e.id)
+      if (!target) throw Error('missing test quarry')
+      oldHunterQuest = {id:'hunter_1',type:'kill_specific',state:'active',progress:0,
+        targetEnemyId:target.id,targetName:target.name,rewardXp:100}
+      oldHunterQuestSerial = 1
+      const save = JSON.parse(JSON.stringify(buildSaveObject()))
+      enemies = [] // simulate loading into a fresh session
+      loadGameFromObject(save)
+      const check = (ok,msg) => {if (!ok) throw Error(msg)}
+      check(oldHunterQuest.state==='active' && oldHunterQuest.progress===0,'load must not complete hunt')
+      check(hunterTargetEnemy(oldHunterQuest)?.id===target.id,'exact quarry restored')
+      onOldHunterEnemyKilled({...target,id:'decoy'})
+      check(!hunterQuestReadyToTurnIn(oldHunterQuest),'same-name decoy cannot complete hunt')
+      onOldHunterEnemyKilled(target)
+      check(hunterQuestReadyToTurnIn(oldHunterQuest),'exact target completes hunt')
+      oldHunterQuest={type:'kill_group',state:'active',progress:0,required:2,targetEnemyIds:['a','b']}
+      onOldHunterEnemyKilled({id:'a'})
+      check(oldHunterQuest.progress===1 && !hunterQuestReadyToTurnIn(oldHunterQuest),'partial group hunt')
+      onOldHunterEnemyKilled({id:'unrelated'})
+      check(oldHunterQuest.progress===1,'unrelated kill ignored')
+      onOldHunterEnemyKilled({id:'b'})
+      check(hunterQuestReadyToTurnIn(oldHunterQuest),'full group hunt')
+    })()`))
+  })
+
   it('offers the post-Tracking hunt, spawns one qualifying quarry near an edge, and requires that exact beast', () => {
     cy.window().then(win => {
       const result = win.eval(`(() => {

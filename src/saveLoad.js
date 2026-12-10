@@ -990,34 +990,8 @@ function loadGameFromObject(data, opts = {}) {
   oldHunterQuest = data.oldHunterQuest || null
   fishermanQuest = data.fishermanQuest || null
   fishermanHut = data.fishermanHut || null
-  hunterEnsureIds()
-  // Recover-item quests can survive older saves where enemy IDs were not persisted.
-  // Repair legacy specific-kill quests whose target ID was lost or changed.
-  if (oldHunterQuest?.type === 'kill_specific' && oldHunterQuest.state === 'active') {
-    const byId = enemies.find(e => e.alive && e.id === oldHunterQuest.targetEnemyId)
-    const named = enemies.filter(e => e.alive && (e.name === oldHunterQuest.targetName || e.baseName === oldHunterQuest.targetName))
-    if (byId) {
-      oldHunterQuest.targetEnemyId = byId.id
-    } else if (named.length === 1) {
-      oldHunterQuest.targetEnemyId = named[0].id
-    } else if (named.length === 0) {
-      // All enemies are persisted in saves; no living target means it was killed.
-      oldHunterQuest.progress = 1
-      oldHunterQuest.state = 'ready'
-    }
-  }
-  if (oldHunterQuest?.type === 'recover_item' && oldHunterQuest.state === 'active') {
-    const carried = player.inventory?.some(i => i && (i.name === oldHunterQuest.targetItemName || i.base === oldHunterQuest.targetItemName))
-    if (carried) {
-      oldHunterQuest.progress = 1
-      oldHunterQuest.state = 'ready'
-    } else {
-      const match = enemies.find(e => e.alive && e.baseName === oldHunterQuest.targetName && e.equipment && (e.equipment.name === oldHunterQuest.targetItemName || e.equipment.base === oldHunterQuest.targetItemName))
-      if (match) oldHunterQuest.targetEnemyId = match.id
-    }
-  }
-  if (oldHunterQuest && ['kill_specific', 'recover_item'].includes(oldHunterQuest.type)) hunterTargetEnemy(oldHunterQuest)
-  if (oldHunterQuest) oldHunterQuestSerial = Math.max(oldHunterQuestSerial, parseInt(String(oldHunterQuest.id).split('_')[1]) || 0)
+  // Quest progress and exact target IDs are authoritative in current saves.
+  // Never infer a kill or retarget a quest from the pre-load enemy list.
 
   // The generated village center is gameplay state: several quest/world rules use
   // distance from this exact origin. Reconstructing it from the first village tile
