@@ -77,23 +77,23 @@ describe('Exact current-save state restoration', () => {
       const hunter=npcs.find(n=>n.name==='Old Hunter')
       raceOpen=false;currentZ=0;map=surfaceMap;replayRecording=false;replayPlaying=false;replaySimulationMode=false
       player.x=hunter.x+1;player.y=hunter.y
-      const sample=HunterGossip.observations({x:1,y:1},[{x:2,y:2,alive:true,name:'Wolf'}],[[],[],[null,null,'forest']],()=>true)
+      const sample=WorldObservations.nearbyCreatures({x:1,y:1},[{x:2,y:2,alive:true,name:'Wolf'}],[[],[],[null,null,'forest']],()=>true, NpcDialogue.profile('old_hunter').knowledge.nearby_creatures)
       check(sample[0].direction==='south-east','gossip uses full compass names')
-      check(HunterGossip.prompt(sample).includes('south-east'),'prompt uses full directions')
-      check(HunterGossip.groundedDialogue('Wolf to the SE in the forest.',sample)==='Wolf to the south-east in the forest.','generated compass abbreviation expanded')
-      check(HunterGossip.groundedDialogue('Wolf near the old bridge.',sample)===null,'unsupported landmark rejected')
-      const oldRoll=HunterGossip.loreRoll, oldGenerate=HunterGossip.generate, oldCancel=HunterGossip.cancel
+      check(NpcDialogue.prompt('old_hunter',{location:'village',nearby_creatures:sample}).includes('south-east'),'prompt uses full directions')
+      check(NpcDialogue.groundedDialogue('Wolf to the SE in the forest.',sample)==='Wolf to the south-east in the forest.','generated compass abbreviation expanded')
+      check(NpcDialogue.groundedDialogue('Wolf near the old bridge.',sample)===null,'unsupported landmark rejected')
+      const oldRoll=NpcDialogue.loreRoll, oldGenerate=NpcDialogue.generate, oldCancel=NpcDialogue.cancel
       let requests=0,cancels=0,complete,progress
       try {
-        HunterGossip.generate=(groups,onProgress,onDone)=>{requests++;complete=onDone;progress=onProgress;progress("Preparing local AI… 50%");return true}
-        HunterGossip.cancel=()=>{cancels++}
+        NpcDialogue.generate=(key,knowledge,onProgress,onDone)=>{requests++;complete=onDone;progress=onProgress;progress("Preparing local AI… 50%");return true}
+        NpcDialogue.cancel=()=>{cancels++}
         check(openNpcMenu(hunter),'hunter menu opens')
         check(npcMenuOptions(hunter).some(o=>o.id==='gossip'&&o.label==='Gossip'),'gossip label')
         const before=rngState, turns=turnCount
-        HunterGossip.loreRoll=()=>true
+        NpcDialogue.loreRoll=()=>true
         selectNpcMenuOption('gossip')
         check(requests===0,'ancient forest lore does not invoke AI')
-        HunterGossip.loreRoll=()=>false
+        NpcDialogue.loreRoll=()=>false
         selectNpcMenuOption('gossip')
         check(requests===1,'ordinary gossip requests local AI')
         check(document.getElementById('npcSpeech').textContent.includes('50%'),'progress is not replaced by fallback')
@@ -104,7 +104,7 @@ describe('Exact current-save state restoration', () => {
         const lore=hunter.lines?.[0]||'The ancient forest is no place for careless travelers.'
         complete(null)
         check(document.getElementById('npcSpeech').textContent.includes(lore),'failed AI uses original lore')
-        HunterGossip.generate=()=>false
+        NpcDialogue.generate=()=>false
         selectNpcMenuOption('gossip')
         check(document.getElementById('npcSpeech').textContent.includes(lore),'unavailable AI uses original lore')
         check(rngState===before&&turnCount===turns,'gossip does not consume RNG or turns')
@@ -116,7 +116,7 @@ describe('Exact current-save state restoration', () => {
         check(interactNpcTopic(hunter,'gossip',false),'replay gossip resolves')
         check(requests===2,'replay never requests AI')
       } finally {
-        replaySimulationMode=false;HunterGossip.loreRoll=oldRoll;HunterGossip.generate=oldGenerate;HunterGossip.cancel=oldCancel;closeNpcMenu()
+        replaySimulationMode=false;NpcDialogue.loreRoll=oldRoll;NpcDialogue.generate=oldGenerate;NpcDialogue.cancel=oldCancel;closeNpcMenu()
       }
     })()`))
   })

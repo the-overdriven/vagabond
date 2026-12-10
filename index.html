@@ -1014,6 +1014,7 @@ more difficult:
       dwarvenRuinEntrances: 'dwarven_ruin_entrances.json',
       races: 'races.json',
       npcs: 'npcs.json',
+      npcDialogue: 'npc_dialogue.json',
       messages: 'messages.json',
       tiles: 'tiles.json',
       lootTables: 'loot_tables.json',
@@ -1034,6 +1035,7 @@ more difficult:
     for (const [key, file] of Object.entries(files)) {
       content[key] = await readStartupResource('content/' + file, response => response.json())
     }
+    NpcDialogue.configure(content.npcDialogue)
     WEAPONS = [...content.weapons, ...content.rangedWeapons]
     BASE_WEAPONS = WEAPONS
     SHIELDS = content.shields
@@ -2544,7 +2546,9 @@ more difficult:
 <script src="src/fireball.js"></script>
 <script src="src/playerStatus.js"></script>
 <script src="src/tracking.js"></script>
-<script src="src/hunterGossip.js"></script>
+<script src="src/localAI.js"></script>
+<script src="src/worldObservations.js"></script>
+<script src="src/npcDialogue.js"></script>
 <script src="src/rareFlee.js"></script>
 <script src="src/combatSkills.js"></script>
 <script src="src/musicAudio.js"></script>
@@ -11793,7 +11797,7 @@ more difficult:
   }
 
   function closeNpcMenu() {
-    HunterGossip.cancel()
+    NpcDialogue.cancel()
     if (!npcMenuOpen) return
     npcMenuOpen = false
     npcMenuNpc = null
@@ -11972,14 +11976,14 @@ more difficult:
         ? rumor.line.replace('{direction}', TRACK_DIRECTIONS[bearing])
         : npc.lines?.[0] || 'The forest offers many remedies to those who know where to look.'}`, 'info')
     } else if (npc.name === 'Old Hunter' && topic === 'gossip') {
-      HunterGossip.cancel()
+      NpcDialogue.cancel()
       const lore = npc.lines?.[0] || 'The ancient forest is no place for careless travelers.'
       const replaying = replayPlaying || replaySimulationMode
-      if (!replaying && HunterGossip.loreRoll()) log(`Old Hunter says: ${lore}`, 'info')
+      if (!replaying && NpcDialogue.loreRoll('old_hunter')) log(`Old Hunter says: ${lore}`, 'info')
       else {
-        const groups = HunterGossip.observations(npc, enemies, map, e => onCurrentLevel(e) && !e.wallAmbushHidden && e.pendingAbility?.type !== 'burrow' && !ArtifactGeomancy.buried(e) && !enemyInvisibleActive(e))
+        const groups = WorldObservations.nearbyCreatures(npc, enemies, map, e => onCurrentLevel(e) && !e.wallAmbushHidden && e.pendingAbility?.type !== 'burrow' && !ArtifactGeomancy.buried(e) && !enemyInvisibleActive(e), NpcDialogue.profile('old_hunter').knowledge.nearby_creatures)
         const fallback = lore
-        const say = text => log(`Old Hunter says: ${text}`, 'info')
+        const say = text => log(`${npc.name} says: ${text}`, 'info')
         if (!replaying && npcMenuOpen && npcMenuNpc === npc) {
           const show = text => {
             if (npcMenuOpen && npcMenuNpc === npc) {
@@ -11987,7 +11991,7 @@ more difficult:
               positionNpcMenu()
             }
           }
-          if (!HunterGossip.generate(groups, show, text => {
+          if (!NpcDialogue.generate('old_hunter', {location:NpcDialogue.profile('old_hunter').location, nearby_creatures:groups}, show, text => {
             if (npcMenuOpen && npcMenuNpc === npc) {
               say(text || fallback)
               positionNpcMenu()
@@ -12024,7 +12028,7 @@ more difficult:
     }
     const option = npcMenuOptions(npc).find(option => option.id === action)
     if (!option) return
-    HunterGossip.cancel()
+    NpcDialogue.cancel()
     if (option.service) {
       document.getElementById('npcSpeech').textContent = ''
       if (action === 'purifyMushrooms') purifyMushrooms()

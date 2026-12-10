@@ -10628,6 +10628,12 @@ another topic discards its pending response without stopping model preparation.
 The worker retains the loaded model for subsequent conversations. No AI service
 receives the world data.
 
+Local AI is a shared presentation service, independent of NPCs. Dialogue profiles
+in `content/npc_dialogue.json` define personality, knowledge scope, prompt and
+generation settings. World observations are collected separately from the model;
+NPC dialogue applies the profile and validates the response. The Old Hunter is
+currently the only configured user of this shared service.
+
 ## Procedurally generated quests
 
 The Old Hunter can generate a new quest when the player selects **Take a hunt**

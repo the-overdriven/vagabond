@@ -3,7 +3,7 @@
 const CACHE_PREFIX = 'vagabond-';
 const RELEASE = new URL(self.location.href).searchParams.get('release');
 const RELEASE_ID = /^[a-f0-9]{40}$/i.test(RELEASE || '') ? RELEASE : null;
-const CACHE_REVISION = 132;
+const CACHE_REVISION = 133;
 const CACHE_VERSION = CACHE_PREFIX + (RELEASE_ID || 'local-' + CACHE_REVISION);
 const PRECACHE = CACHE_VERSION + '-precache';
 const RUNTIME = CACHE_VERSION + '-runtime';
@@ -226,7 +226,7 @@ function requiredFiles(html) {
   for (const match of html.matchAll(/<link\b[^>]*\bhref=["'](css\/[^"']+)["']/gi)) {
     files.add('./' + match[1]);
   }
-  if (files.has('./src/hunterGossip.js')) files.add('./src/hunterGossipWorker.js');
+  if (files.has('./src/localAI.js')) files.add('./src/localAIWorker.js');
   const content = html.match(/async function loadContent\(\)\s*\{[\s\S]*?const files = \{([\s\S]*?)\n\s*\}/);
   if (!content) throw new Error('Cannot identify startup content');
   for (const match of content[1].matchAll(/['"]([^'"]+\.json)['"]/g)) {
