@@ -40,7 +40,12 @@ const WorldObservations = (() => {
       lookup.get(tile).push(i)
     }))
     const counts = categories.map(() => Array(8).fill(0))
+    let nearestCave = null
     for (let y=0; y<terrain.length; y++) for (let x=0; x<terrain[y].length; x++) {
+      if (terrain[y][x] === 'caveentrance') {
+        const distance = Math.hypot(x-npc.x, y-npc.y)
+        if (!nearestCave || distance < nearestCave.distance) nearestCave = {x,y,distance}
+      }
       const kinds = lookup.get(terrain[y][x])
       if (!kinds || (x === npc.x && y === npc.y)) continue
       const sector = (Math.round(Math.atan2(x-npc.x, npc.y-y)/(Math.PI/4))+8)%8
@@ -52,6 +57,14 @@ const WorldObservations = (() => {
       const sectors = directions.filter((_, j) => counts[i][j] === max)
       return [`Most ${name} lie ${sectors.join(' or ')} of your position.`]
     })
+    if (nearestCave) {
+      const {x,y,distance} = nearestCave
+      const direction = directions[(Math.round(Math.atan2(x-npc.x,npc.y-y)/(Math.PI/4))+8)%8]
+      const side = Math.max(terrain.length, terrain[0]?.length || 0)
+      const fraction = distance / side
+      const band = fraction <= 0.05 ? 'very close' : fraction <= 0.25 ? 'nearby' : fraction <= 0.5 ? 'farther away' : fraction <= 0.75 ? 'distant' : 'very distant'
+      facts.unshift(distance === 0 ? 'The nearest cave entrance is at your position.' : `The nearest cave entrance lies ${direction} of your position (${band}, about ${Math.round(distance)} paces in a straight line).`)
+    } else facts.unshift('No known surface cave entrance.')
     geographyCache.set(terrain, {x:npc.x,y:npc.y,facts})
     return facts
   }
@@ -91,7 +104,8 @@ const WorldObservations = (() => {
     const regional = directional || (expedition && !quest && !geography) || (travel || nearby || /\b(far away|farther away|further away|distant|far from|farther|further|long expedition)\b/.test(q)) && danger || /\b(worthy opponent|gain experience|become stronger|where should i go)\b/.test(q)
     const traveler = regional || /\b(am i|do i look|my strength|my equipment|my weapon|my armor|my armour|ready|strong enough|better equipment|would i survive)\b/.test(q)
     const local = !directional && (nearby && !regional && (creatures || danger || !geography) || travel && creatures && !quest && !regional)
-    const geo = travel && geography || travel && !regional && !quest && !local
+    const caveLocation = /\b(caves?|caverns?|grottoes?|grottos?)\b/.test(q) && (travel || nearby || /\b(nearest|closest|find|entrances?|located)\b/.test(q))
+    const geo = caveLocation || travel && geography || travel && !regional && !quest && !local
     const distant = /\b(distant|far away|far from|far reaches|far end|edge of|remote)\b/.test(q)
     const farther = /\b(regional|farther|further|long journey|long expedition|longer journey|long trip|long trek|longer expedition)\b/.test(q)
     const allRanges = /\b(all distances|whole world|entire world|across the world|all regions)\b/.test(q)

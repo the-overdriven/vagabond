@@ -81,6 +81,21 @@ describe('Exact current-save state restoration', () => {
       const geo=WorldObservations.surfaceGeography({x:1,y:1},[['forest','grass','snowmountain'],['forest','grass','snowmountain'],['forest','grass','snowmountain']])
       check(geo.some(f=>f.includes('forests lie west'))&&geo.some(f=>f.includes('mountains lie east')),'geography uses speaker-relative directions')
       check(WorldObservations.dialogueContext(sample,geo).includes('Wolf (nearby, south-east, forest)'),'typed sightings use gossip observations')
+      const caveTerrain=Array.from({length:8},()=>Array(8).fill('grass'))
+      caveTerrain[1][1]='dwarvengate'; caveTerrain[1][3]='caveentrance'; caveTerrain[7][7]='caveentrance'
+      const caveGeo=WorldObservations.surfaceGeography({x:1,y:1},caveTerrain)
+      check(caveGeo[0].includes('nearest cave entrance lies east')&&caveGeo[0].includes('nearby'),'nearest ordinary cave uses speaker position, not fort gate')
+      for(const size of [128,256]) {
+        for(const [fraction,band] of [[0.04,'very close'],[0.05,'very close'],[0.06,'nearby'],[0.25,'nearby'],[0.26,'farther away'],[0.5,'farther away'],[0.51,'distant'],[0.75,'distant'],[0.76,'very distant']]) {
+          const distance=Math.floor(size*fraction)
+          const terrain=Array.from({length:size},()=>Array(size).fill('grass'))
+          terrain[0][distance]='caveentrance'
+          check(WorldObservations.surfaceGeography({x:0,y:0},terrain)[0].includes("("+band+", about "+distance+" paces in a straight line)"),'cave distance scales with world size')
+        }
+      }
+      check(WorldObservations.surfaceGeography({x:7,y:6},caveTerrain)[0].includes('south'),'speaker movement changes nearest cave')
+      check(WorldObservations.surfaceGeography({x:0,y:0},[['grass']])[0]==='No known surface cave entrance.','no cave is reported explicitly')
+      for(const question of ['where is the nearest cave?','Any caves nearby?','Closest cave?']) check(WorldObservations.questionSources(question).geography,'cave question selects geography')
       check(sample[0].direction==='south-east','gossip uses full compass names')
       check(NpcDialogue.prompt('old_hunter',{location:'village',nearby_creatures:sample}).includes('south-east'),'prompt uses full directions')
       const gossipPrompt=NpcDialogue.prompt('old_hunter',{location:'village',nearby_creatures:sample})
@@ -159,6 +174,14 @@ describe('Exact current-save state restoration', () => {
           check(enterKey.defaultPrevented,'enter submits instead of inserting newline')
           check(document.getElementById('npcSpeech').textContent==='Look for paw prints.','question answer displayed')
           check(dialogueLog[0]==='You ask Old Hunter: How do I track beasts?'&&dialogueLog[1]==='Old Hunter says: Look for paw prints.','question logged before answer')
+          NpcDialogue.ask=(key,headings,question,show,done,context)=>{
+            const expected=WorldObservations.surfaceGeography(hunter,surfaceMap)[0]
+            check(question==='where is the nearest cave?'&&context.includes(expected),'actual cave geography reaches typed dialogue')
+            done('I know the way.')
+          }
+          questionField.value='where is the nearest cave?'
+          questionField.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',cancelable:true,bubbles:true}))
+
         } finally { NpcDialogue.ask=oldAsk;log=oldLog }
         const before=rngState, turns=turnCount
         NpcDialogue.loreRoll=()=>true
