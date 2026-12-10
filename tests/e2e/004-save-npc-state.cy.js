@@ -78,10 +78,29 @@ describe('Exact current-save state restoration', () => {
       raceOpen=false;currentZ=0;map=surfaceMap;replayRecording=false;replayPlaying=false;replaySimulationMode=false
       player.x=hunter.x+1;player.y=hunter.y
       const sample=WorldObservations.nearbyCreatures({x:1,y:1},[{x:2,y:2,alive:true,name:'Wolf'}],[[],[],[null,null,'forest']],()=>true, NpcDialogue.profile('old_hunter').knowledge.nearby_creatures)
+      const geo=WorldObservations.surfaceGeography({x:1,y:1},[['forest','grass','snowmountain'],['forest','grass','snowmountain'],['forest','grass','snowmountain']])
+      check(geo.some(f=>f.includes('forests lie west'))&&geo.some(f=>f.includes('mountains lie east')),'geography uses speaker-relative directions')
+      check(WorldObservations.dialogueContext(sample,geo).includes('Wolf (nearby, south-east, forest)'),'typed sightings use gossip observations')
       check(sample[0].direction==='south-east','gossip uses full compass names')
       check(NpcDialogue.prompt('old_hunter',{location:'village',nearby_creatures:sample}).includes('south-east'),'prompt uses full directions')
+      const gossipPrompt=NpcDialogue.prompt('old_hunter',{location:'village',nearby_creatures:sample})
+      const askPrompt=NpcDialogue.immersivePrompt(NpcDialogue.profile('old_hunter').ask_prompt,true)
+      for(const text of [gossipPrompt,askPrompt]) {
+        check(text.includes('only reality that exists')&&text.includes('unfamiliar concept')&&text.includes('redirect the conversation'),'shared immersion rules')
+        check(!text.includes('wilderness of Vagabond')&&!text.includes('living in Vagabond')&&!text.includes('Gothic or Diablo'),'no external world framing')
+      }
+      check(askPrompt.includes('Prioritize concrete facts')&&askPrompt.includes('explicitly name the reported creatures')&&askPrompt.includes('Preserve the supplied risk ranking')&&askPrompt.includes('2–4 short sentences, using no more than 60 words')&&askPrompt.includes('Never invent creature behavior, threats or equipment recommendations')&&!askPrompt.includes('omit relevant facts merely to keep the answer short'),'typed answers prioritize concrete facts within a concise dialogue target')
+      check(askPrompt.includes('strange mushrooms')&&askPrompt.includes('Never identify, define or explain')&&!gossipPrompt.includes('strange mushrooms'),'typed dialogue includes illustrative reactions without bloating gossip')
       check(NpcDialogue.groundedDialogue('Wolf to the SE in the forest.',sample)==='Wolf to the south-east in the forest.','generated compass abbreviation expanded')
       check(NpcDialogue.groundedDialogue('Wolf near the old bridge.',sample)===null,'unsupported landmark rejected')
+      const md=['# Wildlife','Wolves hunt.','## Wolf','Pack hunter.','### Howl','Calls allies.','# Secret','Hidden fact.','# Tracking','Paw prints.'].join(String.fromCharCode(10))
+      const extracted=NpcDialogue.extractKnowledge(md,['Wildlife','Tracking'])
+      check(extracted.includes('Wolves hunt.')&&extracted.includes('Pack hunter.')&&extracted.includes('Calls allies.')&&extracted.includes('Paw prints.')&&!extracted.includes('Hidden fact.'),'extract permitted headings and descendants without unrelated siblings')
+      const selected=NpcDialogue.selectKnowledge(extracted,'paw prints',30)
+      check(selected.includes('Paw prints.')&&selected.length<=30,'prioritize relevant knowledge within budget')
+      const comparison=['## Rat','A weak creature.','## Owlbear','A formidable creature.','## Relative strength of creatures','The strongest creatures include Liches and Cave Trolls.'].join(String.fromCharCode(10))
+      const ranked=NpcDialogue.selectKnowledge(comparison,'what is the strongest creature you know about',120)
+      check(ranked.includes('Liches and Cave Trolls')&&!ranked.includes('Owlbear'),'comparative knowledge outranks generic creature matches')
       const oldRoll=NpcDialogue.loreRoll, oldGenerate=NpcDialogue.generate, oldCancel=NpcDialogue.cancel
       let requests=0,cancels=0,complete,progress
       try {
@@ -89,6 +108,58 @@ describe('Exact current-save state restoration', () => {
         NpcDialogue.cancel=()=>{cancels++}
         check(openNpcMenu(hunter),'hunter menu opens')
         check(npcMenuOptions(hunter).some(o=>o.id==='gossip'&&o.label==='Gossip'),'gossip label')
+        check(npcMenuOptions(hunter).some(o=>o.id==='ask'&&o.label==='Ask anything'),'hunter question option')
+        check(!npcMenuOptions(npcs.find(n=>n.name==='Herbalist')).some(o=>o.id==='ask'),'question restricted to hunter')
+        const oldAsk=NpcDialogue.ask, oldLog=log
+        const dialogueLog=[]
+        try {
+          log=(msg,...args)=>{dialogueLog.push(msg);return oldLog(msg,...args)}
+          NpcDialogue.ask=(key,headings,question,show,done,context)=>{
+            check(!context.includes('Regional geography:'),'tracking question omits geography')
+            check(!context,'tracking question omits unrelated dynamic context')
+            const route=WorldObservations.questionSources('Which direction should I avoid?')
+            check(route.regional&&route.traveler&&!route.local&&!route.geography&&!route.quest&&!route.lore,'danger question selects only relevant sources')
+            check(route.threatRanges.join(',')==='local','unqualified danger is local')
+            const east=WorldObservations.questionSources('what beast are lurking in the east')
+            check(east.regional&&east.regionalDetails&&!east.local&&east.sectors.join(',')==='east','directional creature question uses regional facts')
+            check(east.threatRanges.join(',')==='local,regional,distant','unqualified named direction covers all distances')
+            check(WorldObservations.questionSources('What beasts inhabit the northeastern lands?').sectors.join(',')==='north-east','compound adjective recognized')
+            check(WorldObservations.questionSources('Is it safe a short distance east?').threatRanges.join(',')==='local','explicit nearby direction stays local')
+            const expedition=WorldObservations.questionSources('Where should I go for a long expedition?')
+            check(expedition.regional&&!expedition.quest&&expedition.threatRanges.join(',')==='regional,distant','long expedition includes farther threats without quest context')
+            check(!NpcDialogue.unfamiliarQuestion('what beast are lurking in the east')&&NpcDialogue.unfamiliarQuestion('Explain quicksort in Python'),'external examples selected only for unfamiliar questions')
+            check(WorldObservations.questionSources('Which distant regions are dangerous?').threatRanges.join(',')==='distant','distant danger selected')
+            const terrain=Array.from({length:260},()=>Array(260).fill('grass'))
+            const stats={atk:10,def:5,spd:5,grace:0,hp:50,maxHp:50}
+            const novice={...stats,level:1,race:'Human',atk:2}
+            const reference={...stats,atk:30,maxHp:100}
+            check(WorldObservations.travelerContext(novice,reference).includes('combat experience: novice; combat strength: weak'),'novice strength explicit')
+            check(WorldObservations.travelerContext(novice,reference)===WorldObservations.travelerContext({...novice,hp:1},reference),'current wounds do not affect traveler assessment')
+            check(WorldObservations.threatRatio(novice,reference)===WorldObservations.threatRatio({...novice,hp:1},reference),'current wounds do not affect risk')
+            const beasts=[{...stats,alive:true,x:140,y:130},{...stats,atk:100,alive:true,x:230,y:130}]
+            const risks=WorldObservations.regionalThreats({x:130,y:130},terrain,beasts,()=>true,stats,['local','regional','distant'])
+            check(risks.length===3&&risks[0].includes('east: dangerous')&&!risks[0].includes('very dangerous')&&risks[1].includes('no known hostile sightings')&&risks[2].includes('east: very dangerous'),'distance bands isolate distant threats')
+            beasts[0].name='Wolf'; beasts[1].name='Owlbear'
+            const eastFacts=WorldObservations.regionalThreats({x:130,y:130},terrain,beasts,()=>true,stats,['local'],['east'],true).join(' ')
+            check(eastFacts.includes('Wolf')&&!eastFacts.includes('Owlbear')&&eastFacts.includes('grassland'),'directional facts exclude distant creatures')
+            check(key==='old_hunter'&&['Tracking','The Village','Inhabitants','Races','Forests','Wildlife','Undead and spirits','Creatures of the deep mines','Relative strength of creatures'].every(h=>headings.includes(h))&&question==='How do I track beasts?','question and configured headings forwarded')
+            done('Look for paw prints.')
+          }
+          selectNpcMenuOption('ask')
+          const form=document.querySelector('.npc-question-form')
+          const questionField=form.querySelector('textarea')
+          check(questionField?.rows===2&&questionField.wrap==='soft'&&questionField.maxLength===240,'two-line wrapping question field')
+          check(npcMenuOptions(hunter).at(-1).id==='ask','question option is last')
+          questionField.value='How do I track beasts?'
+          const newlineKey=new KeyboardEvent('keydown',{key:'Enter',shiftKey:true,cancelable:true,bubbles:true})
+          questionField.dispatchEvent(newlineKey)
+          check(!newlineKey.defaultPrevented&&dialogueLog.length===0,'shift enter permits newline without submitting')
+          const enterKey=new KeyboardEvent('keydown',{key:'Enter',cancelable:true,bubbles:true})
+          questionField.dispatchEvent(enterKey)
+          check(enterKey.defaultPrevented,'enter submits instead of inserting newline')
+          check(document.getElementById('npcSpeech').textContent==='Look for paw prints.','question answer displayed')
+          check(dialogueLog[0]==='You ask Old Hunter: How do I track beasts?'&&dialogueLog[1]==='Old Hunter says: Look for paw prints.','question logged before answer')
+        } finally { NpcDialogue.ask=oldAsk;log=oldLog }
         const before=rngState, turns=turnCount
         NpcDialogue.loreRoll=()=>true
         selectNpcMenuOption('gossip')

@@ -4881,15 +4881,19 @@ added.
 
 ## Wounded fleeing
 
-Grivkin, Goblin, and Monkey have `flee`. When alive and strictly below 10% of
+Grivkin, Goblin, and Monkey may flee when wounded.
+
+They have `flee`. When alive and strictly below 10% of
 maximum HP, they retreat instead of melee, shooting, or pursuit while the player
 is detected within active aggro range. They attempt one step per turn onto a
 free tile allowed by their usual movement rules that increases tile distance
 from the player. A fixed direction order resolves equally distant choices.
 Each valid escape attempt has a 10% seeded chance to hesitate and stay put;
 this still consumes their action, without attacking. No speed bonus or extra
-pursuit action applies. With no distance-increasing escape tile, normal combat
-resumes, so an adjacent cornered monster fights back. Once outside aggro range,
+pursuit action applies. 
+A cornered monster fights back if it cannot retreat farther.
+
+Once outside aggro range,
 normal wandering rules apply. Invisible players retain ordinary detection rules.
 
 Wounded retreat stops while the player is invisible to that enemy. It resumes if
@@ -5754,7 +5758,9 @@ friendly fire and no ammunition loss.
 
 On the surface, standing on unforaged ordinary or ancient forest gives the
 player a chance to avoid an unaware, unalarmed enemy's first spotting attempt
-within its normal AGGRO range. The chance is
+within its normal AGGRO range.
+
+The chance is
 `min(100%, 33% + 5% × distance in tiles)`, using Chebyshev distance (so 43% at
 distance 2 and 53% at distance 4). The roll uses seeded game RNG. A successful
 check logs `The trees conceal you from the
@@ -5763,8 +5769,8 @@ visible in the main view.
 
 Halflings gain another 20 percentage points (63% at distance 2; 73% at distance
 4) and may roll against Alarmed enemies that have not yet spotted them. For
-other races, becoming Alarmed cancels a successful concealment immediately. An
-enemy already aware of the player cannot be concealed from, even for a Halfling.
+other races, becoming Alarmed cancels a successful concealment immediately. 
+An enemy already aware of the player cannot be concealed from, even for a Halfling.
 
 A successful check protects the player's current tile from that enemy's further
 spotting checks, including after the enemy wanders or moves closer. Moving the
@@ -10205,6 +10211,8 @@ game turns, including time spent on another floor. The cold fireplace remains
 reusable. Campfires do not block movement or deal contact damage. Stoves block
 movement; the player cooks from an adjacent accessible tile.
 
+Meat can be roasted, potatoes baked, and fresh fish cooked at a lit fireplace.
+
 Each portion takes one real turn and transforms one ingredient:
 
 | Ingredient | Result | Total recovery before race bonus |
@@ -10353,7 +10361,10 @@ Results:
 75% → No food
 ```
 
-Taiga and Ancient Forest cannot be foraged. Cursed world traits can change the
+
+Taiga and Ancient Forest cannot be foraged.
+
+Cursed world traits can change the
 three result probabilities; the remaining chance yields nothing. The table above
 is the normal-world distribution; see [§85. Cursed World](#85-cursed-world).
 
@@ -10468,7 +10479,7 @@ than being covered by the log.
 
 The Merchant offers Talk, Rumors and Trade; the Herbalist offers Talk, Gossip
 and all four services directly; the Drunk offers Talk and Gossip. The Old
-Hunter offers Talk, ancient-forest lore and a separate hunt action. The Fisherman Hermit offers
+Hunter offers Talk, Gossip, Ask anything and a separate hunt action. The Fisherman Hermit offers
 Talk, the Empty Nets quest, a swimming-lesson reminder while training is
 pending, and fish purchases after turn-in. The Gravedigger offers Talk, Gossip
 and a separate tombstone return when the item is held; the Ancient Lich offers
@@ -10632,7 +10643,36 @@ Local AI is a shared presentation service, independent of NPCs. Dialogue profile
 in `content/npc_dialogue.json` define personality, knowledge scope, prompt and
 generation settings. World observations are collected separately from the model;
 NPC dialogue applies the profile and validates the response. The Old Hunter is
-currently the only configured user of this shared service.
+currently the only configured user of this shared service. All generated NPC
+dialogue shares immersion instructions: inhabitants regard their world as the
+only reality, never refer to the game or their assigned role, and respond to
+unfamiliar concepts with natural in-character reactions rather than assistant-like
+refusals or topic redirection. Inhabitants do not identify or explain concepts foreign to their world. Typed questions matching unfamiliar external concepts include illustrative in-character reactions, adapted to the speaker rather than repeated verbatim. Gossip and typed questions share the immersion rules, but generated dialogue is not guaranteed to stay in character.
+
+**Ask anything** is the final Hunter dialogue option and accepts a typed question (up to 240 characters) in a two-line, wrapping text area. Enter submits the question; Shift+Enter inserts a line break. NPC templates
+list permitted LORE.md headings in `knowledge`. Each permitted heading includes all its descendant sections, until the next heading of equal or higher rank. Descendants remain individually searchable within the prompt budget. The Old Hunter knows the village and its inhabitants,
+races, forests, wilderness survival and the individual creatures in the lore
+bestiary. Technical documentation is not used as dialogue knowledge. When the extracted text exceeds the local model budget,
+question-relevant excerpts are prioritized using keyword matches with extra weight for headings and reduced weight for generic category words. Weak matches are excluded when stronger matches exist. The Hunter also has access to a qualitative comparison of creature strength, so broad questions need not rely on a partial list of species. Comparative answers must acknowledge uncertainty when the supplied knowledge does not establish a ranking. The dialogue prompt prohibits
+revealing secrets and technical details, but this is not a guaranteed filter.
+Typed questions select relevant knowledge sources using question keywords; unrelated sources are omitted, and open-ended questions can receive no factual context. Keyword routing is approximate and can miss paraphrases. Nearby creature questions receive fresh sightings using the same scope
+and exclusions as Gossip, and, for profiles with surface geography enabled,
+a compact summary of the largest terrain concentrations in compass sectors
+relative to the speaker. Forests include taiga and ancient forest; cold lands
+include snowy terrain and frozen water. Geography is derived from the surface
+map and cached for the map and speaker position. It does not disclose hidden
+locations or individual distant creatures. Dynamic context reduces the lore
+excerpt budget rather than expanding the model context. These observations are
+presentation-only and are not saved or replayed. Questions about the Hunter’s own task receive the status and public objective of his own hunt, investigation or retrieval task, including rare hunts and reward readiness. No other NPC's quest state or hidden objective data is supplied. Traveler assessment reports combat experience separately from combat strength. Experience is based on level (novice through level 4, experienced through level 14, veteran thereafter); strength uses permanent effective combat stats and maximum health relative to an Owlbear. Current HP and wounds are ignored in both assessments. Regional risk compares permanent stats and maximum health against living hostile surface creatures, combining distance-weighted typical danger, peak danger and density-weighted pressure on a logarithmic scale. Risk is assessed independently in three non-overlapping distance bands centered on the speaker: local (within 30 tiles on a standard 260-tile-wide world), regional (beyond 30 through 90 tiles), and distant (beyond 90 tiles). Both boundaries scale proportionally with world size and are rounded to whole tiles. Unqualified danger questions without a named direction use the local band. Named compass directions (including adjectival and compound spellings) use all three bands unless the question specifies nearby, farther or distant travel. Nearby questions use local danger; farther travel and long expeditions use regional and distant danger; explicitly distant questions use distant danger. Whole-world questions can request all three. Relative highest and lowest known danger are reported separately within each requested band from absolute labels; near ties are grouped and sectors without sightings are not treated as safe. Passive, hidden and adaptive-event creatures are excluded. These qualitative estimates are advisory, not combat predictions or guarantees of safety; directional expedition and creature questions receive a compact summary of the requested sector and distance band, including dominant terrain, commonly sighted and strongest hostile species, without individual positions. Expedition comparisons include the strongest sighted species in the highest- and lowest-risk known sectors to explain recommendations. Regional summaries include explicit combat advice derived from the risk category; very dangerous regions are unsuitable for combat with their strongest creatures. Empty sectors remain uncertain rather than safe. Quest and risk context are read-only and use the existing prompt budget.
+The document is loaded on demand and cached in memory; the release cache also
+contains it for offline use. The model answers in character, without inventing
+world facts or revealing mechanics. Typed answers must communicate relevant concrete facts rather than vague warnings, including supplied creature names, directions, distance bands, terrain and risk assessments. Travel recommendations must preserve the supplied risk ranking and explain it using available facts. Typed answers should use two to four short sentences and at most sixty words, prioritizing concrete facts and practical advice over filler, repetition or unsupported recommendations. Questions and answers are presentation-only,
+consume no turns or gameplay RNG, and are not saved or replayed. Each question
+is independent; changing topic or closing the menu discards pending answers.
+Submitted questions appear in the message log before the answer, even if AI
+is unavailable. The browser console reports selected knowledge, dispatched
+prompts and raw model responses for local dialogue diagnostics.
+Unavailable AI or knowledge produces a neutral failure message, not Gossip.
 
 ## Procedurally generated quests
 

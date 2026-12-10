@@ -39,7 +39,9 @@ const LocalAI = (() => {
             status = data.text
             pending?.progress(status)
           } else if (data.type === 'error') fail(data.error)
-          else if (data.type === 'result' && pending?.id === data.id) {
+          else if (data.type === 'result') {
+            console.log('[LocalAI] Raw response:', data.id, data.raw)
+            if (pending?.id !== data.id) return
             const request = pending
             pending = null
             request.done(data.text)
@@ -52,6 +54,7 @@ const LocalAI = (() => {
       pending = {id, progress, done}
       progress(status)
       worker.postMessage({id, model, prompt, options})
+      console.log('[LocalAI] Full prompt:', id, prompt)
       return true
     } catch (error) {
       console.warn('[LocalAI] Could not start local AI:', error)

@@ -312,6 +312,7 @@ more difficult:
       #tradePanel .trade-all-label, #tradePanel .trade-filters [data-trade-filter="other"] { display:none; }
       #tradePanel .trade-all-infinity { display:inline; font-size:18px; line-height:17px; }
     }
+    .npc-question-form textarea { width: 100%; box-sizing: border-box; padding: 10px; font: inherit; font-size: 16px; color: var(--parchment); background: #291d13; border: 1px solid var(--border); border-radius: 4px; resize: none; overflow-y: auto; overflow-wrap: anywhere; }
   </style>
 </head>
 <body>
@@ -11756,6 +11757,7 @@ more difficult:
         options.push({id:'quest',label:'Discuss current hunt'})
       else if (oldHunterQuest.state === 'completed' && player.trackingLearned && oldHunterQuest.type !== 'rare_hunt')
         options.push({id:'quest',label:'Take a rare hunt'})
+      if (NPC_TEMPLATES.find(t => t.name === npc.name)?.knowledge?.length) options.push({id:'ask',label:'Ask anything'})
       return options
     }
     if (npc.name === FISHERMAN_NAME) {
@@ -11981,7 +11983,7 @@ more difficult:
       const replaying = replayPlaying || replaySimulationMode
       if (!replaying && NpcDialogue.loreRoll('old_hunter')) log(`Old Hunter says: ${lore}`, 'info')
       else {
-        const groups = WorldObservations.nearbyCreatures(npc, enemies, map, e => onCurrentLevel(e) && !e.wallAmbushHidden && e.pendingAbility?.type !== 'burrow' && !ArtifactGeomancy.buried(e) && !enemyInvisibleActive(e), NpcDialogue.profile('old_hunter').knowledge.nearby_creatures)
+        const groups = npcNearbyCreatures(npc, NpcDialogue.profile('old_hunter'))
         const fallback = lore
         const say = text => log(`${npc.name} says: ${text}`, 'info')
         if (!replaying && npcMenuOpen && npcMenuNpc === npc) {
@@ -12019,6 +12021,74 @@ more difficult:
     return true
   }
 
+  function npcNearbyCreatures(npc, profile) {
+    const scope = profile?.knowledge?.nearby_creatures
+    return scope ? WorldObservations.nearbyCreatures(npc, enemies, map, e => onCurrentLevel(e) && !e.wallAmbushHidden && e.pendingAbility?.type !== 'burrow' && !ArtifactGeomancy.buried(e) && !enemyInvisibleActive(e), scope) : []
+  }
+
+  function showNpcQuestion(npc) {
+    const list = document.getElementById('npcChoices')
+    const form = document.createElement('form')
+    form.className = 'npc-question-form'
+    const input = document.createElement('textarea')
+    input.rows = 2; input.wrap = 'soft'; input.maxLength = 240; input.required = true
+    input.placeholder = 'What would you like to ask?'
+    input.setAttribute('aria-label', 'Your question')
+    const submit = document.createElement('button')
+    submit.type = 'submit'; submit.className = 'npc-dialogue-choice'; submit.textContent = 'Ask'
+    input.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229) return
+      event.preventDefault()
+      if (!submit.disabled && !event.repeat) form.requestSubmit(submit)
+    })
+    form.append(input, submit)
+    list.appendChild(form)
+    form.addEventListener('submit', event => {
+      event.preventDefault()
+      const question = input.value.trim()
+      if (submit.disabled) return
+      if (!question || !npcMenuOpen || npcMenuNpc !== npc || replayPlaying || replaySimulationMode) return
+      const headings = NPC_TEMPLATES.find(t => t.name === npc.name)?.knowledge || []
+      const show = text => {
+        if (!form.isConnected || !npcMenuOpen || npcMenuNpc !== npc) return
+        document.getElementById('npcSpeech').textContent = text
+        positionNpcMenu()
+      }
+      submit.disabled = true
+      log(`You ask ${npc.name}: ${question}`, 'info')
+      const key = NPC_TEMPLATES.find(t => t.name === npc.name).portrait
+      const profile = NpcDialogue.profile(key)
+      const scope = profile?.knowledge || {}
+      const sources = WorldObservations.questionSources(question)
+      const contextParts = []
+      if (sources.traveler && (scope.traveler_assessment || scope.regional_threats)) {
+        const traveler = {...playerPermanentStats(), level:player.lvl, maxHp:playerMaxHp(), race:raceDef().name}
+        const reference = ENEMY_TEMPLATE_BY_NAME.Owlbear
+        if (scope.traveler_assessment && reference) contextParts.push(WorldObservations.travelerContext(traveler, {...reference,maxHp:reference.hp}))
+        if (sources.regional && scope.regional_threats && currentZ === 0) {
+          const threats = WorldObservations.regionalThreats(npc, surfaceMap, enemies, e => onCurrentLevel(e) && !enemyIsPassive(e) && !e.adaptiveEventId && !e.wallAmbushHidden && e.pendingAbility?.type !== 'burrow' && !ArtifactGeomancy.buried(e) && !enemyInvisibleActive(e), traveler, sources.threatRanges, sources.sectors, sources.regionalDetails)
+          contextParts.push(`Estimated combat risk for this traveler (not a guarantee): ${threats.join('\n')}`)
+        }
+      }
+      if (sources.quest && scope.own_quest === 'old_hunter' && npc.name === 'Old Hunter') {
+        const q = oldHunterQuest
+        contextParts.push(WorldObservations.questContext(q, hunterQuestReadyToTurnIn(q), !!player.trackingLearned && q?.type !== 'rare_hunt', q?.type === 'rare_hunt' || q?.type === 'investigate_area' ? hunterDirection(q) : ''))
+      }
+      contextParts.push(WorldObservations.dialogueContext(sources.local ? npcNearbyCreatures(npc, profile) : [],
+        sources.geography && scope.surface_geography && currentZ === 0 ? WorldObservations.surfaceGeography(npc, surfaceMap) : []))
+      const context = contextParts.filter(Boolean).join('\n')
+      NpcDialogue.ask(key, sources.lore ? headings : [], question, show, text => {
+        if (!form.isConnected || !npcMenuOpen || npcMenuNpc !== npc) return
+        submit.disabled = false
+        if (text) log(`${npc.name} says: ${text}`, 'info')
+        else show('The hunter has no answer just now.')
+        positionNpcMenu()
+      }, context)
+    })
+    input.focus()
+    positionNpcMenu()
+  }
+
   function selectNpcMenuOption(action) {
     const npc = npcMenuNpc
     if (!npc || !npcMenuOpen || currentZ !== 0 || !npcs.includes(npc) ||
@@ -12029,6 +12099,8 @@ more difficult:
     const option = npcMenuOptions(npc).find(option => option.id === action)
     if (!option) return
     NpcDialogue.cancel()
+    document.querySelector("#npcChoices .npc-question-form")?.remove()
+    if (action === "ask") { showNpcQuestion(npc); return }
     if (option.service) {
       document.getElementById('npcSpeech').textContent = ''
       if (action === 'purifyMushrooms') purifyMushrooms()
@@ -21235,6 +21307,7 @@ more difficult:
   }
 
   window.addEventListener('keydown', (ev) => {
+    if (ev.target?.closest?.('.npc-question-form') && !['Escape', 'Tab'].includes(ev.key)) return
     if (ev.target?.id === 'musicVolume') return
     if (['btnSound', 'btnMute'].includes(ev.target?.id) && ['Enter', ' ', 'Spacebar'].includes(ev.key)) return
     if (Highscores.isOpen()) {
@@ -21304,7 +21377,7 @@ more difficult:
       if (k === 'Escape') { ev.preventDefault(); closeNpcMenu() }
       else if (k === 'Tab') {
         ev.preventDefault()
-        const controls = [...document.querySelectorAll('#npcOverlay button')]
+        const controls = [...document.querySelectorAll('#npcOverlay button:not(:disabled), #npcOverlay input')]
         const index = controls.indexOf(document.activeElement)
         controls[(index + (ev.shiftKey ? controls.length - 1 : 1)) % controls.length]?.focus()
       }

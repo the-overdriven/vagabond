@@ -13,7 +13,8 @@
       "name": "Old Hunter",
       "lines": [],
       "free": false,
-      "portrait": "old_hunter"
+      "portrait": "old_hunter",
+      "knowledge": ["The Village", "Inhabitants", "Races", "Forests", "Ancient Forest", "Relative strength of creatures", "Wildlife", "Humanoid creatures", "Undead and spirits", "Constructs", "Rare beasts", "Creatures of the deep mines", "Unusual creatures", "Wounded creatures", "Tracking", "Foraging and remedies", "Food and hearths"]
     },
     {
       "name": "Gravedigger",

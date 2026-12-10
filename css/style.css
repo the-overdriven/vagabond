@@ -788,6 +788,8 @@ body.hint-collapsed #hint .panel-toggle {
 .npc-dialogue-intro h2 { margin: 0 0 8px; }
 #npcSpeech { color: var(--parchment-dim); font-size: calc(12px * var(--ui-font-scale)); line-height: 1.5; margin: 0; white-space: pre-line; }
 .npc-dialogue-choices { display: flex; flex-direction: column; gap: 7px; }
+.npc-question-form { display: flex; flex-direction: column; gap: 7px; }
+.npc-question-form input { width: 100%; box-sizing: border-box; padding: 10px; font: inherit; font-size: 16px; color: var(--parchment); background: #291d13; border: 1px solid var(--border); border-radius: 4px; }
 .npc-dialogue-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: inherit; }
 .npc-dialogue-row .npc-dialogue-choice { min-width: 0; overflow-wrap: anywhere; }
 .npc-dialogue-choice { width: 100%; padding: 10px 12px; text-align: left; font-family: inherit; color: var(--ember-bright); background: #291d13; border: 1px solid var(--border); border-radius: 4px; cursor: pointer; }

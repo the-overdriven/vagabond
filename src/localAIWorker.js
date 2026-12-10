@@ -20,9 +20,10 @@ async function run() {
       latest = null
       self.postMessage({type:'progress',text:'Thinking…'})
       const reply = await engine.chat.completions.create({messages:[{role:'user',content:request.prompt}],...request.options})
-      const text = reply.choices?.[0]?.message?.content?.trim().replace(/\s+/g,' ')
+      const raw = reply.choices?.[0]?.message?.content
+      const text = raw?.trim().replace(/\s+/g,' ')
       if (!text) throw Error('Empty AI response')
-      self.postMessage({type:'result',id:request.id,text})
+      self.postMessage({type:'result',id:request.id,text,raw})
     }
   } catch (error) {
     latest = null
