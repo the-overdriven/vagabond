@@ -184,6 +184,39 @@ describe('Exact current-save state restoration', () => {
 
         } finally { NpcDialogue.ask=oldAsk;log=oldLog }
         const before=rngState, turns=turnCount
+        check(npcMenuOptions(hunter).map(o=>o.id).slice(0,3).join(',')==='talk,gossip,shareNews','news follows gossip')
+        const newsSample=['You strike the Wolf with your Sword for 5.','The Wolf hits you for 3.','You swing your Sword at the Wolf but miss.','You dodge the arrow.','Poison deals 1 HP damage.','Poison deals 2 HP damage.','You hit something hard. It turns out to be a stone.','You found a Ruby.']
+        check(NpcDialogue.filterNews(newsSample).join('|')===newsSample.slice(6).join('|'),'news retains discoveries without damage ticks')
+        check(NpcDialogue.filterNews(['Game loaded.','God mode: SPD 50.','[TROLLING] Condition met','The Merchant now stocks 217 identified test artifacts.','You gain 41 XP.','You reached Level 2!','You have slain the Scorpion!']).join('|')==='You have slain the Scorpion!','news excludes technical messages')
+        check(NpcDialogue.newsReports(['You have slain the Scorpion!'])[0]==='I slew the Scorpion!','news assigns deeds to adventurer')
+        check(NpcDialogue.newsReports(["You're hurt badly.",'You open a chest and find a Ruby.']).join('|')==="I was badly wounded.|I found a Ruby in a chest.",'news preserves injury and discovery grammar')
+        check(NpcDialogue.newsReports(['You automatically equip the Short Sword. (+3 ATK, +4 GRACE)'])[0]==='I equipped the Short Sword.','news omits equipment stat annotations')
+        const brief=NpcDialogue.newsBrief(['You gather a bundle of dry brushwood.','You search through the undergrowth but find no food.',"You're hurt badly.",'The Scorpion poisons you!',"The Scorpion's venom renews your poison.",'You have fallen... and awaken at the Temple. You lose 0 XP and 1 max HP permanently. You dropped Buckler where you fell.'])
+        check(brief.at(-1)==='I died and then woke up at the Temple. I lost Buckler when I died!','death takes priority and omits stats')
+        check(brief.includes("I was badly wounded!")&&brief.filter(t=>/poison|venom/i.test(t)).length===1&&brief.length<=6,'news prioritizes injury and condenses poison')
+        const chronological=NpcDialogue.newsBrief(['You open a chest and find a Scroll of Time Shift!', 'The Scorpion has spotted you!', 'Time stands still around you!', 'The Scorpion poisons you!', "You're hurt badly.", 'You have fallen... and awaken at the Temple.'])
+        check(chronological.join('|')==='I found a Scroll of Time Shift in a chest!|The Scorpion spotted me!|Time stood still around me!|The Scorpion poisoned me!|I was badly wounded!|I died and then woke up at the Temple!','news preserves chronological order and marks important events')
+        const oldLocalGenerate=LocalAI.generate
+        try {
+          LocalAI.generate=(messages,options)=>{
+            check(messages[0].content.includes('Test Traveler'),'known traveler name is supplied to system prompt')
+            check(messages[0].role==='system'&&messages[1].role==='user','news uses separate chat roles')
+            check(messages[1].content.includes('I died and then woke up at the Temple!')&&messages[0].content.includes('acknowledge their death'),'death is a first-person account with explicit priority')
+            return true
+          }
+          NpcDialogue.shareNews('old_hunter',['You have fallen... and awaken at the Temple.'],()=>{},()=>{},'Test Traveler')
+        } finally {LocalAI.generate=oldLocalGenerate}
+        const oldNews=NpcDialogue.shareNews
+        try {
+          log('You found a Ruby.','loot')
+          NpcDialogue.shareNews=(key,messages,show,done)=>{check(key==='old_hunter'&&messages.includes('You found a Ruby.'),'news receives full recent log');done('A fine find!');return true}
+          selectNpcMenuOption('shareNews')
+          check(document.getElementById('npcSpeech').textContent==='A fine find!'&&npcNewsContext.includes('A fine find!'),'news reaction and follow-up context')
+          NpcDialogue.shareNews=()=>false
+          selectNpcMenuOption('shareNews')
+          check(NpcDialogue.profile('old_hunter').news_fallback.includes(document.getElementById('npcSpeech').textContent),'news fallback is in character')
+          check(rngState===before&&turnCount===turns,'news is presentation only')
+        } finally {NpcDialogue.shareNews=oldNews}
         NpcDialogue.loreRoll=()=>true
         selectNpcMenuOption('gossip')
         check(requests===0,'ancient forest lore does not invoke AI')

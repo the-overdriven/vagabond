@@ -11,8 +11,13 @@ const LocalAI = (() => {
     pending = null
   }
 
+  function mobileDevice() {
+    return navigator.userAgentData?.mobile === true || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') || window.matchMedia?.('(pointer: coarse)')?.matches === true
+  }
+
   function generate(prompt, options, progress, done) {
     cancel()
+    if (mobileDevice()) return false
     if (!navigator.gpu || typeof Worker === 'undefined') {
       console.warn('[LocalAI] Local AI unavailable', {webGPU:!!navigator.gpu, secureContext:window.isSecureContext})
       return false
@@ -53,8 +58,9 @@ const LocalAI = (() => {
       const id = ++sequence
       pending = {id, progress, done}
       progress(status)
-      worker.postMessage({id, model, prompt, options})
-      console.log('[LocalAI] Full prompt:', id, prompt)
+      const messages = Array.isArray(prompt) ? prompt : [{role:"user", content:prompt}]
+      worker.postMessage({id, model, messages, options})
+      console.log('[LocalAI] Full prompt:', id, messages)
       return true
     } catch (error) {
       console.warn('[LocalAI] Could not start local AI:', error)

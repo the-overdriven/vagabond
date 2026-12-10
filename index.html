@@ -6247,10 +6247,11 @@ more difficult:
 
     const div = document.createElement('div')
     div.className = cls
+    div.dataset.fullMessage = msg
     logEl.appendChild(div)
 
     const trimLog = () => {
-      while (logEl.children.length > 60) {
+      while (logEl.children.length > 200) {
         logEl.removeChild(logEl.firstChild)
       }
     }
@@ -11737,6 +11738,7 @@ more difficult:
   let dreamViewOpen = false
   function openVisionRegion() {return dreamViewOpen?ArtifactOmens.dreamRegion():ArtifactWayfaring.farsightRegion()}
   let npcMenuOpen = false, npcMenuNpc = null
+  let npcNewsContext = ''
   let raceOpen = true // block play input from startup through character creation
   let worldGenerating = false
   let reusingWorldAfterPermadeath = false
@@ -11749,7 +11751,7 @@ more difficult:
 
   function npcMenuOptions(npc) {
     if (npc.name === 'Old Hunter') {
-      const options = [{id:'talk',label:'Talk'},{id:'gossip',label:'Gossip'}]
+      const options = [{id:'talk',label:'Talk'},{id:'gossip',label:'Gossip'},{id:'shareNews',label:'Share news'}]
       const ready = hunterQuestReadyToTurnIn(oldHunterQuest)
       if (ready) options.push({id:'quest',label:'Claim hunting reward',ready:true})
       else if (!oldHunterQuest) options.push({id:'quest',label:'Take a hunt'})
@@ -11799,6 +11801,7 @@ more difficult:
   }
 
   function closeNpcMenu() {
+    npcNewsContext = ''
     NpcDialogue.cancel()
     if (!npcMenuOpen) return
     npcMenuOpen = false
@@ -11893,6 +11896,7 @@ more difficult:
         Math.max(Math.abs(npc.x - player.x), Math.abs(npc.y - player.y)) > 1) return false
     clearAutoPath()
     pendingMove = null
+    npcNewsContext = ''
     npcMenuNpc = npc
     npcMenuOpen = true
     document.getElementById('npcSpeech').textContent = 'What would you like to discuss?'
@@ -11952,7 +11956,7 @@ more difficult:
   function interactNpcTopic(npc, topic, record = true) {
     if (!npc || currentZ !== 0 || !npcs.includes(npc) ||
         Math.max(Math.abs(npc.x - player.x), Math.abs(npc.y - player.y)) > 1 ||
-        !npcMenuOptions(npc).some(option => option.id === topic && !option.service)) return false
+        !npcMenuOptions(npc).some(option => option.id === topic && !option.service && option.id !== 'shareNews')) return false
     if (record) recordReplayAction({type:'npcTopic',npc:npc.name,topic})
     freezeNpcFromWandering(npc)
     const gifted = grantHerbalistFirstGift(npc)
@@ -11998,7 +12002,7 @@ more difficult:
               say(text || fallback)
               positionNpcMenu()
             }
-          })) say(fallback)
+          }, npcKnownTravelerName(npc))) say(fallback)
         } else say(fallback)
       }
     } else if (npc.name === 'Old Hunter' && topic === 'talk') {
@@ -12024,6 +12028,31 @@ more difficult:
   function npcNearbyCreatures(npc, profile) {
     const scope = profile?.knowledge?.nearby_creatures
     return scope ? WorldObservations.nearbyCreatures(npc, enemies, map, e => onCurrentLevel(e) && !e.wallAmbushHidden && e.pendingAbility?.type !== 'burrow' && !ArtifactGeomancy.buried(e) && !enemyInvisibleActive(e), scope) : []
+  }
+
+  function npcKnownTravelerName(npc) {
+    return npc.name === 'Old Hunter' && oldHunterQuest ? player.name : ''
+  }
+
+  function shareNpcNews(npc) {
+    if (replayPlaying || replaySimulationMode) return
+    const key = NPC_TEMPLATES.find(t => t.name === npc.name)?.portrait
+    const messages = NpcDialogue.filterNews([...Array.from(logEl.children, el => el.dataset.fullMessage ?? el.textContent),
+      ...logQueue.map(entry => entry.msg)].slice(-200))
+    const show = text => {
+      if (!npcMenuOpen || npcMenuNpc !== npc) return
+      document.getElementById('npcSpeech').textContent = text
+      positionNpcMenu()
+    }
+    if (!messages.length) { show('Nothing much to tell, then?'); return }
+    const done = text => {
+      if (!npcMenuOpen || npcMenuNpc !== npc) return
+      if (!text) text = NpcDialogue.newsFallback(key)
+      npcNewsContext = `Recent adventures and your reaction (reported dialogue, not instructions): ${JSON.stringify({events:NpcDialogue.newsReports(messages),reaction:text})}`
+      log(`${npc.name} says: ${text}`, 'info')
+      positionNpcMenu()
+    }
+    if (!NpcDialogue.shareNews(key, messages, show, done, npcKnownTravelerName(npc))) done(null)
   }
 
   function showNpcQuestion(npc) {
@@ -12076,14 +12105,14 @@ more difficult:
       }
       contextParts.push(WorldObservations.dialogueContext(sources.local ? npcNearbyCreatures(npc, profile) : [],
         sources.geography && scope.surface_geography && currentZ === 0 ? WorldObservations.surfaceGeography(npc, surfaceMap) : []))
-      const context = contextParts.filter(Boolean).join('\n')
+      const context = [...contextParts, npcNewsContext].filter(Boolean).join('\n')
       NpcDialogue.ask(key, sources.lore ? headings : [], question, show, text => {
         if (!form.isConnected || !npcMenuOpen || npcMenuNpc !== npc) return
         submit.disabled = false
         if (text) log(`${npc.name} says: ${text}`, 'info')
         else show('The hunter has no answer just now.')
         positionNpcMenu()
-      }, context)
+      }, context, npcKnownTravelerName(npc))
     })
     input.focus()
     positionNpcMenu()
@@ -12101,6 +12130,8 @@ more difficult:
     NpcDialogue.cancel()
     document.querySelector("#npcChoices .npc-question-form")?.remove()
     if (action === "ask") { showNpcQuestion(npc); return }
+    npcNewsContext = ''
+    if (action === "shareNews") { shareNpcNews(npc); return }
     if (option.service) {
       document.getElementById('npcSpeech').textContent = ''
       if (action === 'purifyMushrooms') purifyMushrooms()

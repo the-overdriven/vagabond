@@ -10479,7 +10479,7 @@ than being covered by the log.
 
 The Merchant offers Talk, Rumors and Trade; the Herbalist offers Talk, Gossip
 and all four services directly; the Drunk offers Talk and Gossip. The Old
-Hunter offers Talk, Gossip, Ask anything and a separate hunt action. The Fisherman Hermit offers
+Hunter offers Talk, Gossip, Share news, Ask anything and a separate hunt action. The Fisherman Hermit offers
 Talk, the Empty Nets quest, a swimming-lesson reminder while training is
 pending, and fish purchases after turn-in. The Gravedigger offers Talk, Gossip
 and a separate tombstone return when the item is held; the Ancient Lich offers
@@ -10630,7 +10630,7 @@ This filter does not guarantee factual accuracy.
 Hidden or buried creatures are excluded. Each live Gossip selection has a 10%
 cosmetic chance of the original Ancient Forest warning, independent of game RNG.
 
-Experimental local WebLLM dialogue is optional and requires consent before the
+Experimental local WebLLM dialogue is disabled on mobile and coarse-pointer devices before consent or model download. On desktop it is optional and requires consent before the
 first model download. It runs in a worker and never changes gameplay or game RNG.
 Only the completed dialogue is logged; the original Ancient Forest warning is
 used when AI is unavailable, declined, fails or has no observations, and during replay. Generated prose and
@@ -10679,6 +10679,10 @@ Submitted questions appear in the message log before the answer, even if AI
 is unavailable. The browser console reports selected knowledge, dispatched
 prompts and raw model responses for local dialogue diagnostics.
 Unavailable AI or knowledge produces a neutral failure message, not Gossip.
+
+The message log retains up to 200 messages. After accepting the first hunting quest, the Old Hunter knows the traveler’s name and may use it occasionally in generated Gossip, Share news and Ask anything dialogue. This derives from the existing quest state; no separate acquaintance flag is stored.
+
+**Share news** follows Gossip in the Old Hunter menu. It sends the latest message-log window (up to 200 complete messages, including queued messages) to the local model, excluding routine combat exchanges and routine poison/freezing damage ticks. Technical/debug messages, experience and level notifications, mining instructions and previous Hunter dialogue are excluded. Reports are phrased in the adventurer’s first person and sent as a user message, separate from the Hunter’s system instructions. Other local dialogue retains its existing message format. A deterministic selection of up to six distinct reports prioritizes death and Temple revival, serious injuries, rare discoveries and poisoning over routine activities. Failed food searches are omitted and repeated gathering or poison reports are condensed. Death reports omit numerical penalties but retain lost equipment. Selected reports retain their original chronological order; death, serious injuries and rare discoveries end with an exclamation mark. Unusual magic events are prioritized over routine activity. Common report patterns use past tense. The Hunter is instructed to acknowledge death when present and react plainly to noteworthy events rather than summarize the account. Replies normally use one or two short sentences, occasionally three, with a short generation budget. Illustrative dialogue examples establish a pragmatic, understated tone without supplying facts about the traveler. The response and reports can inform subsequent Ask anything questions until another topic is selected or the menu closes. This is presentation-only, consumes no turns or gameplay RNG, and is neither saved nor replayed. The local model uses a larger context window for these reports; unavailable AI produces a generic in-character response from the NPC dialogue profile.
 
 ## Procedurally generated quests
 

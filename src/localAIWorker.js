@@ -12,14 +12,14 @@ async function run() {
       const {CreateMLCEngine} = await import('https://esm.run/@mlc-ai/web-llm@0.2.79')
       return CreateMLCEngine(model, {
         initProgressCallback: p => self.postMessage({type:'progress',text:`Preparing local AI… ${Math.round((p.progress || 0)*100)}%`})
-      }, {context_window_size:2048})
+      }, {context_window_size:4096})
     })()
     const engine = await enginePromise
     while (latest) {
       const request = latest
       latest = null
       self.postMessage({type:'progress',text:'Thinking…'})
-      const reply = await engine.chat.completions.create({messages:[{role:'user',content:request.prompt}],...request.options})
+      const reply = await engine.chat.completions.create({messages:request.messages,...request.options})
       const raw = reply.choices?.[0]?.message?.content
       const text = raw?.trim().replace(/\s+/g,' ')
       if (!text) throw Error('Empty AI response')
