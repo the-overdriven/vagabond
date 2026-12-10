@@ -2544,6 +2544,7 @@ more difficult:
 <script src="src/fireball.js"></script>
 <script src="src/playerStatus.js"></script>
 <script src="src/tracking.js"></script>
+<script src="src/hunterGossip.js"></script>
 <script src="src/rareFlee.js"></script>
 <script src="src/combatSkills.js"></script>
 <script src="src/musicAudio.js"></script>
@@ -11743,7 +11744,7 @@ more difficult:
 
   function npcMenuOptions(npc) {
     if (npc.name === 'Old Hunter') {
-      const options = [{id:'talk',label:'Talk'},{id:'gossip',label:'Ask about the ancient forest'}]
+      const options = [{id:'talk',label:'Talk'},{id:'gossip',label:'Gossip'}]
       const ready = hunterQuestReadyToTurnIn(oldHunterQuest)
       if (ready) options.push({id:'quest',label:'Claim hunting reward',ready:true})
       else if (!oldHunterQuest) options.push({id:'quest',label:'Take a hunt'})
@@ -11792,6 +11793,7 @@ more difficult:
   }
 
   function closeNpcMenu() {
+    HunterGossip.cancel()
     if (!npcMenuOpen) return
     npcMenuOpen = false
     npcMenuNpc = null
@@ -11970,7 +11972,29 @@ more difficult:
         ? rumor.line.replace('{direction}', TRACK_DIRECTIONS[bearing])
         : npc.lines?.[0] || 'The forest offers many remedies to those who know where to look.'}`, 'info')
     } else if (npc.name === 'Old Hunter' && topic === 'gossip') {
-      log(`Old Hunter says: ${npc.lines?.[0] || 'The ancient forest is no place for careless travelers.'}`, 'info')
+      HunterGossip.cancel()
+      const lore = npc.lines?.[0] || 'The ancient forest is no place for careless travelers.'
+      const replaying = replayPlaying || replaySimulationMode
+      if (!replaying && HunterGossip.loreRoll()) log(`Old Hunter says: ${lore}`, 'info')
+      else {
+        const groups = HunterGossip.observations(npc, enemies, map, e => onCurrentLevel(e) && !e.wallAmbushHidden && e.pendingAbility?.type !== 'burrow' && !ArtifactGeomancy.buried(e) && !enemyInvisibleActive(e))
+        const fallback = lore
+        const say = text => log(`Old Hunter says: ${text}`, 'info')
+        if (!replaying && npcMenuOpen && npcMenuNpc === npc) {
+          const show = text => {
+            if (npcMenuOpen && npcMenuNpc === npc) {
+              document.getElementById('npcSpeech').textContent = text
+              positionNpcMenu()
+            }
+          }
+          if (!HunterGossip.generate(groups, show, text => {
+            if (npcMenuOpen && npcMenuNpc === npc) {
+              say(text || fallback)
+              positionNpcMenu()
+            }
+          })) say(fallback)
+        } else say(fallback)
+      }
     } else if (npc.name === 'Old Hunter' && topic === 'talk') {
       log('Old Hunter says: The country changes while folk sleep. Watch the tracks, not just the road.', 'info')
     } else if (npc.name === FISHERMAN_NAME && topic === 'lesson') {
@@ -12000,6 +12024,7 @@ more difficult:
     }
     const option = npcMenuOptions(npc).find(option => option.id === action)
     if (!option) return
+    HunterGossip.cancel()
     if (option.service) {
       document.getElementById('npcSpeech').textContent = ''
       if (action === 'purifyMushrooms') purifyMushrooms()

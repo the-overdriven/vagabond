@@ -10608,6 +10608,26 @@ Forest location.
 He warns the player about entering the Ancient Forest in a particular direction
 after midnight.
 
+Gossip normally describes nearby living surface creatures relative to the hunter,
+not the player. Groups share species, compass sector, terrain and distance band
+(under 30, 30–60, over 60 tiles); distance is rounded Euclidean distance to
+the closest member. The eight closest groups within 100 tiles are eligible. Compass directions are supplied to the model as full words, not abbreviations.
+Generated compass abbreviations are expanded before display. The prompt limits
+world facts to the supplied observations; a conservative landmark filter rejects
+common unsupported geographical references and uses the original Ancient Forest warning instead.
+This filter does not guarantee factual accuracy.
+Hidden or buried creatures are excluded. Each live Gossip selection has a 10%
+cosmetic chance of the original Ancient Forest warning, independent of game RNG.
+
+Experimental local WebLLM dialogue is optional and requires consent before the
+first model download. It runs in a worker and never changes gameplay or game RNG.
+Only the completed dialogue is logged; the original Ancient Forest warning is
+used when AI is unavailable, declined, fails or has no observations, and during replay. Generated prose and
+cosmetic lore selection are not replayed. Leaving the conversation or choosing
+another topic discards its pending response without stopping model preparation.
+The worker retains the loaded model for subsequent conversations. No AI service
+receives the world data.
+
 ## Procedurally generated quests
 
 The Old Hunter can generate a new quest when the player selects **Take a hunt**
