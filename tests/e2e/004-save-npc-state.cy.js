@@ -192,6 +192,10 @@ describe('Exact current-save state restoration', () => {
         check(NpcDialogue.newsReports(["You're hurt badly.",'You open a chest and find a Ruby.']).join('|')==="I was badly wounded.|I found a Ruby in a chest.",'news preserves injury and discovery grammar')
         check(NpcDialogue.newsReports(['You automatically equip the Short Sword. (+3 ATK, +4 GRACE)'])[0]==='I equipped the Short Sword.','news omits equipment stat annotations')
         check(NpcDialogue.filterNews(['Save download requested.','Scorpion outpaces your stoneware tankard, striking again!','Your Sword outpaces the Wolf, striking again!','The Scorpion poisons you!','You have slain the Scorpion!']).join('|')==='The Scorpion poisons you!|You have slain the Scorpion!','news filters extra strikes and save notifications without removing exclamations')
+        const blockedNews=['You need a Pickaxe to mine stone and crystals.', "You don't know how to swim.", 'You cannot mine while standing in water.', 'You need a shovel to dig in sand.', 'You cannot equip a bow without arrows.', 'There is nothing to loot here.', 'You have already dug here.']
+        const realNews=['The Scorpion poisons you!', 'You found a Ruby!', "You're hurt badly.", 'You have slain the Scorpion!']
+        check(NpcDialogue.filterNews([...blockedNews,...realNews]).join('|')===realNews.join('|'),'news excludes blocked actions but retains consequences and exclamations')
+        check(NpcDialogue.newsBrief(NpcDialogue.filterNews(blockedNews)).length===0,'blocked actions do not count as fresh news')
         const opponents=[{name:'Wasp',strength:5},{name:'Hogwyrm',strength:20},{name:'Lich',strength:50}]
         const encounters=['You have slain the Wasp!','You have slain the Hogwyrm!','The Lich has spotted you!','You found a Ruby.']
         check(NpcDialogue.selectNewsEnemies(encounters,opponents).join('|')===encounters.slice(1).join('|'),'news retains two strongest opponents in chronological order')
