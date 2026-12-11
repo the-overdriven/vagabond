@@ -192,6 +192,10 @@ describe('Exact current-save state restoration', () => {
         check(NpcDialogue.newsReports(["You're hurt badly.",'You open a chest and find a Ruby.']).join('|')==="I was badly wounded.|I found a Ruby in a chest.",'news preserves injury and discovery grammar')
         check(NpcDialogue.newsReports(['You automatically equip the Short Sword. (+3 ATK, +4 GRACE)'])[0]==='I equipped the Short Sword.','news omits equipment stat annotations')
         check(NpcDialogue.filterNews(['Save download requested.','Scorpion outpaces your stoneware tankard, striking again!','Your Sword outpaces the Wolf, striking again!','The Scorpion poisons you!','You have slain the Scorpion!']).join('|')==='The Scorpion poisons you!|You have slain the Scorpion!','news filters extra strikes and save notifications without removing exclamations')
+        const opponents=[{name:'Wasp',strength:5},{name:'Hogwyrm',strength:20},{name:'Lich',strength:50}]
+        const encounters=['You have slain the Wasp!','You have slain the Hogwyrm!','The Lich has spotted you!','You found a Ruby.']
+        check(NpcDialogue.selectNewsEnemies(encounters,opponents).join('|')===encounters.slice(1).join('|'),'news retains two strongest opponents in chronological order')
+        check(NpcDialogue.selectNewsEnemies([...encounters,'The Wasp has tasted victory. It grows stronger.'],opponents).length===5,'news retains fatal encounters')
         const brief=NpcDialogue.newsBrief(['You gather a bundle of dry brushwood.','You search through the undergrowth but find no food.',"You're hurt badly.",'The Scorpion poisons you!',"The Scorpion's venom renews your poison.",'You have fallen... and awaken at the Temple. You lose 0 XP and 1 max HP permanently. You dropped Buckler where you fell.'])
         check(brief.at(-1)==='I died and then woke up at the Temple. I lost Buckler when I died!','death takes priority and omits stats')
         check(brief.includes("I was badly wounded!")&&brief.filter(t=>/poison|venom/i.test(t)).length===1&&brief.length<=6,'news prioritizes injury and condenses poison')
@@ -201,7 +205,7 @@ describe('Exact current-save state restoration', () => {
         try {
           LocalAI.generate=(messages,options)=>{
             check(options.temperature===0.5,'news uses moderate sampling temperature')
-            check(messages[0].content.includes('Mention at least one specific creature, discovery or event')&&messages[0].content.includes('Never invent what happened'),'news requires concrete grounded reactions')
+            check(messages[0].content.includes('Mention at least one specific detail')&&messages[0].content.includes('Never invent past events')&&options.max_tokens===150,'news requires concrete grounded reactions')
             check(messages[0].content.includes('Test Traveler'),'known traveler name is supplied to system prompt')
             check(messages[0].role==='system'&&messages[1].role==='user','news uses separate chat roles')
             check(messages[1].content.includes('I died and then woke up at the Temple!')&&messages[0].content.includes('acknowledge their death'),'death is a first-person account with explicit priority')

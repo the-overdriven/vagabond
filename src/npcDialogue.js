@@ -140,6 +140,33 @@ Answer: Common tongue, mostly. Though I reckon you could use a few lessons yours
     const technical = /^(?:Save download requested\b|Game (?:loaded|saved|started)\b|God mode\b|\[[A-Z_]+\]|The Merchant now stocks .*test artifacts|You gain [\d,]+ XP\b|You reached Level \d+|Strike again to mine|You ask |Old Hunter says:)/i
     return messages.filter(message => message && !technical.test(message) && !damageTick.test(message) && !/^.+ outpaces .+, striking again!$/i.test(message) && (!routine.test(message) || message.includes('SHATTERS!')))
   }
+  // Names are matched longest-first, so a named variant is not counted twice.
+  function selectNewsEnemies(messages, creatures) {
+    const names = [...creatures].sort((a,b) => b.name.length-a.name.length)
+    const matches = message => {
+      let remaining = message.toLowerCase()
+      const found = []
+      for (const creature of names) {
+        const escaped = creature.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        const pattern = new RegExp('\\b'+escaped+'\\b', 'g')
+        if (!pattern.test(remaining)) continue
+        found.push(creature)
+        remaining = remaining.replace(pattern, ' ')
+      }
+      return found
+    }
+    const events = messages.map(text => ({text, creatures:matches(text)}))
+    const encountered = new Map()
+    const killers = new Set()
+    for (const event of events) {
+      for (const creature of event.creatures) {
+        encountered.set(creature.name, creature)
+        if (/has tasted victory|killed you|slew you/i.test(event.text)) killers.add(creature.name)
+      }
+    }
+    const chosen = new Set([...encountered.values()].sort((a,b) => b.strength-a.strength).slice(0,2).map(c => c.name))
+    return events.filter(event => !event.creatures.length || event.creatures.every(c => chosen.has(c.name) || killers.has(c.name))).map(event => event.text)
+  }
   function newsReports(messages) {
     return messages.map(message => {
       if (/^You have fallen\.\.\./i.test(message)) {
@@ -213,10 +240,10 @@ Answer: Common tongue, mostly. Though I reckon you could use a few lessons yours
       {role:'system', content:system},
       {role:'user', content:`Let me tell you what happened to me.\n${reports.join("\n")}`}
     ]
-    return LocalAI.generate(prompt, {temperature:0.5, top_p:0.9, max_tokens:100}, progress, text => {
+    return LocalAI.generate(prompt, {temperature:0.5, top_p:0.9, max_tokens:150}, progress, text => {
       if (serial === questionSerial) done(text || null)
     })
   }
   function cancel() { questionSerial++; LocalAI.cancel() }
-  return {configure, profile, loreRoll, prompt, immersivePrompt, groundedDialogue, generate, extractKnowledge, selectKnowledge, unfamiliarQuestion, ask, filterNews, newsReports, newsBrief, newsFallback, shareNews, cancel}
+  return {configure, profile, loreRoll, prompt, immersivePrompt, groundedDialogue, generate, extractKnowledge, selectKnowledge, unfamiliarQuestion, ask, filterNews, selectNewsEnemies, newsReports, newsBrief, newsFallback, shareNews, cancel}
 })()

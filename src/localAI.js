@@ -2,7 +2,7 @@
 
 // Presentation only: never advance the game RNG or mutate saved world state.
 const LocalAI = (() => {
-  const model = 'Qwen2.5-3B-Instruct-q4f16_1-MLC'
+  const model = 'Hermes-3-Llama-3.2-3B-q4f16_1-MLC'
   let worker = null, consent = null, pending = null, sequence = 0
   let status = 'Preparing local AI…'
 
