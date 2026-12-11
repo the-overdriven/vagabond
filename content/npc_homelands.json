@@ -1,0 +1,207 @@
+[
+  {
+    "id": "varnholm",
+    "name": "Varnholm",
+    "landscape": "Cold fjords, pine-covered hills and scattered fishing settlements.",
+    "culture": "Seafaring clans value practical craftsmanship and hospitality during storms.",
+    "tradition": "Families hang carved wooden tokens above doors for absent sailors.",
+    "goods": [
+      "Smoked fish",
+      "wool",
+      "carved bone",
+      "tar"
+    ]
+  },
+  {
+    "id": "serevan",
+    "name": "Serevan",
+    "landscape": "Dry plains, salt lakes and caravan towns.",
+    "culture": "Merchant houses and itinerant storytellers gather around public wells.",
+    "tradition": "Guests are offered salted tea before business is discussed.",
+    "goods": [
+      "Salt",
+      "dyes",
+      "leather",
+      "dried fruit"
+    ]
+  },
+  {
+    "id": "mireholt",
+    "name": "Mireholt",
+    "landscape": "Marshes, reed beds and villages built on timber platforms.",
+    "culture": "Boat builders and reed weavers maintain close-knit river communities.",
+    "tradition": "Lanterns are floated downstream to commemorate the dead.",
+    "goods": [
+      "Reed mats",
+      "peat",
+      "medicinal herbs",
+      "baskets"
+    ]
+  },
+  {
+    "id": "aldmere",
+    "name": "Aldmere",
+    "landscape": "Rolling farmland, orchards and old stone bridges.",
+    "culture": "Market towns are known for communal baking and orchard keeping.",
+    "tradition": "The first loaf of harvest is shared with strangers.",
+    "goods": [
+      "Cider",
+      "flour",
+      "cheese",
+      "linen"
+    ]
+  },
+  {
+    "id": "kharadun",
+    "name": "Kharadun",
+    "landscape": "High rocky valleys and windy mountain passes.",
+    "culture": "Human mining settlements trade with skilled dwarven craftspeople.",
+    "tradition": "Apprentices give their first handmade tool to their teacher.",
+    "goods": [
+      "Ironwork",
+      "stone vessels",
+      "mineral pigments"
+    ]
+  },
+  {
+    "id": "veloria",
+    "name": "Veloria",
+    "landscape": "Warm coastal hills and sheltered harbours.",
+    "culture": "Independent port towns celebrate music, colourful textiles and lively bargaining.",
+    "tradition": "Neighbours exchange painted cups at the beginning of spring.",
+    "goods": [
+      "Olive oil",
+      "pottery",
+      "cloth",
+      "spices"
+    ]
+  },
+  {
+    "id": "thornreach",
+    "name": "Thornreach",
+    "landscape": "Open moorland, thorn hedges and rugged pasture.",
+    "culture": "Herders and travelling fairs connect widely separated hamlets.",
+    "tradition": "At seasonal fairs, rivals compete in storytelling rather than fighting.",
+    "goods": [
+      "Wool",
+      "hides",
+      "horn combs",
+      "butter"
+    ]
+  },
+  {
+    "id": "oskavel",
+    "name": "Oskavel",
+    "landscape": "Snowy plateaus and sheltered birch valleys.",
+    "culture": "Small communities preserve food and repair tools together before winter.",
+    "tradition": "On the longest night, households leave an extra seat for a traveller.",
+    "goods": [
+      "Furs",
+      "preserved berries",
+      "birch crafts"
+    ]
+  },
+  {
+    "id": "darsen",
+    "name": "Darsen",
+    "landscape": "Broad rivers, fertile floodplains and busy ferry crossings.",
+    "culture": "River merchants and farmers organise markets around the changing waters.",
+    "tradition": "Boat crews paint a new emblem on their vessels each spring.",
+    "goods": [
+      "Grain",
+      "river fish",
+      "rope",
+      "wooden bowls"
+    ]
+  },
+  {
+    "id": "elowen",
+    "name": "Elowen",
+    "landscape": "Mild wooded hills and clear streams.",
+    "culture": "Woodworkers, herbalists and small farming communities prize careful stewardship.",
+    "tradition": "Young adults plant a tree when leaving their childhood home.",
+    "goods": [
+      "Honey",
+      "herbs",
+      "wooden instruments",
+      "wax"
+    ]
+  },
+  {
+    "id": "redmar",
+    "name": "Redmar",
+    "landscape": "Red sandstone hills and exposed windswept roads.",
+    "culture": "Caravan inns and independent artisans maintain networks of mutual assistance.",
+    "tradition": "Travellers leave a small stone at an inn to mark a completed journey.",
+    "goods": [
+      "Copperware",
+      "pottery",
+      "saddlery",
+      "dried meat"
+    ]
+  },
+  {
+    "id": "brackenfall",
+    "name": "Brackenfall",
+    "landscape": "Rainy uplands, waterfalls and terraced fields.",
+    "culture": "Weavers and shepherds gather in stone market halls during heavy rain.",
+    "tradition": "Families embroider memories of journeys onto household blankets.",
+    "goods": [
+      "Woven blankets",
+      "wool",
+      "hardy vegetables"
+    ]
+  },
+  {
+    "id": "nareth",
+    "name": "Nareth",
+    "landscape": "Sunny grasslands and shallow inland lakes.",
+    "culture": "Horse breeders, farmers and travelling musicians meet at seasonal gatherings.",
+    "tradition": "Visitors are invited to share a song before the evening meal.",
+    "goods": [
+      "Horse tack",
+      "leather",
+      "grain",
+      "musical instruments"
+    ]
+  },
+  {
+    "id": "greyhaven",
+    "name": "Greyhaven",
+    "landscape": "Foggy shores, tidal flats and rocky islands.",
+    "culture": "Fishers, sailmakers and salvagers rely on local maritime knowledge.",
+    "tradition": "Returning crews ring a communal bell and share their first catch.",
+    "goods": [
+      "Sailcloth",
+      "fish",
+      "rope",
+      "sea salt"
+    ]
+  },
+  {
+    "id": "irenvale",
+    "name": "Irenvale",
+    "landscape": "Sheltered valleys, vineyards and flowering meadows.",
+    "culture": "Small estates and independent craftspeople compete in local exhibitions.",
+    "tradition": "A handmade gift is exchanged at weddings rather than money.",
+    "goods": [
+      "Wine",
+      "glassware",
+      "beeswax",
+      "embroidered cloth"
+    ]
+  },
+  {
+    "id": "tallowick",
+    "name": "Tallowick",
+    "landscape": "Low hills, muddy roads and dense market settlements.",
+    "culture": "Chandlers, tinkers and travelling peddlers form a lively craft economy.",
+    "tradition": "During winter markets, each stall lights a candle for absent friends.",
+    "goods": [
+      "Candles",
+      "soap",
+      "tinware",
+      "leather pouches"
+    ]
+  }
+]

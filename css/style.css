@@ -2846,3 +2846,6 @@ body:has(#raceOverlay.show) #hud .stat:not(.stat-actions) {
     opacity: 0.4;
   }
 }
+
+/* Keep generated pixel-art faces crisp and uncropped in the shared dialog. */
+#npcPortrait.procedural-portrait { object-fit: contain; object-position: center bottom; image-rendering: pixelated; }

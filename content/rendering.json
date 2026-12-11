@@ -826,6 +826,10 @@
         "image": "img/tiles/npc-ancient-lich.png",
         "scale": 1.0
       },
+      "Traveller": {
+        "image": "img/tiles/npc-merchant2.png",
+        "scale": 1.0
+      },
       "Merchant": {
         "image": "img/tiles/npc-merchant.png",
         "scale": 1.0

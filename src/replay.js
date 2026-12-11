@@ -99,7 +99,7 @@ let replayRngCallers = []
        path (movement/combat/loot/etc.) reproduces the exact same run. */
 // v2 records non-turn NPC service interactions (e.g. opening the Herbalist)
 // because they mutate talkFreezeTurns and therefore affect future RNG consumption.
-const REPLAY_VERSION = 53
+const REPLAY_VERSION = 56
 const REPLAY_ACTION_DELAY_MS = 99
 // const REPLAY_ACTION_DELAY_MS = 169
 
@@ -350,6 +350,9 @@ async function runReplayAction(action) {
 
 async function resolveReplayAction(action) {
   switch (action.type) {
+    case 'godWandererTravel':
+      if (!WanderingTravellers.debugTeleport(action.seed)) return replayDesync('Replay desynchronized: invalid traveller teleport.')
+      break
     case 'godTravel':
       if (!useGodModeTravel(action.direction))
         return replayDesync(`Replay desynchronized: cannot travel by ${action.direction} in god mode.`)

@@ -34,6 +34,8 @@ const {run,context}=require('./helpers/node-game-runtime.cjs')
       homeTileType:'marble',aware:true,alarmed:true,alarmedZ:-3,
       alarmedLevelKind:'chain'});
     rebuildActiveLevelOccupancy()`)
+  assert(run(`(()=>{const n=npcs[0],x=n.x,y=n.y;try{n.x=41;n.y=40;for(let i=40;i<=43;i++)undergroundDiscovered[40][i]=true;return findPlayerPath(43,40)?.[0]?.x===41}finally{n.x=x;n.y=y}})()`),
+    'surface NPC does not block underground player auto-path')
   assert(!run('occupied.has(keyXY(38,40))'),
     'a surface monster does not block the matching underground coordinate')
   assert.equal(run('enemyFindStep(duiwel).x'),38,

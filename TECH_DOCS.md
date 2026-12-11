@@ -10505,7 +10505,7 @@ than using straight-line distance. NPC path distance also treats forest and
 river/water tiles as unavailable, matching their wandering restrictions. The
 Drunk keeps the wider random Temple-area placement. Village NPCs and the
 Fisherman Hermit never spawn on grassland-tree tiles; neighboring tree artwork
-does not exclude other tiles. NPC wandering never enters forest, river, or
+does not exclude other tiles. Village NPC wandering never enters forest, river, or
 water tiles, or grass tiles with grassland-tree artwork. The restriction also
 applies when a mined surface boulder reveals one of these tiles. An NPC with no
 eligible adjacent terrain waits rather than walking into the forest.
@@ -10514,7 +10514,7 @@ caves, mines, ruins, or the tower neither advance their wandering nor consume
 NPC movement RNG. This also ensures underground floor tiles cannot be mistaken
 for valid surface terrain when deciding an NPC's next step.
 
-NPC tile artwork is configured by exact NPC name in `content/rendering.json`
+Named NPC tile artwork is configured by exact NPC name in `content/rendering.json`
 under `npc.characters`, with `image` and `scale` per character. Drunk,
 Herbalist, Ancient Lich, Merchant, Old Hunter and Fisherman use transparent
 `img/tiles/npc-*.png` sprites at scale 1.0. These sources are larger than 40x40
@@ -10539,6 +10539,77 @@ corresponding response.
 
 The Ancient Lich addresses the player by their selected race in its dialogue.
 This is flavor only and does not branch quests or rewards.
+
+## Wandering Travellers
+
+The standalone portrait workshop (`tools/npc-portrait-preview.html`) previews seeded
+80 × 80 pixel-art human male portraits. Facial geometry, age, hair, facial hair,
+clothing and minor details vary while the base skin palette is fixed. The generator
+uses its own seeded random stream, independent of world and combat randomness.
+The same generator supplies cached transparent portraits in the dialogue and inspection UI, over the same coordinate-selected terrain backdrop used by the hero. In the dialogue, the square portrait is aligned to the bottom of its taller frame so the torso meets the lower edge without stretching or cropping the face.
+
+Each newly generated world initially contains **1–3 human male travellers** on the surface
+(Z = 0). Their names are drawn from the human name pool, excluding the player,
+village hut names, named NPCs and other travellers (case-insensitive). They use
+`npc-merchant2.png` in tile mode and the normal NPC initial in ASCII mode. Only the ochre fabric palette is recolored to match the seeded portrait coat, preserving shading and other sprite colors. Recolored sprites are cached by source and coat color; no gameplay randomness or additional saved state is used.
+They are neutral, invulnerable NPCs, not monsters: neither side can attack them,
+and offer Greet and Share news. Each identity has a fixed homeland from
+`content/npc_homelands.json` and 3–6 hidden personality traits from grouped
+`content/npc_personalities.json`. At most one trait per group is selected;
+null entries are skipped and duplicate or explicitly opposing traits excluded.
+Identity uses a separate stream seeded by the portrait seed. Share news uses
+WebLLM to share short personal thoughts, observations and anecdotes shaped by
+hidden personality. The distant homeland is background, not a mandatory subject.
+The merchant travels alone through foreign wilderness with one small village,
+wildlife and monsters; local towns and markets must not be invented. Identity
+and context use the system role, with a short user request. Responses aim for
+20–40 words; only complete sentences within 60 words are displayed, and a
+response without a fitting complete sentence is unsuccessful. Topic selection
+uses weights of 20 for personal memories, 15 each for opinions, wandering life,
+local observations and homeland culture, and 10 each for trade and humor or rumors.
+The last successful category is excluded from the next draw, with remaining
+weights renormalized. Local observations are available in all worlds; active
+Cursed World flavor text is supplied only for that category, without mechanical
+effects. On 40% of all requests, independently of topic, visible equipment and a wealth flag
+(500 gold or more) prompt a brief equipment or trade remark when applicable, not transactions.
+Speech should use natural medieval language without modern slang, directly addressing the present listener in the second person rather than narrating their encounter or inventing their actions. Opening greetings, explicit farewells and completed news (including safety requests and fallback speech) appear in the message log under the merchant’s name; loading status and unfinished responses are not logged. Unidentified items
+use public names. No player event log, exact gold or hidden properties are supplied.
+The first successful Share news per traveller in a session reacts to the chance encounter according to personality; subsequent stories continue without repeating the initial surprise. The prompt includes the encounter terrain and qualitative distance from the village, so nearby encounters need not imply isolation. The last successful topic and four stories are session-only, independent of gameplay RNG.
+When a visible-in-principle hostile surface creature is within six Chebyshev tiles of the merchant, Share news prioritizes a request to defeat the nearest such creature for safety. Hidden, buried, invisible and passive creatures are excluded. Only the safety-request prompt receives the actual nearest creature species, without numeric distance; ordinary news contains no safety-request instructions. Merchant speech avoids numbers and technical distance units and must not invent current sightings. This is dialogue only, not a quest or reward. News consumes no turns or gameplay RNG, is not replayed, and does not initiate trade.
+
+The surface is divided into a fixed 3 × 3 grid after world rotation. Each region tracks its initial living surface monster population, excluding far-wandering monsters. Only player-credited deaths of those original monsters count toward clearance, in their original region regardless of subsequent movement. Later spawns do not change the baseline. Once strictly more than 70% are killed, a nonempty region can add one traveller permanently, up to six worldwide (including debug travellers). Every 32 surface turns, eligible regions are checked in grid order; at most one successful spawn occurs per check. A new traveller starts on safe connected ordinary terrain in that region, more than 50 tiles from other travellers, living surface monsters and the player, with a reachable edge destination. If no valid placement exists, eligibility persists for later retries. The original population membership, counts and regional unlocks persist in saves and replay snapshots. Runtime spawns (regional and replacement) require more than 50 Chebyshev tiles from every living surface monster, other traveller and the player. Initial world generation retains its separate placement rules.
+
+Initial and replacement travellers begin in the outer 15% of a map side, with a destination in the
+opposite side's outer 15%, on ordinary terrain rather than entrances or buildings. Both must belong to the Temple's connected foot-
+traversable surface terrain; deep water, ice, solid props and tower interiors
+are excluded. Spawn and destination tiles must be free of actors and ground items.
+World generation rejects layouts without a valid pair. They
+travel independently of the ordinary NPC proximity limit on surface turns,
+using far-wandering idle/roam/advance cadence and routes around occupied tiles.
+Routes prefer open terrain: forest, taiga and ancient forest add four movement-cost units. Hostile surface monsters create forbidden zones using their aggro range, environmental and alarm bonuses, carrion bonus (Chebyshev distance). Passive monsters do not create zones. Spawn and destination selection excludes current danger zones. Every movement step and roaming detour is checked against current danger; blocked or unsafe routes are retried every eight turns. If the destination is unreachable, the same search selects a reachable intermediate tile closer to it. On every fourth scheduled retry (32-turn cadence), a reachable alternative in the destination’s nearest edge band may replace the target. If neither is available, the traveller takes a safe local step, preferring progress and open terrain, and retries later. If a monster approaches a traveller, escape takes priority over normal wandering cadence: the traveller chooses an available adjacent tile that reduces combined danger exposure, preferring open terrain on ties. If none exists, the traveller waits rather than moving deeper into danger.
+Underground and tower turns are synchronized on returning to the surface using
+the same capped catch-up as far-wandering beasts. On arrival they are replaced by
+another traveller with a different name and portrait seed, only when both the
+old and new positions are more than 50 tiles (Chebyshev distance) from the player.
+This fixed visibility limit also applies to their rendering, independent of zoom.
+While waiting for replacement (player nearby or no valid spawn), an arrived
+traveller continues local wandering within eight tiles of the destination,
+using the normal idle cadence, preferring non-forest tiles and avoiding danger.
+Escape can take them beyond that radius; subsequent local wandering cannot
+increase that distance. Arrival is permanent for that identity: the destination
+is a local roaming anchor, not a new pathfinding goal. Replacement is retried
+every eight turns when the traveller is outside the player's visibility limit.
+
+The optional `content/npcs.json -> debugWanderers` flag (default false) reports all travellers in the message log every twenty turns, with compass direction, Chebyshev distance and surface coordinates. Off-surface reports show the last synchronized positions. Diagnostics are excluded from replay playback and NPC news history and do not consume gameplay RNG. In God Mode, pressing N cycles through surface travellers and teleports to an available adjacent tile; each successful teleport reports the selected traveller’s name and hidden personality traits as a diagnostic, independently of the periodic debug flag.
+
+Each accepted God Mode activation on the surface adds one ordinary traveller, up to six total. Debug spawns bypass the population-clearance and minimum-distance requirements for players, monsters and other travellers. Connected, unoccupied edge endpoints outside actual monster aggro zones are still required; if no valid pair exists, no traveller is added. Activations off the surface do not spawn travellers. Disabling God Mode leaves existing travellers intact. Debug generation uses a separate deterministic stream and consumes neither turns nor gameplay RNG; the resulting NPCs persist in saves and are reproduced by the recorded activation.
+
+Names, portrait seeds, homeland identifiers, personality traits, positions, destination, arrival flag, remaining route and conversation
+freeze are saved and restored exactly; portrait pixels are regenerated without
+consuming gameplay RNG. Rotation transforms route coordinates along with other
+surface actors. NPC occupancy, auto-pathing and combat evasion only block
+coordinates on Z = 0. On a permadeath restart in the same world, any traveller whose
+name matches the new character is renamed before the new replay starts.
 
 ## Fisherman Hermit / Empty Nets
 
@@ -10630,8 +10701,8 @@ This filter does not guarantee factual accuracy.
 Hidden or buried creatures are excluded. Each live Gossip selection has a 10%
 cosmetic chance of the original Ancient Forest warning, independent of game RNG.
 
-Experimental local WebLLM dialogue is disabled on mobile and coarse-pointer devices before consent or model download. On desktop it is optional and requires consent before the
-first model download. The local model is Hermes 3 Llama 3.2 3B (4-bit weights), with a 4096-token context window. It runs in a worker and never changes gameplay or game RNG.
+Experimental local WebLLM dialogue is optional and requires consent before the
+first model download. It runs in a worker and never changes gameplay or game RNG.
 Only the completed dialogue is logged; the original Ancient Forest warning is
 used when AI is unavailable, declined, fails or has no observations, and during replay. Generated prose and
 cosmetic lore selection are not replayed. Leaving the conversation or choosing
@@ -10647,7 +10718,8 @@ currently the only configured user of this shared service. All generated NPC
 dialogue shares immersion instructions: inhabitants regard their world as the
 only reality, never refer to the game or their assigned role, and respond to
 unfamiliar concepts with natural in-character reactions rather than assistant-like
-refusals or topic redirection. Inhabitants do not identify or explain concepts foreign to their world. Typed questions matching unfamiliar external concepts include illustrative in-character reactions, adapted to the speaker rather than repeated verbatim. Gossip and typed questions share the immersion rules, but generated dialogue is not guaranteed to stay in character.
+refusals or topic redirection. Game titles are omitted from authored dialogue prompts,
+including negative instructions. Inhabitants do not identify or explain concepts foreign to their world. Typed questions matching unfamiliar external concepts include illustrative in-character reactions, adapted to the speaker rather than repeated verbatim. Gossip and typed questions share the immersion rules, but generated dialogue is not guaranteed to stay in character.
 
 **Ask anything** is the final Hunter dialogue option and accepts a typed question (up to 240 characters) in a two-line, wrapping text area. Enter submits the question; Shift+Enter inserts a line break. NPC templates
 list permitted LORE.md headings in `knowledge`. Each permitted heading includes all its descendant sections, until the next heading of equal or higher rank. Descendants remain individually searchable within the prompt budget. The Old Hunter knows the village and its inhabitants,
@@ -10678,11 +10750,7 @@ is independent; changing topic or closing the menu discards pending answers.
 Submitted questions appear in the message log before the answer, even if AI
 is unavailable. The browser console reports selected knowledge, dispatched
 prompts and raw model responses for local dialogue diagnostics.
-Unavailable AI or knowledge produces a neutral failure message, not Gossip.
-
-The message log retains up to 200 messages. After accepting the first hunting quest, the Old Hunter knows the traveler’s name and may use it occasionally in generated Gossip, Share news and Ask anything dialogue. This derives from the existing quest state; no separate acquaintance flag is stored.
-
-**Share news** follows Gossip in the Old Hunter menu. It keeps a presentation-only history of the latest 200 complete messages, captured when logged rather than when rendered. Each NPC remembers the last message sequence covered by a successful generated reply. New reportable events take precedence over the old window; if none exist, the NPC may revisit earlier events. Failed or cancelled generation does not advance this cursor. History and cursors survive current saves, reset for a new character or world, and are restored with the live state after replay. It sends the selected message window to the local model, excluding routine combat exchanges and routine poison/freezing damage ticks. Technical/debug messages, experience and level notifications, action prerequisite and blocked-action notices (such as missing tools, inability to swim, and already searched remains), mining instructions and previous Hunter dialogue are excluded. Actual injuries, discoveries and other consequences remain reportable. Reports are phrased in the adventurer’s first person and sent as a user message, separate from the Hunter’s system instructions. Other local dialogue retains its existing message format. The news context retains at most two strongest named opponents (using loot strength from current enemy stats or species templates), plus opponents explicitly reported as killing the traveler. The visible log is unchanged. A deterministic selection of up to six distinct reports prioritizes death and Temple revival, serious injuries, rare discoveries and poisoning over routine activities. Failed food searches are omitted and repeated gathering or poison reports are condensed. Death reports omit numerical penalties but retain lost equipment. Selected reports retain their original chronological order; death, serious injuries and rare discoveries end with an exclamation mark. Unusual magic events are prioritized over routine activity. Common report patterns use past tense. The Hunter acknowledges death when present and comments on at least one specific reported creature, discovery or event. He may express an opinion, concern, practical advice or a relevant question, without inventing past events or resorting to generic praise. Replies target at most 40 words, without stage directions or invented creature properties, with a 150-token generation budget. Save-download notifications and routine extra-strike messages are excluded; exclamation marks in retained reports are preserved. The response and reports can inform subsequent Ask anything questions until another topic is selected or the menu closes. This is presentation-only, consumes no turns or gameplay RNG, and generated dialogue is not replayed. The local model uses a larger context window for these reports; unavailable AI produces a generic in-character response from the NPC dialogue profile.
+Unavailable AI or knowledge produces a neutral failure message, not Gossip. Share news reacts to notable events from the latest 200 session log entries, excluding routine combat and hints. Successful responses advance a session-only news cursor; dialogue is capped at 60 words and does not affect gameplay or replay.
 
 ## Procedurally generated quests
 
@@ -10745,8 +10813,6 @@ chance; investigation quests retain their separate 30% chance. The later rare
 hunt keeps its edge-biome selection and difficulty, and its opening names the
 quarry as “<monster name>, they call it.” Monster names retain their exact
 configured spelling and capitalization.
-
-Individual hunts credit only the designated enemy ID, not another monster with the same name. Group hunts require the full number of designated targets. Save/load and replay restore quest progress and target IDs directly; a missing target is not evidence of a player kill.
 
 Quest progress is persisted in the save data. Completed objectives become ready
 for turn-in, and turning in a quest grants the configured reward and marks the

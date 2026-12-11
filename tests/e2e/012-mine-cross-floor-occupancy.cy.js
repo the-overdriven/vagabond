@@ -25,6 +25,12 @@ describe('Mine pursuit ignores creatures on other floors',()=>{
             homeX:37,homeY:40,homeTileType:'marble',aware:true,alarmed:true,
             alarmedZ:-3,alarmedLevelKind:'chain'})
           rebuildActiveLevelOccupancy()
+          const npc=npcs[0],npcX=npc.x,npcY=npc.y
+          try {
+            npc.x=41;npc.y=40
+            for(let x=40;x<=43;x++)undergroundDiscovered[40][x]=true
+            check(findPlayerPath(43,40)?.[0]?.x===41,'surface NPC does not block underground player path')
+          } finally {npc.x=npcX;npc.y=npcY}
           check(!occupied.has(keyXY(38,40)),'the overworld bat must not block the mine')
           check(!playerHiddenFromEnemy(duiwel),'Duiwel senses invisible players')
           check(enemyFindStep(duiwel)?.x===38,'Duiwel can chase in the mine corridor')

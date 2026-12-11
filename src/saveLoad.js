@@ -86,9 +86,9 @@ function decodeBoolGrid(encoded) {
 function buildSaveObject() {
   return {
     version: SAVE_VERSION,
-    newsMemory: snapshotNewsMemory(),
     savedAt: new Date().toISOString(),
     worldSeed: WORLD_SEED,
+    travellerRegions: WanderingTravellers.serializeRegions(),
     worldTraits: activeWorldTraits,
     adaptivePlayerTrolling: AdaptivePlayerTrolling.serialize(),
     collectiveMindFloors: structuredClone(collectiveMindFloors),
@@ -427,7 +427,11 @@ function buildSaveObject() {
     // NPC talkFreezeTurns affects whether npcTurn() consumes wander RNG, so it
     // is part of deterministic gameplay state and must survive save/load and
     // replay live-state restoration.
-    npcs: npcs.map(n => ({
+    npcs: npcs.map(n => n.traveller ? {
+      traveller:true,name:n.name,x:n.x,y:n.y,homeX:n.homeX,homeY:n.homeY,
+      portraitSeed:n.portraitSeed,homelandId:n.homelandId,traits:[...n.traits],
+      travelTarget:{...n.travelTarget},travelArrived:n.travelArrived,travelPath:n.travelPath.map(p=>({...p})),talkFreezeTurns:n.talkFreezeTurns
+    } : ({
       name: n.name, x: n.x, y: n.y, homeX: n.homeX, homeY: n.homeY,
       talkFreezeTurns: Number.isFinite(n.talkFreezeTurns) ? Math.max(0, n.talkFreezeTurns | 0) : 0
     })),
@@ -592,6 +596,7 @@ function saveGame() {
 }
 
 function loadGameFromObject(data, opts = {}) {
+  WanderingTravellers.resetDebugCycle()
   ArtifactOmens.endAction()
   ArtifactSpirits.clearLinkDeath()
   setAutoForage(false)
@@ -607,7 +612,6 @@ function loadGameFromObject(data, opts = {}) {
   if (data.version !== SAVE_VERSION) {
     throw new Error('This save uses a different game format. Please start a new world.')
   }
-  restoreNewsMemory(data.newsMemory)
   ArtifactWayfaring.validate(data.player?.wayfaring,data.player?.inventory)
   ArtifactOmens.validate(data.player?.omens,data.mapWidth,data.mapHeight)
   ArtifactSpirits.validate(data.player?.spirits,data.player?.inventory,data.player.omens,data)
@@ -992,8 +996,34 @@ function loadGameFromObject(data, opts = {}) {
   oldHunterQuest = data.oldHunterQuest || null
   fishermanQuest = data.fishermanQuest || null
   fishermanHut = data.fishermanHut || null
-  // Quest progress and exact target IDs are authoritative in current saves.
-  // Never infer a kill or retarget a quest from the pre-load enemy list.
+  hunterEnsureIds()
+  // Recover-item quests can survive older saves where enemy IDs were not persisted.
+  // Repair legacy specific-kill quests whose target ID was lost or changed.
+  if (oldHunterQuest?.type === 'kill_specific' && oldHunterQuest.state === 'active') {
+    const byId = enemies.find(e => e.alive && e.id === oldHunterQuest.targetEnemyId)
+    const named = enemies.filter(e => e.alive && (e.name === oldHunterQuest.targetName || e.baseName === oldHunterQuest.targetName))
+    if (byId) {
+      oldHunterQuest.targetEnemyId = byId.id
+    } else if (named.length === 1) {
+      oldHunterQuest.targetEnemyId = named[0].id
+    } else if (named.length === 0) {
+      // All enemies are persisted in saves; no living target means it was killed.
+      oldHunterQuest.progress = 1
+      oldHunterQuest.state = 'ready'
+    }
+  }
+  if (oldHunterQuest?.type === 'recover_item' && oldHunterQuest.state === 'active') {
+    const carried = player.inventory?.some(i => i && (i.name === oldHunterQuest.targetItemName || i.base === oldHunterQuest.targetItemName))
+    if (carried) {
+      oldHunterQuest.progress = 1
+      oldHunterQuest.state = 'ready'
+    } else {
+      const match = enemies.find(e => e.alive && e.baseName === oldHunterQuest.targetName && e.equipment && (e.equipment.name === oldHunterQuest.targetItemName || e.equipment.base === oldHunterQuest.targetItemName))
+      if (match) oldHunterQuest.targetEnemyId = match.id
+    }
+  }
+  if (oldHunterQuest && ['kill_specific', 'recover_item'].includes(oldHunterQuest.type)) hunterTargetEnemy(oldHunterQuest)
+  if (oldHunterQuest) oldHunterQuestSerial = Math.max(oldHunterQuestSerial, parseInt(String(oldHunterQuest.id).split('_')[1]) || 0)
 
   // The generated village center is gameplay state: several quest/world rules use
   // distance from this exact origin. Reconstructing it from the first village tile
@@ -1346,8 +1376,10 @@ function loadGameFromObject(data, opts = {}) {
   // Burrowed monsters exist only in their pending ability state until they
   // emerge. Loading a save must not reserve their former or off-map tile.
 
+  WanderingTravellers.restoreRegions(data.travellerRegions)
   if (Array.isArray(data.npcs)) {
     npcs = data.npcs.map(n => {
+      if (n.traveller) return WanderingTravellers.restore(n)
       if (n.name === 'Ancient Lich') return {
         ...ANCIENT_BELL_LICH,
         x: n.x,

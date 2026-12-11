@@ -31,6 +31,189 @@ describe('Exact current-save state restoration', () => {
     })()`))
   })
 
+  it('shows a seeded traveller portrait and preserves the greeting and route across saves', () => {
+    cy.window().then(win => win.eval(`(() => {
+      const check=(ok,msg)=>{if(!ok)throw Error(msg)}
+      raceOpen=false;currentZ=0;map=surfaceMap;replayRecording=false;replayPlaying=false;replaySimulationMode=false
+      rngState=12345;rebuildActiveLevelOccupancy()
+      check(WanderingTravellers.spawn(),'travellers spawn on the fixture surface')
+      const baseline=WanderingTravellers.serializeRegions()
+      check(baseline.regions.length===9,'nine clearance regions')
+      const tracked=new Map(baseline.population)
+      check(enemies.filter(e=>enemyWanderMode(e)==='far').every(e=>!tracked.has(e.id)),'far wanderers excluded')
+      const entry=baseline.population[0]
+      if(entry){
+        const [id,region]=entry
+        WanderingTravellers.recordDeath({id,x:MAP_W-1,y:MAP_H-1},true)
+        WanderingTravellers.recordDeath({id},true)
+        check(WanderingTravellers.serializeRegions().regions[region].killed===1,'original region credited exactly once')
+        WanderingTravellers.restoreRegions(baseline)
+      }
+      const n=npcs.find(n=>n.traveller),seed=n.portraitSeed
+      check(n.traits.length>=3&&n.traits.length<=6&&new Set(n.traits).size===n.traits.length,'unique personality traits')
+      check(WanderingTravellers.homeland(n),'fixed homeland exists')
+      player.x=n.travelPath[0].x;player.y=n.travelPath[0].y
+      const turns=turnCount
+      check(openNpcMenu(n),'traveller menu opens')
+      check(npcNewsHistory.get(player).at(-1).msg===(n.name+' says: A fellow traveller.'),'opening greeting is logged')
+      check(npcMenuOptions(n).map(o=>o.id).join()==='greet,news','Greet and Share news are offered')
+      const portrait=document.getElementById('npcPortrait').src
+      check(document.getElementById('npcPortrait').style.cssText===(()=>{const el=document.createElement('img');el.style.cssText=terrainPortraitStyle(n.x,n.y);return el.style.cssText})(),'traveller uses own terrain backdrop')
+      check(npcMenuOptions({name:'Old Hunter'}).some(o=>o.id==='news'),'Share news is available')
+      check(portrait.startsWith('data:image/png'),'procedural portrait is rendered')
+      const portraitStyle=getComputedStyle(document.getElementById('npcPortrait'))
+      check(portraitStyle.objectFit==='contain' && portraitStyle.objectPosition==='50% 100%','procedural portrait is bottom-aligned without cropping')
+      selectNpcMenuOption('greet')
+      check(document.getElementById('npcSpeech').textContent.includes('Safe travels'),'greeting is displayed')
+      check(turnCount===turns&&n.talkFreezeTurns>0,'greeting is zero-turn and freezes movement')
+      const originalTraits=activeWorldTraits, originalGenerate=LocalAI.generate, beforeNewsRng=rngState, beforeNewsFreeze=n.talkFreezeTurns
+      const originalEnemies=enemies
+      try {
+        activeWorldTraits=[]
+        enemies=[]
+        let prompt='', optionsSeen, topics=[]
+        LocalAI.generate=(input,options,progress,done)=>{prompt=options.systemPrompt;optionsSeen=options;if(prompt.includes('Topic: '))topics.push(prompt.match(/Topic: (.+)\./)[1]);done('I once sold a fine cloak. An unfinished thought');return true}
+        selectNpcMenuOption('news')
+        check(prompt.includes(WanderingTravellers.homeland(n).name)&&n.traits.every(t=>prompt.includes(({'not altruistic':'self-interested','not dutiful':'neglectful of duties'}[t]||t))),'news uses fixed identity')
+        check(!prompt.toLowerCase().includes('vagabond')&&!prompt.includes('back home'),'prompt omits game title and forced opening')
+        check(prompt.includes('now far from that homeland')&&prompt.includes('only one small village')&&prompt.includes('wild beasts and monsters'),'merchant understands present location')
+        check(prompt.includes('unexpectedly met another traveller')&&prompt.includes('encounter_terrain')&&prompt.includes('village_proximity'),'first news includes encounter context')
+        check(prompt.includes('Avoid modern slang and expressions.'),'medieval speech instruction')
+        check(prompt.includes('using you and your')&&prompt.includes('never invent their actions'),'direct speech instruction')
+        check(npcNewsHistory.get(player).at(-1).msg===(n.name+' says: I once sold a fine cloak.'),'completed news is logged')
+        check(prompt.includes('Personality:')&&prompt.includes('20–40 words')&&optionsSeen.temperature===.9,'news uses personality and concise speech')
+        check(document.getElementById('npcSpeech').textContent==='I once sold a fine cloak.','news is displayed without incomplete sentence')
+        selectNpcMenuOption('news')
+        check(prompt.includes('I once sold a fine cloak.'),'previous story is supplied')
+        check(prompt.includes('already spoken to this traveller')&&!prompt.includes('unexpectedly met another traveller'),'subsequent news does not repeat first encounter')
+        check(topics[0]!==topics[1],'topics do not repeat immediately')
+        check(!prompt.includes('current_lands_observations'),'normal world has no trait context')
+        check(travellerNewsTopics.reduce((sum,[,weight])=>sum+weight,0)===100,'topic weights total 100')
+        check(NpcDialogue.completeStory('A short tale. '+('word '.repeat(60))+'end.',60)==='A short tale.','word cap preserves whole sentences')
+        activeWorldTraits=[{flavor_text:'The ground beneath these lands is riddled with narrow passages.',effects:[{param:'hidden_test_effect'}]},{flavor_text:null}]
+        const originalRandom=Math.random
+        try {
+          travellerNews.delete(n);Math.random=()=>.55
+          selectNpcMenuOption('news')
+          check(prompt.includes('Topic: observations of these lands.')&&prompt.includes(activeWorldTraits[0].flavor_text)&&!prompt.includes('hidden_test_effect'),'local impressions use only flavor text')
+          for(const [chance,expected] of [[.399,true],[.4,false]]) {
+            for(const topicRoll of [.1,.55]) {
+              travellerNews.delete(n);let rolls=[topicRoll,chance];Math.random=()=>rolls.shift()??.9
+              selectNpcMenuOption('news')
+              check(prompt.includes('visible_equipment')===expected&&prompt.includes('traveller_is_wealthy')===expected,'40% equipment context applies to all topics')
+            }
+          }
+        } finally {Math.random=originalRandom}
+        enemies=[{alive:true,level:0,x:n.x+6,y:n.y,aggro:3,baseName:'Wolf'}]
+        selectNpcMenuOption('news')
+        check(prompt.includes('Wolf')&&prompt.includes('for safety')&&!prompt.includes('Topic: '),'nearby hostile creature overrides ordinary news')
+        check(prompt.includes('using you and your')&&prompt.includes('is nearby')&&!prompt.includes('within eight')&&prompt.includes('Avoid numbers'),'safety request uses direct speech without numeric distance')
+        enemies[0].x=n.x+7
+        selectNpcMenuOption('news')
+        check(prompt.includes('Topic: ')&&!prompt.includes('Wolf')&&!prompt.includes('for safety'),'creature outside six tiles does not override news')
+        enemies[0].x=n.x+1; enemies[0].level=-1
+        selectNpcMenuOption('news')
+        check(prompt.includes('Topic: ')&&!prompt.includes('for safety'),'creature on another level does not override news')
+        enemies=[]
+        selectNpcMenuOption('news')
+        check(prompt.includes('Topic: ')&&!prompt.includes('for safety'),'empty surroundings do not supply a safety request')
+        check(rngState===beforeNewsRng&&turnCount===turns&&n.talkFreezeTurns===beforeNewsFreeze,'news does not change gameplay')
+      } finally { enemies=originalEnemies;LocalAI.generate=originalGenerate;activeWorldTraits=originalTraits;travellerNews.delete(n) }
+      document.getElementById('btnNpcGoodbye').click()
+      check(npcNewsHistory.get(player).at(-1).msg===(n.name+' says: Farewell, friend.'),'explicit farewell is logged')
+      const snapshot=structuredClone(buildSaveObject()),route=JSON.stringify(n.travelPath)
+      loadGameFromObject(snapshot,{isReplayInit:true})
+      check(JSON.stringify(WanderingTravellers.serializeRegions())===JSON.stringify(snapshot.travellerRegions),'regional state survives replay restoration')
+      const restored=npcs.find(candidate=>candidate.name===n.name && candidate.traveller && candidate.portraitSeed===seed)
+      check(restored&&JSON.stringify(restored.travelPath)===route,'route survives replay restoration')
+      check(JSON.stringify(restored.traits)===JSON.stringify(n.traits)&&restored.homelandId===n.homelandId,'identity survives restoration')
+      check(WanderingTravellers.portrait(restored)===portrait,'same portrait after restoration')
+      const pixels=new Uint8ClampedArray([199,129,30,253,253,180,123,253,85,56,39,253,0,0,0,0,130,85,15,255])
+      const coat=NpcPortrait.generate(seed).coat
+      recolorTravellerCoat(pixels,coat)
+      check(Array.from(pixels.slice(0,3)).join() === [1,3,5].map(i=>parseInt(coat.slice(i,i+2),16)).join(),'coat matches portrait palette')
+      check(Array.from(pixels.slice(3,16)).join()==='253,253,180,123,253,85,56,39,253,0,0,0,0','skin leather and alpha remain unchanged')
+      check(pixels[16]<pixels[0]&&pixels[19]===255,'coat shadows and opacity preserved')
+      check(NpcPortrait.generate(restored.portraitSeed).coat===coat,'coat survives restoration')
+      // God-mode teleport exposes only the selected traveller's traits in diagnostics.
+      const oldGod=player.godMode,oldLog=log,debugMessages=[]
+      try {
+        log=(msg,cls)=>{if(cls==='wanderers-debug')debugMessages.push(msg)}
+        player.godMode=false
+        check(!WanderingTravellers.debugTeleport(seed)&&debugMessages.length===0,'normal mode cannot reveal traits')
+        player.godMode=true
+        const debugRng=rngState,debugTurns=turnCount
+        check(WanderingTravellers.debugTeleport(seed),'god mode teleports to traveller')
+        check(debugMessages.length===1&&debugMessages[0]==='[WANDERERS] '+restored.name+': '+restored.traits.join(', '),'selected traveller traits are logged')
+        check(rngState===debugRng&&turnCount===debugTurns,'diagnostic teleport consumes no RNG or turns')
+      } finally {player.godMode=oldGod;log=oldLog}
+      // Debug activation adds ordinary travellers, without changing gameplay RNG.
+      const savedGodState=structuredClone(buildSaveObject()), oldConfirm=window.confirm, originalPassive=enemyIsPassive
+      try {
+        window.confirm=()=>true
+        enemies=[];player.x=0;player.y=0;rebuildActiveLevelOccupancy()
+        // Passive monsters cover the map with 50-tile exclusion zones without aggro.
+        for(let y=0;y<MAP_H;y+=40)for(let x=0;x<MAP_W;x+=40)enemies.push({alive:true,level:0,x,y,aggro:0,passive:true})
+        enemyIsPassive=()=>true
+        player.godMode=false
+        const count=()=>npcs.filter(n=>n.traveller).length
+        const before=count(), beforeRng=rngState, beforeTurns=turnCount
+        for(let i=before;i<6;i++) {
+          useGodModeKey()
+          check(count()===i+1,'activation adds one traveller despite spawn exclusion zones')
+          useGodModeKey(true)
+          check(count()===i+1,'deactivation retains travellers')
+        }
+        useGodModeKey()
+        check(count()<=6,'activation respects six traveller cap')
+        check(rngState===beforeRng&&turnCount===beforeTurns,'debug generation consumes no gameplay RNG or turns')
+        enemies=[];rebuildActiveLevelOccupancy()
+        const expanded=structuredClone(buildSaveObject())
+        loadGameFromObject(expanded,{isReplayInit:true})
+        check(count()===expanded.npcs.filter(n=>n.traveller).length&&JSON.stringify(npcs.filter(n=>n.traveller).map(n=>n.portraitSeed))===JSON.stringify(expanded.npcs.filter(n=>n.traveller).map(n=>n.portraitSeed)),'extra identities survive save restoration')
+      } finally {enemyIsPassive=originalPassive;window.confirm=oldConfirm;loadGameFromObject(savedGodState,{isReplayInit:true})}
+      // Isolate movement on open surface terrain, including a monster that moves closer.
+      const oldMap=map,oldEnemies=enemies,oldAction=enemyFarWanderAction
+      try {
+        map=Array.from({length:MAP_H},()=>Array(MAP_W).fill('grass'))
+        player.x=1;player.y=1
+        const x=Math.floor(MAP_W/2),y=Math.floor(MAP_H/2)
+        const t={...restored,x,y,travelTarget:{x:x+20,y},travelPath:[{x:x+1,y}]}
+        const e={alive:true,hp:10,level:0,x:x+6,y,aggro:3}
+        enemies=[e];occupied.clear();occupied.add(keyXY(x,y));occupied.add(keyXY(e.x,e.y))
+        enemyFarWanderAction=()=> 'advance'
+        const radius=Math.ceil(Math.max(1,enemyAggroRange(e)+WORLD_GEN_CONFIG.environment.enemyAggroBonus))
+        e.x=x+radius+1
+        WanderingTravellers.turn(t,0,1,false)
+        check(t.x===x&&t.y===y,'unsafe next step is rejected even between route retries')
+        e.x=x+radius+2
+        WanderingTravellers.turn(t,0,1,false)
+        check(t.x===x+1,'step just outside actual aggro is allowed')
+        occupied.delete(keyXY(t.x,t.y));t.x=x;t.y=y;occupied.add(keyXY(x,y))
+        e.x=x+1;enemyFarWanderAction=()=> 'idle'
+        WanderingTravellers.turn(t,0,2,false)
+        check(t.x===x-1,'approaching hostile monster triggers escape even on idle turn')
+        check(t.travelPath.length===0,'escape invalidates stale route')
+        e.aggro=0;t.travelPath=[{x,y:t.y}];enemyFarWanderAction=()=> 'advance'
+        WanderingTravellers.turn(t,0,3,false)
+        check(t.x===x,'passive monster does not create an avoidance zone')
+        enemies=[];player.x=x;player.y=y+2
+        t.travelTarget={x:t.x,y:t.y};t.travelPath=[];t.travelArrived=false
+        WanderingTravellers.turn(t,0,4,false)
+        check(t.travelArrived&&(t.x!==x||t.y!==y),'visible arrival continues roaming')
+        const arrivedPosition={x:t.x,y:t.y}
+        WanderingTravellers.turn(t,0,5,false)
+        check(t.travelArrived&&t.travelPath.length===0,'arrived traveller never resumes original route')
+        check(t.x!==arrivedPosition.x||t.y!==arrivedPosition.y,'arrived traveller keeps moving')
+        const actual=npcs.find(n=>n.traveller);actual.travelArrived=true;actual.travelPath=[]
+        const arrivedSave=structuredClone(buildSaveObject())
+        check(arrivedSave.npcs.find(n=>n.traveller).travelArrived===true,'arrival is serialized')
+        check(WanderingTravellers.restore(arrivedSave.npcs.find(n=>n.traveller)).travelArrived===true,'arrival is restored')
+      } finally {map=oldMap;enemies=oldEnemies;enemyFarWanderAction=oldAction;rebuildActiveLevelOccupancy()}
+
+    })()`))
+  })
+
   it('keeps the Herbalist gift greeting visible and rolls rare brother gossip only when requested', () => {
     cy.window().then(win => win.eval(`(() => {
       const check=(ok,msg)=>{if(!ok)throw Error(msg)}
@@ -102,7 +285,7 @@ describe('Exact current-save state restoration', () => {
       const askPrompt=NpcDialogue.immersivePrompt(NpcDialogue.profile('old_hunter').ask_prompt,true)
       for(const text of [gossipPrompt,askPrompt]) {
         check(text.includes('only reality that exists')&&text.includes('unfamiliar concept')&&text.includes('redirect the conversation'),'shared immersion rules')
-        check(!text.includes('wilderness of Vagabond')&&!text.includes('living in Vagabond')&&!text.includes('Gothic or Diablo'),'no external world framing')
+        check(!text.toLowerCase().includes('vagabond')&&!text.includes('Gothic or Diablo'),'no external world framing')
       }
       check(askPrompt.includes('Prioritize concrete facts')&&askPrompt.includes('explicitly name the reported creatures')&&askPrompt.includes('Preserve the supplied risk ranking')&&askPrompt.includes('2–4 short sentences, using no more than 60 words')&&askPrompt.includes('Never invent creature behavior, threats or equipment recommendations')&&!askPrompt.includes('omit relevant facts merely to keep the answer short'),'typed answers prioritize concrete facts within a concise dialogue target')
       check(askPrompt.includes('strange mushrooms')&&askPrompt.includes('Never identify, define or explain')&&!gossipPrompt.includes('strange mushrooms'),'typed dialogue includes illustrative reactions without bloating gossip')
@@ -184,60 +367,6 @@ describe('Exact current-save state restoration', () => {
 
         } finally { NpcDialogue.ask=oldAsk;log=oldLog }
         const before=rngState, turns=turnCount
-        check(npcMenuOptions(hunter).map(o=>o.id).slice(0,3).join(',')==='talk,gossip,shareNews','news follows gossip')
-        const newsSample=['You strike the Wolf with your Sword for 5.','The Wolf hits you for 3.','You swing your Sword at the Wolf but miss.','You dodge the arrow.','Poison deals 1 HP damage.','Poison deals 2 HP damage.','You hit something hard. It turns out to be a stone.','You found a Ruby.']
-        check(NpcDialogue.filterNews(newsSample).join('|')===newsSample.slice(6).join('|'),'news retains discoveries without damage ticks')
-        check(NpcDialogue.filterNews(['Game loaded.','God mode: SPD 50.','[TROLLING] Condition met','The Merchant now stocks 217 identified test artifacts.','You gain 41 XP.','You reached Level 2!','You have slain the Scorpion!']).join('|')==='You have slain the Scorpion!','news excludes technical messages')
-        check(NpcDialogue.newsReports(['You have slain the Scorpion!'])[0]==='I slew the Scorpion!','news assigns deeds to adventurer')
-        check(NpcDialogue.newsReports(["You're hurt badly.",'You open a chest and find a Ruby.']).join('|')==="I was badly wounded.|I found a Ruby in a chest.",'news preserves injury and discovery grammar')
-        check(NpcDialogue.newsReports(['You automatically equip the Short Sword. (+3 ATK, +4 GRACE)'])[0]==='I equipped the Short Sword.','news omits equipment stat annotations')
-        check(NpcDialogue.filterNews(['Save download requested.','Scorpion outpaces your stoneware tankard, striking again!','Your Sword outpaces the Wolf, striking again!','The Scorpion poisons you!','You have slain the Scorpion!']).join('|')==='The Scorpion poisons you!|You have slain the Scorpion!','news filters extra strikes and save notifications without removing exclamations')
-        const blockedNews=['You need a Pickaxe to mine stone and crystals.', "You don't know how to swim.", 'You cannot mine while standing in water.', 'You need a shovel to dig in sand.', 'You cannot equip a bow without arrows.', 'There is nothing to loot here.', 'You have already dug here.']
-        const realNews=['The Scorpion poisons you!', 'You found a Ruby!', "You're hurt badly.", 'You have slain the Scorpion!']
-        check(NpcDialogue.filterNews([...blockedNews,...realNews]).join('|')===realNews.join('|'),'news excludes blocked actions but retains consequences and exclamations')
-        check(NpcDialogue.newsBrief(NpcDialogue.filterNews(blockedNews)).length===0,'blocked actions do not count as fresh news')
-        const opponents=[{name:'Wasp',strength:5},{name:'Hogwyrm',strength:20},{name:'Lich',strength:50}]
-        const encounters=['You have slain the Wasp!','You have slain the Hogwyrm!','The Lich has spotted you!','You found a Ruby.']
-        check(NpcDialogue.selectNewsEnemies(encounters,opponents).join('|')===encounters.slice(1).join('|'),'news retains two strongest opponents in chronological order')
-        check(NpcDialogue.selectNewsEnemies([...encounters,'The Wasp has tasted victory. It grows stronger.'],opponents).length===5,'news retains fatal encounters')
-        const brief=NpcDialogue.newsBrief(['You gather a bundle of dry brushwood.','You search through the undergrowth but find no food.',"You're hurt badly.",'The Scorpion poisons you!',"The Scorpion's venom renews your poison.",'You have fallen... and awaken at the Temple. You lose 0 XP and 1 max HP permanently. You dropped Buckler where you fell.'])
-        check(brief.at(-1)==='I died and then woke up at the Temple. I lost Buckler when I died!','death takes priority and omits stats')
-        check(brief.includes("I was badly wounded!")&&brief.filter(t=>/poison|venom/i.test(t)).length===1&&brief.length<=6,'news prioritizes injury and condenses poison')
-        const chronological=NpcDialogue.newsBrief(['You open a chest and find a Scroll of Time Shift!', 'The Scorpion has spotted you!', 'Time stands still around you!', 'The Scorpion poisons you!', "You're hurt badly.", 'You have fallen... and awaken at the Temple.'])
-        check(chronological.join('|')==='I found a Scroll of Time Shift in a chest!|The Scorpion spotted me!|Time stood still around me!|The Scorpion poisoned me!|I was badly wounded!|I died and then woke up at the Temple!','news preserves chronological order and marks important events')
-        const oldLocalGenerate=LocalAI.generate
-        try {
-          LocalAI.generate=(messages,options)=>{
-            check(options.temperature===0.5,'news uses moderate sampling temperature')
-            check(messages[0].content.includes('Mention at least one specific detail')&&messages[0].content.includes('Never invent past events')&&options.max_tokens===150,'news requires concrete grounded reactions')
-            check(messages[0].content.includes('Test Traveler'),'known traveler name is supplied to system prompt')
-            check(messages[0].role==='system'&&messages[1].role==='user','news uses separate chat roles')
-            check(messages[1].content.includes('I died and then woke up at the Temple!')&&messages[0].content.includes('acknowledge their death'),'death is a first-person account with explicit priority')
-            return true
-          }
-          NpcDialogue.shareNews('old_hunter',['You have fallen... and awaken at the Temple.'],()=>{},()=>{},'Test Traveler')
-        } finally {LocalAI.generate=oldLocalGenerate}
-        const oldNews=NpcDialogue.shareNews
-        try {
-          log('You found a Ruby.','loot')
-          NpcDialogue.shareNews=(key,messages,show,done)=>{check(key==='old_hunter'&&messages.includes('You found a Ruby.'),'news receives full recent log');done('A fine find!');return true}
-          selectNpcMenuOption('shareNews')
-          check(document.getElementById('npcSpeech').textContent==='A fine find!'&&npcNewsContext.includes('A fine find!'),'news reaction and follow-up context')
-          const firstCursor=newsReadByNpc[hunter.name]
-          log('You found a Sapphire!','loot')
-          NpcDialogue.shareNews=(key,messages,show,done)=>{check(messages.includes('You found a Sapphire!')&&!messages.includes('You found a Ruby.'),'new news excludes old reports');done('A sapphire!');return true}
-          selectNpcMenuOption('shareNews')
-          check(newsReadByNpc[hunter.name]>firstCursor,'successful news advances cursor')
-          const memory=snapshotNewsMemory()
-          resetNewsMemory()
-          restoreNewsMemory(memory)
-          check(newsReadByNpc[hunter.name]===memory.read[hunter.name]&&newsHistory.some(e=>e.text==='You found a Sapphire!'),'news memory round trip')
-          NpcDialogue.shareNews=(key,messages,show,done)=>{check(messages.includes('You found a Sapphire!'),'no new reports allows old news');return false}
-          selectNpcMenuOption('shareNews')
-          check(NpcDialogue.profile('old_hunter').news_fallback.includes(document.getElementById('npcSpeech').textContent),'news fallback is in character')
-          check(newsReadByNpc[hunter.name]===memory.read[hunter.name],'fallback does not advance cursor')
-          check(rngState===before&&turnCount===turns,'news is presentation only')
-        } finally {NpcDialogue.shareNews=oldNews}
         NpcDialogue.loreRoll=()=>true
         selectNpcMenuOption('gossip')
         check(requests===0,'ancient forest lore does not invoke AI')
