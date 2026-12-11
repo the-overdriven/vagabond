@@ -86,6 +86,7 @@ function decodeBoolGrid(encoded) {
 function buildSaveObject() {
   return {
     version: SAVE_VERSION,
+    newsMemory: snapshotNewsMemory(),
     savedAt: new Date().toISOString(),
     worldSeed: WORLD_SEED,
     worldTraits: activeWorldTraits,
@@ -606,6 +607,7 @@ function loadGameFromObject(data, opts = {}) {
   if (data.version !== SAVE_VERSION) {
     throw new Error('This save uses a different game format. Please start a new world.')
   }
+  restoreNewsMemory(data.newsMemory)
   ArtifactWayfaring.validate(data.player?.wayfaring,data.player?.inventory)
   ArtifactOmens.validate(data.player?.omens,data.mapWidth,data.mapHeight)
   ArtifactSpirits.validate(data.player?.spirits,data.player?.inventory,data.player.omens,data)

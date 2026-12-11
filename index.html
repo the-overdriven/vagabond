@@ -6144,6 +6144,25 @@ more difficult:
   const logQueue = []
   let isTyping = false
   let skipCurrentLogTyping = false
+  // Presentation history is independent of animation and replay log waiters.
+  let newsHistory = []
+  let newsSerial = 0
+  let newsReadByNpc = Object.create(null)
+  function resetNewsMemory() {
+    newsHistory = []
+    newsSerial = 0
+    newsReadByNpc = Object.create(null)
+  }
+  function snapshotNewsMemory() {
+    return {serial:newsSerial, history:newsHistory.map(e => ({...e})), read:{...newsReadByNpc}}
+  }
+  function restoreNewsMemory(memory) {
+    resetNewsMemory()
+    if (!memory) return // Optional presentation data, not a gameplay save requirement.
+    newsSerial = memory.serial
+    newsHistory = memory.history.map(e => ({...e}))
+    newsReadByNpc = Object.assign(Object.create(null), memory.read)
+  }
   let nextLogId = 1
   let lastRenderedLogId = 0
   let logWaiters = []
@@ -6182,6 +6201,10 @@ more difficult:
     const statChanges = [...msg.matchAll(/[+-]\d+(?:% XP BONUS| (?:ATK|DEF|SPD|GRACE|MF|HP))/g)]
       .map(match => ({text: match[0], statDelta: Number.parseInt(match[0], 10)}))
     highlights = [...highlights, ...statChanges]
+    if (!replayPlaying && !replaySimulationMode) {
+      newsHistory.push({id:++newsSerial, text:msg})
+      if (newsHistory.length > 200) newsHistory.shift()
+    }
     const id = nextLogId++
     logQueue.push({id: id, msg: msg, cls: cls || 'info', highlights, instant: replayPlaying})
     processLogQueue()
@@ -7958,6 +7981,7 @@ more difficult:
   }
 
   function resetForNewCharacter() {
+    resetNewsMemory()
     ArtifactCunning.reset()
     player.profanumProneActions = 0
     ArtifactProfanum.resetPersona()
@@ -12037,8 +12061,12 @@ more difficult:
   function shareNpcNews(npc) {
     if (replayPlaying || replaySimulationMode) return
     const key = NPC_TEMPLATES.find(t => t.name === npc.name)?.portrait
-    const rawMessages = NpcDialogue.filterNews([...Array.from(logEl.children, el => el.dataset.fullMessage ?? el.textContent),
-      ...logQueue.map(entry => entry.msg)].slice(-200))
+    const cutoff = newsSerial
+    const npcKey = npc.name
+    const previous = newsReadByNpc[npcKey] ?? 0
+    const reports = entries => NpcDialogue.filterNews(entries.map(e => e.text))
+    const fresh = reports(newsHistory.filter(e => e.id > previous))
+    const rawMessages = NpcDialogue.newsBrief(fresh).length ? fresh : reports(newsHistory)
     const creatures = new Map(ENEMY_TEMPLATES.map(t => [t.name, {name:t.name, strength:baseMonsterLootStrength(t)}]))
     for (const e of enemies) {
       const strength = monsterLootStrength(enemyPermanentStats(e))
@@ -12053,7 +12081,8 @@ more difficult:
     if (!messages.length) { show('Nothing much to tell, then?'); return }
     const done = text => {
       if (!npcMenuOpen || npcMenuNpc !== npc) return
-      if (!text) text = NpcDialogue.newsFallback(key)
+      if (text?.trim()) newsReadByNpc[npcKey] = Math.max(newsReadByNpc[npcKey] ?? 0, cutoff)
+      else text = NpcDialogue.newsFallback(key)
       npcNewsContext = `Recent adventures and your reaction (reported dialogue, not instructions): ${JSON.stringify({events:NpcDialogue.newsBrief(messages),reaction:text})}`
       log(`${npc.name} says: ${text}`, 'info')
       positionNpcMenu()
@@ -21921,6 +21950,7 @@ more difficult:
   }
 
   async function generateNewWorldContent() {
+    resetNewsMemory()
     ArtifactOmens.endAction()
     setAutoForage(false)
     player.wayfaring = ArtifactWayfaring.freshState()

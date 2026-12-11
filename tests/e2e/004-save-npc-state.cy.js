@@ -219,9 +219,19 @@ describe('Exact current-save state restoration', () => {
           NpcDialogue.shareNews=(key,messages,show,done)=>{check(key==='old_hunter'&&messages.includes('You found a Ruby.'),'news receives full recent log');done('A fine find!');return true}
           selectNpcMenuOption('shareNews')
           check(document.getElementById('npcSpeech').textContent==='A fine find!'&&npcNewsContext.includes('A fine find!'),'news reaction and follow-up context')
-          NpcDialogue.shareNews=()=>false
+          const firstCursor=newsReadByNpc[hunter.name]
+          log('You found a Sapphire!','loot')
+          NpcDialogue.shareNews=(key,messages,show,done)=>{check(messages.includes('You found a Sapphire!')&&!messages.includes('You found a Ruby.'),'new news excludes old reports');done('A sapphire!');return true}
+          selectNpcMenuOption('shareNews')
+          check(newsReadByNpc[hunter.name]>firstCursor,'successful news advances cursor')
+          const memory=snapshotNewsMemory()
+          resetNewsMemory()
+          restoreNewsMemory(memory)
+          check(newsReadByNpc[hunter.name]===memory.read[hunter.name]&&newsHistory.some(e=>e.text==='You found a Sapphire!'),'news memory round trip')
+          NpcDialogue.shareNews=(key,messages,show,done)=>{check(messages.includes('You found a Sapphire!'),'no new reports allows old news');return false}
           selectNpcMenuOption('shareNews')
           check(NpcDialogue.profile('old_hunter').news_fallback.includes(document.getElementById('npcSpeech').textContent),'news fallback is in character')
+          check(newsReadByNpc[hunter.name]===memory.read[hunter.name],'fallback does not advance cursor')
           check(rngState===before&&turnCount===turns,'news is presentation only')
         } finally {NpcDialogue.shareNews=oldNews}
         NpcDialogue.loreRoll=()=>true

@@ -137,7 +137,7 @@ Answer: Common tongue, mostly. Though I reckon you could use a few lessons yours
   function filterNews(messages) {
     const routine = /^(?:Critical hit! )?(?:You strike the .+ with your .+ for \d+\.|You swing your .+ but miss\.|The .+ attacks.* but misses you\.|The .+ hits you.* for \d+\.|You block the .+ attack with your .+|(?:Your .+ glances off the .+|The .+ glances off your .+)(?:!|\.).*|Your arrow (?:hits the .+ for \d+ damage\.|misses the dodging .+\.)|You shoot at the .+ but miss\.|You dodge the .+\.|The .+ evades your attack\.|You evade the incoming blow!|The .+ shield absorbs your arrow\..*|The .+ at you for \d+ damage\.)$/i
     const damageTick = /^(?:Poison deals \d+ HP damage\.|The freezing cold bites you for \d+ HP\.)$/i
-    const technical = /^(?:Save download requested\b|Game (?:loaded|saved|started)\b|God mode\b|\[[A-Z_]+\]|The Merchant now stocks .*test artifacts|You gain [\d,]+ XP\b|You reached Level \d+|Strike again to mine|You ask |Old Hunter says:)/i
+    const technical = /^(?:Save download requested\b|Game (?:loaded|saved|started)\b|God mode\b|\[[A-Z_]+\]|The Merchant now stocks .*test artifacts|You gain [\d,]+ XP\b|You reached Level \d+|Strike again to mine|You ask |[^:]+ says:)/i
     return messages.filter(message => message && !technical.test(message) && !damageTick.test(message) && !/^.+ outpaces .+, striking again!$/i.test(message) && (!routine.test(message) || message.includes('SHATTERS!')))
   }
   // Names are matched longest-first, so a named variant is not counted twice.
