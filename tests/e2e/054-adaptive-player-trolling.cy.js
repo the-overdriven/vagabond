@@ -1213,16 +1213,22 @@ describe('Adaptive Player Trolling', () => {
         AdaptivePlayerTrolling.reset()
         currentZ=-1;currentCave=-1;map=undergroundMap
         undergroundDiscovered=undergroundDiscoveredL1
-        player.x=20;player.y=28;player.hp=player.maxHp
+        const site=Array.from({length:MAP_H-24},(_,i)=>i+12).flatMap(y=>
+          Array.from({length:MAP_W-52},(_,i)=>({x:i+12,y}))).find(({x,y})=>
+            Array.from({length:7},(_,dy)=>y+dy-3).every(row=>
+              Array.from({length:43},(_,dx)=>x+dx-2).every(col=>!TowerMaze.inRegion(-1,col,row))))
+        check(!!site,'test fungus patch fits outside the protected maze')
+        const fungusX=site.x+24
+        player.x=site.x;player.y=site.y;player.hp=player.maxHp
         player.poisonTurns=0;player.invisibleTurns=0
         // Isolate one reachable natural fungus patch from variable worldgen,
         // without requiring particular seeded cave layouts.
-        for(let y=25;y<=31;y++)for(let x=18;x<=60;x++)map[y][x]='cavefloor'
+        for(let y=site.y-3;y<=site.y+3;y++)for(let x=site.x-2;x<=site.x+40;x++)map[y][x]='cavefloor'
         enemies=enemies.filter(e=>(e.level??0)!==-1)
         groundItems=groundItems.filter(g=>(g.level??0)!==-1)
         caveDecorations=caveDecorations.filter(d=>d.level!==-1)
-        caves=[{entrances:[{x:20,y:28}]}]
-        caveDecorations.push({x:44,y:28,kind:'mushrooms',level:-1,levelKind:'chain',caveIndex:-1})
+        caves=[{entrances:[{x:site.x,y:site.y}]}]
+        caveDecorations.push({x:fungusX,y:site.y,kind:'mushrooms',level:-1,levelKind:'chain',caveIndex:-1})
         rebuildActiveLevelOccupancy()
 
         for(let i=0;i<29;i++) AdaptivePlayerTrolling.onMushroomsCollected(1)
@@ -1240,7 +1246,7 @@ describe('Adaptive Player Trolling', () => {
         player.steps=500
         check(!AdaptivePlayerTrolling.onPlayerMoved() && !AdaptivePlayerTrolling.completed('mushroom_prophet'),
           'no natural fungi postpones the event')
-        caveDecorations.push({x:44,y:28,kind:'mushrooms',level:-1,levelKind:'chain',caveIndex:-1})
+        caveDecorations.push({x:fungusX,y:site.y,kind:'mushrooms',level:-1,levelKind:'chain',caveIndex:-1})
         player.steps=1000
         check(AdaptivePlayerTrolling.onPlayerMoved(),
           'next scheduled check near natural fungi spawns a prophet')
@@ -1249,7 +1255,7 @@ describe('Adaptive Player Trolling', () => {
           prophet.maxHp===100 && prophet.atk===14 && prophet.def===4 && prophet.spd===4 &&
           prophet.tier===3, 'approved melee Prophet stats')
         check(!undergroundTileVisible(prophet.x,prophet.y) &&
-          Math.max(Math.abs(prophet.x-44),Math.abs(prophet.y-28))<=3,
+          Math.max(Math.abs(prophet.x-fungusX),Math.abs(prophet.y-site.y))<=3,
           'Prophet spawns unseen near the fungus patch')
         check(AdaptivePlayerTrolling.serialize().floorThreats['chain:-1:-1']===1 &&
           AdaptivePlayerTrolling.completed('mushroom_prophet'),

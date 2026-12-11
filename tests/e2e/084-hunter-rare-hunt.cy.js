@@ -80,6 +80,14 @@ describe('Old Hunter rare Tracking hunt and Echo-Blight Horn', () => {
       const check = (ok,msg) => {if (!ok) throw Error(msg)}
       check(oldHunterQuest.state==='active' && oldHunterQuest.progress===0,'load must not complete hunt')
       check(hunterTargetEnemy(oldHunterQuest)?.id===target.id,'exact quarry restored')
+      const restored = hunterTargetEnemy(oldHunterQuest)
+      const decoy = {...target,id:'decoy',alive:true}
+      restored.alive = false
+      enemies.push(decoy)
+      check(hunterTargetEnemy(oldHunterQuest)===null && oldHunterQuest.targetEnemyId===target.id,
+        'missing quarry cannot retarget same-name decoy')
+      restored.alive = true
+      enemies.pop()
       onOldHunterEnemyKilled({...target,id:'decoy'})
       check(!hunterQuestReadyToTurnIn(oldHunterQuest),'same-name decoy cannot complete hunt')
       onOldHunterEnemyKilled(target)

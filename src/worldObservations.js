@@ -54,7 +54,10 @@ const WorldObservations = (() => {
     const facts = categories.flatMap(([name], i) => {
       const max = Math.max(...counts[i])
       if (!max) return []
-      const sectors = directions.filter((_, j) => counts[i][j] === max)
+      const tied = directions.map((_, j) => j).filter(j => counts[i][j] === max)
+      const neighboring = j => counts[i][(j+7)%8] + counts[i][(j+1)%8]
+      const strongestNeighbors = Math.max(...tied.map(neighboring))
+      const sectors = tied.filter(j => neighboring(j) === strongestNeighbors).map(j => directions[j])
       return [`Most ${name} lie ${sectors.join(' or ')} of your position.`]
     })
     if (nearestCave) {
