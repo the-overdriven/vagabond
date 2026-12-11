@@ -137,8 +137,8 @@ Answer: Common tongue, mostly. Though I reckon you could use a few lessons yours
   function filterNews(messages) {
     const routine = /^(?:Critical hit! )?(?:You strike the .+ with your .+ for \d+\.|You swing your .+ but miss\.|The .+ attacks.* but misses you\.|The .+ hits you.* for \d+\.|You block the .+ attack with your .+|(?:Your .+ glances off the .+|The .+ glances off your .+)(?:!|\.).*|Your arrow (?:hits the .+ for \d+ damage\.|misses the dodging .+\.)|You shoot at the .+ but miss\.|You dodge the .+\.|The .+ evades your attack\.|You evade the incoming blow!|The .+ shield absorbs your arrow\..*|The .+ at you for \d+ damage\.)$/i
     const damageTick = /^(?:Poison deals \d+ HP damage\.|The freezing cold bites you for \d+ HP\.)$/i
-    const technical = /^(?:Game (?:loaded|saved|started)\b|God mode\b|\[[A-Z_]+\]|The Merchant now stocks .*test artifacts|You gain [\d,]+ XP\b|You reached Level \d+|Strike again to mine|You ask |Old Hunter says:)/i
-    return messages.filter(message => message && !technical.test(message) && !damageTick.test(message) && (!routine.test(message) || message.includes('SHATTERS!')))
+    const technical = /^(?:Save download requested\b|Game (?:loaded|saved|started)\b|God mode\b|\[[A-Z_]+\]|The Merchant now stocks .*test artifacts|You gain [\d,]+ XP\b|You reached Level \d+|Strike again to mine|You ask |Old Hunter says:)/i
+    return messages.filter(message => message && !technical.test(message) && !damageTick.test(message) && !/^.+ outpaces .+, striking again!$/i.test(message) && (!routine.test(message) || message.includes('SHATTERS!')))
   }
   function newsReports(messages) {
     return messages.map(message => {
@@ -147,7 +147,7 @@ Answer: Common tongue, mostly. Though I reckon you could use a few lessons yours
         return `I died${/awaken at the Temple/i.test(message) ? " and then woke up at the Temple" : ""}.${lost ? ` I lost ${lost[1]} when I died.` : ""}`
       }
       return message.replace(/\s*\((?:[+-]\d+ (?:ATK|DEF|SPD|GRACE|MF|HP)(?:,\s*|(?=\))))+\)/g, "")
-        .replace(/^You automatically equip\b/, 'I equipped')
+        .replace(/^You (?:automatically )?equip\b/, 'I equipped')
         .replace(/^You open a chest and find\b/, 'I found')
         .replace(/^I found (.+?)([.!])$/, 'I found $1 in a chest$2')
         .replace(/^You search through the undergrowth and find\b/, 'I searched through the undergrowth and found')
@@ -213,7 +213,7 @@ Answer: Common tongue, mostly. Though I reckon you could use a few lessons yours
       {role:'system', content:system},
       {role:'user', content:`Let me tell you what happened to me.\n${reports.join("\n")}`}
     ]
-    return LocalAI.generate(prompt, {temperature:0.6, top_p:0.9, max_tokens:100}, progress, text => {
+    return LocalAI.generate(prompt, {temperature:0.5, top_p:0.9, max_tokens:100}, progress, text => {
       if (serial === questionSerial) done(text || null)
     })
   }
