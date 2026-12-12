@@ -23,11 +23,9 @@ low prio:
 !2 [worldgen] 🌍 feat: add friendly animals near the village (random)
 *!1 [gear] ⚔️ feat: add prefix "Light" or similar to weapons (grace +1)
 *!1 [gear] ⚔️ feat: add battle hammer (one-handed)
-*!2 [gear] ⚔️ feat: increase bonus/prefix ranges, so that weaker magic weapons outpower higher tier non-prefixed weapons more often, color the bonus differently
 *!2 [animals] 🐾 feat: add domesticated animals that protect against wild creatures, e.g. a cat attacking rats, bugs, and bats; a dog attacking wolves and goblins; a rare goat eating poisonous mushrooms; a sheep that can be sheared for wool to improve armor protection against cold
 *!2 [animals] 🐾 feat: tamed cat/dog/goat/sheep
 *!2 [character] 🧍 feat: inspect player (p) should tell sth about player, experience HP, worn gear, how heavy backpack is, how char feels. OR clicking on player. hovering over player should show the tooltip with worn gear (paper doll) and avatar? and name.
-*!2 [character creation] 🎭 add random button next to name?
 *!2 [map] 🗺️ feat: custom map markers
 *!2 [mystery] ❓ mysteriando: digging grave can do sth
 *!2 [survival] 🔥 feat: add a way to protect against freezing, i.e. Barbarian Fur
@@ -40,7 +38,6 @@ more difficult:
 !3 [herbs] 🌿 feat: add special herbs (akin to G2), placed in worldgen, not subject to foraging rng
 !3 [immersion] 👂 wolves howl in distance before they show up on screen
 !3 [items] 🎒 Gaudy item: aggro +1
-!3 [loot] 💰 feat: individual monster loot table, outside of tier logic
 !2 [ai] 👂 make monsters blocked by sealed mine walls pace or shift position impatiently instead of forming straight queues
 !2 [lighting] 💎 let sighted monsters detect a player more easily when standing in exposed crystal light
 !3 [mysteriando] ❓ the shoddy staircase in crypt should be unlocked by stepping on a pressure plate?
@@ -52,7 +49,6 @@ more difficult:
 !3 [ui] 🖥️ small health bars above enemies?
 !3 [ui] 🖥️ tooltips on desktop should appear on the left side above canvas and also when fighting
 !3 [worldgen] 🌍 volcanos shouldnt spawn in the cold north
-!3 [worldgen] 🌍 add torches on the wall
 !4 [enemy affixes] ✨ new monster affixes: scrawny - atk, - def, clumsy/graceful - grace modifiers, sleepy, vigilant
 !4 [enemy AI] 🤖 wandering monsters that dont have snow biome dont go to snow tiles
 !4 [enemy AI] 🤖 optimize: set up far wandering enemy destination on world gen before player makes a move?
@@ -69,13 +65,10 @@ more difficult:
 !4 [status effects] 🌀 feat: add stun (enemy doesn't do anything for x turns - can use it to escape)
 !4 [supabase] 🗄️ how come turn count is lower than steps taken on supabase?
 !4 [tracking] 🐾 tracking is not useful enough? i.e. add where the stronger mobs are, where the weaker ones are, and where there's no one around
-!4 [worldgen] 🌍 add submerged treasure
 !4 [worldgen] 🌍 set up far wandering enemy destination on world gen before player makes a move? to optimize
 !4 [worldgen] 🌍 feat: special locations? akin to H3, i.e. special tree, cave with passage to vast grotto (!), shipwreck, dwarven ruined fort, pyramid, witch hut, observatory, abandoned campfire, dead body
-!4 [xp] ⭐ how is xp for monsters calculated? maybe the formula should use enemy base xp + final HP/DEF/ATK/SPD/GRACE stats + xp calculations should take not only stats into account but also each ability
 !5 [combat] ⚔️ some weapons (only two-handed weapons?) should deal AoE dmg, think of name
 !5 [fishing] 🎣 catch fish in river, stones or biting fish in river
-!5 [foraging] 🌿 when foraging, you can find some brushwood, needed for setting up a camp, you also need flint, can be found by digging
 !5 [fov] 🔦 - fov: add light sources (like torches to increase pov, or light scrolls)
 !5 [stealth] feat: add steal/stealth mechanic?
 !5 [terrain] 🏞️ poison fields
@@ -99,12 +92,10 @@ more difficult:
 
 -----------------ARTIFACTS-------------------
 - !2 [artifacts] feat: change ATK/DEF knowledge artifacts + their descriptions
-- !2 [artifacts] feat: add grace modifier to artifacts
 - !3 feat: revise curses, curses ideas:
   - The HP loss curse stops while you're at full HP.
   - Hungry ... - you randomly lose 1 herb/mushroom/meat/berries
   - bad trip - all enemies are listed as stronger than they actually are
-  - drunk - sometimes walks randomly
   - missing an attack hurts you (critical miss)
   - paralyzed fear - being close to enemy slows you down
 - !3 feat: artifact ideas. add more artifacts bonuses and curses:
@@ -119,10 +110,9 @@ more difficult:
   - every speed penalty gives additional DEF
   - The Glass Cannon: +4 ATK while wearing no (heavy) armor and shield and when low on HP
   - Windstep: When your SPD exceeds the enemy's SPD by 3+, attacks have a chance to immediately move you one tile backward (before enemy manages to strike again).
-  - artifact idea: Soulreaper: Killing a humanoid non-ghost spawns ghost (50% chance)
   - being hurt attracts certain/all enemies
   - artifact idea: all hits always connect (good for def builds)
-- !3 feat: make descriptions more coherent with bonuses
+- !3 feat: make descriptions more coherent with bonuses - already done, can be extended:
     Guardian artifact
       Mechanics tend toward:
       DEF
