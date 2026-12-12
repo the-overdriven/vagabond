@@ -432,7 +432,7 @@ function buildSaveObject() {
     npcs: npcs.map(n => n.traveller ? {
       traveller:true,name:n.name,x:n.x,y:n.y,homeX:n.homeX,homeY:n.homeY,
       portraitSeed:n.portraitSeed,homelandId:n.homelandId,traits:[...n.traits],
-      wealth:n.wealth,stockBudget:n.stockBudget,stock:structuredClone(n.stock),
+      wealth:n.wealth,stockBudget:n.stockBudget,stock:structuredClone(n.stock),specialty:n.specialty,
       travelTarget:{...n.travelTarget},travelArrived:n.travelArrived,travelPath:n.travelPath.map(p=>({...p})),talkFreezeTurns:n.talkFreezeTurns
     } : ({
       name: n.name, x: n.x, y: n.y, homeX: n.homeX, homeY: n.homeY,

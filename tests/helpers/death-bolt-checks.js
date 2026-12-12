@@ -80,9 +80,18 @@ function deathBoltRulesCheck() {
     const armoredCaster = makeSpellTestEnemy('Skeleton', ['deathBolt'])
     player.equip.armor = {kind:'armor',name:'Test cuirass',base:'Test cuirass',def:200}
     const hpBeforeArmor = player.hp
+    rngState = 101
     let rolls = 0
     chance = () => ++rolls === 1 || rolls === 3 // cast; dodge fails; glancing succeeds; critical fails
-    check(tryEnemySpell(armoredCaster) && player.hp === hpBeforeArmor, 'glancing zero damage stays zero')
+    check(tryEnemySpell(armoredCaster) && player.hp < hpBeforeArmor, 'glancing hits still damage armored targets')
+    const armoredDamage = hpBeforeArmor - player.hp
+    setupEnemySpellArena()
+    const comparisonCaster = makeSpellTestEnemy('Skeleton', ['deathBolt'])
+    const before = player.hp
+    rngState = 101; rolls = 0
+    player.equip.armor = {kind:'armor',name:'Test cuirass',base:'Test cuirass',def:0}
+    check(tryEnemySpell(comparisonCaster) && before - player.hp === armoredDamage,
+      'numeric DEF has no effect on a matched glancing roll')
 
     setupEnemySpellArena()
     const critCaster = makeSpellTestEnemy('Skeleton', ['deathBolt'])
@@ -105,10 +114,13 @@ function deathBoltRulesCheck() {
 
     setupEnemySpellArena()
     const turnCaster = makeSpellTestEnemy('Skeleton', ['deathBolt'], 39, 40)
-    const fullHp = player.hp
-    chance = p => p === ENEMY_SPELL_CHANCE
-    enemyTurn()
-    check(turnCount === 1 && player.hp < fullHp, 'spell replaces adjacent monster melee in an actual turn')
+    chance = () => { throw Error('adjacent bolt must not roll for casting') }
+    check(!availableEnemySpells(turnCaster).includes('deathBolt') && !tryEnemySpell(turnCaster),
+      'Death Bolt cannot cast from melee range')
+    turnCaster.x--
+    chance = () => false
+    check(availableEnemySpells(turnCaster).includes('deathBolt') && !tryEnemySpell(turnCaster),
+      'Death Bolt at range still requires the ordinary cast roll')
     check(turnCaster.shotsRemaining === 0, 'ability is independent of shooter state')
   } finally {
     chance = original.chance; pick = original.pick

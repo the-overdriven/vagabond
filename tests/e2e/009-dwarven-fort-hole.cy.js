@@ -76,6 +76,9 @@ describe('Dwarven Fort hole — continuous vertical coordinates', () => {
         inspect()
         check(holeJumpOpen && document.getElementById('holeJumpOverlay').classList.contains('show'),
           'in-game confirmation shown')
+        const warning=document.getElementById('holeJumpWarning').textContent
+        check(warning.includes('climb back up') && !/fort|gates/i.test(warning),
+          'confirmation warns about the one-way drop without revealing its destination or exit')
         check(currentZ===-2,'opening confirmation does not descend')
         document.getElementById('btnHoleJumpCancel').click()
         check(!holeJumpOpen && currentZ===-2 && rngState===rngBefore && turnCount===turnsBefore,

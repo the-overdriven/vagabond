@@ -201,8 +201,39 @@ describe('Desktop overlay layout', () => {
       expect(win.eval('({x:autoPath.at(-1).x,y:autoPath.at(-1).y})')).to.deep.equal({x:103,y:100})
       expect(win.eval('player.x')).to.equal(100)
       expect(win.eval('player.y')).to.equal(100)
+      win.eval('clearAutoPath()')
+      const side = win.document.getElementById('sideMinimap')
+      const point = win.eval(`(() => {
+        const rect=sideMini.getBoundingClientRect(), origin=sideMiniOrigin()
+        return {clientX:rect.left+sideMini.clientLeft+(103-origin.x+.5)*SIDE_SCALE/sideMini.width*(rect.width-2*sideMini.clientLeft),
+          clientY:rect.top+sideMini.clientTop+(100-origin.y+.5)*SIDE_SCALE/sideMini.height*(rect.height-2*sideMini.clientTop)}
+      })()`)
+      const capture = side.setPointerCapture
+      side.setPointerCapture = () => {} // Synthetic pointer events lack a browser pointer-capture entry.
+      const pointer = (type, options = {}) => side.dispatchEvent(new win.PointerEvent(type, {
+        bubbles:true,button:0,pointerId:1,pointerType:'mouse',...point,...options
+      }))
+      try {
+        pointer('pointerdown')
+        pointer('pointermove', {clientX:point.clientX+12})
+        pointer('pointerup', {clientX:point.clientX+12})
+        expect(win.eval('autoPath'), 'panning the minimap never requests travel').to.equal(null)
+        win.eval('resetSideMiniFollow()')
+        pointer('pointerdown')
+        pointer('pointerup')
+        expect(win.eval('autoPath.at(-1)'), 'minimap uses the same discovered route').to.deep.equal({x:103,y:100})
+      } finally { side.setPointerCapture = capture }
       win.eval('clearAutoPath();surfaceCatchupBusy=false')
     })
+    cy.get('#btnSideInventory').click().then(() => cy.window().its('document').then(doc => {
+      expect(doc.getElementById('invOverlay').classList.contains('show')).to.equal(true)
+    }))
+    cy.window().then(win => win.eval('toggleInv(false);toggleTrade(true)'))
+    cy.get('#btnTradeClose').should('not.be.visible')
+    cy.get('#btnTradeCloseDesktop').should('be.visible')
+    cy.window().then(win => win.dispatchEvent(new win.KeyboardEvent('keydown', {key:'Tab',bubbles:true})))
+    cy.get('#tradeOverlay').should('not.have.class', 'show')
+    cy.get('#invOverlay').should('not.have.class', 'show')
   })
 
   it('keeps race selection above gameplay panels and usable below wide or wrapped HUDs', () => {

@@ -6493,8 +6493,8 @@ function spawnCaveScenarios() {
       if (spot) groundItems.push({x: spot.x, y: spot.y, kind: 'campfire', burnUntil: 0,
         description: pick(CAMPFIRE_INSPECTIONS), level, levelKind: 'chain', caveIndex})
     }
-    // Existing skeleton search creates a z:-1 chest, so place remains only there.
-    if (rules.remains && level === -1) {
+    // Shallow scenarios can include searchable remains.
+    if (rules.remains) {
       const spot = takeSpot('far')
       if (spot) groundItems.push({x: spot.x, y: spot.y, kind: 'skeleton', looted: false,
         description: pick(SKELETON_INSPECTIONS), level, levelKind: 'chain', caveIndex})
@@ -6522,9 +6522,9 @@ function spawnCaveScenarios() {
   }
 
   // The ordinary scenario deck deliberately skips z:-2, whose inhabitants
-  // and rewards belong to connected ecosystems. Give those caves their own
-  // modest campfire roll without duplicating scenario monsters or treasure.
-  function populateDeepCampfires(deep) {
+  // and rewards belong to connected ecosystems. Furnish reachable dry ground
+  // on the shared floor without overwriting existing loot, actors or landings.
+  function populateDeepCaveFurnishings(deep) {
     if (!deep) return
     const allEntrances = deep.caves.flatMap(c => c.entrances || [])
     const occupied = new Set([...groundItems, ...enemies.filter(e => e.alive)]
@@ -6532,7 +6532,10 @@ function spawnCaveScenarios() {
       .map(e => keyXY(e.x,e.y)))
     for (let i = 0; i < deep.caves.length; i++) {
       const cave = deep.caves[i], cm = deep.caveMaps[i]
-      if (cave.crypt || !cm || !cave.entrances?.length || !chance(0.20)) continue
+      if (cave.crypt || !cm || !cave.entrances?.length) continue
+      const camp = chance(.20)
+      const remains = chance(.35) ? randInt(2,3) : 0
+      if (!camp && !remains) continue
       const reachable = dungeonWalkDistances(deep.map, cave.entrances[0])
       const sites = []
       for (let y = 1; y < MAP_H - 1; y++) for (let x = 1; x < MAP_W - 1; x++) {
@@ -6541,11 +6544,17 @@ function spawnCaveScenarios() {
             allEntrances.some(p => Math.max(Math.abs(p.x-x),Math.abs(p.y-y)) < 4)) continue
         sites.push({x,y})
       }
-      if (!sites.length) continue
-      const spot = pick(sites)
-      groundItems.push({...spot,kind:'campfire',burnUntil:0,
-        description:pick(CAMPFIRE_INSPECTIONS),level:-2,levelKind:'chain',caveIndex:i})
-      occupied.add(keyXY(spot.x,spot.y))
+      const furnishings = [
+        ...(camp ? [{kind:'campfire',burnUntil:0}] : []),
+        ...Array.from({length:remains}, () => ({kind:'skeleton',looted:false}))
+      ]
+      for (const prop of furnishings) {
+        if (!sites.length) break
+        const {x,y} = sites.splice(randInt(0, sites.length - 1), 1)[0]
+        const description = pick(prop.kind === 'campfire' ? CAMPFIRE_INSPECTIONS : SKELETON_INSPECTIONS)
+        groundItems.push({x,y,...prop,description,level:-2,levelKind:'chain',caveIndex:i})
+        occupied.add(keyXY(x,y))
+      }
     }
   }
 
@@ -6556,7 +6565,7 @@ function spawnCaveScenarios() {
   if (deep) {
     populateDeepCaveEcosystems(deep, fungusTopUpSites)
     populateDeepCaveRewards(deep)
-    populateDeepCampfires(deep)
+    populateDeepCaveFurnishings(deep)
   }
 
   // Guarantee at least three Fungus across the whole ordinary underground

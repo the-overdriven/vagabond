@@ -11,7 +11,7 @@ const {run, context} = require('./helpers/node-game-runtime.cjs')
     log = message => escortLogs.push(message)
     WanderingTravellers.portrait = () => ''
 
-    function prepareEscort({wealth = 'rich', traits = [], seed = 42, goal = 130, killed = 7} = {}) {
+    function prepareEscort({wealth = 'rich', traits = [], seed = 42, goal = 130, killed = 6} = {}) {
       loadGameFromObject(structuredClone(escortFixture), {isReplayInit: true})
       replayPlaying = replayRecording = replaySimulationMode = false
       replayAnimationsDisabled = true
@@ -89,16 +89,16 @@ const {run, context} = require('./helpers/node-game-runtime.cjs')
   `)
 
   run(`(() => {
-    let merchant = prepareEscort({goal: 129})
-    checkEscort(!WanderingTravellers.escortOffer(merchant), '99 steps is too short')
-    merchant = prepareEscort({killed: 8})
+    let merchant = prepareEscort({goal: 99})
+    checkEscort(!WanderingTravellers.escortOffer(merchant), '69 steps is too short')
+    merchant = prepareEscort({killed: 7})
     checkEscort(!WanderingTravellers.escortOffer(merchant), 'cleared region cannot offer escort')
-    merchant = prepareEscort()
+    merchant = prepareEscort({goal: 100})
     const initialRng = rngState
     checkEscort(openNpcMenu(merchant), 'open existing traveller menu')
     const speech = document.getElementById('npcSpeech').textContent
     checkEscort(speech.includes('east') && !/gold|reputation|rich/i.test(speech), 'offer tells direction and keeps reward secret')
-    checkEscort(npcMenuOptions(merchant).some(option => option.id === 'acceptEscort'), '100 steps and 70 percent qualifies')
+    checkEscort(npcMenuOptions(merchant).some(option => option.id === 'acceptEscort'), '70 steps and 60 percent qualifies')
     selectNpcMenuOption('acceptEscort')
     checkEscort(!npcMenuOpen && WanderingTravellers.escorted(merchant), 'accept from the NPC menu')
     checkEscort(turnCount === 100 && rngState === initialRng, 'acceptance uses neither turns nor RNG')
@@ -123,7 +123,7 @@ const {run, context} = require('./helpers/node-game-runtime.cjs')
       player.x = 31
       map[40][33] = 'mountain'
       escortTick()
-      checkEscort(merchant.travelTarget.x === 130 && !merchant.travelArrived, 'blocked route does not change the destination')
+      checkEscort(merchant.travelTarget.x === 100 && !merchant.travelArrived, 'blocked route does not change the destination')
       const logs = escortLogs.length
       escortTick()
       checkEscort(escortLogs.length === logs, 'continued route blockage logs once')

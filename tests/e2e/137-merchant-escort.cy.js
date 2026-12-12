@@ -25,11 +25,11 @@ describe('Wandering merchant escorts', () => {
         player.hp = 50
         const npc = {traveller: true, name: 'Escort Merchant', x: 30, y: 40, homeX: 30, homeY: 40,
           portraitSeed: 42, wealth: 'wealthy', traits: ['generous'], stockBudget: 900, stock: [],
-          travelTarget: {x: 130, y: 40}, travelArrived: false, travelPath: [], talkFreezeTurns: 0}
+          travelTarget: {x: 100, y: 40}, travelArrived: false, travelPath: [], talkFreezeTurns: 0}
         npcs = [npc]
         const region = Math.floor(npc.y * 3 / MAP_H) * 3 + Math.floor(npc.x * 3 / MAP_W)
         const regions = Array.from({length: 9}, () => ({total: 0, killed: 0, unlocked: false}))
-        regions[region] = {total: 10, killed: 7, unlocked: false}
+        regions[region] = {total: 10, killed: 6, unlocked: false}
         WanderingTravellers.restoreRegions({regions, population: []})
         rebuildActiveLevelOccupancy()
         openNpcMenu(npc)
@@ -41,9 +41,9 @@ describe('Wandering merchant escorts', () => {
     cy.get('#escortStatus').should('be.visible').and('contain.text', 'Escort Merchant')
     cy.window().then(win => win.eval(`(async () => {
       const npc = npcs[0]
-      npc.x = 129
-      npc.travelPath = [{x: 130, y: 40}]
-      player.x = 126
+      npc.x = 99
+      npc.travelPath = [{x: 100, y: 40}]
+      player.x = 96
       consecutiveWaitTurns = 0
       rebuildActiveLevelOccupancy()
       const originalRng = rng
@@ -66,7 +66,7 @@ describe('Wandering merchant escorts', () => {
       const merchants = win.eval('npcs.filter(n => n.traveller)')
       expect(merchants).to.have.length(1)
       expect(merchants[0].portraitSeed).not.to.equal(42)
-      expect(Math.max(Math.abs(merchants[0].x - 130), Math.abs(merchants[0].y - 40))).to.be.greaterThan(50)
+      expect(Math.max(Math.abs(merchants[0].x - 100), Math.abs(merchants[0].y - 40))).to.be.greaterThan(50)
     })
     cy.window().then(win => win.eval('toggleInv(true)'))
     cy.contains('#statGrid .row', 'Reputation').find('b').should('have.text', '0')
@@ -80,6 +80,20 @@ describe('Wandering merchant escorts', () => {
       })()`)
       expect(result.reputation).to.equal(2)
       expect(result.merchantSpend).to.equal(500)
+    })
+    cy.window().then(win => win.eval(`(() => {
+      const state = WanderingTravellers.serializeRegions()
+      const region = state.regions.findIndex(r => r.killed === 6)
+      state.population.push(['credited-kill', region], ['later-kill', region], ['uncredited-kill', region])
+      WanderingTravellers.restoreRegions(state)
+      WanderingTravellers.recordDeath({id: 'uncredited-kill'}, false)
+      WanderingTravellers.recordDeath({id: 'credited-kill'}, true)
+      WanderingTravellers.recordDeath({id: 'later-kill'}, true)
+    })()`))
+    cy.contains('#logpanel .region-cleared', 'the roads of this land are safe once more')
+      .should('have.css', 'color', 'rgb(255, 255, 255)')
+    cy.window().then(win => {
+      expect(win.eval('WanderingTravellers.reputationPoints()')).to.equal(3)
     })
   })
 })

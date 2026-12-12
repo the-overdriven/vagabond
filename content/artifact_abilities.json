@@ -1949,7 +1949,7 @@
       "enabled": true,
       "priceBonus": 500,
       "statFraction": 0.2,
-      "regenEvery": 2
+      "regenEvery": 6
     },
     "time_shift": {
       "name": "Time Shift",

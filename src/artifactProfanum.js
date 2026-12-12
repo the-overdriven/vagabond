@@ -150,7 +150,7 @@ const ArtifactProfanum = (() => {
     if (action.type==='shoot' || action.type==='castFireball') return endDisguise()
     if (action.type!=='useItem') return
     const item=player.inventory[action.idx]
-    const id=item?.abilityId
+    const id=SpellScrolls.powerId(item)
     const offensive = ['scrollOfFear','scrollOfChaos','echoBlightHorn'].includes(action.action) ||
       (action.action==='profanumPower' && ['unbuckle','leaky_quiver','sleep','kleptomania'].includes(id)) ||
       (action.action==='geomancyPower' && ['grounding','earthmaw','stonepress','cragbowl'].includes(id)) ||
@@ -203,12 +203,16 @@ const ArtifactProfanum = (() => {
 
   function castSleep() {
     const duration=artifactRule('sleep',raceDef()?.id==='wyrdling'?'wyrdlingDuration':'duration')
-    for (const e of sleepTargets()) {
+    const targets = sleepTargets()
+    for (const e of targets) {
       cancelPreparedEnemyAbility(e)
       e.profanumSleepUntil=Math.max(e.profanumSleepUntil||0,turnCount+duration+1)
       e.farPath=null
     }
-    log('A wave of drowsiness spreads.','good')
+    const visible = targets.filter(enemyIsVisibleOnMainView)
+    log(visible.length
+      ? `A wave of drowsiness spreads. ${visible.map(e=>e.name).join(', ')} ${visible.length===1 ? 'falls' : 'fall'} asleep.`
+      : 'A wave of drowsiness spreads. You see no creatures fall asleep.', visible.length ? 'good' : 'info')
     if (!replayAnimationsDisabled && !replaySimulationMode)
       soundAnims.push({x:player.x+.5,y:player.y+.5,start:performance.now(),duration:SOUND_ANIM_MS,wave:true,
         mapKey:currentMapViewKey()})

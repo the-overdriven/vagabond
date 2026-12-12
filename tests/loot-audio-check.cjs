@@ -307,9 +307,9 @@ test('real loot and tool actions request the appropriate cues', async () => {
     chance=()=>false;DungeonTraps.onEntry(player,99,100);
     chance=()=>true;DungeonTraps.onEntry(player,99,100);
     chance=originalChance;deepLevels[2].traps=[];`)
-  assert.equal(run('cueList()'),'["arrowHit"]')
+  assert.equal(run('cueList()'),'["arrowHit","combatMiss"]')
   assert.deepEqual(JSON.parse(run('JSON.stringify(cueDelays)')),
-    [['arrowHit',run('RANGED_CONFIG.projectileAnimationMs')]])
+    ['arrowHit', 'combatMiss'].map(cue => [cue, run('RANGED_CONFIG.projectileAnimationMs')]))
   await run(`(async()=>{
     currentZ=0;map=surfaceMap;currentCave=-1;player.x=40;player.y=40;
     player.equip={weapon:makeImprovisedWeapon('Club'),armor:null,shield:null,blackkey:null};

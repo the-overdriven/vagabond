@@ -104,6 +104,28 @@ context.fixture=require('./saves/Tester_start.json')
   assert.equal(run("mischiefLogs()[0]"),'Mischief hastens your other tricks.')
   run('rng=realRng;enemyTurn=realTurn;npcTurn=realNpc')
   console.log('PASS Mischief activation ownership, baited source, later source loss, and known message')
+  run(`player.x=40;player.y=40;spawnPoint={x:5,y:5};player.godMode=false;
+    enemies=[];groundItems=[];npcs=[];occupied=new Set();consecutiveWaitTurns=0;
+    player.inventory=[createItem('scrollOfSleep')];player.wayfaring=ArtifactWayfaring.freshState();
+    const stoneGoblin=(x,level=0)=>addEnemy({...ENEMY_TEMPLATE_BY_NAME.Goblin,
+      x,y:40,homeX:x,homeY:40,level,levelKind:level===0?'surface':'chain',
+      alive:true,aware:true,maxHp:20,shooterAbility:'shooterStones',shotsRemaining:3});
+    globalThis.slinger=stoneGoblin(44);
+    globalThis.farSlinger=stoneGoblin(46);
+    globalThis.otherFloor=stoneGoblin(43,-1);
+    globalThis.sleepTurn=turnCount;globalThis.sleepHp=player.hp;messages=[];
+    rebuildActiveLevelOccupancy();startReplayRecording()`)
+  assert.equal(await run("ITEM_ACTION_HANDLERS.profanumPower(0)"),true)
+  assert.equal(run("ArtifactProfanum.asleep(slinger) && slinger.shotsRemaining===3"),true)
+  assert.equal(run("!ArtifactProfanum.asleep(farSlinger) && !ArtifactProfanum.asleep(otherFloor)"),true)
+  assert.equal(run("turnCount===sleepTurn+1 && player.inventory.length===0"),true)
+  assert.equal(run("replayData.actions[0].spellKind"),'scrollOfSleep')
+  run("globalThis.sleepReplay=structuredClone(replayData);loadGameFromObject(sleepReplay.initialState,{isReplayInit:true});activeReplay=sleepReplay;replayPlaying=true;replaySimulationMode=true;replayRngIndex=0")
+  await run("runReplayAction(sleepReplay.actions[0])")
+  assert.equal(run("ArtifactProfanum.asleep(enemies.find(e=>e.id===slinger.id))"),true)
+  assert.equal(run("replayRngIndex"),context.sleepReplay.rng.length)
+  run("activeReplay=null;replaySimulationMode=false;replayPlaying=false;replayRecording=false")
+  console.log('PASS Sleep scroll stops nearby stone shooters and replays its effect')
   assert.equal(run('buildSaveObject().version'),run('self.VAGABOND_SAVE_VERSION'))
   assert.equal(context.fixture.version,run('self.VAGABOND_SAVE_VERSION'))
   run("globalThis.oldSave=structuredClone(buildSaveObject());oldSave.version=SAVE_VERSION-1")

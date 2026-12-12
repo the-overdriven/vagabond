@@ -217,6 +217,7 @@
   },
   "deathBolt": {
     "atk": 20,
+    "ignoresDefense": true,
     "projectile": "deathBolt",
     "label": "death bolt",
     "verb": "casts",

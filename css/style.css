@@ -349,6 +349,8 @@ canvas {
   filter: none;
 }
 
+#logpanel div.region-cleared { color: #fff; }
+
 #logpanel div.info {
   color: var(--parchment-dim);
 }
@@ -1475,6 +1477,23 @@ body.hint-collapsed #hint .panel-toggle {
 
 #tradeOverlay .panelbox {
   width: min(92vw, 900px);
+}
+
+#btnTradeCloseDesktop { display: none; }
+
+@media (min-width: 721px) and (pointer: fine),
+       (min-width: 721px) and (pointer: none) {
+  #tradePanel { position: relative; }
+  #tradePanel h2 { padding-inline: 36px; }
+  #btnTradeCloseDesktop {
+    display: block;
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    font-size: 20px;
+    line-height: 1;
+  }
+  #tradePanel .closehint { display: none; }
 }
 
 /* On desktop, anchor trade below the HUD instead of vertically centering it.

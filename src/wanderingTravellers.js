@@ -29,6 +29,7 @@ const WanderingTravellers = (() => {
         {id:'rich',weight:5,min:1500,max:2500}
       ], w=>w.weight)
       const stockBudget=randInt(wealth.min,wealth.max), stock=[]
+      const specialty=chance(.50) ? pick(['Scrolls','Potions','Equipment','Food','Utilities']) : null
       let remaining=stockBudget
       const tier=()=>pickWeighted([1,2,3,4,5], t=>[0,20,60,15,4,1][t])
       const add=(item, exempt=false)=>{
@@ -39,7 +40,9 @@ const WanderingTravellers = (() => {
         if(!exempt && item.count>1)item.count=Math.min(item.count,Math.floor(remaining/unit))
         remaining-=unit*(item.count??1);stock.push(item);return true
       }
-      if(chance(.10))add(makeArtifactItem(3,0,chance(.70)?{nonGearOnly:true}:{gearOnly:true}),true)
+      const carries = category => !specialty || specialty === category
+      if (carries('Equipment') && chance(.10))
+        add(makeArtifactItem(3,0,!specialty && chance(.70)?{nonGearOnly:true}:{gearOnly:true}),true)
       const artifact=stock[0]
       const bow=!(artifact?.rangedAtk) && chance(.10)
       const flint=chance(.10)
@@ -49,9 +52,9 @@ const WanderingTravellers = (() => {
       const category=(weight,max,factory)=>{if(max>0)categories.push({weight,left:max,factory})}
       const supply=(weight,max,kinds)=>category(weight,max,()=>createItem(pick(kinds)))
       // Rare eligibility is rolled once, not once per refill attempt.
-      if(bow && remaining>0)add(makeBowItem(chance(.85)?'Short Bow':'Hunting Bow',0,0,true))
-      if(flint && remaining>0)add(createItem('flint'))
-      if(pickaxe && remaining>=800)add(createItem('pickaxe'))
+      if(carries('Equipment') && bow && remaining>0)add(makeBowItem(chance(.85)?'Short Bow':'Hunting Bow',0,0,true))
+      if(carries('Utilities') && flint && remaining>0)add(createItem('flint'))
+      if(carries('Utilities') && pickaxe && remaining>=800)add(createItem('pickaxe'))
       // A rare premium roll supplements the ordinary modifier distribution.
       const premium=item=>{
         if(chance(.05)) {
@@ -63,16 +66,24 @@ const WanderingTravellers = (() => {
         }
         return item
       }
-      category(65,2-stock.filter(it=>it.kind==='weapon'||it.artifactSlot==='weapon').length,()=>premium(makeWeaponItem(tier(),0,0,false,true)))
-      category(35,2-Number(artifact?.artifactSlot==='shield'),()=>premium(makeShieldItem(tier(),0,0,true)))
-      category(50,2-Number(artifact?.artifactSlot==='armor'),()=>premium(makeArmorItem(tier(),0,0,true)))
-      category(40,1,()=>createItem('arrows',{count:randInt(1,2),bundleSize:MERCHANT_STOCK_CONFIG.arrows.bundleSize}))
-      supply(40,2,scrolls)
-      supply(40,3,['potion','speedpotion','stoneSkinPotion','berserkPotion'])
-      supply(45,3,['herb']);supply(30,3,['mushroom','ediblemushroom'])
-      supply(40,3,['meat','roastedMeat']);supply(30,3,['brushwood']);supply(20,3,['seashell'])
-      supply(15,2,['venomGland']);supply(15,2,['waspWax']);supply(15,1,['waterskin'])
-      supply(20,2,['berries','shedSkin','ironPiece','chitin','blightedRoot','spiderSilk','rareTrophy','amber','quartz','amethyst','topaz','aquamarine','emerald','sapphire','ruby'])
+      if (carries('Equipment')) {
+        category(65,2-stock.filter(it=>it.kind==='weapon'||it.artifactSlot==='weapon').length,()=>premium(makeWeaponItem(tier(),0,0,false,true)))
+        category(35,2-Number(artifact?.artifactSlot==='shield'),()=>premium(makeShieldItem(tier(),0,0,true)))
+        category(50,2-Number(artifact?.artifactSlot==='armor'),()=>premium(makeArmorItem(tier(),0,0,true)))
+        category(40,1,()=>createItem('arrows',{count:randInt(1,2),bundleSize:MERCHANT_STOCK_CONFIG.arrows.bundleSize}))
+      }
+      if (carries('Scrolls')) supply(40,2,scrolls)
+      if (carries('Potions')) supply(40,3,['potion','speedpotion','stoneSkinPotion','berserkPotion'])
+      if (carries('Food')) {
+        supply(30,3,['mushroom','ediblemushroom'])
+        supply(40,3,['meat','roastedMeat'])
+        if (specialty) supply(20,2,['berries'])
+      }
+      if (carries('Utilities')) {
+        supply(45,3,['herb']);supply(30,3,['brushwood']);supply(20,3,['seashell'])
+        supply(15,2,['venomGland']);supply(15,2,['waspWax']);supply(15,1,['waterskin'])
+        supply(20,2,[...(specialty ? [] : ['berries']),'shedSkin','ironPiece','chitin','blightedRoot','spiderSilk','rareTrophy','amber','quartz','amethyst','topaz','aquamarine','emerald','sapphire','ruby'])
+      }
       // Keep drawing while there is budget and capacity. Bound unsuccessful
       // attempts per category so unaffordable random gear cannot loop forever.
       while(remaining>0 && categories.length){
@@ -80,8 +91,12 @@ const WanderingTravellers = (() => {
         if(add(c.factory())){c.left--;c.misses=0}else c.misses=(c.misses||0)+1
         if(!c.left||c.misses>=24)categories.splice(categories.indexOf(c),1)
       }
-      if(!stock.length)add(createItem('herb'))
-      return {wealth:wealth.id,stockBudget,stock}
+      if (!stock.length) {
+        const fallback = {Scrolls:'idscroll', Potions:'potion', Equipment:'arrows', Food:'berries'}
+        add(createItem(fallback[specialty] || 'herb', specialty==='Equipment'
+          ? {count:1,bundleSize:MERCHANT_STOCK_CONFIG.arrows.bundleSize} : {}))
+      }
+      return {wealth:wealth.id,stockBudget,stock,specialty}
     } finally {travellerStockRandom=previous}
   }
   function homeland(n) { return homelands.find(h=>h.id===n.homelandId) }
@@ -253,11 +268,20 @@ const WanderingTravellers = (() => {
       regions[region].total++;population.set(e.id,region)
     }
   }
+  const regionCleared = r => r?.total > 0 && r.killed * 10 >= r.total * 7
+
   function recordDeath(e,playerCredit) {
     const region=population.get(e.id)
     if(region===undefined)return
     population.delete(e.id)
-    if(playerCredit)regions[region].killed++
+    if (!playerCredit) return
+    const r = regions[region]
+    const wasCleared = regionCleared(r)
+    r.killed++
+    if (!wasCleared && regionCleared(r)) {
+      log('Thanks to you, the roads of this land are safe once more. Traveling merchants may return, and the realm may yet prosper.', 'region-cleared')
+      gainReputation(1)
+    }
   }
   function serializeRegions() {
     const state = {regions: regions.map(r => ({...r})), population: [...population]}
@@ -274,7 +298,7 @@ const WanderingTravellers = (() => {
     if(currentZ!==0 || map!==surfaceMap || turnCount%32!==0 || travellerCount()>=maxTravellers)return
     for(let i=0;i<regions.length;i++) {
       const r=regions[i]
-      if(r.unlocked || !r.total || r.killed*10<=r.total*7)continue
+      if(r.unlocked || !regionCleared(r))continue
       const n=make({region: i})
       if(!n)continue
       npcs.push(n);occupied.add(keyXY(n.x,n.y));r.unlocked=true
@@ -440,13 +464,13 @@ const WanderingTravellers = (() => {
     if (escort || !ENEMY_WANDER_ENABLED || !escortOnSurface() || !n?.traveller ||
         n.travelArrived || distance(n, player) > 1 || !npcs.includes(n)) return null
     const region = regions[regionOf(n)]
-    if (!region?.total || region.killed * 10 > region.total * 7) return null
+    if (!region?.total || regionCleared(region)) return null
     const target = n.travelTarget
     const path = withPathingStoves(() => {
       const result = search(n, {target, preferOpenTerrain: false})
       return pathTo(result, target.y * result.w + target.x)
     })
-    if (!path || path.length < 100) return null
+    if (!path || path.length < 70) return null
     return TRACK_DIRECTIONS[trackDirection(target.x - n.x, target.y - n.y)]
   }
 
@@ -714,14 +738,14 @@ const WanderingTravellers = (() => {
     n.travelPath.shift();move(next);markArrival(n)
   }
   function debugTurn() {
-    if (!debugWanderers || replayPlaying || replaySimulationMode || turnCount % 20 !== 0) return
+    if (!debugWanderers || currentZ !== 0 || map !== surfaceMap || replayPlaying || replaySimulationMode || turnCount % 20 !== 0) return
     const directions = ['north','north-east','east','south-east','south','south-west','west','north-west']
     const entries = npcs.filter(n=>n.traveller).map(n=>{
       const dx=n.x-player.x, dy=n.y-player.y
       const direction=dx||dy ? directions[(Math.round(Math.atan2(dx,-dy)/(Math.PI/4))+8)%8] : 'same coordinates'
       return `${n.name}: ${direction}, ${distance(n,player)} tiles (${n.x}, ${n.y})`
     })
-    log(`[WANDERERS] ${entries.join('; ') || 'No travellers'}${currentZ!==0?' — surface positions (last synchronized)':''}`, 'wanderers-debug')
+    log(`[WANDERERS] ${entries.join('; ') || 'No travellers'}`, 'wanderers-debug')
   }
   let nextDebugIndex = 0
   function resetDebugCycle() { nextDebugIndex = 0 }

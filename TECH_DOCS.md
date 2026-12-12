@@ -1497,7 +1497,10 @@ level's far end holds its unique, high-value reward chest. The first maze level
 also reserves a dry, otherwise unoccupied side dead end for one guaranteed
 disguised Mimic chest, independent of all Dwarven Fort/Ruins limits. Optional
 water appears only at nonessential dead ends, never along the required dry
-route. The basement, the maze envelopes, their corridor and isolation ring are
+route. On both maze levels, each empty dry dead end independently has a 25%
+chance to contain searchable skeletal remains. Monster starting tiles, stairs,
+the Mimic and the reward chest are excluded. These remains have a 10% chance
+to hold ordinary skeletal loot. The basement, the maze envelopes, their corridor and isolation ring are
 protected from mining, even when approached from an adjacent cave. Ethereal
 creatures cannot pass through this reinforced masonry.
 
@@ -2043,6 +2046,8 @@ still triggers them. Remaining on a trigger or restoring a save does not. A
 pressure plate, placed a seeded random **1–5 floor squares** from its backed
 wall emitter where corridor geometry permits, fires a cardinal arrow toward the
 first non-ethereal creature in its lane, regardless of who stepped on it.
+When aimed at the player, a wall arrow plays an impact or dodge sound at
+arrival, including hits that deal zero HP damage.
 Ethereal creatures do not intercept arrows. Closed doors, projectile-blocking
 terrain and ground items stop the arrow; an item on a creature's tile intercepts
 before that creature. The emitter remains a wall. Automatic player travel
@@ -3271,8 +3276,8 @@ cave and Fort do not overlap at a safe traversable location, the hole is
 omitted even if the 40% roll succeeds. Thus actual occurrence can be lower
 than 40%; Fort placement, locked rooms and cave geometry remain unchanged.
 Existing monsters, ground items and NPCs cannot occupy the initially chosen
-landing. Inspecting the hole opens an in-game confirmation before a one-way
-jump that changes **Z only**. A blocked or unsafe lower landing prevents the
+landing. Inspecting the hole opens a confirmation that warns the player they
+cannot climb back up. The destination and exit are undisclosed. The jump changes **Z only**. A blocked or unsafe lower landing prevents the
 jump rather than moving the player somewhere else. The player cannot climb
 back up and must leave through the Fort gates. Generated topology and the
 shaft's endpoints persist through saves and replay and stay aligned under
@@ -3782,7 +3787,11 @@ replaying a saved world restores its Vampire without spawning a replacement.
 Ordinary z:-1 caves retain their **eight seeded scenarios** and entrance clues.
 The generic z:-2 population is no longer scenario-based; it uses the
 **Deep Caves 2.0 parametric ecosystem** detailed below. Crypt, mausoleum and
-Dwarven Fort encounters remain separate.
+Dwarven Fort encounters remain separate. Each ordinary deep cave with an
+entrance has a 35% chance to place two or three searchable skeletal remains on
+reachable, unoccupied dry floor at least four tiles from every deep entrance.
+Merged caves still share occupied coordinates. These remains use ordinary
+shallow-cave skeletal loot.
 
 | Shallow scenario | Encounter and distinctive features |
 |---|---|
@@ -4761,7 +4770,7 @@ the monster's abilities, not its species or name.
 | `slow` | SPD −10% for 5 player turns | Slow is not already active |
 | `disarm` | One uniformly random equipped weapon, shield or armor moves intact to the player's inventory | At least one of these slots is occupied |
 | `dispel` | Removes one uniformly random active temporary buff | At least one dispellable buff is active |
-| `deathBolt` | Fires a slow, skull-shaped magical projectile with fixed 20 ATK | Clear shot to the visible player within effective aggro |
+| `deathBolt` | Fires a slow, skull-shaped magical projectile with fixed 20 ATK | Clear shot to the visible player beyond melee range and within effective aggro |
 | `immunity` | Blocks all incoming attacks for 5 player actions | Not already used by this monster |
 | `lowHpTeleport` | Teleports to a distant reachable tile outside player detection range | Below 25% HP; not used before; safe destination exists |
 | `sacrifice` | Kills one nearby monster and heals the caster by its remaining HP (capped at max HP) | Below 50% HP; eligible creature within 4 tiles and line of sight |
@@ -4791,8 +4800,8 @@ caster that can actually see that player. No eligible buff means no Dispel
 attempt or target-selection RNG.
 
 Death Bolt has **unlimited ammunition** and shares arrow/stone rules for ranged
-SPD-based dodge (2× normal), armor/DEF mitigation, glancing blows, and critical
-hits. Ordinary ranged misses deal no damage; glancing may deal zero; an actual
+SPD-based dodge (2× normal), armor glancing blows, and critical hits. Its damage
+roll ignores numeric DEF. Ordinary ranged misses deal no damage; glancing may deal zero; an actual
 non-glancing hit deals at least 1. Like ordinary projectiles, Death Bolt cannot
 pass through projectile-blocking terrain or living ground creatures, but can
 pass through flying creatures. A blocked line removes Death Bolt from that
@@ -5866,6 +5875,8 @@ mode.
 An already-aware **non-Alarmed** enemy standing on the outermost tile of its
 effective aggro range has a 30% chance per turn to give up the chase. That outer
 ring is drawn with a more transparent red than the rest of the aggro overlay.
+On desktop, overlapping ranges use one tint per tile, with attack range taking
+priority over the inner chase area and outer edge.
 
 Already-aware enemies, **including those Alarmed by ordinary pursuit**, can lose
 interest in a chase only immediately after the player **actually changes X/Y by
@@ -6679,7 +6690,7 @@ replays. On desktop, the trade dialog is
 anchored immediately below the HUD rather than vertically centered. It fills the
 remaining desktop viewport height below the HUD, including on taller screens;
 each column's inventory list scrolls independently within that space while the
-title, category tabs and Close button remain visible. Category changes do not
+title, category tabs and top-right × remain visible. Tab closes trade before inventory can open. Category changes do not
 move or resize the trade panel. Its desktop positioning is fixed to the
 viewport, so focusing a category cannot scroll the clipped game stage and shift
 the dialog. Touch-screen Merchant trading occupies the available space below the
@@ -7996,7 +8007,7 @@ before identification, and duplicate copies do not stack.
 | Impersonation | **Active.** Choose a previously slain humanoid species from the Bestiary and assume its ordinary appearance for 25 turns. Unalerted members of the same species ignore the player until they recognize the disguise within one tile. Cooldown: 300 turns. | 300g |
 | Chameleon | **Active.** Assume the appearance of a random distinct base item type from the backpack for 25 turns. Unalerted beasts and humanoids overlook the player unless the item type occurs in their base species loot table or they recognize the disguise within two tiles. Cooldown: 300 turns. | 350g |
 | Grease | **Active.** Cover dry walkable tiles in the wall-clipped Fireball footprint for 50 world turns. A susceptible actor entering the area has a 33% chance to fall. Cooldown: 200 turns. | 250g |
-| Sleep | **Active.** Put susceptible tier 1–3 enemies within Chebyshev distance 5 to sleep for 20 world turns (25 for Wyrdlings), even outside sight. Cooldown: 300 turns. | 300g |
+| Sleep | **Active.** Put susceptible tier 1–3 enemies within Chebyshev distance 5 to sleep for 20 world turns (25 for Wyrdlings), even outside sight. This includes ranged enemies. The message log names visible creatures that fall asleep. Cooldown: 300 turns. | 300g |
 | Kleptomania | **Active.** Lure a random visible tier 1–4 humanoid within Fireball range with one random eligible backpack item dropped beneath the player. Cooldown: 300 turns. | 200g |
 | Unbuckle | **Active.** One random visible tier 1–4 humanoid within Chebyshev distance 5 drops its worn armor, losing the armor's stat modifiers. The armor lands on the enemy’s exact world tile. The usual disarm artifact-conversion rules apply. Cooldown: 400 turns. | 300g |
 | Mischief | Each successful activation of an active Profanum power reduces every other running active Profanum cooldown by 20 turns, to a minimum of zero. | 75g |
@@ -8492,7 +8503,7 @@ The ritual randomly replaces the player's current blessing with one of:
 |---|---|
 | Strength | `floor(0.20 × permanent ATK)` additional ATK |
 | Protection | `floor(0.20 × permanent DEF)` additional DEF |
-| Regeneration | 1 HP every second world turn, independent of racial, food and curse-modified regeneration |
+| Regeneration | 1 HP every sixth world turn, independent of racial, food and curse-modified regeneration |
 
 The stat basis excludes the blessing itself and temporary or contextual
 modifiers. Blessings are displayed in the HUD, persist through save/load,
@@ -10599,13 +10610,18 @@ wasp wax and waterskin 15 each. Quest-only and zero-value items, Adaptive Player
 Trolling potions and Wayfaring scrolls are excluded. Draws continue until the
 budget is exhausted or category limits or affordability prevent further stock;
 a category is retired after 24 consecutive unaffordable draws. Arrows are stocked in one or two finite bundles of ten, at 20 gold per bundle; only whole bundles fit the budget. Life Potions cost 100 gold before markups, pickaxes 800, and gems four times their ordinary resale value. These traveller catalog values also count against the stock budget. A rich merchant can retain unused
-budget if all category limits are reached. An otherwise empty stock receives one herb.
+budget if all category limits are reached. Each new merchant has an independent
+50% chance of specializing in scrolls, potions, equipment, food or utilities,
+with equal odds among the five specialties. The initial stock follows the
+specialty. Wealth and category caps can leave
+a specialist with few goods. An otherwise empty stock gets one affordable
+item from its specialty, or an herb for a generalist.
 Wealth, initial budget and remaining stock persist with the NPC in saves and
 replay snapshots, without restocking. Removing the NPC removes its stock.
 Trade uses the ordinary merchant interface and item valuations, with personal
 stock and buybacks (including scrolls). Purchases and sales do not trigger
 Adaptive Player Trolling merchant events. Initial generation limits do not
-restrict buybacks. Identical stackable goods at the same unit price share a trade row; purchases consume one unit from the first matching stock entry (one whole bundle for bundled arrows). Display rows are sorted by category, then equipment tier and public name, independently of stock order; buybacks remain separate. Buybacks retain their separate provenance marker. Grouping does not change saved stock order or replay purchase indices. Trading is available on the surface within one tile.
+restrict buybacks. Identical stackable goods at the same unit price share a trade row; purchases consume one unit from the first matching stock entry (one whole bundle for bundled arrows). Display rows are sorted by category, then equipment tier and public name, independently of stock order. Buybacks keep their provenance marker, appear below ordinary stock and are excluded from sales pitches. Grouping does not change saved stock order or replay purchase indices. Trading is available on the surface within one tile.
 Purchase price is the ordinary item buy value multiplied by
 `(1 + 0.01 × Chebyshev distance from the Temple)` and the personality factors
 below, rounded to the nearest gold. Distance does not affect resale prices.
@@ -10621,7 +10637,7 @@ traveller purchase price (72% of ordinary buy value, at least one gold),
 preventing profit from immediate resale of unchanged goods. Prices are
 calculated when trading, not stored or recalculated each world turn.
 
-The surface is divided into a fixed 3 × 3 grid after world rotation. Each region tracks its initial living surface monster population, excluding far-wandering monsters. Only player-credited deaths of those original monsters count toward clearance, in their original region regardless of subsequent movement. Later spawns do not change the baseline. Once strictly more than 70% are killed, a nonempty region can add one traveller permanently, up to **five slots worldwide**, including debug travellers and pending successors. Worlds already above the limit lose excess slots through normal departures. Every 32 surface turns, eligible regions are checked in grid order; at most one successful spawn occurs per check. A new traveller starts on safe connected ordinary terrain in that region, more than 50 tiles from other travellers, living surface monsters and the player, with a reachable edge destination. If no valid placement exists, eligibility persists for later retries. The original population membership, counts and regional unlocks persist in saves and replay snapshots. Runtime spawns (regional and replacement) require more than 50 Chebyshev tiles from every living surface monster, other traveller and the player. Initial world generation retains its separate placement rules.
+The surface is divided into a fixed 3 × 3 grid after world rotation. Each region tracks its initial living surface monster population, excluding far-wandering monsters. Only player-credited deaths of those original monsters count toward clearance, in their original region regardless of subsequent movement. Later spawns do not change the baseline. At 70% or more, the region is cleared. A white message announces the clearance and the player gains one reputation point once per region. The region can add one traveller permanently, up to **five slots worldwide**, including debug travellers and pending successors. Worlds already above the limit lose excess slots through normal departures. Every 32 surface turns, eligible regions are checked in grid order; at most one successful spawn occurs per check. A new traveller starts on safe connected ordinary terrain in that region, more than 50 tiles from other travellers, living surface monsters and the player, with a reachable edge destination. If no valid placement exists, eligibility persists for later retries. The original population membership, counts and regional unlocks persist in saves and replay snapshots. Runtime spawns (regional and replacement) require more than 50 Chebyshev tiles from every living surface monster, other traveller and the player. Initial world generation retains its separate placement rules.
 
 Initial and replacement travellers begin in the outer 15% of a map side, with a destination in the
 opposite side's outer 15%, on ordinary terrain rather than entrances or buildings. Both must belong to the Temple's connected foot-
@@ -10663,7 +10679,7 @@ is a local roaming anchor, not a new pathfinding goal. Replacement is retried
 every eight turns when the traveller is outside the player's visibility limit,
 on the same identity-based schedule as route retries.
 
-The optional `content/npcs.json -> debugWanderers` flag (default false) reports all travellers in the message log every twenty turns, with compass direction, Chebyshev distance and surface coordinates. Off-surface reports show the last synchronized positions. Diagnostics are excluded from replay playback and NPC news history and do not consume gameplay RNG. In God Mode, pressing N cycles through surface travellers and teleports to an available adjacent tile; each successful teleport reports the selected traveller’s name and hidden personality traits as a diagnostic, independently of the periodic debug flag.
+The optional `content/npcs.json -> debugWanderers` flag (default false) reports all travellers in the message log every twenty turns, with compass direction, Chebyshev distance and surface coordinates. Reports only appear while the player is on the surface. Diagnostics are excluded from replay playback and NPC news history and do not consume gameplay RNG. In God Mode, pressing N cycles through surface travellers and teleports to an available adjacent tile; each successful teleport reports the selected traveller’s name and hidden personality traits as a diagnostic, independently of the periodic debug flag.
 
 Each accepted God Mode activation on the surface adds one ordinary traveller when a slot is available. Debug spawns bypass the population-clearance and minimum-distance requirements for players, monsters and other travellers. Connected, unoccupied edge endpoints outside actual monster aggro zones are still required; if no valid pair exists, no traveller is added. Activations off the surface do not spawn travellers. Disabling God Mode leaves existing travellers intact. Debug generation uses a separate deterministic stream and consumes neither turns nor gameplay RNG; the resulting NPCs persist in saves and are reproduced by the recorded activation.
 
@@ -10677,9 +10693,9 @@ name matches the new character is renamed before the new replay starts.
 ### Merchant escorts and reputation
 
 A travelling merchant can ask for an escort if the player has no active
-escort, the merchant is in a nonempty region with at most 70% of its original
+escort, the merchant is in a nonempty region with fewer than 70% of its original
 population killed by the player, and the shortest foot route to the current
-destination is at least 100 steps. That distance ignores temporary actors and
+destination is at least 70 steps. That distance ignores temporary actors and
 danger zones. At the offer, the merchant gives the compass direction of the
 destination. The reward is revealed on completion.
 
@@ -12423,14 +12439,10 @@ undiscovered tiles. The active minimap cache also checks the map and
 discovery-grid identities, because generic and Crypt z:-2 maps can have the same
 depth and cave index.
 
-The desktop side minimap follows the player by default, but dragging directly on
-it pans its view of the currently active floor with mouse or touch. Panning is
-clamped to map bounds; double-clicking the side minimap or pressing its
-**recenter/follow** button recenters on the player and resumes following. The
-button is disabled while the map already follows the player. Changing the active
-floor or map also resumes following. Side-map panning is UI-only and does not
-move the character, reveal unexplored terrain, affect world-map browsing, or
-consume replay RNG.
+The desktop side minimap follows the player by default. Dragging pans the
+active floor within map bounds. The **recenter/follow** button or changing floors
+resumes following. Clicking a destination uses the full map's auto-path rules
+for known terrain. The backpack button opens inventory.
 
 The hidden desktop side minimap is not repainted on mobile. Its dirty flag and
 player coordinates remain pending until it is visible again; opening the world
@@ -12537,10 +12549,11 @@ Current desktop controls include:
 | WASD | Move                                                           |
 | Q/E/Z/C | Diagonal movement                                              |
 | Arrow keys | Move                                                           |
+| Click the player | Report current X/Y/Z, public equipment names and active effects. Report hunger without food regeneration and weakness below 25% HP. |
 | Space | Inspect / interact                                             |
 | F | Forage / search / special pickup / dig (in sand with a shovel) |
 | T | Wait                                                           |
-| Tab | Inventory                                                      |
+| Tab | Toggle inventory, or close the trade panel when trading |
 | 1 | Equip best melee weapon and best shield if one-handed |
 | 2 | Equip best ranged weapon |
 | M | Map                                                            |

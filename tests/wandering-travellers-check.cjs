@@ -303,6 +303,51 @@ const {run}=require('./helpers/node-game-runtime.cjs')
       WanderingTravellers.restoreRegions(regionsBefore)
     }
   })()`)
+  run(`(() => {
+    const check = (ok, message) => {if (!ok) throw Error(message)}
+    const savedRegions = WanderingTravellers.serializeRegions(), savedEscort = WanderingTravellers.serializeEscort()
+    const previousLog = log
+    const logs = []
+    log = (msg, tone) => logs.push({msg, tone})
+    try {
+      const regions = [{total:10,killed:6,unlocked:false}]
+      const population = [['other',0],['threshold',0],['later',0]]
+      WanderingTravellers.restoreRegions({regions,population})
+      const before = WanderingTravellers.reputationPoints()
+      WanderingTravellers.recordDeath({id:'other'}, false)
+      check(WanderingTravellers.reputationPoints() === before, 'uncredited death does not clear a region')
+      WanderingTravellers.recordDeath({id:'threshold'}, true)
+      check(WanderingTravellers.reputationPoints() === before+1 &&
+        logs.filter(line=>line.tone==='region-cleared').length===1, 'exactly 70% clears a region and awards one point')
+      WanderingTravellers.restoreRegions(WanderingTravellers.serializeRegions())
+      WanderingTravellers.restoreEscort(WanderingTravellers.serializeEscort())
+      WanderingTravellers.recordDeath({id:'threshold'}, true)
+      WanderingTravellers.recordDeath({id:'later'}, true)
+      check(WanderingTravellers.reputationPoints() === before+1 &&
+        logs.filter(line=>line.tone==='region-cleared').length===1, 'restoring and killing again cannot grant another point')
+      const kinds = {
+        Scrolls: it => isScrollKind(it.kind),
+        Potions: it => /potion/i.test(it.kind),
+        Equipment: it => ['weapon','shield','armor','arrows'].includes(it.artifactSlot || it.kind),
+        Food: it => ['mushroom','ediblemushroom','meat','roastedMeat','berries'].includes(it.kind)
+      }
+      const beforeRng = rngState
+      const stocks = Array.from({length:300},(_,i)=>WanderingTravellers.generateStock(i))
+      const specialists = stocks.filter(s=>s.specialty)
+      check(specialists.length > 110 && specialists.length < 190 &&
+        new Set(specialists.map(s=>s.specialty)).size === 5, 'about half of merchants specialize across five categories')
+      check(stocks.every(s=>s.stock.length) && specialists.every(s=>
+        s.stock.every(it=>kinds[s.specialty] ? kinds[s.specialty](it) : !Object.values(kinds).some(test=>test(it)))),
+        'specialists start with affordable stock in their own category')
+      check(JSON.stringify(stocks[42]) === JSON.stringify(WanderingTravellers.generateStock(42)) &&
+        rngState === beforeRng, 'stock and specialty use a private deterministic RNG stream')
+    } finally {
+      log = previousLog
+      WanderingTravellers.restoreRegions(savedRegions)
+      WanderingTravellers.restoreEscort(savedEscort)
+    }
+  })()`)
+  console.log('PASS regional clearance threshold, one-time reward and deterministic specialty stock')
   console.log('PASS spawn precheck, regional routes, five slots including successors, overfull world departure')
   run(`(() => {
     const check = (ok, message) => { if (!ok) throw Error(message) }

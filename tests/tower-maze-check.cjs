@@ -75,6 +75,19 @@ async function main() {
       return snapshot
     })()`)
     const d=JSON.parse(details)
+    const remains = run(`(() => {
+      const bones = groundItems.filter(g => g.kind==='skeleton' && g.caveIndex===-1 && TowerMaze.isMazeActor(g))
+      return {count:bones.length, valid:bones.every(g => {
+        const grid = g.level===-1 ? undergroundMap : deepLevels[0].map
+        const adjacent = [[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dy]) =>
+          grid[g.y+dy]?.[g.x+dx] && grid[g.y+dy][g.x+dx]!=='cavewall')
+        return grid[g.y][g.x]===(g.level===-1?'cavefloor':'cavefloor2') && adjacent.length===1 &&
+          !enemies.some(e=>e.alive && e.level===g.level && e.levelKind==='chain' && e.x===g.x && e.y===g.y) &&
+          !groundItems.some(it=>it!==g && it.level===g.level && it.levelKind==='chain' && it.x===g.x && it.y===g.y)
+      })}
+    })()`)
+    assert.equal(remains.valid,true,'labyrinth remains are on empty dry dead ends on their shared floor')
+    assert.ok(remains.count>0,'the fixed seed produces searchable maze remains')
     assert.equal(d.surface,'mazestairsdown')
     assert.equal(d.upper,'mazestairsup')
     assert.equal(d.down,'cavedown')

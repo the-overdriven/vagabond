@@ -525,7 +525,7 @@ more difficult:
     <div class="overlay" id="holeJumpOverlay" role="dialog" aria-modal="true" aria-labelledby="holeJumpTitle" aria-describedby="holeJumpWarning">
       <div class="panelbox">
         <h2 id="holeJumpTitle">Jump into the hole?</h2>
-        <p id="holeJumpWarning">The shaft drops into the ruined Dwarven Fort. This jump is one-way: you must find your way out through the fort's main gates.</p>
+        <p id="holeJumpWarning">The shaft drops into darkness. The walls are too steep to climb back up.</p>
         <div class="closehint">
           <button class="slbtn" id="btnHoleJumpCancel" type="button">Stay here</button>
           <button class="slbtn" id="btnHoleJumpConfirm" type="button">Jump down</button>
@@ -550,6 +550,7 @@ more difficult:
     <div class="overlay" id="tradeOverlay">
       <div class="panelbox" id="tradePanel">
         <h2 id="tradeTitle">Trade with the Merchant</h2>
+        <button class="slbtn" id="btnTradeCloseDesktop" type="button" aria-label="Close trade" title="Close trade">×</button>
         <div class="trade-cols">
           <div class="trade-col" data-trade-col="buy">
             <b class="section-title">FOR SALE</b>
@@ -624,6 +625,7 @@ more difficult:
     <div class="mini-actions">
       <button class="slbtn" id="btnSideMap" type="button">Map</button>
       <button class="slbtn" id="btnSideFollow" type="button" aria-label="Center on player and follow" title="Center on player and follow" disabled>◎</button>
+      <button class="slbtn" id="btnSideInventory" type="button" aria-label="Open inventory" title="Open inventory">🎒</button>
       <button class="slbtn" id="btnSideBestiary" type="button" aria-label="Open Bestiary">Bestiary</button>
     </div>
   </div>
@@ -7646,7 +7648,7 @@ more difficult:
 
     const armor = equippedArmor(player.equip.armor)
     let glancing = !!armor && ArtifactOmens.defenseRoll(missChance(enemySpd(e), playerSpd()),fate,null,'glance')
-    let dmg = damageRoll(shot.atk, playerDef())
+    let dmg = damageRoll(shot.atk, shot.ignoresDefense ? 0 : playerDef())
     const criticalRoll = chance(enemyCriticalHitChance(e))
     fate.critical = !glancing && criticalRoll && !playerHasArtifactAbility('gods_chosen')
     fate.normalDamage=dmg
@@ -10688,8 +10690,8 @@ more difficult:
     const id=SpellScrolls.power(item), remaining=ArtifactWayfaring.cooldownRemaining(id)
     button.textContent=remaining ? `Read (${remaining})` : 'Read'
     button.disabled=remaining>0
+    if (action==='profanumPower') button.disabled ||= !ArtifactProfanum.canActivate(idx)
     if (id==='impersonation') {
-      button.disabled ||= !ArtifactProfanum.canActivate(idx)
       button.onclick=()=>{
         profanumChoosingItem=profanumChoosingItem===item?null:item
         renderInventory()
@@ -12233,7 +12235,7 @@ more difficult:
     }
     // Advertising is session-only and uses live stock, never gameplay RNG.
     const advertised=state.advertised||new WeakSet()
-    const available=(npc.stock||[]).filter(it=>(it.count??1)>0&&!advertised.has(it))
+    const available=(npc.stock||[]).filter(it=>(it.count??1)>0&&!it.merchantSold&&!advertised.has(it))
     const artifact=available.find(it=>it.kind==='artifact')
     const scrolls=available.filter(it=>isScrollKind(it.kind))
     const offer=artifact||(scrolls.length&&Math.random()<.25?scrolls[Math.floor(Math.random()*scrolls.length)]:null)
@@ -12841,7 +12843,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
             ? 'You\'re standing beneath the ruined chapel. Press "inspect" to climb back into it.'
             : 'You\'re standing at the cave exit. Press "inspect", to come back to surface.', 'info')
       } else if (onto === 'dwarvenhole') {
-        log('A deep hole opens in the cave floor. It leads into the ruined Dwarven Fort. Press "inspect" to consider a one-way jump.', 'bad')
+        log('A deep hole opens in the cave floor. You cannot see the bottom.', 'bad')
       } else if (onto === 'cavedown') {
         log(`You're standing over a narrow crack descending further into the dark. ${caveScenarioClue(-2, nx, ny) || ''} Press "inspect" to climb down.`, 'info')
       } else if (onto === 'dwarvenfortexit') {
@@ -17567,8 +17569,17 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     // range overlays are drawn last so they tint everything underneath without
     // being erased by later tile/entity draws.
     if (showAllVisibleEnemyRanges) {
-      for (const e of renderEnemyGroups().nearby) {
-        if (enemyIsVisibleOnMainView(e)) drawEnemyRangeOverlay(e)
+      const visibleEnemies = renderEnemyGroups().nearby.filter(enemyIsVisibleOnMainView)
+      if (window.matchMedia('(pointer: coarse)').matches) {
+        for (const e of visibleEnemies) drawEnemyRangeOverlay(e)
+      } else {
+        const tiles = new Map()
+        for (const e of visibleEnemies) drawEnemyRangeOverlay(e, tiles)
+        for (const {vx, vy, tint} of tiles.values()) fillEnemyRangeTile(vx, vy, tint)
+        for (const {vx, vy, tint, edges} of tiles.values()) {
+          if (tint === 0 && edges) drawEnemyRangeBoundary(vx, vy, edges)
+        }
+        for (const e of visibleEnemies) drawEnemyRangeOutline(e)
       }
     } else if (hoveredEnemy && hoveredEnemy.alive && undergroundTileVisible(hoveredEnemy.x, hoveredEnemy.y)) {
       drawEnemyRangeOverlay(hoveredEnemy)
@@ -17619,7 +17630,48 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   // Highlights the tiles a hovered enemy can see/act on: a bright inner ring for
   // its attack range (ATTACK_RANGE) and a dimmer outer field for its aggro/chase
   // range (AGGRO_RANGE) - mirrors the exact Chebyshev-distance checks in enemyTurn().
-  function drawEnemyRangeOverlay(e) {
+  function fillEnemyRangeTile(vx, vy, tint) {
+    const {attackRange, aggroRange, aggroRangeEdge} = RENDER_STYLE.overlays
+    ctx.fillStyle = [aggroRangeEdge || aggroRange, aggroRange, attackRange][tint]
+    ctx.fillRect(vx, vy, TILE_PX, TILE_PX)
+  }
+
+  function drawEnemyRangeBoundary(x, y, edges) {
+    ctx.save()
+    ctx.strokeStyle = RENDER_STYLE.overlays.aggroRangeBoundary || RENDER_STYLE.overlays.rangeOwnerOutline
+    ctx.lineWidth = Math.max(1, Math.min(2, TILE_PX / 20))
+    ctx.setLineDash([Math.max(2, TILE_PX * 0.12), Math.max(2, TILE_PX * 0.10)])
+    ctx.beginPath()
+    if (edges & 1) {
+      ctx.moveTo(x, y + 0.5)
+      ctx.lineTo(x + TILE_PX, y + 0.5)
+    }
+    if (edges & 2) {
+      ctx.moveTo(x, y + TILE_PX - 0.5)
+      ctx.lineTo(x + TILE_PX, y + TILE_PX - 0.5)
+    }
+    if (edges & 4) {
+      ctx.moveTo(x + 0.5, y)
+      ctx.lineTo(x + 0.5, y + TILE_PX)
+    }
+    if (edges & 8) {
+      ctx.moveTo(x + TILE_PX - 0.5, y)
+      ctx.lineTo(x + TILE_PX - 0.5, y + TILE_PX)
+    }
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  function drawEnemyRangeOutline(e) {
+    const vx = Math.round((e.x - camX) * TILE_PX), vy = Math.round((e.y - camY) * TILE_PX)
+    if (vx > -TILE_PX && vy > -TILE_PX && vx < canvas.width && vy < canvas.height) {
+      ctx.strokeStyle = RENDER_STYLE.overlays.rangeOwnerOutline
+      ctx.lineWidth = 2
+      ctx.strokeRect(vx + 1, vy + 1, TILE_PX - 2, TILE_PX - 2)
+    }
+  }
+
+  function drawEnemyRangeOverlay(e, tiles = null) {
     if (!undergroundTileVisible(e.x, e.y)) return
     const aggroRange = effectiveAggroRange(e)
     for (let dy = -aggroRange; dy <= aggroRange; dy++) {
@@ -17631,51 +17683,23 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         const vx = Math.round((mx - camX) * TILE_PX), vy = Math.round((my - camY) * TILE_PX)
         if (vx < -TILE_PX || vy < -TILE_PX || vx > canvas.width || vy > canvas.height) continue
         const dist = Math.max(Math.abs(dx), Math.abs(dy))
-        ctx.fillStyle = dist <= ATTACK_RANGE
-          ? RENDER_STYLE.overlays.attackRange
-          : dist === aggroRange
-            ? (RENDER_STYLE.overlays.aggroRangeEdge || RENDER_STYLE.overlays.aggroRange)
-            : RENDER_STYLE.overlays.aggroRange
-        ctx.fillRect(vx, vy, TILE_PX, TILE_PX)
-
-        // Make the maximum aggro boundary readable without boxing every edge
-        // tile individually. Only outward-facing sides of the Chebyshev ring
-        // receive the dotted border, producing one clean perimeter.
-        if (dist === aggroRange) {
-          ctx.save()
-          ctx.strokeStyle = RENDER_STYLE.overlays.aggroRangeBoundary ||
-            RENDER_STYLE.overlays.rangeOwnerOutline
-          ctx.lineWidth = Math.max(1, Math.min(2, TILE_PX / 20))
-          ctx.setLineDash([Math.max(2, TILE_PX * 0.12), Math.max(2, TILE_PX * 0.10)])
-          ctx.beginPath()
-          if (dy === -aggroRange) {
-            ctx.moveTo(vx, vy + 0.5)
-            ctx.lineTo(vx + TILE_PX, vy + 0.5)
-          }
-          if (dy === aggroRange) {
-            ctx.moveTo(vx, vy + TILE_PX - 0.5)
-            ctx.lineTo(vx + TILE_PX, vy + TILE_PX - 0.5)
-          }
-          if (dx === -aggroRange) {
-            ctx.moveTo(vx + 0.5, vy)
-            ctx.lineTo(vx + 0.5, vy + TILE_PX)
-          }
-          if (dx === aggroRange) {
-            ctx.moveTo(vx + TILE_PX - 0.5, vy)
-            ctx.lineTo(vx + TILE_PX - 0.5, vy + TILE_PX)
-          }
-          ctx.stroke()
-          ctx.restore()
+        const tint = dist <= ATTACK_RANGE ? 2 : dist === aggroRange ? 0 : 1
+        const edges = dist === aggroRange
+          ? (dy === -aggroRange ? 1 : 0) | (dy === aggroRange ? 2 : 0) |
+            (dx === -aggroRange ? 4 : 0) | (dx === aggroRange ? 8 : 0)
+          : 0
+        if (tiles) {
+          const key = keyXY(mx, my)
+          const prior = tiles.get(key)
+          if (!prior || tint > prior.tint) tiles.set(key, {vx, vy, tint, edges})
+          else if (tint === prior.tint) prior.edges |= edges
+        } else {
+          fillEnemyRangeTile(vx, vy, tint)
+          if (edges) drawEnemyRangeBoundary(vx, vy, edges)
         }
       }
     }
-    // outline the enemy's own tile so it's clear which monster the range belongs to
-    const evx = Math.round((e.x - camX) * TILE_PX), evy = Math.round((e.y - camY) * TILE_PX)
-    if (evx > -TILE_PX && evy > -TILE_PX && evx < canvas.width && evy < canvas.height) {
-      ctx.strokeStyle = RENDER_STYLE.overlays.rangeOwnerOutline
-      ctx.lineWidth = 2
-      ctx.strokeRect(evx + 1, evy + 1, TILE_PX - 2, TILE_PX - 2)
-    }
+    if (!tiles) drawEnemyRangeOutline(e)
   }
 
   let hoveredEnemy = null
@@ -18221,6 +18245,22 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     wheelZoomAccum = 0
   }, {passive: false})
 
+  function inspectSelf() {
+    const {armor, weapon, shield} = player.equip
+    const held = [weapon, shield].filter(Boolean).map(artifactDisplayName)
+    const gear = [
+      armor && `wear ${artifactDisplayName(armor)}`,
+      held.length && `wield ${held.join(' and ')}`
+    ].filter(Boolean)
+    const statuses = [...new Set(activePlayerStatuses().map(({label}) => label))]
+    const messages = [`You see yourself. You are at ${player.x}, ${player.y} (Z ${currentZ}).`]
+    messages.push(gear.length ? `You ${gear.join(' and ')}.` : 'You have no equipment worn or held.')
+    if (statuses.length) messages.push(`Active effects: ${statuses.join(', ')}.`)
+    if (player.berryRegenTurns <= 0) messages.push('You feel hungry.')
+    if (player.hp * 4 < playerMaxHp()) messages.push('You feel weak.')
+    log(messages.join(' '), 'info')
+  }
+
   function handleCanvasTap(clientX, clientY) {
     if (holeJumpOpen || campOpen || craftingOpen || mapOpen || invOpen || tradeOpen || npcMenuOpen || raceOpen || attackAnim || enemyAttackPresentationPending() || replayPlaying) return
     const p = canvasEventToBufferXY(clientX, clientY)
@@ -18251,6 +18291,10 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       return
     }
     updateMobileInfoPanel(mx, my)
+    if (mx === player.x && my === player.y && player.hp > 0 && !deathTransition) {
+      inspectSelf()
+      return
+    }
     if (Math.max(Math.abs(mx-player.x),Math.abs(my-player.y)) === 1 && ArtifactCraftwork.weaponAt(mx,my)) {
       void tryMove(mx-player.x,my-player.y)
       return
@@ -18526,15 +18570,19 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   function fullMapTileAt(clientX, clientY) {
-    const bounds = mini.getBoundingClientRect()
-    const width = bounds.width - mini.clientLeft * 2
-    const height = bounds.height - mini.clientTop * 2
-    const cx = clientX - bounds.left - mini.clientLeft
-    const cy = clientY - bounds.top - mini.clientTop
-    if (width <= 0 || height <= 0 || cx < 0 || cy < 0 || cx >= width || cy >= height) return null
     const view = fullMapViewport()
-    const x = Math.floor(view.ox + (cx / width) * mini.width / view.tileSize)
-    const y = Math.floor(view.oy + (cy / height) * mini.height / view.tileSize)
+    return minimapTileAt(mini, clientX, clientY, view.ox, view.oy, view.tileSize)
+  }
+
+  function minimapTileAt(element, clientX, clientY, ox, oy, tileSize) {
+    const bounds = element.getBoundingClientRect()
+    const width = bounds.width - element.clientLeft * 2
+    const height = bounds.height - element.clientTop * 2
+    const cx = clientX - bounds.left - element.clientLeft
+    const cy = clientY - bounds.top - element.clientTop
+    if (width <= 0 || height <= 0 || cx < 0 || cy < 0 || cx >= width || cy >= height) return null
+    const x = Math.floor(ox + (cx / width) * element.width / tileSize)
+    const y = Math.floor(oy + (cy / height) * element.height / tileSize)
     if (x < 0 || x >= MAP_W || y < 0 || y >= MAP_H) return null
     return {x, y}
   }
@@ -20045,9 +20093,9 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
   function compareTravellerTradeItems(a,b) {
     const ca=travellerTradeCategory(a), cb=travellerTradeCategory(b)
-    return ca-cb || (ca<4 ? (a.tier||0)-(b.tier||0) : 0) ||
+    return Number(!!a.merchantSold)-Number(!!b.merchantSold) || ca-cb || (ca<4 ? (a.tier||0)-(b.tier||0) : 0) ||
       artifactDisplayName(a).localeCompare(artifactDisplayName(b)) ||
-      Number(!!a.merchantSold)-Number(!!b.merchantSold) || tradeBuyValue(a)-tradeBuyValue(b)
+      tradeBuyValue(a)-tradeBuyValue(b)
   }
 
   // Group display rows without changing saved stock order or replay purchase IDs.
@@ -21021,15 +21069,15 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   document.getElementById('btnSideMap').addEventListener('click', () => {
     toggleMap()
   })
+  document.getElementById('btnSideInventory').addEventListener('click', () => toggleInv(true))
   document.getElementById('btnSideBestiary').addEventListener('click', () => toggleBestiary(true))
   document.getElementById('btnBestiaryClose').addEventListener('click', () => toggleBestiary(false))
   document.getElementById('btnBestiaryCloseBottom').addEventListener('click', () => toggleBestiary(false))
   document.getElementById('bestiaryOverlay').addEventListener('click', ev => {
     if (ev.target.id === 'bestiaryOverlay') toggleBestiary(false)
   })
-  document.getElementById('btnTradeClose').addEventListener('click', () => {
-    toggleTrade(false)
-  })
+  for (const id of ['btnTradeClose', 'btnTradeCloseDesktop'])
+    document.getElementById(id).addEventListener('click', () => toggleTrade(false))
   document.getElementById('btnMapZoomOut').addEventListener('click', () => {
     if (mapZoomIndex <= 0) return
     mapZoomIndex--
@@ -21051,7 +21099,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   document.getElementById('btnMapLevelUp').addEventListener('click', () => changeMapLevel(-1))
   document.getElementById('btnMapLevelDown').addEventListener('click', () => changeMapLevel(1))
   let sideMiniDrag = null
-  sideMini.title = 'Drag to pan. Double-click to follow your character again.'
+  sideMini.title = 'Click to travel. Drag to pan. Use ◎ to follow your character again.'
   sideMini.addEventListener('pointerdown', ev => {
     if (ev.button !== 0 || sideMiniDrag) return
     const origin = sideMiniOrigin()
@@ -21084,9 +21132,17 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   })
   function finishSideMiniDrag(ev) {
     if (!sideMiniDrag || ev.pointerId !== sideMiniDrag.id) return
+    const {moved} = sideMiniDrag
     sideMiniDrag = null
     sideMini.classList.remove('dragging')
     if (sideMini.hasPointerCapture(ev.pointerId)) sideMini.releasePointerCapture(ev.pointerId)
+    if (ev.type !== 'pointerup' || moved || ev.pointerType === 'touch' || window.matchMedia('(pointer: coarse)').matches ||
+        mapOpen || invOpen || tradeOpen || raceOpen || npcMenuOpen || campOpen || craftingOpen ||
+        bestiaryOpen || treasureMapOpen || holeJumpOpen || fireballAim ||
+        replayPlaying || replaySimulationMode || deathTransition || onlineRecordsBlockActions()) return
+    const origin = sideMiniOrigin()
+    const target = minimapTileAt(sideMini, ev.clientX, ev.clientY, origin.x, origin.y, SIDE_SCALE)
+    if (target) startPlannedAutoPath(findPlayerPath(target.x, target.y, true))
   }
   sideMini.addEventListener('pointerup', finishSideMiniDrag)
   sideMini.addEventListener('pointercancel', finishSideMiniDrag)
@@ -21095,7 +21151,6 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     sideMiniPanX = sideMiniPanY = null
     renderMinimap()
   }
-  sideMini.addEventListener('dblclick', resetSideMiniFollow)
   document.getElementById('btnSideFollow').addEventListener('click', resetSideMiniFollow)
 
   mini.style.touchAction = 'none'
@@ -21813,7 +21868,9 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
     if (k === 'Tab') {
       ev.preventDefault()
-      toggleInv()
+      if (ev.repeat) return
+      if (tradeOpen) toggleTrade(false)
+      else toggleInv()
       return
     }
     if (k === 'b' || k === 'B') {

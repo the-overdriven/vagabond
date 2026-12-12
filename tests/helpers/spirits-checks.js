@@ -66,7 +66,10 @@ async function spiritsChecks(fixture) {
     restore(record.initialState);activeReplay=record;replayRngIndex=0;replayPlaying=true;replaySimulationMode=true
     for(const action of record.actions)await runReplayAction(action)
     check(snapshot()===expected&&replayRngIndex===record.rng.length,'ritual replay preserves outcomes and RNG')
-    restore(save);player.spirits.lastRitesBlessing='atk';check(playerAtk()-playerAtk(true)===Math.floor(playerAtk(true)*.2),'ATK blessing excluded from permanent stats');player.spirits.lastRitesBlessing='def';check(playerDef()-playerDef(true)===Math.floor(playerDef(true)*.2),'DEF blessing excluded from permanent stats');player.spirits.lastRitesBlessing='regen';player.hp=80;turnCount=14;ArtifactSpirits.tickRegeneration();check(player.hp===81,'independent healing pulse')
+    restore(save);player.spirits.lastRitesBlessing='atk';check(playerAtk()-playerAtk(true)===Math.floor(playerAtk(true)*.2),'ATK blessing excluded from permanent stats');player.spirits.lastRitesBlessing='def';check(playerDef()-playerDef(true)===Math.floor(playerDef(true)*.2),'DEF blessing excluded from permanent stats');player.spirits.lastRitesBlessing='regen';player.hp=80
+    for (turnCount=13;turnCount<18;turnCount++) ArtifactSpirits.tickRegeneration()
+    check(player.hp===80,'Last Rites waits five intervening turns')
+    ArtifactSpirits.tickRegeneration();check(player.hp===81,'Last Rites heals one HP every sixth turn')
     const second=sample('last_rites');second.identified=false;player.inventory.push(second);const removed=player.inventory.shift();ArtifactWayfaring.inventoryChanged(removed);check(ArtifactSpirits.blessing()==='regen','another copy retains blessing');const secondSave=structuredClone(buildSaveObject());restore(secondSave);check(ArtifactSpirits.blessing()==='regen','unidentified remaining copy saves correctly');const last=player.inventory.pop();ArtifactWayfaring.inventoryChanged(last);check(!player.spirits.lastRitesBlessing,'loss of last copy clears blessing');carryItem(last);check(!ArtifactSpirits.blessing(),'reacquisition does not restore blessing')
     player.spirits.lastRitesBlessing='atk';ArtifactSpirits.clearBlessing(false);check(!ArtifactSpirits.blessing(),'death hook clears blessing')
     // Sacrifice: same spell, one turn, preserved scroll, real HP cost only.

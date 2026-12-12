@@ -359,6 +359,24 @@ const TowerMaze = (() => {
     groundItems.push({x:towerMaze.treasure.x,y:towerMaze.treasure.y,
       kind:'chest',tier:4,level:-2,levelKind:'chain',caveIndex:-1,
       towerMazeTreasure:true,opened:false})
+    for (const {z, patches} of towerMaze.levels) {
+      const terrain = levelMap(z)
+      const blocked = new Set([...groundItems, ...enemies.filter(e => e.alive)]
+        .filter(a => a.level === z && a.levelKind === 'chain').map(a => key(a.x, a.y)))
+      const floor = z === -1 ? 'cavefloor' : 'cavefloor2'
+      for (const {x, y, tile} of patches) {
+        if (tile !== floor || !inside(towerMaze.rect,x,y) || blocked.has(key(x,y))) continue
+        // Corridor topology uses orthogonal connections. Stairs and water
+        // count as connections but cannot hold a corpse.
+        const exits = stepDirs.filter(([dx,dy]) => {
+          const neighbor = terrain[y+dy]?.[x+dx]
+          return neighbor && neighbor !== 'cavewall'
+        })
+        if (exits.length !== 1 || !chance(.25)) continue
+        groundItems.push({x,y,level:z,levelKind:'chain',caveIndex:-1,kind:'skeleton',
+          looted:false,hasLoot:chance(.10),description:pick(SKELETON_INSPECTIONS)})
+      }
+    }
   }
 
   function switchOccupant(z,spot,closing) {
