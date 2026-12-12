@@ -19907,6 +19907,39 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     })
   }
 
+  // Traveller catalog prices are independent of loot resale values.
+  function travellerCatalogValue(it) {
+    if (it.kind === 'potion') return 100
+    if (it.kind === 'pickaxe') return 800
+    if (['quartz','amethyst','topaz','aquamarine','emerald','sapphire','ruby','amber'].includes(it.kind)) return itemSellValue(it)*4
+    if (it.kind === 'arrows' && it.bundleSize) return it.bundleSize * itemBaseValue(it)
+    return itemBuyValue(it)
+  }
+  function travellerStockCost(it) {
+    return it.kind === 'artifact' ? itemBaseValue(it) : travellerCatalogValue(it)
+  }
+  function travellerTradeCategory(it) {
+    if (it.kind === 'artifact') return 5
+    if (it.kind === 'weapon') return it.rangedAtk ? 1 : 0
+    if (it.kind === 'shield') return 2
+    if (it.kind === 'armor') return 3
+    if (it.kind === 'arrows') return 4
+    if (isScrollKind(it.kind)) return 6
+    if (/potion/i.test(it.kind)) return 7
+    if (['meat','roastedMeat','berries','fish','apple'].includes(it.kind)) return 8
+    if (it.kind === 'herb') return 9
+    if (/mushroom/i.test(it.kind)) return 10
+    if (['quartz','amethyst','topaz','aquamarine','emerald','sapphire','ruby','amber'].includes(it.kind)) return 11
+    if (['pickaxe','flint','waterskin'].includes(it.kind)) return 13
+    return 12
+  }
+  function compareTravellerTradeItems(a,b) {
+    const ca=travellerTradeCategory(a), cb=travellerTradeCategory(b)
+    return ca-cb || (ca<4 ? (a.tier||0)-(b.tier||0) : 0) ||
+      artifactDisplayName(a).localeCompare(artifactDisplayName(b)) ||
+      Number(!!a.merchantSold)-Number(!!b.merchantSold) || tradeBuyValue(a)-tradeBuyValue(b)
+  }
+
   // Group display rows without changing saved stock order or replay purchase IDs.
   function travellerTradeRows(stock) {
     const rows = [], groups = new Map()
@@ -19922,7 +19955,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         groups.set(key,entry); rows.push(entry)
       }
     }
-    return rows
+    return rows.sort((a,b)=>compareTravellerTradeItems(a.item,b.item))
   }
 
   // Presentation-only filters: no turns, RNG calls, save fields or replay actions.
@@ -19964,7 +19997,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     return factor
   }
   function tradeBuyValue(it) {
-    const base = itemBuyValue(it)
+    const base = serviceNpc?.traveller ? travellerCatalogValue(it) : itemBuyValue(it)
     if (!serviceNpc?.traveller || base <= 0) return base
     const distance = Math.max(Math.abs(serviceNpc.x-spawnPoint.x), Math.abs(serviceNpc.y-spawnPoint.y))
     return Math.max(1, Math.round(base * (1 + distance*.01) * travellerPriceFactor(serviceNpc,true)))
@@ -19973,7 +20006,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const base = itemSellValue(it)
     if (!serviceNpc?.traveller || base <= 0) return base
     return Math.max(0, Math.min(Math.round(base * travellerPriceFactor(serviceNpc,false)),
-      Math.max(1, Math.round(itemBuyValue(it)*.72))))
+      Math.max(1, Math.round(travellerCatalogValue(it)*.72))))
   }
 
   function renderTrade() {
@@ -20016,7 +20049,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         const tier = itemColorTier(it)
         const cls = tier !== null ? tierColorClass(tier) : ''
         const stackable = isStackableKind(it.kind)
-        const countTag = it.bundleSize ? ` (bundle of ${it.bundleSize})` : stackable && count > 1 ? ' x' + count : ''
+        const countTag = it.bundleSize ? ` (bundle of ${it.bundleSize})${serviceNpc?.traveller && count > 1 ? ` x${count}` : ''}` : stackable && count > 1 ? ' x' + count : ''
         const line = itemStatLine(it)
         const iconSvg = itemIconHTML(it)
         if (iconSvg) {
@@ -20059,6 +20092,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       list.appendChild(d)
       return
     }
+    if (serviceNpc?.traveller) sellable.sort((a,b)=>compareTravellerTradeItems(a.it,b.it))
     sellable.forEach(({it, idx}) => {
       const row = document.createElement('div')
       row.className = 'invitem'

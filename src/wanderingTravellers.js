@@ -30,10 +30,10 @@ const WanderingTravellers = (() => {
       ], w=>w.weight)
       const stockBudget=randInt(wealth.min,wealth.max), stock=[]
       let remaining=stockBudget
-      const tier=()=>pickWeighted([1,2,3], t=>[0,20,65,15][t])
+      const tier=()=>pickWeighted([1,2,3,4,5], t=>[0,20,60,15,4,1][t])
       const add=(item, exempt=false)=>{
         if(!item)return false
-        const unit=itemBaseValue(item)
+        const unit=travellerStockCost(item)
         if(unit<=0)return false
         if(!exempt && unit>remaining)return false
         if(!exempt && item.count>1)item.count=Math.min(item.count,Math.floor(remaining/unit))
@@ -43,6 +43,7 @@ const WanderingTravellers = (() => {
       const artifact=stock[0]
       const bow=!(artifact?.rangedAtk) && chance(.10)
       const flint=chance(.10)
+      const pickaxe=chance(.02)
       const scrolls=Object.keys(ITEM_DEFINITIONS).filter(k=>isScrollKind(k)&&k!=='wayfaringscroll'&&itemDefinition(k).baseValue>0)
       const categories=[]
       const category=(weight,max,factory)=>{if(max>0)categories.push({weight,left:max,factory})}
@@ -50,16 +51,28 @@ const WanderingTravellers = (() => {
       // Rare eligibility is rolled once, not once per refill attempt.
       if(bow && remaining>0)add(makeBowItem(chance(.85)?'Short Bow':'Hunting Bow',0,0,true))
       if(flint && remaining>0)add(createItem('flint'))
-      category(65,2-stock.filter(it=>it.kind==='weapon'||it.artifactSlot==='weapon').length,()=>makeWeaponItem(tier(),0,0,false,true))
-      category(35,2-Number(artifact?.artifactSlot==='shield'),()=>makeShieldItem(tier(),0,0,true))
-      category(50,2-Number(artifact?.artifactSlot==='armor'),()=>makeArmorItem(tier(),0,0,true))
-      category(40,1,()=>createItem('arrows',{count:randInt(5,20)}))
+      if(pickaxe && remaining>=800)add(createItem('pickaxe'))
+      // A rare premium roll supplements the ordinary modifier distribution.
+      const premium=item=>{
+        if(chance(.05)) {
+          const base=item.base
+          item.tier=({weapon:WEAPONS,shield:SHIELDS,armor:ARMORS}[item.kind]).find(b=>b.name===base).tier
+          delete item.mod;delete item.modAmt;delete item.xpBonus
+          applyGearModifier(base,item,pick(MODIFIERS),0,3)
+          if(['atk','def','spd','mf'].includes(item.mod))item.modAmt=Math.max(item.modAmt,randInt(2,5))
+        }
+        return item
+      }
+      category(65,2-stock.filter(it=>it.kind==='weapon'||it.artifactSlot==='weapon').length,()=>premium(makeWeaponItem(tier(),0,0,false,true)))
+      category(35,2-Number(artifact?.artifactSlot==='shield'),()=>premium(makeShieldItem(tier(),0,0,true)))
+      category(50,2-Number(artifact?.artifactSlot==='armor'),()=>premium(makeArmorItem(tier(),0,0,true)))
+      category(40,1,()=>createItem('arrows',{count:randInt(1,2),bundleSize:MERCHANT_STOCK_CONFIG.arrows.bundleSize}))
       supply(40,2,scrolls)
       supply(40,3,['potion','speedpotion','stoneSkinPotion','berserkPotion'])
       supply(45,3,['herb']);supply(30,3,['mushroom','ediblemushroom'])
       supply(40,3,['meat','roastedMeat']);supply(30,3,['brushwood']);supply(20,3,['seashell'])
       supply(15,2,['venomGland']);supply(15,2,['waspWax']);supply(15,1,['waterskin'])
-      supply(20,2,['berries','shedSkin','ironPiece','chitin','blightedRoot','spiderSilk','rareTrophy','amber','pickaxe','quartz','amethyst','topaz','aquamarine','emerald','sapphire','ruby'])
+      supply(20,2,['berries','shedSkin','ironPiece','chitin','blightedRoot','spiderSilk','rareTrophy','amber','quartz','amethyst','topaz','aquamarine','emerald','sapphire','ruby'])
       // Keep drawing while there is budget and capacity. Bound unsuccessful
       // attempts per category so unaffordable random gear cannot loop forever.
       while(remaining>0 && categories.length){

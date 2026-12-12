@@ -10593,25 +10593,24 @@ quantity, but excluding unidentified surcharges and trading markups.
 | Rich | 5% | 1500–2500 |
 
 An unidentified artifact from a tier-3 source has a single 10% roll and is always stocked on success, even if its base value exceeds the budget. Its value is deducted before ordinary goods are generated; 70% of candidates are trinkets. Ordinary equipment
-base tiers are drawn at 20/65/15% for tiers 1/2/3, with normal modifier rules.
+base tiers are drawn at 20/60/15/4/1% for tiers 1–5. Melee weapons, shields and armor additionally have a 5% premium modifier roll, replacing the ordinary modifier with a source-tier-3 roll; flat modifiers have a minimum randomly drawn from +2 to +5. Affordability can reduce the realized frequency of premium gear.
 Candidates include up to two weapons (including bows and gear artifacts), two
 shields, two armors, two scrolls, small stacks of consumables and materials,
-and at most one waterskin or flint. Bow and flint eligibility are 10% each;
+and at most one waterskin or flint. Bow and flint eligibility are 10% each; a pickaxe has a single 2% eligibility roll and is stocked only if 800 gold remains after the preceding special goods.
 ordinary categories are repeatedly drawn using relative weights: melee weapons 65, shields
 35, armor 50, arrows/scrolls/potions/meat 40 each, herbs 45,
 mushrooms/brushwood 30, seashells/other materials 20, and venom gland,
 wasp wax and waterskin 15 each. Quest-only and zero-value items, Adaptive Player
 Trolling potions and Wayfaring scrolls are excluded. Draws continue until the
 budget is exhausted or category limits or affordability prevent further stock;
-a category is retired after 24 consecutive unaffordable draws. Arrow stacks
-may be reduced to fit the remaining budget. A rich merchant can retain unused
+a category is retired after 24 consecutive unaffordable draws. Arrows are stocked in one or two finite bundles of ten, at 20 gold per bundle; only whole bundles fit the budget. Life Potions cost 100 gold before markups, pickaxes 800, and gems four times their ordinary resale value. These traveller catalog values also count against the stock budget. A rich merchant can retain unused
 budget if all category limits are reached. An otherwise empty stock receives one herb.
 Wealth, initial budget and remaining stock persist with the NPC in saves and
 replay snapshots, without restocking. Removing the NPC removes its stock.
 Trade uses the ordinary merchant interface and item valuations, with personal
 stock and buybacks (including scrolls). Purchases and sales do not trigger
 Adaptive Player Trolling merchant events. Initial generation limits do not
-restrict buybacks. Identical stackable goods at the same unit price share a trade row; purchases consume one unit from the first matching stock entry. Buybacks retain their separate provenance marker. Grouping does not change saved stock order or replay purchase indices. Trading is available on the surface within one tile.
+restrict buybacks. Identical stackable goods at the same unit price share a trade row; purchases consume one unit from the first matching stock entry (one whole bundle for bundled arrows). Display rows are sorted by category, then equipment tier and public name, independently of stock order; buybacks remain separate. Buybacks retain their separate provenance marker. Grouping does not change saved stock order or replay purchase indices. Trading is available on the surface within one tile.
 Purchase price is the ordinary item buy value multiplied by
 `(1 + 0.01 × Chebyshev distance from the Temple)` and the personality factors
 below, rounded to the nearest gold. Distance does not affect resale prices.
