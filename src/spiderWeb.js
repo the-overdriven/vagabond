@@ -20,7 +20,7 @@ function markSpiderWeb(e, animated, delay = 0) {
 
 function spiderWebSource() {
   return player.spiderWebSourceId
-    ? enemies.find(e => e.id === player.spiderWebSourceId && e.alive && onCurrentLevel(e))
+    ? enemies.find(e => e.id === player.spiderWebSourceId && e.alive && presentOnCurrentLevel(e))
     : null
 }
 

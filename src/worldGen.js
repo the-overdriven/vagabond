@@ -5608,7 +5608,7 @@ function spawnEnemies() {
     }
     const templates = ENEMY_TEMPLATES.filter(e => e.tier === tier && surfaceSpawnEligible(e) && naturalSpawnEligible(e))
     if (!templates.length) continue
-    const tmpl = pickWeighted(templates, t => (t.rarity ?? 1) * (t.humanoid ? 1 : cfg.nonHumanoidRarityMultiplier))
+    const tmpl = pickWeighted(templates, t => (t.surfaceRarity ?? t.rarity ?? 1) * (t.humanoid ? 1 : cfg.nonHumanoidRarityMultiplier))
     const first = spawnOneFromTemplate(tmpl)
     if (!first) continue
     const packChance = cfg.groupChanceByTier[String(tier)] || 0

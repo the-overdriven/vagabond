@@ -53,7 +53,7 @@ function fishermanBanks(reachable, water) {
 function fishermanTileFree(p) {
   return !occupied.has(keyXY(p.x, p.y)) &&
     !(currentZ === 0 && player.x === p.x && player.y === p.y) &&
-    !enemies.some(e => e.alive && (e.level || 0) === 0 && e.x === p.x && e.y === p.y) &&
+    !enemies.some(e => e.alive && !e.nightDormant && (e.level || 0) === 0 && e.x === p.x && e.y === p.y) &&
     !groundItems.some(g => (g.level || 0) === 0 && g.x === p.x && g.y === p.y) &&
     !npcs.some(n => n.x === p.x && n.y === p.y)
 }
@@ -61,7 +61,7 @@ function fishermanTileFree(p) {
 function fishermanBlockedTiles() {
   const blocked = new Set(occupied)
   if (currentZ === 0) blocked.add(keyXY(player.x, player.y))
-  for (const e of enemies) if (e.alive && (e.level || 0) === 0) blocked.add(keyXY(e.x, e.y))
+  for (const e of enemies) if (e.alive && !e.nightDormant && (e.level || 0) === 0) blocked.add(keyXY(e.x, e.y))
   for (const g of groundItems) if ((g.level || 0) === 0) blocked.add(keyXY(g.x, g.y))
   for (const n of npcs) blocked.add(keyXY(n.x, n.y))
   return blocked
@@ -140,7 +140,7 @@ function placeFisherman() {
   const blocked = fishermanBlockedTiles()
   const eligible = fishermanEligibleTargets(banks, blocked)
   if (!eligible.length) return false
-  const threats = enemies.filter(e => e.alive && (e.level || 0) === 0)
+  const threats = enemies.filter(e => e.alive && !e.nightDormant && (e.level || 0) === 0)
   const threatened = (e, p) => bankDistance(e, p) <= Math.max(8, (e.aggro || 0) + 3)
   const sites = banks.filter(p => !grasslandTrees.has(keyXY(p.x, p.y)) && bankDistance(p, origin) >= 25 && !blocked.has(keyXY(p.x, p.y)) &&
     !threats.some(e => !e.ordinarySurface && threatened(e, p)))

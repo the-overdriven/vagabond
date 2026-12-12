@@ -250,7 +250,7 @@ function resolveFireballEffect({x,y,source='read',origin={x:player.x,y:player.y}
     const tiles = providedTiles || fireballBlastTiles(x,y,cross)
     const cells = new Set(tiles.map(p => keyXY(p.x, p.y)))
     Mimics.revealBySpell((mx,my) => cells.has(keyXY(mx,my)))
-    const victims = enemies.filter(e => e.alive && e.hp > 0 && onCurrentLevel(e) &&
+    const victims = enemies.filter(e => e.alive && e.hp > 0 && presentOnCurrentLevel(e) &&
       !ArtifactGeomancy.buried(e) && cells.has(keyXY(e.x, e.y)))
     const selfHit = includePlayer && cells.has(keyXY(player.x, player.y))
     const effect = itemDefinition('scrollOfFireball').effect

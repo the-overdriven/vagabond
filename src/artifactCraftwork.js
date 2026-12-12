@@ -383,7 +383,7 @@ const ArtifactCraftwork = (() => {
         if (!['droppeditem','stolenloot'].includes(g.kind) || !flyingWeapon(g.item) ||
             !onCurrentLevel(g) || !visibleForArms(g.x,g.y)) continue
         const cells = freeFlightCell(g) && flyable(g.x,g.y) ? [g] :
-          enemies.some(e=>e.alive && onCurrentLevel(e) && e.x===g.x && e.y===g.y)
+          enemies.some(e=>e.alive && presentOnCurrentLevel(e) && e.x===g.x && e.y===g.y)
             ? adjacent(g.x,g.y).filter(p=>freeFlightCell(p) && flyStep(g,p)) : []
         if (cells.length) ground.push({item:g.item,cells,ground:g})
       }
@@ -521,7 +521,7 @@ const ArtifactCraftwork = (() => {
       for (const weapon of [...animatedWeapons()]) {
         if (player.hp <= 0 || deathTransition || ArtifactSpirits.linkDeathPending()) break
         if (!animatedWeapons().includes(weapon) || weapon.firstTurn > turnCount) continue
-        const targets = enemies.filter(e=>e.alive && e.hp>0 && onCurrentLevel(e) && !enemyIsPassive(e) &&
+        const targets = enemies.filter(e=>e.alive && e.hp>0 && presentOnCurrentLevel(e) && !enemyIsPassive(e) &&
           !enemyInsideSanctuary(e) && !ArtifactSpirits.isCommanded(e) && visibleForArms(e.x,e.y) && enemyCanBeSeen(e))
         const route = weaponRoute(weapon,targets)
         delete weapon.skipTargetId
@@ -605,7 +605,7 @@ const ArtifactCraftwork = (() => {
               !flyingWeapon(w.item) || !Number.isFinite(w.item.atk) ||
               (w.item.mod === 'atk' && !Number.isFinite(w.item.modAmt)) ||
               typeof w.item.replayId !== 'string' || !w.item.replayId || ids.has(w.item.replayId) ||
-              data.enemies.some(e=>e.alive && e.pendingAbility?.type !== 'burrow' && (e.level??0)===data.currentZ &&
+              data.enemies.some(e=>e.alive && !e.nightDormant && e.pendingAbility?.type !== 'burrow' && (e.level??0)===data.currentZ &&
                 (!e.levelKind || e.levelKind===data.currentLevelKind) && e.x===w.x && e.y===w.y)) return true
           ids.add(w.item.replayId)
           cells.add(keyXY(w.x,w.y))

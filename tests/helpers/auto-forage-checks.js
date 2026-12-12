@@ -13,11 +13,13 @@ async function autoForageChecks() {
   stopCameraAnimation(); clearAutoPath(); pendingMove = null
   replayRecording = false; replayData = null
   replayAnimationsDisabled = true
+  turnCount = worldCycleStartTurn + 499
   startReplayRecording()
   const start = turnCount
   setAutoForage(true)
   await tryMove(1, 0)
   check(player.x === 51 && foragedTiles.has(keyXY(51, 50)), 'walking searches the forest')
+  check(surfaceIsNight(), 'walking crosses into night before Auto-Forage')
   check(turnCount === start + 2, 'walking and foraging each consume a turn')
   check(replayData.actions.length === 1 && replayData.actions[0].autoForage === true &&
     replayData.actions[0]._rngEnd === replayData.rng.length, 'both turns share the recorded move RNG scope')

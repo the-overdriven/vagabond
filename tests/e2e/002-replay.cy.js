@@ -212,6 +212,7 @@ describe('Status counters through save and replay', () => {
   it('restores active effects and reproduces their counters without desync', () => {
     beginDeterministicReplayGame('Status Replay Tester', 'XS')
     cy.window().then(win => win.eval(`
+      turnCount = worldCycleStartTurn + 499
       player.berryRegenTurns = 100
       player.invisibleTurns = 20
       player.speedPotionTurns = 15
@@ -224,7 +225,7 @@ describe('Status counters through save and replay', () => {
     `))
     walkPattern([[1,0], [-1,0]])
     cy.window().then(win => {
-      expect(win.eval('turnCount'), 'two completed turns before saving').to.equal(2)
+      expect(win.eval('worldCycleTurn()'), 'two completed turns across sunset').to.equal(501)
       expect(win.eval('[player.berryRegenTurns, player.invisibleTurns, player.speedPotionTurns]'))
         .to.deep.equal([98, 18, 13])
     })
@@ -233,6 +234,7 @@ describe('Status counters through save and replay', () => {
     saveToDiskAndReload('status-counters')
     cy.window().then(win => expect(win.eval('JSON.stringify(activePlayerStatuses())')).to.equal(expected))
     cy.get('[data-status="regen"]').should('contain.text', '98t')
+    cy.get('[data-status="night"]').should('contain.text', '499t until dawn')
     playReplayAndAssertClean()
     cy.window().then(win => expect(win.eval('JSON.stringify(activePlayerStatuses())')).to.equal(expected))
     cy.get('[data-status="invisible"]').should('contain.text', '18t')

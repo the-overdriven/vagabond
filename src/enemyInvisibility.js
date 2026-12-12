@@ -22,7 +22,7 @@ function enemyInvisibleShimmer(e) {
 }
 
 function enemyCanBeSeen(e) {
-  return !ArtifactGeomancy.buried(e) && !e.wallAmbushHidden &&
+  return !e.nightDormant && !ArtifactGeomancy.buried(e) && !e.wallAmbushHidden &&
     e.pendingAbility?.type !== 'burrow' &&
     (!enemyInvisibleActive(e) || enemyInvisibleShimmer(e))
 }

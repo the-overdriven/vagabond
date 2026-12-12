@@ -24,7 +24,7 @@ async function main() {
         const t=ENEMY_TEMPLATE_BY_NAME[name];if(!t)throw Error('missing '+name);
         const e=addEnemy({...t,baseName:name,name,x,y,hp:t.hp,maxHp:t.hp,
           alive:true,level:0,homeX:x,homeY:y,homeTileType:'grass',
-          prefix,equipment:null,aware:true});
+          prefix,equipment:null,aware:true},{presentAtSpawn:true});
         occupied.add(keyXY(x,y));return e
       }
     })()`)

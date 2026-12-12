@@ -704,7 +704,7 @@ const Mining = (() => {
   function emitNoise(x,y,{radius,size=1,steps,source,hearing,investigationChance}) {
     const farX=x+size-1, farY=y+size-1
     for (const e of enemies) {
-      if (!e.alive || !onCurrentLevel(e) || enemyIsPassive(e)) continue
+      if (!e.alive || !presentOnCurrentLevel(e) || enemyIsPassive(e)) continue
       const dx=Math.max(0,x-e.x,e.x-farX), dy=Math.max(0,y-e.y,e.y-farY)
       const distanceSq=dx*dx+dy*dy
       if (distanceSq>radius*radius || (hearing && !chance(hearing(e,Math.sqrt(distanceSq))))) continue

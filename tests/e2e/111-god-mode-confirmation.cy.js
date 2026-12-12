@@ -76,6 +76,11 @@ describe('God Mode Highscores confirmation', () => {
       delete win.__godModeEarlierSave
       expect(win.eval('!player.godMode && player.highscoresDisqualified')).to.equal(true)
     })
+    cy.readFile('tests/helpers/day-night-checks.js', 'utf8').then(source =>
+      cy.window().then(win => {
+        win.eval(source)
+        win.eval('checkGodModeOutdoorFog((ok, message) => { if (!ok) throw Error(message) })')
+      }))
   })
 
   it('preserves genuinely discovered terrain on all floors through God Mode and save/replay', () => {

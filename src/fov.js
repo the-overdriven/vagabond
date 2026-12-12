@@ -37,7 +37,7 @@ const UndergroundFov = (() => {
     return points
   }
 
-  function canSee(terrain, fromX, fromY, toX, toY, radius = null) {
+  function canSee(terrain, fromX, fromY, toX, toY, radius = null, transparentTile = null) {
     if (!terrain?.[fromY]?.[fromX] || !terrain?.[toY]?.[toX]) return false
     if (Number.isFinite(radius)) {
       const dx = toX - fromX, dy = toY - fromY
@@ -46,12 +46,15 @@ const UndergroundFov = (() => {
     const line = traceLine(fromX, fromY, toX, toY)
     for (let i = 1; i < line.length - 1; i++) {
       const {x, y} = line[i]
-      if (!terrain[y]?.[x] || (BLOCKS_SIGHT.has(terrain[y][x]) || (typeof TILE !== 'undefined' && TILE[terrain[y][x]]?.blocksSight === true))) return false
+      const tile = terrain[y]?.[x]
+      if (!tile) return false
+      if (tile !== transparentTile && (BLOCKS_SIGHT.has(tile) ||
+          (typeof TILE !== 'undefined' && TILE[tile]?.blocksSight === true))) return false
     }
     return true
   }
 
-  function compute(terrain, px, py, radius = configuredRadius()) {
+  function compute(terrain, px, py, radius = configuredRadius(), transparentTile = null) {
     const visible = new Set()
     if (!terrain?.[py]?.[px]) return visible
     visible.add(key(px, py))
@@ -60,7 +63,7 @@ const UndergroundFov = (() => {
       const tx = px + dx, ty = py + dy
       if (!terrain[ty]?.[tx]) continue
       // Opaque target walls remain visible; canSee only checks intermediate tiles.
-      if (canSee(terrain, px, py, tx, ty, radius)) visible.add(key(tx, ty))
+      if (canSee(terrain, px, py, tx, ty, radius, transparentTile)) visible.add(key(tx, ty))
     }
     return visible
   }

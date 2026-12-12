@@ -277,11 +277,11 @@ const ArtifactWayfaring = (() => {
     clearFreeStep(); state().skirmisherReady=false; state().tidefangReady=false; state().longstriderSkip=false
   }
   function adjacentEnemy(x,y) {
-    return enemies.some(e=>e.alive && e.hp>0 && onCurrentLevel(e) && !enemyIsPassive(e) && Math.max(Math.abs(e.x-x),Math.abs(e.y-y))===1)
+    return enemies.some(e=>e.alive && e.hp>0 && presentOnCurrentLevel(e) && !enemyIsPassive(e) && Math.max(Math.abs(e.x-x),Math.abs(e.y-y))===1)
   }
   function stepContext(x,y) {
     // Sample before tile entry; a trap or an ambush cannot retroactively create a retreat.
-    return {swimming:has('tidefang') && isActuallySwimming(x,y), neighbors:has('skirmisher') ? enemies.filter(e=>e.alive&&e.hp>0&&onCurrentLevel(e)&&!enemyIsPassive(e)&&Math.max(Math.abs(e.x-x),Math.abs(e.y-y))===1) : []}
+    return {swimming:has('tidefang') && isActuallySwimming(x,y), neighbors:has('skirmisher') ? enemies.filter(e=>e.alive&&e.hp>0&&presentOnCurrentLevel(e)&&!enemyIsPassive(e)&&Math.max(Math.abs(e.x-x),Math.abs(e.y-y))===1) : []}
   }
   function onStep(context) {
     const ready=(id)=>{
@@ -289,7 +289,7 @@ const ArtifactWayfaring = (() => {
       state()[id+'Ready']=true
       artifactAbilityMessage(id, `${ARTIFACT_ABILITIES.abilities[id].name} prepares your next strike!`, 'A strange power prepares your next strike!')
     }
-    if (has('skirmisher') && context.neighbors.some(e=>e.alive&&onCurrentLevel(e)&&Math.max(Math.abs(e.x-player.x),Math.abs(e.y-player.y))>1)) ready('skirmisher')
+    if (has('skirmisher') && context.neighbors.some(e=>e.alive&&presentOnCurrentLevel(e)&&Math.max(Math.abs(e.x-player.x),Math.abs(e.y-player.y))>1)) ready('skirmisher')
     const tile=map[player.y]?.[player.x]
     if (has('tidefang') && context.swimming && !isActuallySwimming(player.x,player.y) && tile!=='river' && tile!=='frozenriver' && !isLakeIce(tile) && adjacentEnemy(player.x,player.y)) ready('tidefang')
   }
@@ -413,7 +413,7 @@ const ArtifactWayfaring = (() => {
   function clearUnseen() {const s=stealth();s.unseenActive=false;s.unseenGap=0;s.observers=[]}
   function samePosition(a,b) {return !!a&&!!b&&a.x===b.x&&a.y===b.y&&a.z===b.z&&a.kind===b.kind}
   function clearForestChecks() {
-    for(const e of enemies)if(onCurrentLevel(e)){e.forestConcealX=null;e.forestConcealY=null}
+    for(const e of enemies)if(presentOnCurrentLevel(e)){e.forestConcealX=null;e.forestConcealY=null}
   }
   function moved(teleport=false) {
     const s=stealth(), from=s.position, to=position();s.moved=true;s.position=to
@@ -422,7 +422,7 @@ const ArtifactWayfaring = (() => {
       if(playerHasForestCover()){s.forestGap=0;clearForestChecks()}
       else if(!Campfires.litAt(player.x,player.y) && !s.forestGap && forestTile(from.x,from.y) && !foragedTiles.has(keyXY(from.x,from.y)) && !Campfires.litAt(from.x,from.y)) {
         s.forestGap=1
-        for(const e of enemies)if(onCurrentLevel(e)&&e.forestConcealX===from.x&&e.forestConcealY===from.y){e.forestConcealX=to.x;e.forestConcealY=to.y}
+        for(const e of enemies)if(presentOnCurrentLevel(e)&&e.forestConcealX===from.x&&e.forestConcealY===from.y){e.forestConcealX=to.x;e.forestConcealY=to.y}
       } else {clearForestwalk();clearForestChecks()}
     }
     if(has('unseen')&&s.unseenActive) {
@@ -491,7 +491,7 @@ const ArtifactWayfaring = (() => {
   }
   function reconcileTruce() {
     if(!has('one_with_the_wild')||!forestTile(player.x,player.y))return
-    for(const e of enemies)if(e.alive&&onCurrentLevel(e)&&truce(e))endPursuit(e)
+    for(const e of enemies)if(e.alive&&presentOnCurrentLevel(e)&&truce(e))endPursuit(e)
   }
   function stopTrucePursuit(e) {if(!truce(e))return false;endPursuit(e);return true}
   function peace(e) {
@@ -576,7 +576,7 @@ const ArtifactWayfaring = (() => {
   function farsightEnemies() {
     const r=farsightRegion()
     if(!r||currentZ>=0)return []
-    return enemies.filter(e=>e.alive&&e.hp>0&&onCurrentLevel(e)&&e.pendingAbility?.type!=='burrow'&&
+    return enemies.filter(e=>e.alive&&e.hp>0&&presentOnCurrentLevel(e)&&e.pendingAbility?.type!=='burrow'&&
       e.x>=r.x&&e.x<r.x+r.size&&e.y>=r.y&&e.y<r.y+r.size)
   }
   function revealFarsight(index) {
@@ -705,7 +705,7 @@ const ArtifactWayfaring = (() => {
   function phantomPosition() {const p=state().phantom;return sameLevel(p)&&p.until>=turnCount?p:null}
   function phantomTarget(e,range,projectile=false) {
     const p=phantomPosition()
-    if(!p||!onCurrentLevel(e)||enemyHasAbility(e,'trueSight')||enemyHasAbility(e,'blind')||
+    if(!p||!presentOnCurrentLevel(e)||enemyHasAbility(e,'trueSight')||enemyHasAbility(e,'blind')||
        Math.max(Math.abs(e.x-p.x),Math.abs(e.y-p.y))>range||(e.x===p.x&&e.y===p.y)||
        (p.x===player.x&&p.y===player.y)||occupied.has(keyXY(p.x,p.y))||isTempleGround(map[p.y]?.[p.x])||
        (currentZ===0&&(sanctuaryDistance(p.x,p.y)<=FLEE_DISTANCE||npcs.some(n=>n.x===p.x&&n.y===p.y))))return null

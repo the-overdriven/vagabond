@@ -11,7 +11,7 @@ const {run,context}=require('./helpers/node-game-runtime.cjs')
  // Use a single existing surface enemy on a known explored perimeter tile.
  const ambientSetup = run(`(()=>{
    currentZ=1;map=towerLevels[0].map;Object.assign(player,towerStair(1,false))
-   const e=enemies.find(e=>e.alive&&(e.level??0)===0&&!towerContains(e.x,e.y))
+   const e=enemies.find(e=>e.alive&&!e.nightDormant&&(e.level??0)===0&&!towerContains(e.x,e.y))
    e.x=tower.x-2;e.y=tower.y+4;e.homeX=e.x;e.homeY=e.y
    e.aware=false;e.sleeping=false;e.wallAmbushHidden=false;e.pendingAbility=null;e.wander='roam'
    e.invisibleUntilTurn=0;discovered[e.y][e.x]=true
@@ -120,8 +120,15 @@ const {run,context}=require('./helpers/node-game-runtime.cjs')
  // artwork is replaced by a fixed alpha mask, as in the existing world tests.
  run(`CaveSilhouettes.prepare=async(seed)=>{CAVE_SILHOUETTES=[{id:CaveSilhouettes.idForSeed(seed),sourceIds:['mock-a','mock-b'],rows:Array.from({length:32},(_,y)=>Array.from({length:32},(_,x)=>((x-15)**2+(y-15)**2<212?'1':'0')).join(''))}];return CAVE_SILHOUETTES[0]};log=()=>{};renderInventory=()=>{}`)
  for(const [seed,traits] of [[67893,[]],[12345,['things_below']]]) {
-  run(`WORLD_SEED=${seed};rngState=WORLD_SEED;applyWorldTraits(${JSON.stringify(traits)}.map(name=>WORLD_TRAITS.find(t=>t.name===name)),'XS');player.inventory=[];player.curseDebuffs=[];player.poisonTurns=0;player.berryRegenTurns=0;enemies=[];groundItems=[];occupied=new Set()`)
+  run(`WORLD_SEED=${seed};rngState=WORLD_SEED;turnCount=1675;applyWorldTraits(${JSON.stringify(traits)}.map(name=>WORLD_TRAITS.find(t=>t.name===name)),'XS');player.inventory=[];player.curseDebuffs=[];player.poisonTurns=0;player.berryRegenTurns=0;enemies=[];groundItems=[];occupied=new Set()`)
   await run('generateNewWorld()')
+  assert.equal(run('turnCount'),1675,'world generation preserves absolute turn')
+  assert.equal(run('worldCycleTurn()'),0,'fresh world begins in daylight')
+  assert.equal(run('enemies.some(e=>e.alive&&isSurfaceEnemy(e)&&isNightCreature(e))'),true)
+  assert.equal(run('enemies.filter(e=>e.alive&&isNightCreature(e)).every(e=>isSurfaceEnemy(e)===e.nightDormant)'),true,
+    'dormancy applies only to first-day nocturnal creatures on the surface')
+  assert.equal(run('enemies.filter(e=>e.alive&&e.nightDormant).every(e=>!occupied.has(keyXY(e.x,e.y)))'),true,
+    'dormant creatures do not reserve occupied cells')
   assert.equal(run('towerLevels.length'),4)
   assert.equal(run(`(()=>{
     const stoves=groundItems.filter(g=>g.kind==='dwarvenstove'&&g.levelKind==='tower')

@@ -800,7 +800,45 @@ During enemy turns, relevant temporary systems tick, including:
 - potion/invisibility counters
 - enemy actions
 
-Ordering matters when adding future mechanics.
+## Surface day and night
+
+A new world starts in daylight. The clock runs on all elevations in a
+**1,000-turn cycle** measured from that world's creation. Death, a replacement
+character in the same world, and loading continue the same clock. A consuming
+action uses the phase in which it starts. The world clock advances once before
+enemy reactions, so a separate Auto-Forage action after a move can use a
+different phase. Extra enemy phases do not advance the clock.
+
+| Cycle turn | Phase | Surface announcement |
+|---:|---|---|
+| 0–449 | Daylight | `A new day dawns.` at the start of a subsequent cycle |
+| 450–499 | Dusk | `It will be dark soon.` |
+| 500–999 | Night | `The sun sinks beneath the hills. The woods grow still, and watchful.` |
+
+Only surface turns crossing a threshold announce it. On return, sight and the
+**Night** status reflect the current phase immediately. The status shows the
+remaining turns until dawn and the active surface penalties and bonuses.
+Inspecting the surroundings or tapping the player on the surface describes
+the light at dawn, the sun's position through morning, midday and late
+afternoon, and the fading light at dusk. After sunset it reports early or
+late night. The night divides at turn **750**. These descriptions use the
+same clock and consume no turns or RNG.
+
+At dusk, outdoor sight contracts from **16 to 8 tiles**. It uses the dungeon
+line-of-sight geometry and a circular radius, independent of display zoom. For
+the first **20 turns** after dawn that circle expands back toward 16 tiles.
+During the last eight turns of dawn, terrain fog fades toward ordinary
+daylight. Creature visibility and targeting follow the expanding sight
+circle until daylight returns. Dusk changes sight alone.
+Night limits creature and item visibility, inspection, and selection of bow and
+auto-approach targets. Explored terrain remains on the map in shadow. The tree
+canopy layer drawn over surface actors, items and tracks uses the same visibility
+as those objects, so it cannot uncover trees or brighten explored tiles in fog.
+Discovery
+still uses the ordinary eight-tile surface limit and respects the narrowed
+sight lines. Indoor tower rules still apply. The summit and its view of the
+surface below also use the outdoor sight radius. Travel, combat and foraging
+bonuses and penalties apply only at **Z = 0**.
 
 Turn-consuming actions that leave the player on the same tile still use the same
 presentation pipeline as movement. After enemy and NPC rules resolve, the shared
@@ -4125,6 +4163,12 @@ area. This preserves roughly the former density of:
 The target scales with actual eligible land on each generated world, not just
 its dimensions. Guaranteed Liches and other special spawns are additional.
 
+Surface night creatures such as Gravehounds, Ghouls, Vampires and Giant Bats count toward the normal
+population even while dormant. The Vampire's natural surface spawn weight is
+**0.02** before world modifiers. Its underground weight and guaranteed
+underground encounter use the ordinary underground rules. Prefixed individuals
+inherit nocturnal behavior from their species.
+
 Ordinary tier-1 surface spawns have a **10%** chance to form a group of two
 or three of the same species; tier-2 spawns have a **7%** chance. Companions
 spawn within two tiles on individually eligible unoccupied terrain, **in
@@ -5383,6 +5427,16 @@ also wakes them. Waking restores flight and makes them Alarmed; they never
 return to sleep. Natural sleeping state persists through save and replay;
 loading never rerolls it. Profanum Sleep does not replace this state.
 
+Each active surface humanoid with safe dry footing and no active fight gets
+one **70% chance per night** to sleep. Undead, constructs and NPCs are excluded.
+The world seed, creature ID and night determine the independent roll. This
+sleep uses the same reduced AGGRO and `zzz` marker as a sleeping Wyvern.
+Successful detection, damage or a combat alarm wakes the creature. There is
+no spontaneous wake roll. A creature that wakes remains awake for the rest
+of the night. Dawn ends nocturnal sleep. Magical Sleep and the Wyvern's
+natural sleep retain their own expiry and wake rules. A sleeping humanoid
+still occupies its tile and can be attacked.
+
 ---
 
 ## Mimic (chest ambush)
@@ -5600,6 +5654,32 @@ The default aggro range is:
 4
 ```
 
+### Surface activity at night
+
+Nocturnal species naturally placed during the day begin dormant. At night, a
+dormant creature emerges when its tile is legal and free and lies **more than
+50 Chebyshev tiles** from the player. Active nocturnal creatures withdraw
+during daylight at that same distance. At **50 tiles or less** the creature
+keeps its existing state, so an active monster can still fight after dawn.
+A blocked creature waits for the tile to clear. Dormant creatures retain their
+position, health, identity, equipment and population membership. They neither
+occupy tiles nor participate in movement, traps, fights, targeting or NPC
+sightings. Withdrawal gives no kill credit, XP or loot. Nighttime ambushes and
+magical summons enter play immediately. Underground members of these species
+remain present at any hour.
+
+Surface flyers other than nocturnal species suspend idle travel at night,
+including roaming and returning home. A grounded flyer may still defend itself
+with legal ground movement. One stranded over unsuitable terrain tries one
+deterministic adjacent landing step. Until it can land safely or dawn arrives,
+it stays in place and retains airborne collision. It keeps its flight ability
+throughout. Giant Bats fly normally at night.
+
+Surface catch-up evaluates travel and sleep using the historical turn of each
+step. On landing back on the surface, dormant and active nocturnal creatures
+reconcile once using the current phase and the player's arrival coordinates.
+Looking down from the tower does not change their dormancy.
+
 **Fire ignition noise.** Lighting an abandoned campfire can be heard by
 non-passive monsters within **16 Euclidean tiles** on the same floor, while a
 more enclosed Dwarven Stove reaches only **4 tiles**. Hearing chance is
@@ -5781,6 +5861,8 @@ Halflings gain another 20 percentage points (63% at distance 2; 73% at distance
 4) and may roll against Alarmed enemies that have not yet spotted them. For
 other races, becoming Alarmed cancels a successful concealment immediately. 
 An enemy already aware of the player cannot be concealed from, even for a Halfling.
+At night on the surface, double the final probability of a new check, capped at
+100%. Changing phase while standing on a tile preserves its cached result.
 
 A successful check protects the player's current tile from that enemy's further
 spotting checks, including after the enemy wanders or moves closer. Moving the
@@ -10347,7 +10429,7 @@ resolves the same movement and any additional forage turn in one RNG scope,
 without depending on the live toggle or adding a new save field.
 
 Each forest tile can only be foraged once. Each eligible search has an
-independent **75% chance to grant one Brushwood**, up to five carried. The
+independent **75% daytime / 52.5% nighttime chance to grant one Brushwood**, up to five carried. The
 ordinary herb, mushroom and berry roll still occurs even when the brushwood roll
 fails or succeeds; brushwood does not replace a foraging reward. Repeated
 searches never generate new brushwood. Merchant fuel remains available in sparse
@@ -10358,14 +10440,16 @@ searches, show no label. This feedback is cosmetic: the item and turn resolve
 immediately, without animation timing or extra RNG; simulation-only replay skips
 the effect.
 
-Results:
+| Base Forage result | Daylight and dusk | Night |
+|---|---:|---:|
+| Handful of Berries | 9% | 6.3% |
+| Healing Herb | 8% | 5.6% |
+| Mushroom | 8% | 5.6% |
+| No food | 75% | 82.5% |
 
-```text
-9% → Handful of Berries
-8% → Healing Herb
-8% → Mushroom
-75% → No food
-```
+Night scales the three food yields after world modifiers and leaves the
+remainder to the no-food result. Manual and automatic Forage use the same
+rolls. Digging and searching remains have independent tables.
 
 
 Taiga and Ancient Forest cannot be foraged.
@@ -11609,7 +11693,8 @@ not mark his location on the map or start his quest. Gossip consumes no turn,
 but makes one deterministic RNG roll when the Hermit exists. Forest ambush
 candidate selection excludes enemy templates with `aggro: 0`; passive creatures
 do not initiate ambushes. Each eligible step onto forest or ancient-forest
-terrain rolls the base `surfaceEnemies.forestAmbushChance` of **4%**, unless a forest ambush
+terrain rolls the base `surfaceEnemies.forestAmbushChance` of **2.5% in daylight
+and dusk**, or twice that amount at night (**5%** before modifiers), unless a forest ambush
 successfully spawned in the preceding **30 turns**. The cooldown begins only
 after the monster is placed, not after a failed chance or invalid spawn, and
 expires at `ambush turn + forestAmbushCooldownTurns` from
@@ -11617,12 +11702,14 @@ expires at `ambush turn + forestAmbushCooldownTurns` from
 ancient forests, not scripted encounters, mimics or hidden wall monsters. While
 cooling down, no ambush roll or RNG is consumed. The remaining restriction is
 saved per character and restored during replays; a new character starts fresh.
-Forestwalker multiplies the trait-adjusted chance by 0.25 (4% becomes 1%);
+Forestwalker multiplies the adjusted chance by 0.25 (2.5% becomes 0.625%; 5% becomes 1.25%);
 racial immunity still takes precedence. One with the Wild cancels a rolled ambush by a living non-humanoid beast
 without substituting a different monster. A spawn still requires an open
 adjacent tile of the same forest type and an eligible enemy template; the roll
 alone does not guarantee an encounter. Ancient-forest ambushes use tier 3+
-templates, ordinary forest ambushes tier 1–2. Elves, invisible players, and god
+templates, ordinary forest ambushes tier 1–2. Daylight and dusk exclude
+nocturnal species. At night, eligible nocturnal species and living
+non-humanoid beasts receive double their ordinary weight. Elves, invisible players, and god
 mode do not trigger forest ambushes. A spawned ambusher begins aware and Alarmed
 immediately, gaining the usual **+2 effective AGGRO** and its marker; the
 separate bystander sound message does not appear. A successful forest ambush
@@ -11892,6 +11979,12 @@ Loading a save therefore continues the random sequence rather than resetting it.
 ---
 
 # 66. Save System
+
+The world clock's origin, each creature's nocturnal presence and each
+humanoid's sleep decision for its most recent night are part of the world
+snapshot used for saves and replay initialization. Restore them before active
+occupancy and visibility. Phase, sight and flight restrictions are derived
+from game turns and saved actor state.
 
 Tower placement and all four elevated maps and their discovery grids are saved
 explicitly. Positive elevation and the `tower` floor identity restore the active
@@ -12741,8 +12834,10 @@ with its normal debug stat grants. Activation clears all player cooldowns,
 including Soul Vessel powers, Last Stand, and Sacred Aegis. Other readiness
 conditions, such as Time Shift's Temporal Debt, still apply. Granted stats/gold
 remain. God Mode shows a visual reveal overlay for all generated floors, including maps not yet visited,
-and allows debug map navigation on that overlay. The underlying discovery grids
-are not filled or cleared on either toggle. Real movement still discovers
+and allows debug map navigation on that overlay. Like underground terrain,
+outdoor terrain outside the current field of view stays shaded whether or not
+it has been discovered. God Mode preserves the current field of view and
+leaves the underlying discovery grids intact. Real movement still discovers
 terrain with the ordinary rules, so exploration-dependent powers remain
 testable. Disabling God Mode hides the overlay and restores ordinary fog without
 forgetting any genuinely explored terrain. Toggling the overlay consumes no turn
@@ -14108,7 +14203,7 @@ These represent 9%, 8%, and 8% respectively; the remaining 75% yields nothing.
 `environment.forageResultMultipliers` scales the separate berries, herb, and
 mushroom probability widths; the remainder yields nothing. At the default
 multipliers of 1, this consumes the same single roll and preserves the
-original 9%/8%/8% yields. Herbal Bloom raises herb/mushroom widths; Blighted
+daytime 9%/8%/8% yields. The night multiplier of 0.7 applies after these world modifiers. Herbal Bloom raises herb/mushroom widths; Blighted
 Harvest and Drought lower them. `environment.mushroomPoisonChance` controls
 whether an unidentified mushroom is poisonous (base 50%). Saved older
 forage-extra/spoil effects are translated to the new probabilities on load;

@@ -123,7 +123,7 @@ const Mimics = (() => {
         /(stair|door|gate|trap|lever|shaft|hole|exit|entrance|fissure|lava)/i.test(tile) ||
         visible.has(key(x,y)) || x===player.x && y===player.y ||
         groundItems.some(g=>onCurrentLevel(g)&&g.x===x&&g.y===y) ||
-        enemies.some(e=>e.alive&&onCurrentLevel(e)&&e.x===x&&e.y===y) ||
+        enemies.some(e=>e.alive&&presentOnCurrentLevel(e)&&e.x===x&&e.y===y) ||
         !DungeonTraps.safeSpawn(x,y,currentZ) ||
         DungeonTraps.isTrigger(tile) || DungeonHazards.knownDanger(x,y) ||
         DungeonHazards.isCrusherTrigger(x,y) || DungeonHazards.gasAt(x,y)) continue

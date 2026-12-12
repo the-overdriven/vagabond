@@ -311,6 +311,7 @@ describe('Player Short Bow', () => {
           map[y][46]='grass';map[y][47]='grass'
         }
         // Undead ignore ranged threat strength even when hopelessly outmatched.
+        turnCount=worldCycleStartTurn+500
         player.baseAtk=70
         for(const name of ['Skeleton','Ghoul','Ghost','Gargoyle','Giant Rat']){
           enemies=[];occupied=new Set()

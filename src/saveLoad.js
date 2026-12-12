@@ -167,7 +167,7 @@ function buildSaveObject() {
     worldEdgesReached: Object.assign({}, worldEdgesReached),
     oldHunterQuest: oldHunterQuest,
     oldHunterQuestSerial,
-    turnCount, surfaceDepartureTurn, consecutiveWaitTurns,
+    turnCount, worldCycleStartTurn, surfaceDepartureTurn, consecutiveWaitTurns,
     beastTracks: [...beastTracks.values()].map(track => ({...track})),
     caveSpoor: caveSpoor.map(track=>({...track})),
     fishermanQuest,
@@ -387,6 +387,8 @@ function buildSaveObject() {
       prefixBase: e.prefixBase || null,
       crit: !!e.crit,
       sleeping: e.sleeping === true,
+      ...(e.nightDormant ? {nightDormant: true} : {}),
+      ...(e.nightSleepIndex >= 0 ? {nightSleepIndex: e.nightSleepIndex, nightSleeping: e.nightSleeping === true} : {}),
       gearScale: e.gearScale,
       gearBonuses: e.gearBonuses ? {...e.gearBonuses} : null,
       deathShieldUsed: e.deathShieldUsed === true,
@@ -657,6 +659,9 @@ function loadGameFromObject(data, opts = {}) {
   }
   // A load (manual, or the internal rewind-to-start a replay performs)
   // always supersedes whatever playback might currently be running.
+  if (!Number.isSafeInteger(data.worldCycleStartTurn) || data.worldCycleStartTurn < 0 ||
+      data.worldCycleStartTurn > data.turnCount)
+    throw new Error('Invalid saved world clock.')
   stopReplayPlayback()
   inspectedDungeonLocks = new Set(data.inspectedDungeonLocks)
   AdaptivePlayerTrolling.restore(data.adaptivePlayerTrolling)
@@ -1000,6 +1005,7 @@ function loadGameFromObject(data, opts = {}) {
   beastTracks = new Map(data.beastTracks.map(track => [keyXY(track.x, track.y), {...track}]))
   caveSpoor = data.caveSpoor.map(track=>({...track}))
   turnCount = data.turnCount
+  worldCycleStartTurn = data.worldCycleStartTurn
   surfaceDepartureTurn = data.surfaceDepartureTurn
   consecutiveWaitTurns = data.consecutiveWaitTurns
   oldHunterQuestSerial = data.oldHunterQuestSerial
@@ -1312,6 +1318,9 @@ function loadGameFromObject(data, opts = {}) {
       x: e.x, y: e.y, homeTileType: e.homeTileType || null, alive: true,
       prefix: e.prefix || null, prefixBase: e.prefixBase || null, crit: !!e.crit, aware: !!e.aware,
       sleeping: e.sleeping === true,
+      nightDormant: e.nightDormant === true,
+      nightSleepIndex: e.nightSleepIndex ?? -1,
+      nightSleeping: e.nightSleeping === true,
       gearScale: e.gearScale,
       gearBonuses: e.gearBonuses ? {...e.gearBonuses} : null,
       deathShieldUsed: e.deathShieldUsed === true,

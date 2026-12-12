@@ -61,7 +61,7 @@ function absorbPlayerFatalDamage(attacker = null) {
 function breakEnemyFear(enemy) {
   if (!(enemy.fearTurns > 0)) return
   enemy.fearTurns = 0
-  if (enemy.alive && enemy.hp > 0 && onCurrentLevel(enemy) && enemyIsVisibleOnMainView(enemy))
+  if (enemy.alive && enemy.hp > 0 && presentOnCurrentLevel(enemy) && enemyIsVisibleOnMainView(enemy))
     log(`Pain breaks the ${enemy.name}'s fear!`, 'info')
 }
 
@@ -110,7 +110,7 @@ function applyFearScroll(effect, context = {}) {
   Mimics.revealBySpell((x,y) => Math.max(Math.abs(x-origin.x),Math.abs(y-origin.y)) <= effect.radius)
   let affected = 0
   for (const enemy of enemies) {
-    if (!enemy.alive || enemy.hp <= 0 || !onCurrentLevel(enemy) ||
+    if (!enemy.alive || enemy.hp <= 0 || !presentOnCurrentLevel(enemy) ||
         ArtifactGeomancy.buried(enemy) || enemy.tier < 1 || enemy.tier > effect.maxTier ||
         Math.max(Math.abs(enemy.x - origin.x), Math.abs(enemy.y - origin.y)) > effect.radius) continue
     if (applyEnemyFear(enemy, duration)) affected++
@@ -148,13 +148,13 @@ function chaosReachable(actor, cache) {
 function chaosActors(effect, context = {}) {
   const origin = context.origin || {x: player.x, y: player.y}
   return [...(context.includePlayer===false ? [] : [player]),
-    ...enemies.filter(e => e.alive && e.hp > 0 && onCurrentLevel(e) &&
+    ...enemies.filter(e => e.alive && e.hp > 0 && presentOnCurrentLevel(e) &&
     !ArtifactGeomancy.buried(e) &&
     Math.max(Math.abs(e.x - origin.x), Math.abs(e.y - origin.y)) <= effect.radius)]
 }
 function chaosReservations() {
   // Reserve original locations as well: a stranded actor always retains its tile.
-  const reserved = new Set(enemies.filter(e => e.alive && onCurrentLevel(e)).map(e => keyXY(e.x, e.y)))
+  const reserved = new Set(enemies.filter(e => e.alive && presentOnCurrentLevel(e)).map(e => keyXY(e.x, e.y)))
   reserved.add(keyXY(player.x, player.y))
   if (currentZ === 0) for (const npc of npcs) reserved.add(keyXY(npc.x, npc.y))
   return reserved

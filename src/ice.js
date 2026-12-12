@@ -200,7 +200,7 @@ const Frostwalker = (() => {
     if(waterCapable(e)||stranded(e))return
     state().frostStranded.push(e.id)
     e.farPath=null;e.bowEvasion=null;e.bowRetreatHold=false
-    if(onCurrentLevel(e)){
+    if(presentOnCurrentLevel(e)){
       cancelPreparedEnemyAbility(e);wakeSleepingEnemy(e)
       if(enemyIsVisibleOnMainView(e))log(`The ${e.name} falls into the water!`,'good')
     }
@@ -220,7 +220,7 @@ const Frostwalker = (() => {
       grid[p.y][p.x]=p.original
       if(b.kind==='surface')beastTracks.delete(keyXY(p.x,p.y))
       if(p.original==='water'){
-        for(const e of enemies)if(e.alive&&(e.level??0)===b.z&&kindOf(e)===b.kind&&e.x===p.x&&e.y===p.y)strand(e)
+        for(const e of enemies)if(e.alive&&!e.nightDormant&&(e.level??0)===b.z&&kindOf(e)===b.kind&&e.x===p.x&&e.y===p.y)strand(e)
         if(local&&player.x===p.x&&player.y===p.y)playerFalls=true
       }
       points.push(p)
@@ -278,7 +278,7 @@ const Frostwalker = (() => {
     const living=new Set(enemies.filter(e=>e.alive).map(e=>e.id))
     state().frostStranded=state().frostStranded.filter(id=>living.has(id))
     for(const e of enemies.slice()){
-      if(!e.alive||!onCurrentLevel(e)||!normalizeStranded(e))continue
+      if(!e.alive||!presentOnCurrentLevel(e)||!normalizeStranded(e))continue
       if(enemyImmunityActive(e))continue
       if(escapeStep(e))continue
       const damage=Math.max(1,Math.round(ArtifactOmens.enemyMaxHp(e)*rule('drowningFraction')))

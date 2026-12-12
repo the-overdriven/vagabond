@@ -50,5 +50,10 @@ describe('Far wandering after a chase', () => {
       expect(result.positions.some(position => position.distance === 1)).to.equal(true)
       expect(result.positions[4].x).to.be.greaterThan(result.chased.x)
     })
+    cy.readFile('tests/helpers/day-night-checks.js', 'utf8').then(source =>
+      cy.window().then({timeout: 60000}, win => {
+        win.eval(source)
+        return win.eval('surfaceNightCatchupChecks()')
+      }))
   })
 })

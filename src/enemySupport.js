@@ -30,16 +30,16 @@ function blindPursuitHesitates(e, distance) {
 }
 
 function inspiringChampionFor(e) {
-  if (!e || !e.alive || e.hp <= 0 || e.prefix === 'Champion' || !onCurrentLevel(e)) return null
+  if (!e || !e.alive || e.hp <= 0 || e.prefix === 'Champion' || !presentOnCurrentLevel(e)) return null
   return enemies.find(leader => leader !== e && leader.alive && leader.hp > 0 &&
-    leader.prefix === 'Champion' && onCurrentLevel(leader) &&
+    leader.prefix === 'Champion' && presentOnCurrentLevel(leader) &&
     Math.max(Math.abs(leader.x-e.x), Math.abs(leader.y-e.y)) <= INSPIRED_RADIUS) || null
 }
 
 function inspiredAllyCount(leader) {
-  if (!leader || !leader.alive || leader.hp <= 0 || leader.prefix !== 'Champion' || !onCurrentLevel(leader)) return 0
+  if (!leader || !leader.alive || leader.hp <= 0 || leader.prefix !== 'Champion' || !presentOnCurrentLevel(leader)) return 0
   return enemies.filter(other => other !== leader && other.alive && other.hp > 0 &&
-    other.prefix !== 'Champion' && onCurrentLevel(other) &&
+    other.prefix !== 'Champion' && presentOnCurrentLevel(other) &&
     Math.max(Math.abs(leader.x-other.x),Math.abs(leader.y-other.y)) <= INSPIRED_RADIUS).length
 }
 

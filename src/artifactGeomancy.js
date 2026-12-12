@@ -178,7 +178,7 @@ const ArtifactGeomancy = (() => {
       e.geomancyBuriedUntil=0
       // Buried actors reserve the same tile they emerge into. No shoving,
       // alternate square or virtual floor is ever involved.
-      if (e.alive && onCurrentLevel(e) && enemyIsVisibleOnMainView(e)) {
+      if (e.alive && presentOnCurrentLevel(e) && enemyIsVisibleOnMainView(e)) {
         log(`The ${e.name} erupts from the earth!`, 'bad')
         spawnDamageNumber(e.x,e.y,'Emerged!','#c9ad87')
       }
@@ -186,7 +186,7 @@ const ArtifactGeomancy = (() => {
     for (const e of enemies) if (e.geomancyPetrifiedUntil &&
         turnCount >= e.geomancyPetrifiedUntil) {
       e.geomancyPetrifiedUntil=0
-      if (e.alive && onCurrentLevel(e) && enemyIsVisibleOnMainView(e))
+      if (e.alive && presentOnCurrentLevel(e) && enemyIsVisibleOnMainView(e))
         log(`The ${e.name} stirs as the stone cracks away.`, 'info')
     }
     let localCount=0
@@ -201,7 +201,7 @@ const ArtifactGeomancy = (() => {
   // global Z level. Traces are independent of discovered, FOV, and animation.
   function recordEnemyMove(e, fromX, fromY) {
     if (!sounding || turnCount !== sounding.until || !e?.alive ||
-        !onCurrentLevel(e) || currentZ !== sounding.z ||
+        !presentOnCurrentLevel(e) || currentZ !== sounding.z ||
         currentLevelKind() !== sounding.levelKind ||
         (fromX === e.x && fromY === e.y) ||
         enemyHasAbility(e,'fly') || enemyHasAbility(e,'ethereal') ||
@@ -224,7 +224,7 @@ const ArtifactGeomancy = (() => {
       (e.geomancyBuriedUntil || 0) > turnCount
   }
   function earthmawEligible(e) {
-    return !!e && e.alive && e.hp > 0 && onCurrentLevel(e) &&
+    return !!e && e.alive && e.hp > 0 && presentOnCurrentLevel(e) &&
       !petrified(e) && !buried(e) && !e.wallAmbushHidden &&
       e.pendingAbility?.type !== 'burrow' &&
       Number.isInteger(e.tier) && e.tier >= 1 && e.tier <= rule('earthmaw','maxTier') &&
@@ -418,7 +418,7 @@ const ArtifactGeomancy = (() => {
     const tile=map[y]?.[x]
     return floorTiles.has(tile) && TILE[tile]?.walk &&
       !(x===player.x && y===player.y) &&
-      !enemies.some(e=>e.alive && onCurrentLevel(e) && e.x===x && e.y===y) &&
+      !enemies.some(e=>e.alive && presentOnCurrentLevel(e) && e.x===x && e.y===y) &&
       !groundItems.some(g=>onCurrentLevel(g) && g.x===x && g.y===y) &&
       !npcs.some(n=>currentZ===0 && n.x===x && n.y===y) &&
       !TowerMaze.isProtectedWall(currentZ,x,y) &&
@@ -465,7 +465,7 @@ const ArtifactGeomancy = (() => {
       !(currentZ===0 && grasslandTrees.has(keyXY(x,y)))
   }
   function activeEnemyAt(x,y) {
-    return enemies.find(e=>e.alive && e.hp>0 && onCurrentLevel(e) &&
+    return enemies.find(e=>e.alive && e.hp>0 && presentOnCurrentLevel(e) &&
       e.pendingAbility?.type!=='burrow' && e.x===x && e.y===y) || null
   }
   function forceTileOpen(e,fromX,fromY,dx,dy,positions=null) {
@@ -485,7 +485,7 @@ const ArtifactGeomancy = (() => {
     if (!validDirection(direction)) return null
     const [dx,dy]=direction,firstX=player.x+dx,firstY=player.y+dy
     if (!canMoveBoulderAt(firstX,firstY)) return null
-    const positions=new Map(enemies.filter(e=>e.alive && e.hp>0 && onCurrentLevel(e) &&
+    const positions=new Map(enemies.filter(e=>e.alive && e.hp>0 && presentOnCurrentLevel(e) &&
       e.pendingAbility?.type!=='burrow').map(e=>[e,{x:e.x,y:e.y}]))
     const moves=[];let x=firstX,y=firstY
     for(let i=0;i<rule('stonepress','maxSteps');i++) {
@@ -524,7 +524,7 @@ const ArtifactGeomancy = (() => {
     const distance=({x,y})=>Math.max(Math.abs(x-player.x),Math.abs(y-player.y))
     const sort=(a,b)=>distance(a)-distance(b)||a.y-b.y||a.x-b.x
     visibleRocks.sort(sort)
-    const targets=enemies.filter(e=>e.alive && e.hp>0 && onCurrentLevel(e) &&
+    const targets=enemies.filter(e=>e.alive && e.hp>0 && presentOnCurrentLevel(e) &&
       !petrified(e) && !buried(e) && enemyIsVisibleOnMainView(e)).sort(sort)
     const rock=visibleRocks[0],target=targets[0]
     if (!rock || !target) return null
@@ -586,7 +586,7 @@ const ArtifactGeomancy = (() => {
     return true
   }
   function boulderDamage(victim,damage,source,impactDelay=0) {
-    if (!victim.alive || victim.hp<=0 || !onCurrentLevel(victim) || enemyImmunityActive(victim)) return false
+    if (!victim.alive || victim.hp<=0 || !presentOnCurrentLevel(victim) || enemyImmunityActive(victim)) return false
     ArtifactWayfaring.playerAggression(victim)
     damageEnemyHp(victim,damage,{playerCredit:true})
     absorbEnemyFatalHit(victim)
@@ -680,7 +680,7 @@ const ArtifactGeomancy = (() => {
     // entry effects run only after occupancy is coherent for the whole row.
     let shifted=0
     for(let i=0;i<rule('cragbowl','knockback');i++) {
-      const alive=plan.chain.filter(e=>e.alive && e.hp>0 && onCurrentLevel(e))
+      const alive=plan.chain.filter(e=>e.alive && e.hp>0 && presentOnCurrentLevel(e))
       if (!alive.length) break
       const group=new Set(alive.map(e=>keyXY(e.x,e.y)))
       const free=(e,x,y)=>enemyKnockbackTerrainOpen(e,x,y) &&
@@ -859,7 +859,7 @@ const ArtifactGeomancy = (() => {
   }
   function onEnemyEntered(e,fromX,fromY) {
     const active=runeAtCurrentLevel()
-    if (!active || !e?.alive || e.hp<=0 || !onCurrentLevel(e) ||
+    if (!active || !e?.alive || e.hp<=0 || !presentOnCurrentLevel(e) ||
         !enemies.includes(e) || !Number.isInteger(e.x) || !Number.isInteger(e.y) ||
         (fromX===e.x && fromY===e.y) ||
         Math.max(Math.abs(e.x-active.x),Math.abs(e.y-active.y))>1 || buried(e)) return false

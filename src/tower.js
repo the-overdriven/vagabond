@@ -249,7 +249,7 @@ function travelTowerStairs() {
   const terrain=destination===0?surfaceMap:towerLevels[destination-1].map
   // The player always retains the matching stair coordinate. Shift a creature
   // off the destination landing, preferring its free adjacent traversable tiles.
-  const occupant=enemies.find(e=>e.alive&&(e.level??0)===destination&&
+  const occupant=enemies.find(e=>e.alive&&!e.nightDormant&&(e.level??0)===destination&&
     (!e.levelKind||e.levelKind===(destination===0?'surface':'tower'))&&
     e.x===player.x&&e.y===player.y) ||
     (destination===0?npcs.find(n=>n.x===player.x&&n.y===player.y):null)
@@ -259,7 +259,7 @@ function travelTowerStairs() {
     }
     const from={x:player.x,y:player.y}
     const otherActors=new Set([
-      ...enemies.filter(e=>e!==occupant&&e.alive&&(e.level??0)===destination&&
+      ...enemies.filter(e=>e!==occupant&&e.alive&&!e.nightDormant&&(e.level??0)===destination&&
         (!e.levelKind||e.levelKind===(destination===0?'surface':'tower'))).map(e=>keyXY(e.x,e.y)),
       ...(destination===0?npcs.filter(n=>n!==occupant).map(n=>keyXY(n.x,n.y)):[])
     ])
@@ -311,15 +311,26 @@ function travelTowerStairs() {
 function wanderSurfaceBelowTower() {
   if (currentZ <= 0 || !tower) return
   const blocked = new Set(npcs.map(n => keyXY(n.x, n.y)))
-  for (const e of enemies) if (e.alive && (e.level ?? 0) === 0) blocked.add(keyXY(e.x, e.y))
+  for (const e of enemies) if (e.alive && !e.nightDormant && isSurfaceEnemy(e)) blocked.add(keyXY(e.x, e.y))
   for (const e of enemies) {
-    if (!e.alive || ArtifactOmens.enemyRooted(e) || ArtifactGeomancy.petrified(e) ||
+    if (!e.alive || e.nightDormant || ArtifactOmens.enemyRooted(e) || ArtifactGeomancy.petrified(e) ||
         ArtifactGeomancy.buried(e) || Frostwalker.stranded(e) ||
         (e.level ?? 0) !== 0 || (e.levelKind && e.levelKind !== 'surface') ||
         towerContains(e.x, e.y) || e.aware || e.profanumBaitId || ArtifactProfanum.sleeping(e) || e.wallAmbushHidden ||
         e.pendingAbility || enemyWanderMode(e) === false || enemyWanderMode(e) === 'far' ||
         Math.max(Math.abs(e.x - player.x), Math.abs(e.y - player.y)) > ENEMY_WANDER_ACTIVE_RADIUS) continue
-    if (ArtifactProfanum.skipProneAction(e) || !chance(ENEMY_WANDER_CHANCE)) continue
+    if (resolveNightSleep(e) || ArtifactProfanum.skipProneAction(e)) continue
+    const move = (fromX, fromY) => {
+      blocked.delete(keyXY(fromX, fromY))
+      blocked.add(keyXY(e.x, e.y))
+      ArtifactProfanum.enemyEntered(e, fromX, fromY)
+      beginEnemyMoveAnim(e, fromX, fromY)
+    }
+    if (surfaceFlightPaused(e)) {
+      landSurfaceFlyer(e, (x, y) => blocked.has(keyXY(x, y)), move)
+      continue
+    }
+    if (!chance(ENEMY_WANDER_CHANCE)) continue
     const mode = enemyWanderMode(e)
     const anchored = (mode === 'homeReanchored' || mode === 'homeReturn') && ENEMY_WANDER_LEASH
     const homeX = e.homeX ?? e.x, homeY = e.homeY ?? e.y
@@ -342,22 +353,20 @@ function wanderSurfaceBelowTower() {
     }
     if (!choices.length) continue
     const next = choices[randInt(0, choices.length - 1)]
-    blocked.delete(keyXY(e.x, e.y))
     const fromX = e.x, fromY = e.y
     e.x = next.x; e.y = next.y
-    blocked.add(keyXY(e.x, e.y))
     if (mode === 'homeReanchored' && anchored && fromHome > radius) {
       e.homeX = fromX; e.homeY = fromY
     }
-    ArtifactProfanum.enemyEntered(e,fromX,fromY)
-    beginEnemyMoveAnim(e, fromX, fromY) // presentation only; outcome already resolved
+    move(fromX, fromY)
   }
 }
 
 function towerSurfaceMonsterVisible(e) {
-  return currentZ > 0 && e.alive && (e.level ?? 0) === 0 &&
+  return currentZ > 0 && e.alive && !e.nightDormant && (e.level ?? 0) === 0 &&
     (!e.levelKind || e.levelKind === 'surface') && !towerContains(e.x, e.y) &&
     map[e.y]?.[e.x] === 'towervoid' && !!discovered[e.y]?.[e.x] &&
+    (currentZ !== 4 || (currentOutdoorFov()?.has(keyXY(e.x, e.y)) ?? true)) &&
     !ArtifactGeomancy.buried(e) && !e.wallAmbushHidden &&
     e.pendingAbility?.type !== 'burrow' && !enemyInvisibleActive(e)
 }

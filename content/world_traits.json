@@ -1061,7 +1061,7 @@
     {
       "name": "eyes_in_the_trees",
       "flavor_text": "The woods have a way of becoming quiet just before something moves.",
-      "_note": "Raises forest ambush chance from 4% to 13%, ancient-forest growth cap from 180 to 230 and growth chance from 72% to 79%, and slightly lowers forest moisture threshold.",
+      "_note": "Adds 9 percentage points to forest ambush chance, ancient-forest growth cap from 180 to 230 and growth chance from 72% to 79%, and slightly lowers forest moisture threshold.",
       "exclusiveGroup": "forest",
       "direction": "one_way",
       "effects": [
@@ -1254,7 +1254,7 @@
     {
       "name": "wild_frontier",
       "flavor_text": "Beyond the temple, there is little evidence that anyone controls these lands.",
-      "_note": "Lowers boulder noise threshold from 0.80 to 0.74, raises ancient-forest growth cap from 180 to 235, allows high-tier surface enemies 12 tiles closer to the Temple (50 to 38), and raises forest ambush chance from 4% to 8%.",
+      "_note": "Lowers boulder noise threshold from 0.80 to 0.74, raises ancient-forest growth cap from 180 to 235, allows high-tier surface enemies 12 tiles closer to the Temple (50 to 38), and adds 4 percentage points to forest ambush chance.",
       "exclusiveGroup": "forest",
       "direction": "one_way",
       "effects": [

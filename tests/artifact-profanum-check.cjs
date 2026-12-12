@@ -434,7 +434,7 @@ context.fixture = require('./saves/Tester_start.json')
   run('replayPlaying=false;replaySimulationMode=false;activeReplay=null;replayRecording=false')
 
   // Spell sleep is independent of natural sleep, including hidden and flying targets.
-  run(`turnCount=600;player.x=40;player.y=40;player.race='human';player.hp=1000;
+  run(`turnCount=600;worldCycleStartTurn=600;player.x=40;player.y=40;player.race='human';player.hp=1000;
     player.inventory=[gem('sleep')];player.wayfaring=ArtifactWayfaring.freshState();
     enemies=[];occupied=new Set();groundItems=[];npcs=[];
     for(let y=34;y<=46;y++)for(let x=34;x<=46;x++){map[y][x]='grass';grasslandTrees.delete(keyXY(x,y));discovered[y][x]=true}

@@ -475,7 +475,7 @@ describe('Guaranteed elevated tower',()=>{
           expect(win.eval('tileInspectInfo(tower.x-1,tower.y)')).to.equal(null)
           expect(win.eval("currentMapViewKey() === 'tower:4'")).to.equal(true)
           expect(win.eval('canvas.width > 0 && canvas.height > 0')).to.equal(true)
-          expect(win.eval(`(()=>{const e=enemies.find(e=>e.alive&&(e.level??0)===0&&!towerContains(e.x,e.y));
+          expect(win.eval(`(()=>{const e=enemies.find(e=>e.alive&&!e.nightDormant&&(e.level??0)===0&&!towerContains(e.x,e.y));
             e.x=tower.x-2;e.y=tower.y+4;e.invisibleUntilTurn=0;
             e.wallAmbushHidden=false;e.pendingAbility=null;discovered[e.y][e.x]=true;
             return towerSurfaceMonsterVisible(e)&&!onCurrentLevel(e)&&tileInspectInfo(e.x,e.y)===null

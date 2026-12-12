@@ -92,7 +92,7 @@ const ArtifactProfanum = (() => {
 
   function playingDeadFools(e) {
     const family = e?.family || enemyTemplateForSavedEnemy(e)?.family
-    return playingDead() && !!e && onCurrentLevel(e) && !['undead','construct'].includes(family) &&
+    return playingDead() && !!e && presentOnCurrentLevel(e) && !['undead','construct'].includes(family) &&
       !enemyHasAbility(e,'trueSight') && ['far','homeReanchored'].includes(enemyWanderMode(e))
   }
 
@@ -106,7 +106,7 @@ const ArtifactProfanum = (() => {
   }
 
   function closeEnoughToRecognize(e,form) {
-    return onCurrentLevel(e) && Math.max(Math.abs(e.x-player.x),Math.abs(e.y-player.y))<=
+    return presentOnCurrentLevel(e) && Math.max(Math.abs(e.x-player.x),Math.abs(e.y-player.y))<=
       artifactRule(form.power,'recognitionRange') && UndergroundFov.canSee(map,e.x,e.y,player.x,player.y)
   }
 
@@ -115,7 +115,7 @@ const ArtifactProfanum = (() => {
   function hidesFrom(e) {
     if (playingDeadFools(e)) return true
     const form=disguise()
-    return !!form && !!e && onCurrentLevel(e) && !e.aware && !e.alarmed && !form.recognized.includes(e.id) &&
+    return !!form && !!e && presentOnCurrentLevel(e) && !e.aware && !e.alarmed && !form.recognized.includes(e.id) &&
       formApplicable(e,form) && !closeEnoughToRecognize(e,form)
   }
 
@@ -182,19 +182,19 @@ const ArtifactProfanum = (() => {
   // Magical sleep never replaces the natural Wyvern sleep state.
   const asleep = (e,atTurn=turnCount) => (e?.profanumSleepUntil || 0)>atTurn
   const cannotAct = e => prone(e) || asleep(e)
-  const sleeping = (e,atTurn=turnCount) => !!e?.sleeping || asleep(e,atTurn)
+  const sleeping = (e,atTurn=turnCount) => naturallySleeping(e,atTurn) || asleep(e,atTurn)
 
   function wake(e, announce=true) {
     if (!asleep(e)) return false
     e.profanumSleepUntil=0
-    if (announce && e.alive && e.hp>0 && onCurrentLevel(e) && enemyIsVisibleOnMainView(e))
+    if (announce && e.alive && e.hp>0 && presentOnCurrentLevel(e) && enemyIsVisibleOnMainView(e))
       log(`The ${e.name} wakes up!`,'bad')
     return true
   }
 
   function sleepTargets() {
     const radius=artifactRule('sleep','radius'), maxTier=artifactRule('sleep','maxTargetTier')
-    return enemies.filter(e=>e.alive && e.hp>0 && onCurrentLevel(e) && !e.sleeping &&
+    return enemies.filter(e=>e.alive && e.hp>0 && presentOnCurrentLevel(e) && !e.sleeping &&
       !ArtifactGeomancy.buried(e) && e.tier>=1 && e.tier<=maxTier &&
       Math.max(Math.abs(e.x-player.x),Math.abs(e.y-player.y))<=radius &&
       !['undead','construct'].includes(e.family || enemyTemplateForSavedEnemy(e)?.family) &&
@@ -221,7 +221,7 @@ const ArtifactProfanum = (() => {
   function tickEnemies() {
     for (const e of enemies) {
       // Keep off-floor deadlines available to chronological surface catch-up.
-      if (e.profanumSleepUntil && onCurrentLevel(e) && e.profanumSleepUntil<=turnCount+1) {
+      if (e.profanumSleepUntil && presentOnCurrentLevel(e) && e.profanumSleepUntil<=turnCount+1) {
         wake(e)
         e.profanumSleepUntil=0
       }
@@ -320,7 +320,7 @@ const ArtifactProfanum = (() => {
     }
     if (step) {
       enemyStepTowardPlayer(e,step)
-      if (e.alive && onCurrentLevel(e) && onGoal() && !cannotAct(e) && baitFor(e)===bait) takeBait(e,bait)
+      if (e.alive && presentOnCurrentLevel(e) && onGoal() && !cannotAct(e) && baitFor(e)===bait) takeBait(e,bait)
     }
     return true
   }
@@ -485,7 +485,7 @@ const ArtifactProfanum = (() => {
       if (fireballAim) cancelFireballTargeting()
       log('You slip and fall!','bad')
     } else {
-      if (!onCurrentLevel(actor)) return
+      if (!presentOnCurrentLevel(actor)) return
       cancelPreparedEnemyAbility(actor)
       if (!enemyIsVisibleOnMainView(actor)) return
       log(source==='tripwire' ? `The ${actor.name} trips and falls!` : `The ${actor.name} slips and falls!`,'good')
@@ -525,7 +525,7 @@ const ArtifactProfanum = (() => {
   function playerEntered(fromX,fromY,changedFloor=false) {
     if (changedFloor || player.x!==fromX || player.y!==fromY) {
       endPlayingDead()
-      if (disguise()) for (const e of enemies) if (e.alive && onCurrentLevel(e)) observe(e)
+      if (disguise()) for (const e of enemies) if (e.alive && presentOnCurrentLevel(e)) observe(e)
       return slip(player,player.x,player.y)
     }
     return false
@@ -610,7 +610,7 @@ const ArtifactProfanum = (() => {
 
   function quiverTargets() {
     const radius = artifactRule('leaky_quiver', 'radius')
-    return enemies.filter(e => e.alive && e.hp > 0 && onCurrentLevel(e) &&
+    return enemies.filter(e => e.alive && e.hp > 0 && presentOnCurrentLevel(e) &&
       Math.max(Math.abs(e.x-player.x), Math.abs(e.y-player.y)) <= radius &&
       enemyIsShooter(e) && ['arrow','stone'].includes(shooterDefinition(e).projectile) &&
       !enemyInvisibleActive(e) && !enemyInsideSanctuary(e) && ArtifactOmens.visible(e) &&
@@ -698,13 +698,13 @@ const ArtifactProfanum = (() => {
           player.profanumPlayingDeadUntil=until
           consecutiveWaitTurns=0
           log('You fall still and play dead.','good')
-          for (const e of enemies) if (e.alive && onCurrentLevel(e)) stopPlayingDeadPursuit(e)
+          for (const e of enemies) if (e.alive && presentOnCurrentLevel(e)) stopPlayingDeadPursuit(e)
         } else {
           player.profanumDisguise={power:id,until,recognized:[],
             ...(id==='impersonation'?{species:option.species}:{item:pick(targets)})}
           const label=formName()
           log(id==='impersonation'?`You assume the guise of a ${label}.`:`You assume the shape of ${label}.`,'good')
-          for (const e of enemies) if (e.alive && onCurrentLevel(e)) observe(e)
+          for (const e of enemies) if (e.alive && presentOnCurrentLevel(e)) observe(e)
         }
       } else if (id==='sleep') {
         castSleep()

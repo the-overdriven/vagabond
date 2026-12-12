@@ -94,9 +94,9 @@ const AdaptivePlayerTrolling = (() => {
   }
 
   function spawnThreats() {
-    if (!spawnSearch) return enemies.filter(e => e.alive && onCurrentLevel(e) && e.adaptiveEventId)
+    if (!spawnSearch) return enemies.filter(e => e.alive && presentOnCurrentLevel(e) && e.adaptiveEventId)
     if (!spawnSearch.threats || spawnSearch.enemyLength !== enemies.length) {
-      spawnSearch.threats = enemies.filter(e => e.alive && onCurrentLevel(e) && e.adaptiveEventId)
+      spawnSearch.threats = enemies.filter(e => e.alive && presentOnCurrentLevel(e) && e.adaptiveEventId)
       spawnSearch.enemyLength = enemies.length
     }
     return spawnSearch.threats
@@ -1045,7 +1045,7 @@ const AdaptivePlayerTrolling = (() => {
   function pendingDebtCollector() {
     if (!active()) return null
     const enemy = encounterActor('debt_collector')
-    return enemy?.debtDemandState === 'pending' && onCurrentLevel(enemy) ? enemy : null
+    return enemy?.debtDemandState === 'pending' && presentOnCurrentLevel(enemy) ? enemy : null
   }
 
   function debtCollectorDemand(enemy = pendingDebtCollector()) {
@@ -1530,7 +1530,7 @@ const AdaptivePlayerTrolling = (() => {
     if (!lureTraversable(x,y) || occupied.has(keyXY(x,y)) ||
         !trollingSafeSpawn(x,y,currentZ,currentLevelKind()) ||
         groundItemAt(x, y) ||
-        enemies.some(e=>e.alive && onCurrentLevel(e) && e.x===x && e.y===y) ||
+        enemies.some(e=>e.alive && presentOnCurrentLevel(e) && e.x===x && e.y===y) ||
         currentZ===0 && npcs.some(n=>n.x===x && n.y===y)) return false
     if (currentZ < 0 && undergroundTileVisible(x,y)) return false
     return true
@@ -1683,7 +1683,7 @@ const AdaptivePlayerTrolling = (() => {
         ENEMY_TEMPLATE_BY_NAME[enemy.baseName || enemy.name].ultraRare ||
         !(ENEMY_TEMPLATE_BY_NAME[enemy.baseName || enemy.name].rarity > 0) ||
         !(ENEMY_TEMPLATE_BY_NAME[enemy.baseName || enemy.name].aggro > 0) ||
-        !onCurrentLevel(enemy) || state.unfinishedEscapes.includes(enemy.id)) return false
+        !presentOnCurrentLevel(enemy) || state.unfinishedEscapes.includes(enemy.id)) return false
     if (!state.unfinishedFightCandidates.includes(enemy.id))
       state.unfinishedFightCandidates.push(enemy.id)
     return true
@@ -1697,7 +1697,7 @@ const AdaptivePlayerTrolling = (() => {
     const cfg = config.events.unfinished_business
     const eligible = state.unfinishedFightCandidates.map(id => enemies.find(e => e.id === id && e.alive))
       .filter(e => e && e.hp > 0 && e.hp < ArtifactOmens.enemyMaxHp(e) * cfg.hpThreshold &&
-        (leftFloor && !onCurrentLevel(e) || !onCurrentLevel(e) ||
+        (leftFloor && !presentOnCurrentLevel(e) || !presentOnCurrentLevel(e) ||
           Math.max(Math.abs(player.x - e.x), Math.abs(player.y - e.y)) >= cfg.escapeDistance))
     if (!eligible.length) {
       // Keep the fight pending while the hero has stopped swinging but has
@@ -1728,14 +1728,14 @@ const AdaptivePlayerTrolling = (() => {
   function onLeaderKilledFirst(enemy) {
     if (!active() || unavailable('hidden_leader') || !enemy?.alive ||
         enemy.prefix !== 'Champion' || enemy.adaptiveEventId ||
-        !enemy.id || !onCurrentLevel(enemy)) return false
+        !enemy.id || !presentOnCurrentLevel(enemy)) return false
     const cfg=config.events.hidden_leader
     if (state.hiddenLeaderKills.length>=cfg.minLeaderFirstKills ||
         state.hiddenLeaderKills.some(entry=>entry.leaderId===enemy.id)) return false
     const used=new Set(state.hiddenLeaderKills.flatMap(entry=>entry.followerIds))
     const companions=enemies.filter(other=>other!==enemy && other.alive && other.hp>0 &&
       other.prefix!=='Champion' && !other.adaptiveEventId && other.id &&
-      onCurrentLevel(other) && !used.has(other.id) &&
+      presentOnCurrentLevel(other) && !used.has(other.id) &&
       Math.max(Math.abs(other.x-enemy.x),Math.abs(other.y-enemy.y))<=cfg.followersWithin)
     if (companions.length<cfg.minLivingFollowers) return false
     state.hiddenLeaderKills.push({leaderId:enemy.id,
@@ -2035,7 +2035,7 @@ const AdaptivePlayerTrolling = (() => {
       !undergroundTileVisible(x,y) && !occupied.has(keyXY(x,y)) &&
       trollingSafeSpawn(x,y,currentZ,currentLevelKind()) &&
       !groundItemAt(x, y) &&
-      !enemies.some(e=>e.alive && onCurrentLevel(e) && e.x===x && e.y===y) &&
+      !enemies.some(e=>e.alive && presentOnCurrentLevel(e) && e.x===x && e.y===y) &&
       !npcs.some(n=>currentZ===0 && n.x===x && n.y===y)
     for (let i=0;i<queue.length;i++) {
       const pos=queue[i]
@@ -2152,7 +2152,7 @@ const AdaptivePlayerTrolling = (() => {
       if (Math.max(Math.abs(x-player.x),Math.abs(y-player.y))>=cfg.minPlayerDistance &&
           unexploredSpawnTile(x,y) && (currentZ>=0 || !undergroundTileVisible(x,y)) &&
           !groundItemAt(x, y) &&
-          !enemies.some(e=>e.alive&&onCurrentLevel(e)&&e.x===x&&e.y===y) &&
+          !enemies.some(e=>e.alive&&presentOnCurrentLevel(e)&&e.x===x&&e.y===y) &&
           !occupied.has(keyXY(x,y)) &&
           !(currentZ===0 && npcs.some(n=>n.x===x&&n.y===y)) &&
           !(currentZ===0 && sanctuaryDistance(x,y)<=FLEE_DISTANCE) &&
@@ -2197,7 +2197,7 @@ const AdaptivePlayerTrolling = (() => {
           !occupied.has(keyXY(x,y)) &&
           trollingSafeSpawn(x,y,currentZ,levelKind) &&
           !groundItemAt(x, y) &&
-          !enemies.some(e => e.alive && onCurrentLevel(e) && e.x === x && e.y === y) &&
+          !enemies.some(e => e.alive && presentOnCurrentLevel(e) && e.x === x && e.y === y) &&
           passable(x,y)) {
         let nearStair = false
         for (let dy=-cfg.minStairDistance;dy<=cfg.minStairDistance && !nearStair;dy++)
@@ -2345,7 +2345,7 @@ const AdaptivePlayerTrolling = (() => {
   function onPlayerInitiatedStrongFight(enemy) {
     if (!active() || unavailable('strong_enemy_hunter') || !enemy?.alive ||
         enemy.hp <= 0 || !enemy.id || enemy.adaptiveEventId || enemy.alarmed ||
-        !onCurrentLevel(enemy) || enemyInsideSanctuary(enemy) || playerInsideSanctuary() ||
+        !presentOnCurrentLevel(enemy) || enemyInsideSanctuary(enemy) || playerInsideSanctuary() ||
         state.strongFightsInitiated.includes(enemy.id)) return false
     const cfg=config.events.strong_enemy_hunter
     if (state.strongFightsInitiated.length >= cfg.minInitiatedFights) return false
@@ -2448,7 +2448,7 @@ const AdaptivePlayerTrolling = (() => {
   }
 
   function separateFromAdaptiveThreats(x, y) {
-    if (!spawnSearch) return enemies.every(enemy => !enemy.alive || !onCurrentLevel(enemy) ||
+    if (!spawnSearch) return enemies.every(enemy => !enemy.alive || !presentOnCurrentLevel(enemy) ||
       !enemy.adaptiveEventId || Math.max(Math.abs(enemy.x-x),Math.abs(enemy.y-y)) >= config.limits.minThreatSeparation)
     return spawnThreats().every(enemy => Math.max(Math.abs(enemy.x - x),
       Math.abs(enemy.y - y)) >= config.limits.minThreatSeparation)
@@ -2702,7 +2702,7 @@ const AdaptivePlayerTrolling = (() => {
     const settings = config.events.mushroom_prophet
     const fungi = caveDecorations.filter(prop =>
       onCurrentLevel(prop) && ['mushrooms','wall-mushrooms'].includes(prop.kind))
-    for (const enemy of enemies) if (enemy.alive && onCurrentLevel(enemy) &&
+    for (const enemy of enemies) if (enemy.alive && presentOnCurrentLevel(enemy) &&
         (enemy.baseName || enemy.name) === 'Fungus') fungi.push(enemy)
     if (!fungi.length) return []
     const floor = currentZ === -1 ? {caves} :
@@ -2823,7 +2823,7 @@ const AdaptivePlayerTrolling = (() => {
   // consumes no additional RNG and never records a duplicate replay action.
   function friendlyUninvitedGuestNearby() {
     if (!active()) return null
-    return enemies.find(e=>e.alive && onCurrentLevel(e) &&
+    return enemies.find(e=>e.alive && presentOnCurrentLevel(e) &&
       e.adaptiveEventId==='uninvited_guest' && e.guestDisposition==='friendly' &&
       Math.max(Math.abs(e.x-player.x),Math.abs(e.y-player.y))<=1) || null
   }
@@ -3499,7 +3499,7 @@ const AdaptivePlayerTrolling = (() => {
 
   function takeHungryMonsterTurn(enemy) {
     if (!active() || enemy?.adaptiveEventId!=='hungry_monster' ||
-        !enemy.alive || enemy.hp<=0 || !onCurrentLevel(enemy)) return false
+        !enemy.alive || enemy.hp<=0 || !presentOnCurrentLevel(enemy)) return false
     const cfg=config.events.hungry_monster
     if (enemy.hungryEatingActionsRemaining>0) {
       enemy.hungryEatingActionsRemaining--
@@ -3619,7 +3619,7 @@ const AdaptivePlayerTrolling = (() => {
 
   function takeGoldImpTurn(enemy) {
     if(!active() || enemy?.adaptiveEventId!=='gold_imp' || !enemy.alive ||
-        enemy.hp<=0 || !onCurrentLevel(enemy) || enemy.theftUsed) return false
+        enemy.hp<=0 || !presentOnCurrentLevel(enemy) || enemy.theftUsed) return false
     const distance=Math.max(Math.abs(enemy.x-player.x),Math.abs(enemy.y-player.y))
     if(distance<=Math.max(ATTACK_RANGE,effectiveAggroRange(enemy))) return false
     const step=enemyFindStep(enemy,true)
@@ -3829,7 +3829,7 @@ const AdaptivePlayerTrolling = (() => {
     if (currentZ<0) invalidateUndergroundFov()
     const survivors=state.unfinishedEscapes.map(id=>enemies.find(e=>e.alive && e.id===id))
       .filter(enemy=>{
-        if (!enemy || enemy.adaptiveEventId || enemy.carriedDungeonKey ||
+        if (!enemy || enemy.nightDormant || enemy.adaptiveEventId || enemy.carriedDungeonKey ||
             enemy.stolenItem || enemy.stolenGold || enemy.pendingAbility ||
             oldHunterQuest?.targetEnemyId === enemy.id ||
             oldHunterQuest?.targetEnemyIds?.includes(enemy.id) ||
@@ -3837,7 +3837,7 @@ const AdaptivePlayerTrolling = (() => {
         const species=enemy.baseName || enemy.name
         const tmpl=ENEMY_TEMPLATE_BY_NAME[species]
         if (!tmpl || tmpl.adaptiveOnly || tmpl.ultraRare) return false
-        if (onCurrentLevel(enemy) && (currentZ===0
+        if (presentOnCurrentLevel(enemy) && (currentZ===0
           ? surfaceSpawnVisible(enemy.x,enemy.y)
           : undergroundTileVisible(enemy.x,enemy.y))) return false
         return currentZ===0 ? enemyBiomes(tmpl).some(b=>!b.startsWith('z-') && b!=='cave') :
@@ -3854,7 +3854,7 @@ const AdaptivePlayerTrolling = (() => {
       const queue=[{x:player.x,y:player.y,d:0}],seen=new Set([keyXY(player.x,player.y)])
       const sites=[]
       for(let i=0;i<queue.length;i++) {
-        const {x,y,d}=queue[i],oldPos=onCurrentLevel(enemy) && enemy.x===x && enemy.y===y
+        const {x,y,d}=queue[i],oldPos=presentOnCurrentLevel(enemy) && enemy.x===x && enemy.y===y
         if (d>=cfg.minSpawnDistance && d<=cfg.maxSpawnDistance &&
             Math.max(Math.abs(x-player.x),Math.abs(y-player.y)) >= cfg.minSpawnDistance && !oldPos &&
             (!region || surfaceRegion(x,y).key===region &&
@@ -3888,12 +3888,12 @@ const AdaptivePlayerTrolling = (() => {
     if (!options.length || unavailable('unfinished_business')) return false
     const cfg=config.events.unfinished_business
     const {enemy,sites}=options[0]
-    if (!enemy.alive || !enemies.includes(enemy)) return false
+    if (!enemy.alive || enemy.nightDormant || !enemies.includes(enemy)) return false
     const kind=currentLevelKind(), caveIndex=kind==='surface'?-1:currentCave
     if (!availableThreatSlots(kind,currentZ,caveIndex)) return false
     if (deferThreat('unfinished_business',{enemyId:enemy.id},{caveIndex})) return true
     const spot=pick(sites), name=pick(monsterNames)
-    const wasHere=onCurrentLevel(enemy), oldX=enemy.x, oldY=enemy.y
+    const wasHere=presentOnCurrentLevel(enemy), oldX=enemy.x, oldY=enemy.y
     // The enemy remains the SAME persistent creature, never an extra spawn.
     // Already-prepared abilities, gear, kills and ID stay attached to it.
     if (wasHere) occupied.delete(keyXY(oldX,oldY))
@@ -4122,10 +4122,10 @@ const AdaptivePlayerTrolling = (() => {
   function takeHiddenLeaderTurn(enemy) {
     if(!active() || enemy?.adaptiveEventId!=='hidden_leader' ||
       enemy.hiddenLeaderRole!=='leader' || !enemy.alive || enemy.hp<=0 ||
-      !onCurrentLevel(enemy) || enemy.hp<ArtifactOmens.enemyMaxHp(enemy) || enemy.poisonTurns>0 ||
+      !presentOnCurrentLevel(enemy) || enemy.hp<ArtifactOmens.enemyMaxHp(enemy) || enemy.poisonTurns>0 ||
       Math.max(Math.abs(enemy.x-player.x),Math.abs(enemy.y-player.y))<=ATTACK_RANGE ||
       !enemies.some(other=>other!==enemy && other.alive && other.hp>0 &&
-        onCurrentLevel(other) && other.adaptiveEventId==='hidden_leader' &&
+        presentOnCurrentLevel(other) && other.adaptiveEventId==='hidden_leader' &&
         other.hiddenLeaderRole==='guard' && other.hiddenLeaderGroupId===enemy.id))return false
     return true
   }
@@ -4330,7 +4330,7 @@ const AdaptivePlayerTrolling = (() => {
           entrances.every(p=>Math.max(Math.abs(p.x-x),Math.abs(p.y-y))>cfg.minEntranceDistance) &&
           trollingSafeSpawn(x,y,0,'surface') &&
           separateFromAdaptiveThreats(x,y) &&
-          !enemies.some(e=>e.alive && onCurrentLevel(e) && e.x===x && e.y===y)) {
+          !enemies.some(e=>e.alive && presentOnCurrentLevel(e) && e.x===x && e.y===y)) {
         sites.push({x,y})
         if (sites.length>=cfg.maxCandidateSites) break
       }
@@ -4432,7 +4432,7 @@ const AdaptivePlayerTrolling = (() => {
   }
 
   function activeAdaptivePursuit() {
-    return enemies.some(e=>e.alive && e.hp>0 && onCurrentLevel(e) &&
+    return enemies.some(e=>e.alive && e.hp>0 && presentOnCurrentLevel(e) &&
       ['low_hp_carrion','reckless_fighter'].includes(e.adaptiveEventId))
   }
 
@@ -4485,7 +4485,7 @@ const AdaptivePlayerTrolling = (() => {
   // Once it gives up, it reverts to ordinary animal AI, not a permanent beacon.
   function takeBeastHunterTurn(enemy) {
     if (!active() || enemy?.adaptiveEventId !== 'beast_hunter' ||
-        !enemy.alive || enemy.hp <= 0 || !onCurrentLevel(enemy) || !enemy.aware)
+        !enemy.alive || enemy.hp <= 0 || !presentOnCurrentLevel(enemy) || !enemy.aware)
       return false
     const distance = Math.max(Math.abs(enemy.x-player.x),Math.abs(enemy.y-player.y))
     if (distance <= Math.max(ATTACK_RANGE,effectiveAggroRange(enemy))) return false
@@ -4507,7 +4507,7 @@ const AdaptivePlayerTrolling = (() => {
   // Do not bypass invisibility, sanctuary, blocked paths or enemy-turn rules.
   function takeAdaptiveHunterTurn(enemy) {
     if(!active() || !['low_hp_carrion','reckless_fighter'].includes(enemy?.adaptiveEventId) ||
-        !enemy.alive || enemy.hp<=0 || !onCurrentLevel(enemy))return false
+        !enemy.alive || enemy.hp<=0 || !presentOnCurrentLevel(enemy))return false
     const distance=Math.max(Math.abs(enemy.x-player.x),Math.abs(enemy.y-player.y))
     if(distance<=Math.max(ATTACK_RANGE,effectiveAggroRange(enemy)))return false
     const step=enemyFindStep(enemy,true)
@@ -4578,7 +4578,7 @@ const AdaptivePlayerTrolling = (() => {
           !occupied.has(keyXY(x,y)) &&
           !groundItemAt(x, y) &&
           !npcs.some(n=>n.x===x&&n.y===y&&(n.level===currentZ||(currentZ===0&&n.level==null))) &&
-          !enemies.some(e=>e.alive&&onCurrentLevel(e)&&e.x===x&&e.y===y) &&
+          !enemies.some(e=>e.alive&&presentOnCurrentLevel(e)&&e.x===x&&e.y===y) &&
           entrances.every(p=>Math.max(Math.abs(p.x-x),Math.abs(p.y-y))>settings.minStairDistance) &&
           trollingSafeSpawn(x,y,currentZ,currentLevelKind())) {
         sites.push({x,y})

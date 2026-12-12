@@ -14,7 +14,7 @@ const ArtifactSpirits = (() => {
   function residualDebtSource() { return debtOwed()>0 ? timeShift().curseSourceId : null }
   function debtQualifies() {
     return debtOwed()>0 && !blocksEnemyActions() && !playerInsideSanctuary() && enemies.some(e=>
-      e.alive && e.hp>0 && e.alarmed && !isCommanded(e) && !enemyIsPassive(e) && onCurrentLevel(e) &&
+      e.alive && e.hp>0 && e.alarmed && !isCommanded(e) && !enemyIsPassive(e) && presentOnCurrentLevel(e) &&
       Math.max(Math.abs(e.x-player.x),Math.abs(e.y-player.y))<=effectiveAggroRange(e))
   }
   function feedback(message,popup,tone='info') {
@@ -82,13 +82,13 @@ const ArtifactSpirits = (() => {
   function linkRemaining() { return link() ? Math.max(0,Math.min(artifactRule('soul_link','duration'),link().until-turnCount)) : 0 }
   function linkTargets() { return enemies.filter(e=>!enemyIsPassive(e) && !enemyInvisibleActive(e) && ArtifactOmens.visible(e)) }
   function knownEndpoint(e) {
-    return onCurrentLevel(e) && !(enemyHasAbility(e,'invisibility') && e.invisibleUntilTurn>turnCount) && enemyCanBeSeen(e) && undergroundTileVisible(e.x,e.y) &&
+    return presentOnCurrentLevel(e) && !(enemyHasAbility(e,'invisibility') && e.invisibleUntilTurn>turnCount) && enemyCanBeSeen(e) && undergroundTileVisible(e.x,e.y) &&
       (currentZ!==0 || (e.x-player.x)**2+(e.y-player.y)**2<=UndergroundFov.RADIUS**2)
   }
   function validLink() {
     const l=link()
     return !!l && l.until>=turnCount && l.z===currentZ && l.levelKind===currentLevelKind() &&
-      l.ids.every(id=>id===playerEndpoint || (endpoint(id) && onCurrentLevel(endpoint(id))))
+      l.ids.every(id=>id===playerEndpoint || (endpoint(id) && presentOnCurrentLevel(endpoint(id))))
   }
   function clearLink(announce=true) {
     if (!link()) return
@@ -185,7 +185,7 @@ const ArtifactSpirits = (() => {
   function validCommand() {
     const c=command()
     const actor=c && endpoint(c.ghostId)
-    return !!actor && actor.hp>0 && onCurrentLevel(actor) && c.until>=turnCount && c.z===currentZ && c.levelKind===currentLevelKind()
+    return !!actor && actor.hp>0 && presentOnCurrentLevel(actor) && c.until>=turnCount && c.z===currentZ && c.levelKind===currentLevelKind()
   }
   function isCommanded(e) { return !!e && command()?.ghostId===e.id && validCommand() }
   function commandRemaining() { return validCommand()?Math.max(0,Math.min(artifactRule('command','duration'),command().until-turnCount)):0 }
@@ -204,7 +204,7 @@ const ArtifactSpirits = (() => {
     if (!validCommand() || (endOfTurn && c.until<=turnCount)) {clearCommand();return}
     if (c.targetId!==null) {
       const target=endpoint(c.targetId)
-      if (!target || target.hp<=0 || !onCurrentLevel(target) || enemyInsideSanctuary(target)) clearCommandTarget()
+      if (!target || target.hp<=0 || !presentOnCurrentLevel(target) || enemyInsideSanctuary(target)) clearCommandTarget()
     }
   }
   function commandPlayerAggression(e) {
@@ -391,7 +391,7 @@ const ArtifactSpirits = (() => {
   }
   function dist(a,b) { return Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y)) }
   function freeOfActors(x,y,except=null) {
-    return !ArtifactCraftwork.weaponAt(x,y) && !Mimics.hiddenAt(x,y) && !enemies.some(e=>e!==except && e.alive && onCurrentLevel(e) && e.x===x && e.y===y) &&
+    return !ArtifactCraftwork.weaponAt(x,y) && !Mimics.hiddenAt(x,y) && !enemies.some(e=>e!==except && e.alive && presentOnCurrentLevel(e) && e.x===x && e.y===y) &&
       !(currentZ===0 && npcs.some(n=>n.x===x && n.y===y))
   }
   function ordinaryFloor(x,y) {
@@ -474,13 +474,13 @@ const ArtifactSpirits = (() => {
         const x=target.x-line.sx,y=target.y-line.sy
         if(!enemyKnockbackTerrainOpen(target,x,y)||!freeOfActors(x,y,target)) break
         forceEnemyPosition(target,x,y)
-        if(!target.alive||target.hp<=0||player.hp<=0||deathTransition||currentZ!==z||currentLevelKind()!==kind||!onCurrentLevel(target)||target.x!==x||target.y!==y||Frostwalker.stranded(target)) return
+        if(!target.alive||target.hp<=0||player.hp<=0||deathTransition||currentZ!==z||currentLevelKind()!==kind||!presentOnCurrentLevel(target)||target.x!==x||target.y!==y||Frostwalker.stranded(target)) return
       }
       if(target.x!==fromX||target.y!==fromY) beginEnemyMoveAnim(target,fromX,fromY)
     }
-    if(!ArtifactProfanum.prone(player) && target.alive && target.hp>0 && onCurrentLevel(target) && dist(player,target)===1 && player.hp>0 && !deathTransition) {
+    if(!ArtifactProfanum.prone(player) && target.alive && target.hp>0 && presentOnCurrentLevel(target) && dist(player,target)===1 && player.hp>0 && !deathTransition) {
       await playerAttackEnemy(target,null,id==='charge'?{single:true,atkMultiplier:1+def.atkPerTile*(line.distance-1),dodgeMultiplier:.5,knockback:true}:{single:true})
-      if(id==='web_pull' && target.alive && target.hp>0 && onCurrentLevel(target) && !enemyImmunityActive(target)) applyEnemyImmobilization(target,'root',def.duration)
+      if(id==='web_pull' && target.alive && target.hp>0 && presentOnCurrentLevel(target) && !enemyImmunityActive(target)) applyEnemyImmobilization(target,'root',def.duration)
     }
   }
   function soulTargets(item) {

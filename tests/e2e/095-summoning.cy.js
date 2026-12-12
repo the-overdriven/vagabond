@@ -48,6 +48,8 @@ describe('Once-only monster summoning', () => {
         const children=enemies.filter(e=>e!==caster)
         summonCheck(children.length===3 && children.every(e=>e.baseName==='Ghoul'),'whole cast summons Ghouls')
         summonCheck(children.every(e=>e.hp===ENEMY_TEMPLATE_BY_NAME.Ghoul.hp && e.atk===ENEMY_TEMPLATE_BY_NAME.Ghoul.atk),'Ghoul template stats')
+        summonCheck(children.every(e=>!e.nightDormant && occupied.has(keyXY(e.x,e.y))),
+          'magically summoned Ghouls are present in daylight')
         summonCheck(caster.summonUsed,'one cast per Lich')
       } finally {chance=previous.chance;randInt=previous.randInt}
     })()`))

@@ -10,7 +10,7 @@ function enemyChargeLine(e, charge = enemyHasAbility(e, 'charge')) {
   const cornerOpen = (x, y) => isWalkable(x, y) && !grasslandTrees.has(keyXY(x, y))
   const clear = (x, y) => (charge ? CHARGE_LINE_TILES : PULL_LINE_TILES).has(map[y]?.[x]) &&
     !enemySanctuaryTileForbidden(e, x, y) && cornerOpen(x, y) && !ArtifactCraftwork.weaponAt(x,y) &&
-    !enemies.some(other => other !== e && other.alive && onCurrentLevel(other) && other.x === x && other.y === y) &&
+    !enemies.some(other => other !== e && other.alive && presentOnCurrentLevel(other) && other.x === x && other.y === y) &&
     !(currentZ === 0 && npcs.some(n => n.x === x && n.y === y))
   return straightRushLine(e,player,charge ? 3 : 2,effectiveAggroRange(e),clear,cornerOpen)
 }
@@ -63,7 +63,7 @@ function enemyKnockback(e, line, charge = false) {
   if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H ||
       !playerForcedTerrainOpen(x,y) ||
       grasslandTrees.has(keyXY(x, y)) ||
-      enemies.some(other => other.alive && onCurrentLevel(other) && other.x === x && other.y === y) ||
+      enemies.some(other => other.alive && presentOnCurrentLevel(other) && other.x === x && other.y === y) ||
       (currentZ === 0 && npcs.some(n => n.x === x && n.y === y))) return
   if (line.sx && line.sy &&
       (!playerForcedTerrainOpen(player.x + line.sx, player.y) ||

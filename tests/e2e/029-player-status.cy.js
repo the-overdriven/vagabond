@@ -191,5 +191,17 @@ describe('Active player statuses', () => {
     cy.get('[data-status="regen"]').trigger('keydown', {key:'Escape'})
     cy.get('#playerStatusDetail').should('not.be.visible')
     cy.window().then(win => expect(win.eval('turnCount')).to.equal(turn))
+    cy.window().then(win => win.eval('inspect()'))
+    cy.get('#logpanel').should('contain.text', 'The morning sun hangs low in the east.')
+    cy.window().then(win => expect(win.eval('turnCount')).to.equal(turn))
+    cy.readFile('tests/helpers/day-night-checks.js', 'utf8').then(source =>
+      cy.window().then(win => {
+        win.eval(source)
+        win.eval(
+          'turnCount = worldCycleStartTurn + 500;' +
+          "map[player.y][player.x + 2] = 'boulder';" +
+          'checkSurfaceCanopyInFog((ok, message) => { if (!ok) throw Error(message) })'
+        )
+      }))
   })
 })

@@ -48,9 +48,9 @@ const Campfires = (() => {
     if (!item.count) player.inventory.splice(index, 1)
     return true
   }
-  function gather() {
+  function gather(lightMultiplier = 1) {
     if (count('brushwood') >= FUEL_LIMIT) return false
-    if (!chance(0.75)) return false
+    if (!chance(0.75 * lightMultiplier)) return false
     addInventoryItem('brushwood')
     log('You gather a bundle of dry brushwood.', 'loot')
     return true
@@ -73,7 +73,7 @@ const Campfires = (() => {
         DungeonHazards.activeCrusherStatus()) return 'It is unsafe to camp here.'
     // Perception must use world geometry, never camera position, viewport size
     // or animation progress: replay and mobile obey the same safety rule.
-    if (enemies.some(e => e.alive && onCurrentLevel(e) && !enemyIsPassive(e) &&
+    if (enemies.some(e => e.alive && presentOnCurrentLevel(e) && !enemyIsPassive(e) &&
         enemyCanBeSeen(e) &&
         UndergroundFov.canSee(map,player.x,player.y,e.x,e.y,UndergroundFov.RADIUS) && enemyHasSight(e))) return 'A visible enemy threatens the camp.'
     return ''

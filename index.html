@@ -1479,6 +1479,8 @@ more difficult:
   function performInspect() {
     const scope = recordReplayAction({type: 'inspect'})
     try {
+      const time = surfaceTimeDescription()
+      if (time) log(time, 'info')
       ArtifactWayfaring.describeCave(player.x,player.y)
       const entered = enterCave(true)
       if (entered?.then) return entered.finally(() => finishRecordedReplayAction(scope))
@@ -1711,7 +1713,7 @@ more difficult:
     const matches=e=>(e.level??0)===z && (!e.levelKind || e.levelKind===kind)
     const sameFloor = z === currentZ && kind === currentLevelKind()
     if (sameFloor && ArtifactCraftwork.weaponAt(x,y)) return false
-    const actors=enemies.filter(e=>e.alive && matches(e))
+    const actors=enemies.filter(e=>e.alive && !e.nightDormant && matches(e))
     if(kind==='surface')actors.push(...npcs)
     const occupants=actors.filter(e=>e.x===x && e.y===y)
     // Earthmaw mounds reserve the exact square; stair travel must not shove
@@ -1780,13 +1782,17 @@ more difficult:
     return level === 0 ? currentZ === 0 : currentZ === level
   }
 
+  function presentOnCurrentLevel(entity) {
+    return !entity?.nightDormant && onCurrentLevel(entity)
+  }
+
   // World generation temporarily uses `occupied` across its placement passes.
   // During play it must describe only actors on the active map: two creatures
   // on different floors may legitimately stand at the same x/y coordinates.
   function rebuildActiveLevelOccupancy() {
     const active = new Set()
     for (const e of enemies) {
-      if (e.alive && onCurrentLevel(e) && e.pendingAbility?.type !== 'burrow')
+      if (e.alive && presentOnCurrentLevel(e) && e.pendingAbility?.type !== 'burrow')
         active.add(keyXY(e.x,e.y))
     }
     if (currentZ === 0) for (const n of npcs) active.add(keyXY(n.x,n.y))
@@ -2232,7 +2238,7 @@ more difficult:
     if (leaves.some(leaf =>
       (leaf.x === player.x && leaf.y === player.y) ||
       ArtifactCraftwork.weaponAt(leaf.x,leaf.y) ||
-      enemies.some(e => e.alive && onCurrentLevel(e) && e.x === leaf.x && e.y === leaf.y) ||
+      enemies.some(e => e.alive && presentOnCurrentLevel(e) && e.x === leaf.x && e.y === leaf.y) ||
       (currentZ === 0 && npcs.some(n => n.x === leaf.x && n.y === leaf.y)))) return false
     for (const leaf of leaves) map[leaf.y][leaf.x] = closedTile
     minimapDirty = true
@@ -2327,7 +2333,7 @@ more difficult:
       enemy,
       index,
       distance: Math.max(Math.abs(enemy.x - x), Math.abs(enemy.y - y))
-    })).filter(entry => entry.enemy.alive && onCurrentLevel(entry.enemy) &&
+    })).filter(entry => entry.enemy.alive && presentOnCurrentLevel(entry.enemy) &&
       !entry.enemy.alarmed && entry.distance >= minDistance)
       .sort((a, b) => a.distance - b.distance ||
         String(a.enemy.id || '').localeCompare(String(b.enemy.id || '')) || a.index - b.index)
@@ -2349,7 +2355,7 @@ more difficult:
     const config = currentDungeonPackageConfig()?.crates
     const radius = config?.alarmNearbyRadius ?? ALARM_TRIGGER_RANGE
     for (const enemy of enemies) {
-      if (!enemy.alive || !onCurrentLevel(enemy)) continue
+      if (!enemy.alive || !presentOnCurrentLevel(enemy)) continue
       if (Math.max(Math.abs(enemy.x - x), Math.abs(enemy.y - y)) > radius) continue
       if (alarmEnemy(enemy) && enemyIsVisibleOnMainView(enemy))
         log(`${enemy.name} is alarmed by the noise.`, 'bad')
@@ -3233,7 +3239,7 @@ more difficult:
     // Target identity is global, but a foe on another Z level can no longer
     // sustain the current direct-hit series.
     if (player.artifactMaliceTargetId && !enemies.some(e => e.alive && e.hp > 0 &&
-        e.id === player.artifactMaliceTargetId && onCurrentLevel(e)))
+        e.id === player.artifactMaliceTargetId && presentOnCurrentLevel(e)))
       artifactClearGrowingMalice()
     if (voluntary) artifactDancerMovement()
     // Binding belongs to the victim, not to its source weapon. Every real
@@ -3285,7 +3291,7 @@ more difficult:
   function martialBraveryActive(e) {
     if (!playerHasArtifactAbility('martial_bravery')) return false
     return artifactStrongEnemy(e) || enemies.filter(other => other.alive && other.hp > 0 &&
-      onCurrentLevel(other) && Math.max(Math.abs(other.x-player.x),Math.abs(other.y-player.y)) === 1).length >= 3
+      presentOnCurrentLevel(other) && Math.max(Math.abs(other.x-player.x),Math.abs(other.y-player.y)) === 1).length >= 3
   }
 
   function artifactMeleeDamageMultiplier(e) {
@@ -3321,7 +3327,7 @@ more difficult:
   // Additional targets take their own DEF reduction and one ordinary seeded
   // damage roll. A splash is never another direct weapon hit.
   function artifactSplashDamage(target, strength, cause, message) {
-    if (!target.alive || target.hp <= 0 || !onCurrentLevel(target) || enemyImmunityActive(target)) return
+    if (!target.alive || target.hp <= 0 || !presentOnCurrentLevel(target) || enemyImmunityActive(target)) return
     ArtifactWayfaring.playerAggression(target)
     const damage = damageRoll(strength, twoHandedDefence(enemyDef(target)))
     resolveArtifactSideHit(target, damage, cause, message)
@@ -3346,7 +3352,7 @@ more difficult:
     let nearest = Infinity
     let targets = []
     for (const enemy of enemies) {
-      if (enemy === primary || !enemy.alive || enemy.hp <= 0 || !onCurrentLevel(enemy) ||
+      if (enemy === primary || !enemy.alive || enemy.hp <= 0 || !presentOnCurrentLevel(enemy) ||
           !undergroundTileVisible(enemy.x, enemy.y) || !enemyCanBeSeen(enemy)) continue
       const distance = Math.max(Math.abs(enemy.x - primary.x), Math.abs(enemy.y - primary.y))
       if (distance > nearest) continue
@@ -3368,7 +3374,7 @@ more difficult:
     const strength = damage * artifactRule('cleave','damageFraction')
     // Snapshot eligible targets before the first side hit can kill an actor.
     const targets = enemies.filter(other => other !== primary && other.alive && other.hp > 0 &&
-      onCurrentLevel(other) && Math.max(Math.abs(other.x-player.x),Math.abs(other.y-player.y)) === 1 &&
+      presentOnCurrentLevel(other) && Math.max(Math.abs(other.x-player.x),Math.abs(other.y-player.y)) === 1 &&
       Math.max(Math.abs(other.x-primary.x),Math.abs(other.y-primary.y)) === 1)
     for (const other of targets) artifactSplashDamage(other,strength,'cleave','Your cleave strikes the')
   }
@@ -3378,7 +3384,7 @@ more difficult:
     const radius = artifactRule('soulburst','radius')
     const strength = killingDamage * artifactRule('soulburst','damageFraction')
     const targets = enemies.filter(other => other.alive && other.hp > 0 &&
-      onCurrentLevel(other) && Math.max(Math.abs(other.x-victim.x),Math.abs(other.y-victim.y)) <= radius &&
+      presentOnCurrentLevel(other) && Math.max(Math.abs(other.x-victim.x),Math.abs(other.y-victim.y)) <= radius &&
       UndergroundFov.canSee(map,victim.x,victim.y,other.x,other.y))
     if (enemyIsVisibleOnMainView(victim))
       artifactAbilityMessage('soulburst',`Soulburst erupts from the ${victim.name}!`,
@@ -3481,7 +3487,7 @@ more difficult:
       log(`You knock the ${item.base || item.name} from the ${e.name}'s grip!`, 'good')
       spawnDamageNumber(e.x,e.y,'Disarmed!','#d8bd92')
       if (converted) spawnRareDropAnim({...e,x:spot.x,y:spot.y})
-      if (onCurrentLevel(e) && undergroundTileVisible(spot.x, spot.y))
+      if (presentOnCurrentLevel(e) && undergroundTileVisible(spot.x, spot.y))
         playLootSound(lootSoundPriority(item, e.tier))
     }
     return true
@@ -3489,9 +3495,9 @@ more difficult:
 
   function artifactFearAuraOnFleeStep(source) {
     if (!playerHasArtifactAbility('fear_aura') || source.artifactFearAuraOnly ||
-        !onCurrentLevel(source) || source.fearTurns <= 0) return
+        !presentOnCurrentLevel(source) || source.fearTurns <= 0) return
     for (const other of enemies) {
-      if (other === source || !other.alive || other.hp <= 0 || !onCurrentLevel(other) ||
+      if (other === source || !other.alive || other.hp <= 0 || !presentOnCurrentLevel(other) ||
           Math.max(Math.abs(other.x-source.x),Math.abs(other.y-source.y)) > 1 ||
           other.artifactFearAuraCheckedTurn === turnCount) continue
       // One seeded attempt per candidate per player turn, never per fleeing enemy.
@@ -3504,9 +3510,9 @@ more difficult:
 
   function artifactExecutionersAura(victim,beforeHp) {
     if (!playerHasArtifactAbility('executioners_aura') || beforeHp !== ArtifactOmens.enemyMaxHp(victim) ||
-        !onCurrentLevel(victim)) return
+        !presentOnCurrentLevel(victim)) return
     for (const other of enemies) {
-      if (!other.alive || other.hp <= 0 || !onCurrentLevel(other) ||
+      if (!other.alive || other.hp <= 0 || !presentOnCurrentLevel(other) ||
           Math.max(Math.abs(other.x-victim.x),Math.abs(other.y-victim.y)) >
             artifactRule('executioners_aura','radius')) continue
       if (ArtifactOmens.proc('executioners_aura',artifactRule('executioners_aura','chance'),
@@ -3535,7 +3541,7 @@ more difficult:
       return true
     }
     const others=enemies.filter(other=>other!==e && other.alive && other.hp>0 &&
-      onCurrentLevel(other) && Math.max(Math.abs(other.x-e.x),Math.abs(other.y-e.y))===1)
+      presentOnCurrentLevel(other) && Math.max(Math.abs(other.x-e.x),Math.abs(other.y-e.y))===1)
     if (!others.length) return true
     const target=pick(others)
     if (enemyImmunityActive(target)) return true
@@ -3612,7 +3618,7 @@ more difficult:
   }
 
   function pushEnemyFromPlayer(e, source = 'critical strike') {
-    if (!e.alive || e.hp <= 0 || !onCurrentLevel(e) ||
+    if (!e.alive || e.hp <= 0 || !presentOnCurrentLevel(e) ||
         ArtifactGeomancy.petrified(e) || ArtifactGeomancy.buried(e)) return false
     const dx=Math.sign(e.x-player.x), dy=Math.sign(e.y-player.y)
     if (!dx && !dy) return false
@@ -3620,7 +3626,7 @@ more difficult:
     const extra = ArtifactWayfaring.extraDownhillPush(e, e.x+dx, e.y+dy)
     let moved = false
     for (let step=0; step<1+extra; step++) {
-      if (!e.alive || e.hp <= 0 || !onCurrentLevel(e)) break
+      if (!e.alive || e.hp <= 0 || !presentOnCurrentLevel(e)) break
       const x=e.x+dx,y=e.y+dy
       if (!enemyKnockbackTileOpen(e,x,y) ||
           (dx && dy && (!enemyKnockbackTileOpen(e,e.x+dx,e.y) ||
@@ -3722,12 +3728,12 @@ more difficult:
     if (active.has('vigorplate') && player.hp >= playerMaxHp() * 0.75)
       bonus += Math.max(3, Math.floor(baseDefense * 0.30))
     if (active.has('hold_the_line'))
-      bonus += Math.min(3, enemies.filter(e => e.alive && e.hp > 0 && onCurrentLevel(e) &&
+      bonus += Math.min(3, enemies.filter(e => e.alive && e.hp > 0 && presentOnCurrentLevel(e) &&
         Math.max(Math.abs(e.x - player.x), Math.abs(e.y - player.y)) === 1).length)
     bonus += artifactAlchemistGuardBonus()
     if (active.has('boneplate')) bonus += artifactBoneplateStacks()
     if (active.has('plague_mail')) bonus += enemies.filter(e => e.alive && e.hp > 0 &&
-      onCurrentLevel(e) && e.poisonTurns > 0 &&
+      presentOnCurrentLevel(e) && e.poisonTurns > 0 &&
       Math.max(Math.abs(e.x - player.x), Math.abs(e.y - player.y)) <= artifactRule('plague_mail','radius')).length
     return bonus
   }
@@ -3757,7 +3763,7 @@ more difficult:
   }
 
   function artifactOnEnemyDeath(e) {
-    if (!playerHasArtifactAbility('boneplate') || !onCurrentLevel(e) ||
+    if (!playerHasArtifactAbility('boneplate') || !presentOnCurrentLevel(e) ||
         Math.max(Math.abs(player.x-e.x), Math.abs(player.y-e.y)) > artifactRule('boneplate','radius')) return
     const remaining = (player.artifactBoneplateExpiries || []).filter(expiry => expiry > turnCount)
     if (remaining.length >= artifactRule('boneplate','maxStacks')) return
@@ -3811,7 +3817,7 @@ more difficult:
   // Commit once, after any pre-impact intervention. Other damage sources use
   // the same adapter and retain their existing post-impact rescue rules.
   function damageEnemyHp(enemy,amount,context={}) {
-    if (!enemy.alive || enemy.hp<=0) return 0
+    if (!enemy.alive || enemy.hp<=0 || enemy.nightDormant) return 0
     if (amount>0 && context.playerCredit && !context.command && !context.linked && !context.periodic)
       ArtifactSpirits.commandPlayerAggression(enemy)
     const before=enemy.hp
@@ -3823,6 +3829,7 @@ more difficult:
     if (lost>0) {
       context.onDamage?.(lost)
       ArtifactProfanum.wake(enemy)
+      if (nightEnemyAsleep(enemy)) wakeSleepingEnemy(enemy)
       if (context.playerCredit && !context.periodic) ArtifactProfanum.clearBait(enemy)
     }
     ArtifactSpirits.damageResolved(enemy,lost,context)
@@ -3946,7 +3953,7 @@ more difficult:
   function artifactShieldBash(e) {
     if (!playerHasArtifactAbility('shield_bash') || !player.equip.shield || !e.alive ||
         enemyImmunityActive(e) ||
-        !onCurrentLevel(e) || Math.max(Math.abs(e.x-player.x),Math.abs(e.y-player.y)) !== 1 ||
+        !presentOnCurrentLevel(e) || Math.max(Math.abs(e.x-player.x),Math.abs(e.y-player.y)) !== 1 ||
         !ArtifactOmens.proc('shield_bash',artifactRule('shield_bash','chance'))) return false
     const wasEnraged = enemyIsEnraged(e)
     const damage = damageRoll(playerDef() * artifactRule('shield_bash','defFraction'), enemyDef(e))
@@ -4772,7 +4779,7 @@ more difficult:
     if (!permanent && !excludePotions && player.berserkTurns > 0) a += player.berserkBonus
     if (!permanent && player.mummyCurseTurns > 0) a -= 2
     if (!permanent && playerHasArtifactAbility('fear_eater')) {
-      const terrified = enemies.filter(e=>e.alive && e.hp>0 && onCurrentLevel(e) &&
+      const terrified = enemies.filter(e=>e.alive && e.hp>0 && presentOnCurrentLevel(e) &&
         e.fearTurns>0 && Math.max(Math.abs(e.x-player.x),Math.abs(e.y-player.y)) <=
           artifactRule('fear_eater','radius') && enemyIsVisibleOnMainView(e)).length
       a += Math.min(artifactRule('fear_eater','maxBonus'),terrified)
@@ -4854,7 +4861,7 @@ more difficult:
     }
     if (!permanent && player.slowTurns > 0 && !playerHasArtifactAbility('fleetfoot'))
       s = slowedCombatSpeed(s)
-    return s
+    return s - (!permanent && surfaceIsNight() ? 1 : 0)
   }
 
   function playerSpd(permanent = false) {
@@ -5136,7 +5143,10 @@ more difficult:
     // monster's actual ability catalog, so the powers return after movement.
     if (enemy?.artifactBound && ['flee', 'thief', 'evades'].includes(ability)) return false
     if (enemy?.groundingLostAbilities?.includes(ability)) return false
-    return !(ability === 'fly' && ArtifactProfanum.sleeping(enemy)) && !!enemy?.abilities?.includes(ability)
+    if (!enemy?.abilities?.includes(ability)) return false
+    if (ability !== 'fly') return true
+    if (ArtifactProfanum.sleeping(enemy, surfaceTravelTurn ?? turnCount)) return false
+    return !surfaceFlightPaused(enemy) || !canStandAfterLanding(enemy.x, enemy.y)
   }
 
   // Shared monster spawn constructor. The species template supplies natural
@@ -5164,7 +5174,7 @@ more difficult:
 
   function createSummonedEnemy(template, source, spot, options = {}) {
     const summoned = summonedEnemyDraft(template, source, spot, options)
-    addEnemy(summoned)
+    addEnemy(summoned, {presentAtSpawn: true})
     alarmEnemy(summoned)
     occupied.add(keyXY(spot.x, spot.y))
     if (!options.quiet) spawnDamageNumber(spot.x, spot.y, 'Summoned!', '#b998df', 0, SUMMON_ANIM_MS)
@@ -5179,7 +5189,7 @@ more difficult:
         (!requireFloor || isWalkable(p.x,p.y)) &&
         DungeonTraps.safeSpawn(p.x,p.y,currentZ,currentLevelKind()) &&
         !(p.x === player.x && p.y === player.y) &&
-        !enemies.some(e => e.alive && onCurrentLevel(e) && e.x === p.x && e.y === p.y) &&
+        !enemies.some(e => e.alive && presentOnCurrentLevel(e) && e.x === p.x && e.y === p.y) &&
         !npcs.some(n => currentZ === 0 && n.x === p.x && n.y === p.y))
   }
 
@@ -5192,7 +5202,7 @@ more difficult:
     if (!playerHasArtifactAbility('soul_eater') || !victim.humanoid ||
         (victim.artifactSoulGhost || victim.soulVesselGhost) || (victim.family || enemyTemplateForSavedEnemy(victim)?.family) === 'undead' ||
         (victim.baseName || victim.name) === 'Ghost' ||
-        !onCurrentLevel(victim) ||
+        !presentOnCurrentLevel(victim) ||
         enemies.some(e => e.alive && e.artifactSoulGhost)) return false
     const template = ENEMY_TEMPLATE_BY_NAME.Ghost
     const spots = summonAdjacentSpots(victim,template,true)
@@ -5324,14 +5334,22 @@ more difficult:
       !!safeGround && chance(WYVERN_SLEEP_CONFIG.spawnChance)
   }
 
+  function naturallySleeping(e, atTurn = turnCount) {
+    return !!e?.sleeping || nightEnemyAsleep(e, atTurn)
+  }
+
   function wakeSleepingEnemy(e) {
-    if (!e.sleeping) return
+    if (!naturallySleeping(e)) return
     e.sleeping = false
-    if (e.hp > 0 && onCurrentLevel(e) && enemyIsVisibleOnMainView(e)) log(`The ${e.name} wakes and takes flight!`, 'bad')
+    e.nightSleeping = false
+    if (e.hp > 0 && presentOnCurrentLevel(e) && enemyIsVisibleOnMainView(e)) {
+      const waking = enemyHasAbility(e, 'fly') ? 'wakes and takes flight' : 'wakes up'
+      log(`The ${e.name} ${waking}!`, 'bad')
+    }
   }
 
   function sleepingEnemyTurn(e, hidden, dist) {
-    if (!e.sleeping) return false
+    if (!naturallySleeping(e)) return false
     const spotsPlayer = !hidden && dist <= effectiveAggroRange(e) &&
       enemyHasSight(e) && !forestConcealsPlayer(e, dist)
     if (spotsPlayer) {
@@ -5339,11 +5357,11 @@ more difficult:
       e.aware = true
       e.forestConcealX = null; e.forestConcealY = null
       logEnemySpotting(e)
-    } else if (dist <= WYVERN_SLEEP_CONFIG.activeRadius && chance(WYVERN_SLEEP_CONFIG.wakeChance)) alarmEnemy(e)
-    return e.sleeping
+    } else if (e.sleeping && dist <= WYVERN_SLEEP_CONFIG.activeRadius && chance(WYVERN_SLEEP_CONFIG.wakeChance)) alarmEnemy(e)
+    return naturallySleeping(e)
   }
 
-  function addEnemy(enemy) {
+  function addEnemy(enemy, {presentAtSpawn = false} = {}) {
     if (!enemy.id) enemy.id = `enemy_${nextEnemyId++}`
     else {
       const m = String(enemy.id).match(/^enemy_(\d+)$/)
@@ -5357,6 +5375,9 @@ more difficult:
     enemy.hiddenLeaderGroupId = enemy.adaptiveEventId === 'hidden_leader' &&
       typeof enemy.hiddenLeaderGroupId === 'string' ? enemy.hiddenLeaderGroupId : null
     enemy.family = tmpl?.family
+    enemy.nightDormant = !presentAtSpawn && isSurfaceEnemy(enemy) && tmpl?.nightCreature === true && !worldIsNight()
+    enemy.nightSleepIndex = -1
+    enemy.nightSleeping = false
     enemy.abilities = [...(enemy.abilities ?? tmpl?.abilities ?? [])]
     // Permanent Grounding affects this monster, never its species template.
     enemy.groundingLostAbilities = Array.isArray(enemy.groundingLostAbilities)
@@ -5605,7 +5626,7 @@ more difficult:
     e.maxHp = e.hp
     prepareEnemyEquipment(e)
     addEnemy(e)
-    occupied.add(keyXY(e.x, e.y))
+    if (!e.nightDormant) occupied.add(keyXY(e.x, e.y))
     const hunter = npcs.find(n => n.name === 'Old Hunter') || villageCenter || spawnPoint
     const direction = trackDirection(e.x - hunter.x, e.y - hunter.y)
     oldHunterQuest = {
@@ -5671,7 +5692,7 @@ more difficult:
         distance[next] = distance[cell] + 1; queue[tail++] = next
       }
     }
-    const reachable = hunterLivingEnemies().filter(e => (e.level || 0) === 0 &&
+    const reachable = hunterLivingEnemies().filter(e => isSurfaceEnemy(e) && !e.nightDormant &&
       Number.isInteger(e.x) && Number.isInteger(e.y) && e.x >= 0 && e.x < MAP_W && e.y >= 0 && e.y < MAP_H &&
       distance[e.y * MAP_W + e.x] >= 0)
     const tier3 = reachable.filter(e => e.tier === 3)
@@ -6150,6 +6171,7 @@ more difficult:
       if (meta) { meta.moved = true; meta.rngAfter = replayRngIndex; npcDiag.push(meta) }
     }
     WanderingTravellers.replaceEscortedTraveller()
+    if (surfaceIsNight()) syncNightCreatures()
     if (replayPlaying && npcDiag.length === 0) replayNpcDiagnostics = npcDiag
   }
 
@@ -6780,7 +6802,7 @@ more difficult:
     if (!cfg) return
     const distance = target => Math.max(Math.abs(target.x - source.x), Math.abs(target.y - source.y))
     const candidates = enemies.filter(target => target !== source && target.alive &&
-      onCurrentLevel(target) && !target.alarmed && !enemyIsPassive(target) &&
+      presentOnCurrentLevel(target) && !target.alarmed && !enemyIsPassive(target) &&
       (target.rareFleeTurns ?? 0) <= 0 && distance(target) <= ALARM_TRIGGER_RANGE)
       .sort((a, b) => distance(a) - distance(b) || (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0))
     const target = candidates[0]
@@ -6878,11 +6900,11 @@ more difficult:
   }
 
   function enemyGangPower(e) {
-    if (!e.alive || e.hp <= 0 || !onCurrentLevel(e) || !enemyHasAbility(e, 'gangPower')) return 0
+    if (!e.alive || e.hp <= 0 || !presentOnCurrentLevel(e) || !enemyHasAbility(e, 'gangPower')) return 0
     const species = e.baseName || e.name
     const range = effectiveAggroRange(e)
     return enemies.filter(other => other !== e && other.alive && other.hp > 0 &&
-      onCurrentLevel(other) && (other.baseName || other.name) === species &&
+      presentOnCurrentLevel(other) && (other.baseName || other.name) === species &&
       Math.max(Math.abs(other.x - e.x), Math.abs(other.y - e.y)) <= range).length
   }
 
@@ -6964,7 +6986,7 @@ more difficult:
     if (extraAttackKind === true) extraAttackKind = 'grace'
     const isExtraAttack = extraAttackKind !== null && extraAttackKind !== false
     ArtifactProfanum.clearBait(e)
-    if (ArtifactGeomancy.buried(e) || rareFleeBlocksAttack(e)) return false
+    if (e.nightDormant || ArtifactGeomancy.buried(e) || rareFleeBlocksAttack(e)) return false
     ArtifactProfanum.endPlayingDead()
     ArtifactProfanum.endDisguise()
     const juggled = !isExtraAttack && !strike.single && !strike.forced && ArtifactProfanum.rotateWeapon()
@@ -7195,6 +7217,8 @@ more difficult:
   }
 
   function enemyAttackPlayer(e, isExtraAttack = false, hitMultiplier = 1, charge = null, options = null) {
+    if (e.nightDormant || nightEnemyAsleep(e) ||
+        (surfaceFlightPaused(e) && !canStandAfterLanding(e.x, e.y))) return false
     if (ArtifactSpirits.isCommanded(e) || ArtifactSpirits.blocksEnemyActions() || ArtifactProfanum.cannotAct(e) || ArtifactProfanum.hidesFrom(e)) return false
     if (Frostwalker.stranded(e) || ArtifactWayfaring.truce(e)) return false
     if (e.summonedTurn === turnCount || enemyInsideSanctuary(e) || playerInsideSanctuary()) return false
@@ -7367,7 +7391,7 @@ more difficult:
 
   function projectileCreatureBlocks(e, x, y) {
     for (const other of enemies) {
-      if (other === e || !other.alive || !onCurrentLevel(other) || enemyHasAbility(other, 'fly')) continue
+      if (other === e || !other.alive || !presentOnCurrentLevel(other) || enemyHasAbility(other, 'fly')) continue
       if (other.x === x && other.y === y) return true
     }
     if (currentZ === 0 && npcs.some(n => n.x === x && n.y === y)) return true
@@ -7385,7 +7409,7 @@ more difficult:
 
   function playerBowShotPath(e) {
     const bow = equippedShortBow()
-    if (!bow || !e?.alive || !onCurrentLevel(e) || !undergroundTileVisible(e.x, e.y) || !enemyCanBeSeen(e)) return null
+    if (!bow || !e?.alive || !presentOnCurrentLevel(e) || !undergroundTileVisible(e.x, e.y) || !enemyCanBeSeen(e)) return null
     if (Math.max(Math.abs(e.x - player.x), Math.abs(e.y - player.y)) > playerBowRange(bow)) return null
     const origin = {x:player.x, y:player.y}
     if (!UndergroundFov.canSee(map, origin.x, origin.y, e.x, e.y)) return null
@@ -7534,7 +7558,7 @@ more difficult:
     if (campOpen || craftingOpen || mapOpen || invOpen || tradeOpen || npcMenuOpen || raceOpen || onlineRecordsBlockActions() ||
         deathTransition || (!replayAnimationsDisabled && (cameraAnimating || attackAnim || enemyAttackPresentationPending()))) return false
     const bow = equippedShortBow()
-    if (!bow || !e?.alive || !onCurrentLevel(e)) return false
+    if (!bow || !e?.alive || !presentOnCurrentLevel(e)) return false
     if (playerInsideSanctuary()) {
       log('You cannot shoot from sacred ground. Step beyond its protection.', 'info')
       return false
@@ -7574,7 +7598,7 @@ more difficult:
         primary:true, venomArrow, focusedPair:forked && !secondary, impactAt,
       })
       const threatened = first.threatened ? [e] : []
-      if (secondary?.enemy.alive && secondary.enemy.hp > 0 && onCurrentLevel(secondary.enemy) &&
+      if (secondary?.enemy.alive && secondary.enemy.hp > 0 && presentOnCurrentLevel(secondary.enemy) &&
           player.hp > 0 && !deathTransition && !ArtifactSpirits.linkDeathPending()) {
         ArtifactProfanum.clearBait(secondary.enemy)
         const second = resolvePlayerBowShot(secondary.enemy, bow,
@@ -7600,6 +7624,8 @@ more difficult:
   }
 
   function enemyRangedAttackPlayer(e, path = null, spellAttack = null) {
+    if (e.nightDormant || nightEnemyAsleep(e) ||
+        (surfaceFlightPaused(e) && !canStandAfterLanding(e.x, e.y))) return false
     if (ArtifactSpirits.isCommanded(e) || ArtifactSpirits.blocksEnemyActions() || ArtifactProfanum.cannotAct(e) || ArtifactProfanum.hidesFrom(e)) return false
     if (Frostwalker.stranded(e) || ArtifactWayfaring.truce(e)) return false
     if (e.summonedTurn === turnCount || enemyInsideSanctuary(e) || playerInsideSanctuary()) return false
@@ -7765,8 +7791,8 @@ more difficult:
     Frostwalker.forget(e)
     const indirectSpiritDeath=['soul_link','command','command_link','player_rupture'].includes(cause)
     const hiddenLinkedDeath=indirectSpiritDeath && !ArtifactSpirits.knownEndpoint(e)
-    const visibleAtDeath = !hiddenLinkedDeath && onCurrentLevel(e) && enemyIsVisibleOnMainView(e)
-    const inspiredNearby = e.prefix === 'Champion' && enemies.some(other => other !== e && other.alive && other.hp > 0 && other.prefix !== 'Champion' && onCurrentLevel(other) && onCurrentLevel(e) && Math.max(Math.abs(other.x-e.x), Math.abs(other.y-e.y)) <= INSPIRED_RADIUS)
+    const visibleAtDeath = !hiddenLinkedDeath && presentOnCurrentLevel(e) && enemyIsVisibleOnMainView(e)
+    const inspiredNearby = e.prefix === 'Champion' && enemies.some(other => other !== e && other.alive && other.hp > 0 && other.prefix !== 'Champion' && presentOnCurrentLevel(other) && presentOnCurrentLevel(e) && Math.max(Math.abs(other.x-e.x), Math.abs(other.y-e.y)) <= INSPIRED_RADIUS)
     if (!e.alive) {ArtifactOmens.forgetEnemy(e);return}
     const permanentStats = playerCredit || enemyArtifactLootEligible(e) ? enemyPermanentStats(e) : null
     const baseStrength = permanentStats ? monsterLootStrength(permanentStats) : 0
@@ -7820,7 +7846,7 @@ more difficult:
       if (onKillPowers && e.artifactSoulGhost) awardArtifactSoulFed()
     }
     if (!hiddenLinkedDeath) spawnDeathAnim(e, deathFxDelay)
-    if (onCurrentLevel(e)) occupied.delete(keyXY(e.x, e.y))
+    if (presentOnCurrentLevel(e)) occupied.delete(keyXY(e.x, e.y))
     enemies = enemies.filter(x => x !== e)
     if (playerCredit) gainXp(xpForEnemy(e) + (e.meleeHitXpPending || 0))
     if (onKillPowers && playerCredit && !captured && cause!=='command' && cause!=='command_link') artifactSoulEaterOnKill(e,cruelPower,hiddenLinkedDeath)
@@ -7848,7 +7874,7 @@ more difficult:
     }
     if (!vesselGhost && !e.artifactSoulGhost && cause !== 'sacrifice' && !Mimics.deathLoot(e, visibleAtDeath, deathFxDelay)) {
       const distance = Math.max(Math.abs(e.x - player.x), Math.abs(e.y - player.y))
-      lootFromEnemy(e, indirectSpiritDeath || cause === 'drowning' || (cause === 'aftershock' && !onCurrentLevel(e)) ||
+      lootFromEnemy(e, indirectSpiritDeath || cause === 'drowning' || (cause === 'aftershock' && !presentOnCurrentLevel(e)) ||
         (playerCredit && ['arrow', 'fireball', 'poison', 'aftershock', 'anvil_echo','call_to_arms'].includes(cause) && distance > ATTACK_RANGE),
         visibleAtDeath, deathFxDelay, deathContext)
     }
@@ -8304,7 +8330,7 @@ more difficult:
 
   function alarmEnemy(e) {
     if (e.rareFleeTurns > 0 && rareFleeEligible(e)) return false
-    if (!e.alive || enemyIsPassive(e)) return false
+    if (!e.alive || e.nightDormant || enemyIsPassive(e)) return false
     wakeSleepingEnemy(e)
     if (e.alarmed) return false
     e.alarmed = true
@@ -8319,7 +8345,7 @@ more difficult:
 
   function alarmEnemiesNearHit(target) {
     for (const e of enemies) {
-      if (e === target || !e.alive || !onCurrentLevel(e)) continue
+      if (e === target || !e.alive || !presentOnCurrentLevel(e)) continue
       if (Math.max(Math.abs(e.x - target.x), Math.abs(e.y - target.y)) > ALARM_TRIGGER_RANGE) continue
       ArtifactProfanum.wake(e)
       if (alarmEnemy(e) && enemyIsVisibleOnMainView(e))
@@ -8340,7 +8366,7 @@ more difficult:
       .map(p => keyXY(p.x,p.y)))
     let alarmed = 0
     for (const enemy of enemies) {
-      if (!enemy.alive || !onCurrentLevel(enemy) || !enemyIsShooter(enemy) ||
+      if (!enemy.alive || !presentOnCurrentLevel(enemy) || !enemyIsShooter(enemy) ||
           !galleryTiles.has(keyXY(enemy.x,enemy.y))) continue
       if (alarmEnemy(enemy)) alarmed++
     }
@@ -8351,7 +8377,7 @@ more difficult:
   function updateAlarmedEnemies() {
     const levelKind = currentLevelKind()
     for (const e of enemies) {
-      if (onCurrentLevel(e) && enemyHasAbility(e,'collectiveMind') &&
+      if (presentOnCurrentLevel(e) && enemyHasAbility(e,'collectiveMind') &&
           collectiveMindAlertActive(e)) {
         // Restore the broadcast on re-entry and preserve it across distance
         // checks. No animation, time source or additional RNG is involved.
@@ -8382,7 +8408,7 @@ more difficult:
   }
 
   function effectiveAggroRange(e) {
-    return Math.max(1, enemyAggroRange(e) * (e.sleeping ? WYVERN_SLEEP_CONFIG.aggroMultiplier : 1) +
+    return Math.max(1, enemyAggroRange(e) * (naturallySleeping(e) ? WYVERN_SLEEP_CONFIG.aggroMultiplier : 1) +
       (enemyCarrionInstinctActive(e) ? CARRION_CONFIG.aggroBonus : 0) + (e.alarmed && !enemyIsPassive(e) ? 2 : 0) + raceAggroMod() + WORLD_GEN_CONFIG.environment.enemyAggroBonus +
       AdaptivePlayerTrolling.forestAgitationAggroBonus(e) +
       (playerHasArtifactAbility('taunt') ? artifactRule('taunt','aggroBonus') : 0))
@@ -8399,7 +8425,8 @@ more difficult:
   function forestHideChance(e, dist) {
     const halfling = raceDef()?.id === 'halfling'
     if (!ArtifactWayfaring.coverAvailable() || ArtifactWayfaring.ignoresCover(e) || e.aware || dist <= ATTACK_RANGE || (e.alarmed && !halfling)) return 0
-    return Math.min(1, 0.33 + 0.05 * dist + (halfling ? 0.20 * ArtifactSpirits.racialMultiplier() : 0) + ArtifactWayfaring.forestBonus())
+    const chance = 0.33 + 0.05 * dist + (halfling ? 0.20 * ArtifactSpirits.racialMultiplier() : 0) + ArtifactWayfaring.forestBonus()
+    return Math.min(1, chance * (surfaceIsNight() ? 2 : 1))
   }
 
   function forestCached(e) {
@@ -8410,7 +8437,7 @@ more difficult:
   }
   function visibleForestConcealmentEnemies() {
     if (!ArtifactWayfaring.coverAvailable()) return []
-    const visible = enemies.filter(e => e.alive && onCurrentLevel(e) && !enemyIsPassive(e) && enemyIsVisibleOnMainView(e))
+    const visible = enemies.filter(e => e.alive && presentOnCurrentLevel(e) && !enemyIsPassive(e) && enemyIsVisibleOnMainView(e))
     visible.sort((a,b) => Math.max(Math.abs(a.x-player.x),Math.abs(a.y-player.y)) -
       Math.max(Math.abs(b.x-player.x),Math.abs(b.y-player.y)))
     return visible
@@ -8517,6 +8544,7 @@ more difficult:
   }
 
   function reactToInvisibleAttack(e, damage) {
+    if (surfaceFlightPaused(e) && !canStandAfterLanding(e.x, e.y)) return false
     if (ArtifactSpirits.isCommanded(e) || ArtifactSpirits.blocksEnemyActions() || ArtifactProfanum.cannotAct(e) || player.hp<=0) return
     if (ArtifactOmens.enemyRooted(e) || e.fearTurns > 0) return // Zero-damage hits leave Fear in control of its action.
     if (enemyHasAbility(e, 'trueSight') || enemyHasAbility(e, 'blind')) return
@@ -9252,6 +9280,7 @@ more difficult:
   }
 
   function enemyFarWander(e, trackAge = 0) {
+    if (e.nightDormant || surfaceFlightPaused(e) || nightEnemyAsleep(e, surfaceTravelTurn ?? turnCount)) return false
     const avoidingVillage = enemyFarVillageDistance(e.x, e.y) <= ENEMY_FAR_VILLAGE_AVOID_RADIUS
     if (avoidingVillage && !enemyFarTargetEscapesVillage(e)) {
       e.farTargetX = null
@@ -9375,8 +9404,8 @@ more difficult:
     // Resolve the same seeded far-wander decision for each missed surface
     // turn, in turn order. Far beasts and neutral travellers are paused off-floor; other
     // monsters retain their existing nearby off-floor wandering behavior.
-    const travelers = enemies.filter(e => e.alive && !Frostwalker.stranded(e) && (e.level ?? 0) === 0 &&
-      (!e.levelKind || e.levelKind === 'surface') && enemyWanderMode(e) === 'far')
+    const travelers = enemies.filter(e => e.alive && !e.nightDormant && isSurfaceEnemy(e) &&
+      !Frostwalker.stranded(e) && enemyWanderMode(e) === 'far')
     const npcIndices = npcs.flatMap((n,i)=>n.traveller?[i]:[])
     if (!travelers.length && !npcIndices.length) return
     if (travelers.length) surfaceFarCatchupTerrain = prepareSurfaceFarCatchupTerrain()
@@ -9385,8 +9414,15 @@ more difficult:
       for (let remaining = elapsedTurns - 1; remaining >= 0; remaining--) {
         const atTurn = turnCount - remaining
         for (const e of travelers) {
-          if (e.alive && !ArtifactOmens.enemyRooted(e, atTurn) && !ArtifactProfanum.sleeping(e, atTurn) && !e.profanumBaitId && !e.wallAmbushHidden && !e.pendingAbility)
-            enemyFarWander(e, remaining)
+          if (e.alive && !e.nightDormant && !resolveNightSleep(e, atTurn) &&
+              !ArtifactOmens.enemyRooted(e, atTurn) && !ArtifactProfanum.sleeping(e, atTurn) &&
+              !e.profanumBaitId && !e.wallAmbushHidden && !e.pendingAbility) {
+            surfaceTravelTurn = atTurn
+            try {
+              if (surfaceFlightPaused(e)) landActiveSurfaceFlyer(e)
+              else enemyFarWander(e, remaining)
+            } finally { surfaceTravelTurn = null }
+          }
           yield elapsedTurns - remaining
         }
         // The beasts may have moved. All merchants in this turn see their new positions.
@@ -9417,8 +9453,7 @@ more difficult:
   function reanchorSurfaceHomeWanderers() {
     if (!ENEMY_WANDER_LEASH) return
     for (const e of enemies) {
-      if (!e.alive || (e.level ?? 0) !== 0 ||
-          (e.levelKind && e.levelKind !== 'surface') ||
+      if (!e.alive || e.nightDormant || !isSurfaceEnemy(e) ||
           enemyWanderMode(e) !== 'homeReanchored') continue
       if (!Number.isFinite(e.homeX) || !Number.isFinite(e.homeY) ||
           Math.max(Math.abs(e.x - e.homeX), Math.abs(e.y - e.homeY)) > enemyHomeRadius(e)) {
@@ -9435,21 +9470,28 @@ more difficult:
       WanderingTravellers.escortDeparted()
       return false
     }
+    if (currentZ === 0 && previousZ === 0) syncNightCreatures()
     if (previousZ !== 0 && currentZ === 0) {
+      const finish = () => {
+        syncNightCreatures()
+        if (surfaceIsNight()) for (const e of enemies) resolveNightSleep(e)
+        WanderingTravellers.finishEscortCatchup()
+      }
       const elapsed = Math.min(surfaceCatchupTurnCap(), Math.max(0, turnCount - (surfaceDepartureTurn ?? turnCount)))
       surfaceDepartureTurn = null
       reanchorSurfaceHomeWanderers()
       if (responsive && elapsed >= 10 && !replayPlaying && !replayAnimationsDisabled && !replaySimulationMode)
         return simulateSurfaceFarWanderingResponsive(elapsed).then(() => true)
-          .finally(WanderingTravellers.finishEscortCatchup)
+          .finally(finish)
       simulateSurfaceFarWandering(elapsed)
-      WanderingTravellers.finishEscortCatchup()
+      finish()
       return elapsed > 0
     }
     return false
   }
 
   function enemyWander(e) {
+    if (e.nightDormant || surfaceFlightPaused(e) || nightEnemyAsleep(e)) return false
     const mode = enemyWanderMode(e)
     if (mode === false) return false
     if (mode === 'far') return enemyFarWander(e)
@@ -9527,7 +9569,7 @@ more difficult:
     const adjacent=new Set([currentZ-1,currentZ+1])
     for(const e of enemies) {
       const z=e.level??0
-      if(!e.alive||ArtifactOmens.enemyRooted(e)||ArtifactGeomancy.petrified(e)||ArtifactGeomancy.buried(e)||
+      if(!e.alive||e.nightDormant||ArtifactOmens.enemyRooted(e)||ArtifactGeomancy.petrified(e)||ArtifactGeomancy.buried(e)||
           Frostwalker.stranded(e)||
           !adjacent.has(z)||e.aware||ArtifactProfanum.sleeping(e)||e.profanumBaitId||e.pendingAbility||
           e.wallAmbushHidden||enemyWanderMode(e)===false||
@@ -9539,7 +9581,9 @@ more difficult:
       const kind=e.levelKind||(z===0?'surface':z>0?'tower':'chain')
       const terrain=kind==='crypt2'?cryptLevel2?.map:z===0?surfaceMap:
         z>0?towerLevels[z-1]?.map:depthUndergroundMap(chainDepthForZ(z))
-      if(!terrain||ArtifactProfanum.skipProneAction(e)||!chance(ENEMY_WANDER_CHANCE))continue
+      if (!terrain || resolveNightSleep(e) || ArtifactProfanum.skipProneAction(e)) continue
+      const pausedFlight = surfaceFlightPaused(e)
+      if (!pausedFlight && !chance(ENEMY_WANDER_CHANCE)) continue
       const mode=enemyWanderMode(e)
       const leashed=(mode==='homeReanchored'||mode==='homeReturn')&&ENEMY_WANDER_LEASH
       if(leashed&&(e.homeX===undefined||e.homeY===undefined)) {e.homeX=e.x;e.homeY=e.y}
@@ -9555,10 +9599,23 @@ more difficult:
           const key = keyXY(actor.x,actor.y)
           blocked.set(key,(blocked.get(key)||0)+1)
         }
-        for (const other of enemies) if (other.alive && (other.level??0)===z &&
+        for (const other of enemies) if (other.alive && !other.nightDormant && (other.level??0)===z &&
           (other.levelKind||(z===0?'surface':z>0?'tower':'chain'))===kind) add(other)
         if (z===0) for (const npc of npcs) add(npc)
         occupancyByFloor.set(floorKey,blocked)
+      }
+      const move = (fromX, fromY) => {
+        const oldKey = keyXY(fromX, fromY), newKey = keyXY(e.x, e.y)
+        const remaining = blocked.get(oldKey) - 1
+        if (remaining) blocked.set(oldKey, remaining)
+        else blocked.delete(oldKey)
+        blocked.set(newKey, (blocked.get(newKey) || 0) + 1)
+        ArtifactProfanum.enemyEntered(e, fromX, fromY)
+        beginEnemyMoveAnim(e, fromX, fromY)
+      }
+      if (pausedFlight) {
+        landSurfaceFlyer(e, (x, y) => blocked.has(keyXY(x, y)), move)
+        continue
       }
       const traversable=(x,y)=>{
         const tile=terrain[y]?.[x]
@@ -9580,13 +9637,7 @@ more difficult:
       if(!steps.length)continue
       const fromX=e.x,fromY=e.y,next=steps[randInt(0,steps.length-1)]
       e.x=next.x;e.y=next.y
-      const oldKey=keyXY(fromX,fromY),newKey=keyXY(e.x,e.y)
-      const remaining=blocked.get(oldKey)-1
-      if (remaining) blocked.set(oldKey,remaining)
-      else blocked.delete(oldKey)
-      blocked.set(newKey,(blocked.get(newKey)||0)+1)
-      ArtifactProfanum.enemyEntered(e,fromX,fromY)
-      beginEnemyMoveAnim(e,fromX,fromY)
+      move(fromX, fromY)
     }
   }
 
@@ -9662,6 +9713,171 @@ more difficult:
   }
 
   let turnCount = 0
+  let worldCycleStartTurn = 0
+  const DAY_CYCLE_TURNS = 1000
+  const DUSK_TURN = 450
+  const NIGHT_TURN = 500
+  const DAWN_SIGHT_TURNS = 20
+  const DAWN_FOG_FADE_TURNS = 8
+  const DAYLIGHT_TRANSITION_RADIUS = 16
+
+  const NIGHT_CREATURE_DISTANCE = 50
+  let surfaceTravelTurn = null
+
+  function isSurfaceEnemy(e) {
+    return (e.level ?? 0) === 0 && (!e.levelKind || e.levelKind === 'surface')
+  }
+
+  function isNightCreature(e) {
+    return ENEMY_TEMPLATE_BY_NAME[e.baseName || e.name]?.nightCreature === true
+  }
+
+  function surfaceFlightPaused(e, atTurn = surfaceTravelTurn ?? turnCount) {
+    return isSurfaceEnemy(e) && worldIsNight(atTurn) && !isNightCreature(e) &&
+      e.abilities?.includes('fly') && !e.groundingLostAbilities?.includes('fly')
+  }
+
+  function canStandAfterLanding(x, y) {
+    const tile = surfaceMap?.[y]?.[x]
+    return !!TILE[tile]?.walk && !['water', 'river', 'lava', 'crackingice'].includes(tile)
+  }
+
+  // A stranded flyer keeps its collision layer until a dry adjacent tile opens.
+  // Active surface moves use the ordinary entry hooks; off-floor moves use
+  // the same limited side effects as other off-floor steps.
+  function landSurfaceFlyer(e, blocked, move) {
+    if (canStandAfterLanding(e.x, e.y)) return false
+    const fromX = e.x, fromY = e.y
+    const legal = (x, y) => canStandAfterLanding(x, y) && !grasslandTrees.has(keyXY(x, y)) &&
+      !(currentZ === 0 ? solidPropAt(x, y) : towerContains(x, y))
+    for (const [dx, dy] of DIRS8) {
+      const x = fromX + dx, y = fromY + dy
+      if (!legal(x, y) || blocked(x, y) || (currentZ === 0 && enemySanctuaryTileForbidden(e, x, y))) continue
+      if (dx && dy && (!legal(fromX + dx, fromY) || !legal(fromX, fromY + dy))) continue
+      e.x = x
+      e.y = y
+      e.farPath = null
+      move(fromX, fromY)
+      break
+    }
+    return true
+  }
+
+  function landActiveSurfaceFlyer(e) {
+    return landSurfaceFlyer(e, (x, y) => occupied.has(keyXY(x, y)) || (x === player.x && y === player.y),
+      (fromX, fromY) => {
+        occupied.delete(keyXY(fromX, fromY))
+        occupied.add(keyXY(e.x, e.y))
+        finishEnemyMove(e, fromX, fromY)
+      })
+  }
+
+  function syncNightCreatures() {
+    if (currentZ !== 0 || !surfaceMap || map !== surfaceMap) return
+    const shouldBeDormant = !worldIsNight()
+    for (const e of enemies) {
+      if (!e.alive || !isSurfaceEnemy(e) || e.nightDormant === shouldBeDormant || !isNightCreature(e) ||
+          Math.max(Math.abs(e.x - player.x), Math.abs(e.y - player.y)) <= NIGHT_CREATURE_DISTANCE) continue
+      const key = keyXY(e.x, e.y)
+      if (!shouldBeDormant) {
+        if (occupied.has(key) || !enemyCanTraverse(e, e.x, e.y) ||
+            grasslandTrees.has(key) || sanctuaryDistance(e.x, e.y) <= FLEE_DISTANCE) continue
+        e.nightDormant = false
+        if (e.pendingAbility?.type !== 'burrow') occupied.add(key)
+      } else {
+        e.nightDormant = true
+        if (e.pendingAbility?.type !== 'burrow') occupied.delete(key)
+        e.animStart = undefined
+      }
+    }
+  }
+
+  function nightNumber(atTurn) {
+    return Math.floor((atTurn - worldCycleStartTurn) / DAY_CYCLE_TURNS)
+  }
+
+  function nightEnemyAsleep(e, atTurn = turnCount) {
+    return e?.nightSleeping === true && worldIsNight(atTurn) && e.nightSleepIndex === nightNumber(atTurn)
+  }
+
+  function nightSleepRoll(e, night) {
+    // A separate deterministic roll keeps this decision independent of the
+    // order actors are reached, catch-up batching and the game's RNG tape.
+    let hash = WORLD_SEED ^ Math.imul(night + 1, 0x9e3779b1)
+    for (const char of String(e.id)) hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193)
+    hash = Math.imul(hash ^ (hash >>> 16), 0x85ebca6b)
+    return ((hash ^ (hash >>> 13)) >>> 0) / 0x100000000 < 0.7
+  }
+
+  function resolveNightSleep(e, atTurn = turnCount) {
+    if (!isSurfaceEnemy(e) || !worldIsNight(atTurn) || !e.alive || e.nightDormant ||
+        !e.humanoid || e.family === 'undead' || e.family === 'construct') return false
+    const index = nightNumber(atTurn)
+    if (e.nightSleepIndex === index) return e.nightSleeping
+    const asleep = !e.aware && !e.alarmed && !e.pendingAbility && !e.fleeingHoly &&
+      !e.wallAmbushHidden && canStandAfterLanding(e.x, e.y) && nightSleepRoll(e, index)
+    // Historical catch-up can evaluate an earlier night without overwriting a
+    // later decision (including a recorded wake-up).
+    if ((e.nightSleepIndex ?? -1) < index) {
+      e.nightSleepIndex = index
+      e.nightSleeping = asleep
+    }
+    return asleep
+  }
+
+  function worldCycleTurn(atTurn = turnCount) {
+    return (atTurn - worldCycleStartTurn) % DAY_CYCLE_TURNS
+  }
+
+  function worldIsNight(atTurn = turnCount) {
+    return worldCycleTurn(atTurn) >= NIGHT_TURN
+  }
+
+  function surfaceIsNight() {
+    return currentZ === 0 && worldIsNight()
+  }
+
+  function worldIsDawn(cycle = worldCycleTurn()) {
+    return turnCount - worldCycleStartTurn >= DAY_CYCLE_TURNS && cycle < DAWN_SIGHT_TURNS
+  }
+
+  function surfaceTimeDescription() {
+    if (currentZ !== 0) return ''
+    const cycle = worldCycleTurn()
+    if (cycle >= (NIGHT_TURN + DAY_CYCLE_TURNS) / 2) return 'It is late in the night.'
+    if (cycle >= NIGHT_TURN) return 'It is early in the night.'
+    if (cycle >= DUSK_TURN) return 'The last light clings to the western horizon.'
+    if (worldIsDawn(cycle)) return 'The first light of dawn spreads across the eastern sky.'
+    if (cycle < DUSK_TURN / 3) return 'The morning sun hangs low in the east.'
+    if (cycle < DUSK_TURN * 2 / 3) return 'The sun rides high, and the shadows draw close.'
+    return 'The sun hangs low in the west, stretching the shadows eastward.'
+  }
+
+  function outdoorSightRadius() {
+    const cycle = worldCycleTurn()
+    const minimum = UndergroundFov.RADIUS
+    const difference = DAYLIGHT_TRANSITION_RADIUS - minimum
+    if (cycle >= NIGHT_TURN) return minimum
+    if (cycle >= DUSK_TURN)
+      return minimum + Math.ceil(difference * (NIGHT_TURN - cycle) / (NIGHT_TURN - DUSK_TURN))
+    if (worldIsDawn(cycle))
+      return minimum + Math.floor(difference * cycle / (DAWN_SIGHT_TURNS - 1))
+    return null
+  }
+
+  function dawnFogOpacity() {
+    const cycle = worldCycleTurn()
+    if (!worldIsDawn(cycle)) return 1
+    return Math.min(1, (DAWN_SIGHT_TURNS - cycle) / DAWN_FOG_FADE_TURNS)
+  }
+
+  function announceSurfaceTime() {
+    if (currentZ !== 0) return
+    const cycle = worldCycleTurn()
+    if (cycle === DUSK_TURN) log('It will be dark soon.', 'info')
+    else if (cycle === NIGHT_TURN) log('The sun sinks beneath the hills. The woods grow still, and watchful.', 'info')
+    else if (cycle === 0) log('A new day dawns.', 'info')
+  }
   // The surface's far travelers advance once for each turn spent away.
   let surfaceDepartureTurn = null
   let consecutiveWaitTurns = 0
@@ -9741,7 +9957,7 @@ more difficult:
   function tickEnemyPoison() {
     for (const enemy of enemies.slice()) {
       if (ArtifactSpirits.linkDeathPending()) break
-      if (!enemy.alive || enemy.hp<=0 || !onCurrentLevel(enemy) || enemy.poisonTurns <= 0 ||
+      if (!enemy.alive || enemy.hp<=0 || !presentOnCurrentLevel(enemy) || enemy.poisonTurns <= 0 ||
           enemyImmunityActive(enemy) || ArtifactGeomancy.buried(enemy) ||
           turnCount <= enemy.poisonAppliedTurn + 1) continue
       const damage = Math.min(enemy.poisonDamagePerTurn, enemy.poisonDamageRemaining)
@@ -9888,6 +10104,10 @@ more difficult:
     updateAlarmedEnemies()
     const debtPhase=!stopped && ArtifactSpirits.debtQualifies()
     turnCount++
+    announceSurfaceTime()
+    syncNightCreatures()
+    if (surfaceIsNight() && worldCycleTurn() === NIGHT_TURN)
+      for (const e of enemies) resolveNightSleep(e)
     ArtifactCraftwork.tickMadness()
     ArtifactSpirits.syncLink();ArtifactSpirits.syncCommand();ArtifactSpirits.syncRupture()
     ArtifactOmens.beginWorldTurn()
@@ -9919,9 +10139,10 @@ more difficult:
       turnSurfaceTraversal = previousTraversal
       // Fear stays active through its last action and damage can cancel it
       // immediately, including when a trap hits a monster later in turn order.
-      for (const e of enemies) if (e.fearTurns > 0) e.fearTurns--
+      for (const e of enemies) if (!e.nightDormant && e.fearTurns > 0) e.fearTurns--
       tickEnemyDefensiveTimers()
       tickEnemyAbilityCooldowns()
+      syncNightCreatures()
       discoverPlayerSight()
       ArtifactWayfaring.finishTurn(preserveEndurance)
       AdaptivePlayerTrolling.finishHarbingerTurn()
@@ -10000,7 +10221,7 @@ more difficult:
   }
 
   function takeRootedEnemyTurn(e) {
-    if (enemyIsPassive(e) || e.sleeping || e.fleeingHoly ||
+    if (enemyIsPassive(e) || naturallySleeping(e) || e.fleeingHoly ||
         enemyInsideSanctuary(e) || playerInsideSanctuary() || playerHiddenFromEnemy(e) ||
         ArtifactWayfaring.truce(e) || enemyShellRetreating(e) || !enemyHasSight(e)) return false
     if (e.fearTurns>0) return takeFearTurn(e)
@@ -10041,7 +10262,7 @@ more difficult:
     const bowShotTargets = Array.isArray(bowShotTarget) ? bowShotTarget : [bowShotTarget]
     for (const e of enemies.slice()) {
       if (map !== turnMap || player.hp <= 0 || deathTransition) return
-      if (!e.alive || !onCurrentLevel(e) || e.summonedTurn === turnCount) continue
+      if (!e.alive || !presentOnCurrentLevel(e) || e.summonedTurn === turnCount) continue
       if (ArtifactGeomancy.petrified(e) || ArtifactGeomancy.buried(e) || ArtifactProfanum.asleep(e) || ArtifactProfanum.skipProneAction(e)) continue
       ArtifactOmens.clearPhantomTarget(e)
       ArtifactProfanum.observe(e)
@@ -10056,6 +10277,10 @@ more difficult:
         if (enemyIsVisibleOnMainView(e)) log(`The ${e.name} is unable to act!`, 'good')
         continue
       }
+      resolveNightSleep(e)
+      if (surfaceFlightPaused(e) && landActiveSurfaceFlyer(e)) continue
+      if (nightEnemyAsleep(e) && sleepingEnemyTurn(e, ArtifactWayfaring.truce(e) || playerHiddenFromEnemy(e),
+          Math.max(Math.abs(e.x - player.x), Math.abs(e.y - player.y)))) continue
       if (ArtifactSpirits.commandTurn(e)) continue
       if (ArtifactOmens.enemyRooted(e)) {
         if (!e.sleeping && ArtifactProfanum.baitTurn(e,true)) {if(player.hp<=0||deathTransition)return;continue}
@@ -10917,7 +11142,7 @@ more difficult:
     // Reserve the wider safety radius for enemies that have noticed the player.
     // Otherwise allow for one step of approach during the extra forage turn.
     // Use world-space distances, not viewport or animation state.
-    if (enemies.some(e => e.alive && onCurrentLevel(e) && !enemyIsPassive(e) &&
+    if (enemies.some(e => e.alive && presentOnCurrentLevel(e) && !enemyIsPassive(e) &&
         !ArtifactWayfaring.truce(e) && enemyCanBeSeen(e) && undergroundTileVisible(e.x, e.y) &&
         Math.max(Math.abs(e.x - nx), Math.abs(e.y - ny)) <= Math.max(
           effectiveAggroRange(e) + 1, e.aware || e.alarmed ? AUTO_FORAGE_SAFETY_RADIUS : 0))) return false
@@ -10994,8 +11219,9 @@ more difficult:
     let result = FORAGE_TABLE.elseResult || 'nothing'
     let previous = 0, cumulative = 0
     const multipliers = WORLD_GEN_CONFIG.environment.forageResultMultipliers
+    const lightMultiplier = surfaceIsNight() ? 0.7 : 1
     for (const entry of (FORAGE_TABLE.table || [])) {
-      cumulative += (entry.upTo - previous) * (multipliers[entry.result] ?? 1)
+      cumulative += (entry.upTo - previous) * (multipliers[entry.result] ?? 1) * lightMultiplier
       previous = entry.upTo
       if (roll < cumulative) {
         result = entry.result
@@ -11003,7 +11229,7 @@ more difficult:
       }
     }
     (FORAGE_RESULT_HANDLERS[result] || FORAGE_RESULT_HANDLERS.nothing)()
-    const gatheredWood = Campfires.gather()
+    const gatheredWood = Campfires.gather(lightMultiplier)
     if (gatheredWood || ['berries', 'herb', 'mushroom'].includes(result)) {
       playLootSound('plants')
       spawnForageFoundAnim()
@@ -11113,7 +11339,7 @@ more difficult:
       const spots = []
       for (const [dx, dy] of DIRS8) {
         const x = player.x + dx, y = player.y + dy
-        if (isWalkable(x, y) && !enemies.some(e => onCurrentLevel(e) && e.alive && e.x === x && e.y === y) && !(x === player.x && y === player.y)) spots.push({
+        if (isWalkable(x, y) && !enemies.some(e => presentOnCurrentLevel(e) && e.alive && e.x === x && e.y === y) && !(x === player.x && y === player.y)) spots.push({
           x,
           y
         })
@@ -12137,7 +12363,7 @@ more difficult:
 
   function npcNearbyCreatures(npc, profile) {
     const scope = profile?.knowledge?.nearby_creatures
-    return scope ? WorldObservations.nearbyCreatures(npc, enemies, map, e => onCurrentLevel(e) && !e.wallAmbushHidden && e.pendingAbility?.type !== 'burrow' && !ArtifactGeomancy.buried(e) && !enemyInvisibleActive(e), scope) : []
+    return scope ? WorldObservations.nearbyCreatures(npc, enemies, map, e => presentOnCurrentLevel(e) && !e.wallAmbushHidden && e.pendingAbility?.type !== 'burrow' && !ArtifactGeomancy.buried(e) && !enemyInvisibleActive(e), scope) : []
   }
 
   function showNpcQuestion(npc) {
@@ -12180,7 +12406,7 @@ more difficult:
         const reference = ENEMY_TEMPLATE_BY_NAME.Owlbear
         if (scope.traveler_assessment && reference) contextParts.push(WorldObservations.travelerContext(traveler, {...reference,maxHp:reference.hp}))
         if (sources.regional && scope.regional_threats && currentZ === 0) {
-          const threats = WorldObservations.regionalThreats(npc, surfaceMap, enemies, e => onCurrentLevel(e) && !enemyIsPassive(e) && !e.adaptiveEventId && !e.wallAmbushHidden && e.pendingAbility?.type !== 'burrow' && !ArtifactGeomancy.buried(e) && !enemyInvisibleActive(e), traveler, sources.threatRanges, sources.sectors, sources.regionalDetails)
+          const threats = WorldObservations.regionalThreats(npc, surfaceMap, enemies, e => presentOnCurrentLevel(e) && !enemyIsPassive(e) && !e.adaptiveEventId && !e.wallAmbushHidden && e.pendingAbility?.type !== 'burrow' && !ArtifactGeomancy.buried(e) && !enemyInvisibleActive(e), traveler, sources.threatRanges, sources.sectors, sources.regionalDetails)
           contextParts.push(`Estimated combat risk for this traveler (not a guarantee): ${threats.join('\n')}`)
         }
       }
@@ -12224,7 +12450,7 @@ more difficult:
     }
     const homeland=WanderingTravellers.homeland(npc)
     if(!homeland){say('Give me a moment. My thoughts are elsewhere.');return}
-    const nearby=enemies.filter(e=>e.alive&&currentZ===0&&onCurrentLevel(e)&&!enemyIsPassive(e)&&!e.wallAmbushHidden&&e.pendingAbility?.type!=='burrow'&&!ArtifactGeomancy.buried(e)&&!enemyInvisibleActive(e)&&Math.max(Math.abs(e.x-npc.x),Math.abs(e.y-npc.y))<=6)
+    const nearby=enemies.filter(e=>e.alive&&currentZ===0&&presentOnCurrentLevel(e)&&!enemyIsPassive(e)&&!e.wallAmbushHidden&&e.pendingAbility?.type!=='burrow'&&!ArtifactGeomancy.buried(e)&&!enemyInvisibleActive(e)&&Math.max(Math.abs(e.x-npc.x),Math.abs(e.y-npc.y))<=6)
       .sort((a,b)=>Math.max(Math.abs(a.x-npc.x),Math.abs(a.y-npc.y))-Math.max(Math.abs(b.x-npc.x),Math.abs(b.y-npc.y)))[0]
     if(nearby){
       const species=nearby.baseName||nearby.name
@@ -12489,7 +12715,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       const dirX = nextStep ? nextStep.x - step.x : step.x - prevStep.x
       const dirY = nextStep ? nextStep.y - step.y : step.y - prevStep.y
       const attackDestination = !nextStep && enemies.some(e =>
-        e.alive && onCurrentLevel(e) && e.x === step.x && e.y === step.y)
+        e.alive && presentOnCurrentLevel(e) && e.x === step.x && e.y === step.y)
       if (!attackDestination) drawPathFootstepMarker(pvx + TILE_PX * 0.5, pvy + TILE_PX * 0.5, TILE_PX, dirX, dirY)
       prevStep = step
     }
@@ -12681,7 +12907,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const target = autoPathTargetEnemy
     if (!target) return
     // Do not follow a creature through darkness, offscreen, or to another level.
-    if (!enemies.includes(target) || !onCurrentLevel(target) || !enemyIsVisibleOnMainView(target)) {
+    if (!enemies.includes(target) || !presentOnCurrentLevel(target) || !enemyIsVisibleOnMainView(target)) {
       clearAutoPath()
       return
     }
@@ -12727,7 +12953,11 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const ancient = map[y][x] === 'ancientForest'
     if (map[y][x] !== 'forest' && !ancient) return
     if (turnCount < player.forestAmbushCooldownUntil) return
-    if (!chance(ArtifactWayfaring.ambushChance(WORLD_GEN_CONFIG.surfaceEnemies.forestAmbushChance))) return
+    const night = surfaceIsNight()
+    // World traits add to the base by a fixed number of percentage points.
+    const ambushChance = WORLD_GEN_CONFIG.surfaceEnemies.forestAmbushChance +
+      (night ? BASE_WORLD_GEN_CONFIG.surfaceEnemies.forestAmbushChance : 0)
+    if (!chance(ArtifactWayfaring.ambushChance(ambushChance))) return
     const candidates = []
     for (const [dx, dy] of DIRS8) {
       const nx = x + dx, ny = y + dy
@@ -12739,9 +12969,12 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       candidates.push({x: nx, y: ny})
     }
     if (!candidates.length) return
-    const templates = ENEMY_TEMPLATES.filter(t => t.aggro !== 0 && t.name !== 'Ghost' && (ancient ? t.tier >= 3 : (t.tier === 1 || t.tier === 2)) && enemyBiomes(t).includes('forest') && naturalSpawnEligible(t))
+    const templates = ENEMY_TEMPLATES.filter(t => t.aggro !== 0 && t.name !== 'Ghost' &&
+      (!t.nightCreature || night || currentZ !== 0) && (ancient ? t.tier >= 3 : (t.tier === 1 || t.tier === 2)) &&
+      enemyBiomes(t).includes('forest') && naturalSpawnEligible(t))
     if (!templates.length) return
-    const tmpl = pickWeighted(templates, t => t.rarity ?? 1)
+    const tmpl = pickWeighted(templates, t => (t.rarity ?? 1) * (night &&
+      (t.nightCreature || (t.family === 'living' && !t.humanoid)) ? 2 : 1))
     // A beast's ambush is cancelled, not replaced by a humanoid.
     // This preserves every other species' original ambush probability.
     if (ArtifactWayfaring.preventsBeastAmbush(tmpl)) return
@@ -12789,6 +13022,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     player.x = nx
     player.y = ny
     markPlayerPositionChanged(voluntary,teleport)
+    if (!consumesTurn) syncNightCreatures()
     ArtifactProfanum.playerEntered(fromPos.x,fromPos.y)
     ArtifactWayfaring.reconcileTruce()
     if (player.spiderWebSourceId) {
@@ -12896,7 +13130,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       !isClosedDungeonDoorTile(tile) && !isLockedDungeonDoorTile(tile) &&
       !['dwarvenlever','dwarvenleverpulled','dwarvengasvalve','dwarvencrate','dwarvenrubble','cryptrubble'].includes(tile) &&
       !TowerMaze.atLever(x,y) && !Mining.canTarget(x,y) && !Mimics.hiddenAt(x,y) &&
-      !enemies.some(e => e.alive && onCurrentLevel(e) && e.x === x && e.y === y) &&
+      !enemies.some(e => e.alive && presentOnCurrentLevel(e) && e.x === x && e.y === y) &&
       !(currentZ === 0 && npcs.some(n => n.x === x && n.y === y))
   }
 
@@ -12953,7 +13187,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       }
       return
     }
-    const target = enemies.find(e => onCurrentLevel(e) && e.x === nx && e.y === ny && e.alive)
+    const target = enemies.find(e => presentOnCurrentLevel(e) && e.x === nx && e.y === ny && e.alive)
     if (target) {
       clearAutoPath()
       if (ArtifactGeomancy.buried(target) || target.wallAmbushHidden ||
@@ -13665,7 +13899,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
                         'south-east'
 
         const enemy = enemies.find(
-          en => onCurrentLevel(en) && en.alive && en.x === nx && en.y === ny &&
+          en => presentOnCurrentLevel(en) && en.alive && en.x === nx && en.y === ny &&
             undergroundTileVisible(nx, ny) && enemyCanBeSeen(en)
         )
 
@@ -14935,7 +15169,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   function drawTreeCanopyOverlayAt(mx, my, alpha = 1, monochrome = false) {
-    if (!USE_TILE_IMAGES) return false
+    // The terrain pass already draws and shades trees outside current sight.
+    if (!USE_TILE_IMAGES || !undergroundTileVisible(mx, my)) return false
     const visual = treeCanopyVisualAt(mx, my)
     if (!visual) return false
     const px = Math.round((mx - camX) * TILE_PX)
@@ -15524,7 +15759,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   function chargeAnimationPending() {
     return !replayAnimationsDisabled && !replaySimulationMode &&
-      enemies.some(e => e.alive && e.chargeAnim && onCurrentLevel(e) && !ArtifactGeomancy.buried(e))
+      enemies.some(e => e.alive && e.chargeAnim && presentOnCurrentLevel(e) && !ArtifactGeomancy.buried(e))
   }
 
   // Combat resolves immediately. A delayed frame must never advance combat
@@ -15627,7 +15862,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   function enemyAnimsPending() {
     for (const e of enemies) {
-      if (!onCurrentLevel(e)) continue
+      if (!presentOnCurrentLevel(e)) continue
       // Buried enemies are skipped by the renderer, so it cannot retire
       // their animation flags. Treat their presentation like dead actors.
       if (!e.alive || ArtifactGeomancy.buried(e)) {
@@ -15933,12 +16168,13 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   let frameObjects = null
   function renderLevelObjects(kind) {
     const source = kind === 'enemies' ? enemies : kind === 'ground' ? groundItems : caveDecorations
-    if (!frameObjects) return source.filter(onCurrentLevel)
-    if (!frameObjects[kind]) frameObjects[kind] = source.filter(onCurrentLevel)
+    const inViewLevel = kind === 'enemies' ? presentOnCurrentLevel : onCurrentLevel
+    if (!frameObjects) return source.filter(inViewLevel)
+    if (!frameObjects[kind]) frameObjects[kind] = source.filter(inViewLevel)
     return frameObjects[kind]
   }
   function renderEnemiesAt(x,y) {
-    if (!frameObjects) return enemies.filter(e => onCurrentLevel(e) && e.x===x && e.y===y)
+    if (!frameObjects) return enemies.filter(e => presentOnCurrentLevel(e) && e.x===x && e.y===y)
     if (!frameObjects.enemiesByCell) {
       frameObjects.enemiesByCell = new Map()
       for (const e of renderLevelObjects('enemies')) {
@@ -16649,6 +16885,9 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       for (let y=vision.y;y<vision.y+vision.size;y++)
         for (let x=vision.x;x<vision.x+vision.size;x++) undergroundVisible.add(keyXY(x,y))
     } else currentSurfaceTowerFov()
+    const outdoorSight = vision ? null : currentOutdoorFov()
+    const outdoorFogOpacity = outdoorSight ? dawnFogOpacity() : 1
+    const effectSight = undergroundVisible ?? outdoorSight
     const visibleAt = vision ? (x,y)=>undergroundVisible.has(keyXY(x,y)) : undergroundTileVisible
     const pressFrame=vision ? null : ArtifactGeomancy.stonepressFrame(now)
     const sceneZ=vision?.dream?vision.z:currentZ
@@ -16725,6 +16964,9 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         }
         const projectedSurface = sceneZ > 0 && sceneMap[my]?.[mx] === 'towervoid'
         if (projectedSurface && !player.godMode && !discovered[my]?.[mx]) continue
+        const darkOutdoors = outdoorSight && !outdoorSight.has(keyXY(mx, my))
+        if (darkOutdoors && outdoorFogOpacity === 1 && sceneZ === 0 &&
+            !player.godMode && !discovered[my]?.[mx]) continue
         const terrainSource = projectedSurface ? surfaceMap : sceneMap
         if (!player.godMode && !projectedSurface && undergroundVisible && !mineRadialTerrain && !undergroundVisible.has(keyXY(mx, my)) &&
           !undergroundDiscovered?.[my]?.[mx]) continue
@@ -16893,10 +17135,24 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (!vision) {
       drawTowerSurfaceMonsters(now)
       shadeTowerExterior()
+      if (outdoorSight) {
+        ctx.save()
+        ctx.globalAlpha = outdoorFogOpacity
+        for (let vy = 0; vy < renderRows; vy++) for (let vx = 0; vx < renderCols; vx++) {
+          const x = baseMapX + vx, y = baseMapY + vy
+          const tile = sceneMap[y]?.[x]
+          if (!tile || (sceneZ !== 0 && tile !== 'towervoid') || outdoorSight.has(keyXY(x, y))) continue
+          const explored = player.godMode || discovered[y]?.[x]
+          if (!explored && (sceneZ !== 0 || outdoorFogOpacity === 1)) continue
+          ctx.fillStyle = explored ? UndergroundFov.EXPLORED_OVERLAY : RENDER_STYLE.canvas.background
+          ctx.fillRect(Math.round((x - camX) * TILE_PX), Math.round((y - camY) * TILE_PX), TILE_PX, TILE_PX)
+        }
+        ctx.restore()
+      }
       drawBeastTracks()
       drawCaveSpoor(undergroundVisible)
     }
-    if (!vision) ArtifactProfanum.drawGrease(undergroundVisible,ArtifactSpirits.blocksEnemyActions())
+    if (!vision) ArtifactProfanum.drawGrease(effectSight,ArtifactSpirits.blocksEnemyActions())
     // Decorative overlays remain nonblocking. Interactive workshops use the same renderer.
     for (const prop of renderViewportObjects('decorations')) {
       // Old saves can still carry props placed on a tree or hill. Never draw
@@ -16904,7 +17160,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       if (prop.level === 0 && prop.kind !== 'mountain-water' &&
           (['forest','taiga','ancientForest','hill'].includes(surfaceMap[prop.y]?.[prop.x]) ||
             grasslandTrees.has(keyXY(prop.x, prop.y)))) continue
-      if (undergroundVisible && !undergroundVisible.has(keyXY(prop.x, prop.y))) continue
+      if (!visibleAt(prop.x, prop.y)) continue
       const vx = Math.round((prop.x - camX) * TILE_PX), vy = Math.round((prop.y - camY) * TILE_PX)
       if (vx < -TILE_PX || vy < -TILE_PX || vx > canvas.width || vy > canvas.height) continue
       if (!vision && prop.kind === 'dwarven-wall-torch' &&
@@ -17019,8 +17275,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       drawVisionEnemies(vision,sceneMap)
       return
     }
-    drawEnemyTelegraphWarnings(undergroundVisible)
-    ArtifactGeomancy.drawAftershockWarnings(undergroundVisible)
+    drawEnemyTelegraphWarnings(effectSight)
+    ArtifactGeomancy.drawAftershockWarnings(effectSight)
     // fx animations: symbol bumps up/down, shrinks, and fades out
     if (fxAnims.length) {
       for (let i = fxAnims.length - 1; i >= 0; i--) {
@@ -17335,7 +17591,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     }
     // NPC tiles retain white initials as the ASCII/missing-image fallback.
     for (const n of npcs) {
-      if (currentZ !== 0 || (n.traveller && !WanderingTravellers.nearPlayer(n))) continue
+      if (currentZ !== 0 || !visibleAt(n.x, n.y) || (n.traveller && !WanderingTravellers.nearPlayer(n))) continue
       let nxp = n.x, nyp = n.y
       if (n.animStart !== undefined) {
         if (now >= n.animStart + MOVE_ANIM_MS) {
@@ -17552,7 +17808,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (currentZ < 0) drawPlannedPathOverlay()
     // Draw after the player and enemies, above their sprites and tree canopy.
     drawSpiderWebOverlay(now, viewPlayerX, viewPlayerY, timeStopped)
-    drawEnemyTelegraphWarnings(undergroundVisible,true)
+    drawEnemyTelegraphWarnings(effectSight,true)
     ArtifactGeomancy.drawEarthmawCast(now,undergroundVisible)
     ArtifactOmens.drawSigns(now,viewPlayerX,viewPlayerY)
     if (!vision) {ArtifactSpirits.drawLink(now);ArtifactSpirits.drawCommand(now)}
@@ -17770,7 +18026,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   function renderDesktopCombatTooltip() {
     const e = desktopCombatTooltipEnemy
-    if (!desktopUsesHoverTooltips() || !e || !e.alive || !onCurrentLevel(e) || !undergroundTileVisible(e.x, e.y)) {
+    if (!desktopUsesHoverTooltips() || !e || !e.alive || !presentOnCurrentLevel(e) || !undergroundTileVisible(e.x, e.y)) {
       hideDesktopCombatTooltip()
       return false
     }
@@ -17862,7 +18118,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       </div>`
       }
     }
-    const e = enemies.find(en => onCurrentLevel(en) && en.alive && en.x === mx && en.y === my && enemyCanBeSeen(en)) || null
+    const e = enemies.find(en => presentOnCurrentLevel(en) && en.alive && en.x === mx && en.y === my && enemyCanBeSeen(en)) || null
     if (e) {
       const hpPct = Math.max(0, e.hp / ArtifactOmens.enemyMaxHp(e) * 100)
       const aggroRange = effectiveAggroRange(e)
@@ -17947,7 +18203,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       ${enemyHasAbility(e, 'invisibility') ? `<div class="pfx">${enemyAbilityDisplayName('invisibility')} · ${enemyInvisibleActive(e) ? `${e.invisibleUntilTurn - turnCount}t remaining` : turnCount < e.invisibilityReadyTurn ? `cooldown ${e.invisibilityReadyTurn - turnCount}t` : 'ready'}</div>` : ''}
       ${e.prefix !== 'Champion' && inspiringChampionFor(e) ? '<div class="pfx" style="color:#ebcc69">Inspired · +2 ATK, +1 DEF</div>' : ''}
       ${terrainHtml}
-      ${e.sleeping ? '<div class="pfx">Sleeping · AGGRO ×0.5 · grounded</div>' : ArtifactProfanum.asleep(e) ? '<div class="pfx">Sleeping · grounded</div>' : ''}
+      ${naturallySleeping(e) ? '<div class="pfx">Sleeping · AGGRO ×0.5 · grounded</div>' : ArtifactProfanum.asleep(e) ? '<div class="pfx">Sleeping · grounded</div>' : ''}
       ${enemyCarrionInstinctActive(e) ? '<div class="crit">Carrion Instinct · active (+1 AGGRO, +25% ATK)</div>' : ''}
       ${boostHtml}${critHtml}${gangPower > 0 ? `<div class="crit" style="color:#d9b879">gang power (+${gangPower} ATK)</div>` : ''}${enemyIsFleeing(e) ? '<div class="crit" style="color:#d9b879">Fleeing</div>' : ''}${enemyIsEnraged(e) ? '<div class="crit" style="color:#e0473f">Enraged (ATK +25%)</div>' : ''}${e.alarmed ? '<div class="crit" style="color:#e0473f">Alarmed (AGGRO +2)</div>' : ''}${equipmentHtml}
       <div class="hprow">
@@ -17961,7 +18217,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       </div>`
       }
     }
-    const n = currentZ === 0 && npcs.find(np => np.x === mx && np.y === my && (!np.traveller || WanderingTravellers.nearPlayer(np)))
+    const n = currentZ === 0 && undergroundTileVisible(mx, my) && npcs.find(np => np.x === mx && np.y === my && (!np.traveller || WanderingTravellers.nearPlayer(np)))
     if (n) {
       return {
         mini: false, enemy: null, html: `
@@ -18204,7 +18460,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     updateTooltip()
     if (!player.wayfaring.rush && !window.matchMedia('(pointer: coarse)').matches && !mapOpen && !invOpen && !tradeOpen && !raceOpen && !cameraAnimating && !attackAnim) {
       const {mx, my} = canvasWorldTile(p.px, p.py)
-      const enemy = enemies.find(e => onCurrentLevel(e) && e.alive && e.x === mx && e.y === my &&
+      const enemy = enemies.find(e => presentOnCurrentLevel(e) && e.alive && e.x === mx && e.y === my &&
         undergroundTileVisible(mx, my) && enemyCanBeSeen(e))
       const npcAtTile = currentZ === 0 && npcs.some(n => n.x === mx && n.y === my && (!n.traveller || WanderingTravellers.nearPlayer(n)))
       const nextPath = npcAtTile || (enemy && equippedShortBow()) || enemyIsDesktopClickAttackable(enemy) ? null : findPlayerPath(mx, my)
@@ -18258,6 +18514,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (statuses.length) messages.push(`Active effects: ${statuses.join(', ')}.`)
     if (player.berryRegenTurns <= 0) messages.push('You feel hungry.')
     if (player.hp * 4 < playerMaxHp()) messages.push('You feel weak.')
+    const time = surfaceTimeDescription()
+    if (time) messages.push(time)
     log(messages.join(' '), 'info')
   }
 
@@ -18329,7 +18587,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       openNpcMenu(n)
       return
     }
-    const e = enemies.find(en => onCurrentLevel(en) && en.alive && en.x === mx && en.y === my && undergroundTileVisible(mx, my))
+    const e = enemies.find(en => presentOnCurrentLevel(en) && en.alive && en.x === mx && en.y === my && undergroundTileVisible(mx, my))
     if (e) {
       clearAutoPath()
       if (equippedShortBow()) shootEnemy(e)
@@ -18360,7 +18618,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (!window.matchMedia('(pointer: coarse)').matches && !campOpen && !craftingOpen && !mapOpen && !invOpen && !tradeOpen && !npcMenuOpen && !raceOpen && !cameraAnimating && !attackAnim && !enemyAttackPresentationPending() && !replayPlaying) {
       const p = canvasEventToBufferXY(ev.clientX, ev.clientY)
       const {mx, my} = canvasWorldTile(p.px, p.py)
-      const e = enemies.find(en => onCurrentLevel(en) && en.alive && en.x === mx && en.y === my &&
+      const e = enemies.find(en => presentOnCurrentLevel(en) && en.alive && en.x === mx && en.y === my &&
         undergroundTileVisible(mx, my) && enemyCanBeSeen(en))
       if (e) {
         clearAutoPath()
@@ -18771,11 +19029,13 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     let count=0
     const mark=(x,y)=>{ if(map[y]?.[x] && map[y][x]!=='towervoid' && markDiscovered(x,y)) count++ }
     if(currentZ===0) {
-      const radius=UndergroundFov.RADIUS, towerSight=tower && !towerShowsSummit()
-        ? UndergroundFov.compute(surfaceMap,player.x,player.y,radius) : null
+      const radius = UndergroundFov.RADIUS
+      const towerSight = currentSurfaceTowerFov()
+      const outdoorSight = currentOutdoorFov()
       for(let dy=-radius;dy<=radius;dy++) for(let dx=-radius;dx<=radius;dx++) {
         if(dx*dx+dy*dy>radius*radius)continue
         const x=player.x+dx,y=player.y+dy
+        if (outdoorSight && !outdoorSight.has(keyXY(x,y))) continue
         if(towerContains(x,y) && (towerShowsSummit() || (towerInterior(x,y) && !towerSight?.has(keyXY(x,y))))) continue
         mark(x,y)
       }
@@ -18791,9 +19051,25 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   let undergroundFovCache = null
   let surfaceTowerFovCache = null
+  let outdoorFovCache = null
+
+  function currentOutdoorFov() {
+    if ((currentZ !== 0 && currentZ !== 4) || !map?.[player.y]?.[player.x]) return null
+    const radius = outdoorSightRadius()
+    if (radius === null || (currentZ === 4 && !tower)) return null
+    if (outdoorFovCache?.map !== map || outdoorFovCache.x !== player.x ||
+        outdoorFovCache.y !== player.y || outdoorFovCache.radius !== radius) {
+      outdoorFovCache = {map, x: player.x, y: player.y, radius,
+        // The summit looks over empty air at the ground below. Its
+        // projected cells block movement, but should not block that view.
+        visible: UndergroundFov.compute(map, player.x, player.y, radius, currentZ === 4 ? 'towervoid' : null)}
+    }
+    return outdoorFovCache.visible
+  }
   function invalidateUndergroundFov() {
     undergroundFovCache = null
     surfaceTowerFovCache = null
+    outdoorFovCache = null
   }
   function currentSurfaceTowerFov() {
     if (currentZ !== 0 || !tower || towerShowsSummit() || !surfaceMap?.[player.y]?.[player.x]) return null
@@ -18816,11 +19092,16 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const radius = deepLevels[chainDepthForZ(currentZ)-2]?.kind === 'dwarvenMines'
       ? (WORLD_GEN_CONFIG.dungeons?.dwarvenMines?.visibilityRadius ?? UndergroundFov.RADIUS)
       : UndergroundFov.RADIUS
-    // The exposed summit has no roof or enclosing rooms: all battlements,
-    // defenders and treasure are visible, even beyond dungeon sight radius.
+    // Daylight exposes the entire summit. Dawn, dusk and night use the
+    // outdoor radius, including the projected view of the surface below.
     // Outside scenery still uses the surface's already-explored state.
     let ordinaryVisible
     if (currentZ === 4 && tower) {
+      const outdoorSight = currentOutdoorFov()
+      if (outdoorSight) return new Set([...outdoorSight].filter(point => {
+        const [x,y] = point.split(',').map(Number)
+        return map[y][x] !== 'towervoid'
+      }))
       ordinaryVisible = new Set()
       for (let dy = 0; dy < tower.size; dy++) {
         for (let dx = 0; dx < tower.size; dx++) {
@@ -18835,7 +19116,9 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
   function currentUndergroundFov() {
     if (currentZ === 0 || !map?.[player.y]?.[player.x]) return null
+    const outdoorRadius = currentZ === 4 && tower ? outdoorSightRadius() : null
     if (!undergroundFovCache || undergroundFovCache.map !== map ||
+      undergroundFovCache.outdoorRadius !== outdoorRadius ||
       undergroundFovCache.discovered !== undergroundDiscovered ||
       undergroundFovCache.x !== player.x || undergroundFovCache.y !== player.y) {
       const ordinaryVisible = ordinaryUndergroundSight()
@@ -18843,14 +19126,17 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       // must not reveal unseen deposit locations on the map.
       const visible = currentZ === 4 && tower ? ordinaryVisible :
         Mining.lightVisible(map, player.x, player.y, ordinaryVisible)
-      undergroundFovCache = {map, discovered: undergroundDiscovered,
+      undergroundFovCache = {map, outdoorRadius, discovered: undergroundDiscovered,
         x: player.x, y: player.y, visible}
     }
     return undergroundFovCache.visible
   }
 
   function undergroundTileVisible(x, y) {
-    if (currentZ === 0) return surfaceTowerTileVisible(x, y)
+    if (currentZ === 0) {
+      const outdoorSight = currentOutdoorFov()
+      return (!outdoorSight || outdoorSight.has(keyXY(x, y))) && surfaceTowerTileVisible(x, y)
+    }
     return !!currentUndergroundFov()?.has(keyXY(x, y)) &&
       !(currentZ > 0 && map[y]?.[x] === 'towervoid')
   }
@@ -20980,7 +21266,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     log('You blow the Echo-Blight Horn. Its note rolls across the wilds.', 'info')
     const nearestByDirection = new Map()
     for (const e of enemies) {
-      if (!e.alive || e.humanoid || !onCurrentLevel(e)) continue
+      if (!e.alive || e.humanoid || !presentOnCurrentLevel(e)) continue
       const distance = Math.max(Math.abs(e.x - player.x), Math.abs(e.y - player.y))
       if (distance > 40) continue
       const direction = trackDirection(e.x - player.x, e.y - player.y)
@@ -21763,7 +22049,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   let bowAimTarget = null
   function bowTargetsInRange() {
-    return enemies.filter(e => e.alive && onCurrentLevel(e) && playerBowShotPath(e))
+    return enemies.filter(e => e.alive && presentOnCurrentLevel(e) && playerBowShotPath(e))
       .sort((a, b) => Math.max(Math.abs(a.x-player.x),Math.abs(a.y-player.y)) -
         Math.max(Math.abs(b.x-player.x),Math.abs(b.y-player.y)) || String(a.id).localeCompare(String(b.id)))
   }
@@ -22353,6 +22639,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   async function generateNewWorldContent() {
+    worldCycleStartTurn = turnCount
+    surfaceDepartureTurn = null
     resetNewsMemory()
     WanderingTravellers.restoreEscort()
     ArtifactOmens.endAction()

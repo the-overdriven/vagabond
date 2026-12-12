@@ -4,6 +4,13 @@
 function activePlayerStatuses() {
   if (player.hp <= 0) return []
   const statuses = []
+  if (surfaceIsNight() || (currentZ === 4 && tower && worldIsNight())) {
+    const detail = surfaceIsNight()
+      ? 'Shorter sight, stronger forest concealment, lower Forage yields, more frequent forest ambushes and −1 SPD.'
+      : 'Night shortens your view from the summit.'
+    statuses.push({id:'night', icon:'☾', label:'Night', tone:'down',
+      counter:`${DAY_CYCLE_TURNS - worldCycleTurn()}t until dawn`, detail})
+  }
   if (ArtifactProfanum.prone(player)) statuses.push({id:'profanum-prone',icon:'↷',label:'Prone',tone:'down',
     counter:`${player.profanumProneActions} actions`,detail:'Move or wait to recover your footing.'})
   if (ArtifactProfanum.playingDead()) statuses.push({id:'profanum-playing-dead',icon:'\u21b7',label:'Playing Dead',tone:'up',

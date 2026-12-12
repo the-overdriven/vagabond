@@ -99,7 +99,7 @@ let replayRngCallers = []
        path (movement/combat/loot/etc.) reproduces the exact same run. */
 // v2 records non-turn NPC service interactions (e.g. opening the Herbalist)
 // because they mutate talkFreezeTurns and therefore affect future RNG consumption.
-const REPLAY_VERSION = 65
+const REPLAY_VERSION = 66
 const REPLAY_ACTION_DELAY_MS = 99
 // const REPLAY_ACTION_DELAY_MS = 169
 
@@ -384,7 +384,7 @@ async function resolveReplayAction(action) {
       break
     }
     case 'shoot': {
-      const target = enemies.find(e => e.alive && onCurrentLevel(e) && e.id === action.targetId)
+      const target = enemies.find(e => e.alive && presentOnCurrentLevel(e) && e.id === action.targetId)
       if (!target || target.x !== action.x || target.y !== action.y || !shootEnemy(target))
         return replayDesync(`Replay desynchronized: invalid bow shot at ${action.x},${action.y}.`)
       break

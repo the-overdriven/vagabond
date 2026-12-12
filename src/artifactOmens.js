@@ -67,7 +67,7 @@ const ArtifactOmens = (() => {
       throw new Error('Invalid Omens state')
   }
   const distance = obj => Math.max(Math.abs(obj.x-player.x),Math.abs(obj.y-player.y))
-  const live = e => e.alive && e.hp>0 && onCurrentLevel(e)
+  const live = e => e.alive && e.hp>0 && presentOnCurrentLevel(e)
   function visible(e) {
     return live(e) && enemyCanBeSeen(e) && undergroundTileVisible(e.x,e.y) &&
       (currentZ!==0 || (e.x-player.x)**2+(e.y-player.y)**2<=UndergroundFov.RADIUS**2)
@@ -269,7 +269,7 @@ const ArtifactOmens = (() => {
   function divineIntervention(attacker,incoming,fate,{glancing=false,blocked=false,ranged=false,range=1}={}) {
     const id='divine_intervention', result={damage:incoming.damage,cancelled:false}
     if (!has(id) || ArtifactWayfaring.cooldownRemaining(id) || player.hp<=0 || deathTransition ||
-        !attacker?.alive || !onCurrentLevel(attacker) || !artifactHpLossPlan(incoming.damage,{directHit:true}).fatal ||
+        !attacker?.alive || !presentOnCurrentLevel(attacker) || !artifactHpLossPlan(incoming.damage,{directHit:true}).fatal ||
         player.deathShieldReady || ArtifactWayfaring.castawayShore()) return result
     const candidates=(fate.failedDefenses||[]).filter(d=>!(glancing||blocked)||!['glance','block'].includes(d.kind))
       .map(d=>({...d,type:'defense'}))
@@ -315,7 +315,7 @@ const ArtifactOmens = (() => {
     if (selected.kind==='scrollOfDeathShield') return {...result,usedScroll:true}
     const distance=Math.max(Math.abs(attacker.x-player.x),Math.abs(attacker.y-player.y))
     const path=ranged?clearProjectilePath(attacker):null
-    const cancelled=player.hp<=0 || !!deathTransition || !attacker.alive || attacker.hp<=0 || !onCurrentLevel(attacker) ||
+    const cancelled=player.hp<=0 || !!deathTransition || !attacker.alive || attacker.hp<=0 || !presentOnCurrentLevel(attacker) ||
       playerHiddenFromEnemy(attacker) || (ranged?distance>range||!path:distance>ATTACK_RANGE||!enemyHasSight(attacker)) ||
       (selected.kind==='scrollOfFear' && attacker.fearTurns>0 && (!!enemyEscapeDestination(attacker)||ranged&&distance>ATTACK_RANGE))
     if (cancelled && player.hp>0 && !deathTransition) log('The fatal attack is interrupted.','good')
@@ -325,7 +325,7 @@ const ArtifactOmens = (() => {
   function grimRescue(attacker) {
     const id='grim_bargain'
     if (player.hp>0 || deathTransition || !attacker?.alive || attacker.hp<=0 || !attacker.id ||
-        !onCurrentLevel(attacker) || !has(id) || state().grimPact || ArtifactWayfaring.cooldownRemaining(id)) return false
+        !presentOnCurrentLevel(attacker) || !has(id) || state().grimPact || ArtifactWayfaring.cooldownRemaining(id)) return false
     const duration=artifactRule(id,'duration')
     state().grimPact={targetId:attacker.id,until:turnCount+duration}
     if (!resolvingWorldTurn && actionContext) actionContext.grimOpeningPact=state().grimPact
@@ -665,7 +665,7 @@ const ArtifactOmens = (() => {
         if (wheelHabitat(p.x,p.y)!==habitat || CAVE_TRANSITION_TILES.has(tile) ||
             !['grass','forest','hill','sand','snow','taiga','ancientForest','cavefloor','cavefloor2','cryptfloor','crypt2floor','marble'].includes(tile) ||
             Mining.blocksPathAt(p.x,p.y) || DungeonHazards.isCrusherTrigger(p.x,p.y) || occupied.has(keyXY(p.x,p.y)) ||
-            enemies.some(e=>e.alive&&(e.level||0)===currentZ&&(!e.levelKind||e.levelKind===currentLevelKind())&&e.x===p.x&&e.y===p.y) ||
+            enemies.some(e=>e.alive&&!e.nightDormant&&(e.level||0)===currentZ&&(!e.levelKind||e.levelKind===currentLevelKind())&&e.x===p.x&&e.y===p.y) ||
             groundItems.some(g=>onCurrentLevel(g)&&g.x===p.x&&g.y===p.y) ||
             (currentZ===0&&sanctuaryDistance(p.x,p.y)<=FLEE_DISTANCE) ||
             (habitat==='surface'&&!enemyBiomes(template).includes(tile))) return false
@@ -808,7 +808,7 @@ const ArtifactOmens = (() => {
     if(!v)return []
     return enemies.filter(e=>e.alive&&e.hp>0&&e.pendingAbility?.type!=='burrow'&&
       !ArtifactGeomancy.buried(e)&&!e.wallAmbushHidden&&
-      (v.z===0?((e.level||0)===0&&(!e.levelKind||e.levelKind==='surface')&&!e.forestSpiritDormant):onCurrentLevel(e))&&
+      (v.z===0?((e.level||0)===0&&(!e.levelKind||e.levelKind==='surface')&&!e.forestSpiritDormant&&!e.nightDormant):presentOnCurrentLevel(e))&&
       e.x>=v.x&&e.x<v.x+v.size&&e.y>=v.y&&e.y<v.y+v.size)
   }
   function dream() {

@@ -422,8 +422,8 @@ const DungeonHazards = (() => {
     const middle=(low+high)/2
     const coord=actor=>alongX?actor.x:actor.y
     const inward=actor=>coord(actor)<middle?1:coord(actor)>middle?-1:0
-    const actors=[player,...enemies.filter(e=>e.alive && onCurrentLevel(e) && !enemyHasAbility(e,'ethereal'))]
-    const movable=actor=>actor===player || actor.alive && onCurrentLevel(actor) && !enemyHasAbility(actor,'ethereal')
+    const actors=[player,...enemies.filter(e=>e.alive && presentOnCurrentLevel(e) && !enemyHasAbility(e,'ethereal'))]
+    const movable=actor=>actor===player || actor.alive && presentOnCurrentLevel(actor) && !enemyHasAbility(actor,'ethereal')
     const actorAt=(x,y,except)=>actors.find(a=>a!==except && movable(a) && a.x===x && a.y===y)
     const moveTo=(actor,x,y)=>{
       const fromX=actor.x,fromY=actor.y
@@ -482,7 +482,7 @@ const DungeonHazards = (() => {
         if(player.hp<=0)die(null,'dwarven crusher')
       }
       for(const e of [...enemies]) {
-        if(!e.alive || !onCurrentLevel(e) || enemyHasAbility(e,'ethereal') || !crushed(e))continue
+        if(!e.alive || !presentOnCurrentLevel(e) || enemyHasAbility(e,'ethereal') || !crushed(e))continue
         if(enemyImmunityActive(e)) {
           if(enemyIsVisibleOnMainView(e))spawnDamageNumber(e.x,e.y,'Immune!',RENDER_STYLE.damage.miss)
           continue
@@ -533,7 +533,7 @@ const DungeonHazards = (() => {
           if (player.hp<=0) {die(null,'poison gas');return}
         }
         for(const e of [...enemies]) {
-          if (!e.alive || !onCurrentLevel(e) || !exposed(hazard,e.x,e.y) || enemyHasAbility(e, 'ethereal') || enemyImmunityActive(e)) continue
+          if (!e.alive || !presentOnCurrentLevel(e) || !exposed(hazard,e.x,e.y) || enemyHasAbility(e, 'ethereal') || enemyImmunityActive(e)) continue
           const damage=damageFor(e),wasEnraged=enemyIsEnraged(e),visible=enemyIsVisibleOnMainView(e)
           damageEnemyHp(e,damage);absorbEnemyFatalHit(e);triggerEnemyShellRetreat(e);logEnemyEnrageTransition(e,wasEnraged)
           if(visible) spawnDamageNumber(e.x,e.y,damage,RENDER_STYLE.damage.enemyHit)

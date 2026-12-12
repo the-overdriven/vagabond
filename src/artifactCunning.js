@@ -91,7 +91,7 @@ const ArtifactCunning = (() => {
   }
 
   function hostile(e) {
-    return e.alive && e.hp > 0 && onCurrentLevel(e) && !enemyIsPassive(e) && !enemyInsideSanctuary(e) &&
+    return e.alive && e.hp > 0 && presentOnCurrentLevel(e) && !enemyIsPassive(e) && !enemyInsideSanctuary(e) &&
       !ArtifactSpirits.isCommanded(e) && e.pendingAbility?.type !== 'burrow' && !ArtifactGeomancy.buried(e)
   }
 
@@ -168,7 +168,7 @@ const ArtifactCunning = (() => {
         (dx && dy && (!enemyKnockbackTileOpen(e,e.x+dx,e.y) ||
           !enemyKnockbackTileOpen(e,e.x,e.y+dy)))) return false
     forceEnemyPosition(e,e.x+dx,e.y+dy)
-    if (e.alive && onCurrentLevel(e)) beginEnemyMoveAnim(e,fromX,fromY)
+    if (e.alive && presentOnCurrentLevel(e)) beginEnemyMoveAnim(e,fromX,fromY)
     return true
   }
 
@@ -185,7 +185,7 @@ const ArtifactCunning = (() => {
     for (const p of continuation) {
       if (!laneStep(ray.at(-1),p) || (currentZ===0 && npcs.some(n=>n.x===p.x && n.y===p.y))) break
       ray.push(p)
-      const enemy=enemies.find(e=>e.alive && onCurrentLevel(e) && e.x===p.x && e.y===p.y &&
+      const enemy=enemies.find(e=>e.alive && presentOnCurrentLevel(e) && e.x===p.x && e.y===p.y &&
         !ArtifactGeomancy.buried(e))
       if (!enemy) continue
       if (hostile(enemy) && visible(p.x,p.y) && enemyCanBeSeen(enemy)) {

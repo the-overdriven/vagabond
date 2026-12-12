@@ -115,7 +115,7 @@ const WanderingTravellers = (() => {
   function surfaceThreats() {
     const hazards = []
     for (const e of enemies) {
-      if (!e.alive || (e.level ?? 0) !== 0 || (e.levelKind && e.levelKind !== 'surface')) continue
+      if (!e.alive || e.nightDormant || !isSurfaceEnemy(e)) continue
       const aggro = enemyAggroRange(e)
       if (aggro === 0) continue
       const radius = aggro + WORLD_GEN_CONFIG.environment.enemyAggroBonus + (e.alarmed ? 2 : 0) +
@@ -316,7 +316,7 @@ const WanderingTravellers = (() => {
       const danger = dangerMap(hazards)
       // Runtime arrivals require an empty 50-tile neighbourhood, including passive creatures.
       const spawnDanger=initial||debug?null:spawnExclusion([
-        ...enemies.filter(e=>e.alive&&(e.level??0)===0&&(!e.levelKind||e.levelKind==='surface')),
+        ...enemies.filter(e=>e.alive&&!e.nightDormant&&isSurfaceEnemy(e)),
         ...npcs.filter(n=>n.traveller),player,...(departed ? [departed] : [])
       ])
       const ground=surfaceGroundTiles()

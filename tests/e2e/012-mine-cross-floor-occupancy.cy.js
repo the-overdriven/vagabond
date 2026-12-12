@@ -13,7 +13,7 @@ describe('Mine pursuit ignores creatures on other floors',()=>{
           currentZ=-3;currentCave=-1;map=depthUndergroundMap(3)
           undergroundDiscovered=depthUndergroundDiscovered(3)
           player.x=40;player.y=40;player.godMode=false;player.invisibleTurns=8
-          enemies=[];occupied=new Set()
+          enemies=[];occupied=new Set();turnCount=500
           for(let y=39;y<=41;y++)for(let x=35;x<=45;x++)map[y][x]='dwarvenwall'
           for(let x=35;x<=45;x++)map[40][x]='marble'
           const bat=ENEMY_TEMPLATE_BY_NAME['Giant Bat']

@@ -20,7 +20,7 @@ function beginEnemyAbilityCooldown(e, type) {
 
 function tickEnemyAbilityCooldowns() {
   for (const e of enemies) {
-    if (!e.alive || !onCurrentLevel(e)) continue
+    if (!e.alive || !presentOnCurrentLevel(e)) continue
     // Legacy/test-created enemies may not have mine ability state yet.
     for (const type of Object.keys(e.abilityCooldowns || {})) {
       if (turnCount <= (e.abilityCooldownStartedTurn?.[type] ?? -1)) continue
@@ -33,7 +33,7 @@ function cancelPreparedEnemyAbility(e) {
   if (!e?.pendingAbility) return false
   const pending = e.pendingAbility
   if (pending.type === 'burrow' && pending.origin) {
-    const landing = onCurrentLevel(e) ? enemyBurrowReturnTile(e,pending) : pending.origin
+    const landing = presentOnCurrentLevel(e) ? enemyBurrowReturnTile(e,pending) : pending.origin
     // A transition/death must never leave a monster stranded outside the map.
     e.x = (landing || pending.origin).x
     e.y = (landing || pending.origin).y
@@ -45,7 +45,7 @@ function cancelPreparedEnemyAbility(e) {
 }
 
 function cancelPreparedEnemyAbilitiesOutsideFloor() {
-  for (const e of enemies) if (e.pendingAbility && !onCurrentLevel(e)) cancelPreparedEnemyAbility(e)
+  for (const e of enemies) if (e.pendingAbility && !presentOnCurrentLevel(e)) cancelPreparedEnemyAbility(e)
 }
 
 function cancelAllPreparedEnemyAbilities() {
@@ -72,7 +72,7 @@ function enemyAbilityLandingOpen(e, x, y) {
     !(ENEMY_TELEGRAPH_CONFIG.forbiddenLandingTiles || []).includes(map[y][x]) &&
     !(player.x===x && player.y===y) &&
     !(currentZ===0 && npcs.some(n=>n.x===x && n.y===y)) &&
-    !enemies.some(other=>other!==e && other.alive && onCurrentLevel(other) && other.x===x && other.y===y)
+    !enemies.some(other=>other!==e && other.alive && presentOnCurrentLevel(other) && other.x===x && other.y===y)
 }
 
 function enemyAbilityDiagonalCanPass(x, y, dx, dy, canPass) {
@@ -120,7 +120,7 @@ function enemyBurrowShoveTiles(e) {
     .filter(tile=>open(tile.x,tile.y) &&
       enemyAbilityDiagonalCanPass(from.x,from.y,tile.dx,tile.dy,open) &&
       !(currentZ===0 && npcs.some(n=>n.x===tile.x && n.y===tile.y)) &&
-      !enemies.some(other=>other!==e && other.alive && onCurrentLevel(other) &&
+      !enemies.some(other=>other!==e && other.alive && presentOnCurrentLevel(other) &&
         other.x===tile.x && other.y===tile.y))
 }
 
@@ -163,7 +163,7 @@ function resolveEnemyBurrow(e,pending) {
     player.x===tile.x && player.y===tile.y && enemyAbilityTerrainOpen(tile.x,tile.y) &&
     !(ENEMY_TELEGRAPH_CONFIG.forbiddenLandingTiles || []).includes(map[tile.y][tile.x]) &&
     !ArtifactCraftwork.weaponAt(tile.x,tile.y) &&
-    !enemies.some(other=>other!==e && other.alive && onCurrentLevel(other) &&
+    !enemies.some(other=>other!==e && other.alive && presentOnCurrentLevel(other) &&
       other.x===tile.x && other.y===tile.y))
   let triedCollision=false
   if(collision && !playerInsideSanctuary()) {
@@ -225,7 +225,7 @@ function enemyJumpDestinations(e, target=player) {
           (tx,ty)=>jumpPathPassable(e,tx,ty)))break
       if((enemyTelegraphConfig('jump')?.crossableTiles || []).includes(map[y][x]) ||
         (distance<cfg.maxDistance && enemies.some(other=>other!==e && other.alive &&
-          onCurrentLevel(other) && other.x===x && other.y===y)))bypassed=true
+          presentOnCurrentLevel(other) && other.x===x && other.y===y)))bypassed=true
       if(distance<2 || !enemyAbilityLandingOpen(e,x,y))continue
       const newDist=Math.max(Math.abs(target.x-x),Math.abs(target.y-y))
       const gain=initialDist-newDist
@@ -295,7 +295,7 @@ function revealEnemyWallAmbush(e, byBump=false) {
 function ruptureMarkedTiles() {
   const marked = new Set(ArtifactSpirits.ruptureTiles().map(t=>keyXY(t.x,t.y)))
   for (const enemy of enemies) {
-    if (!enemy.alive || !onCurrentLevel(enemy) || enemy.pendingAbility?.type !== 'rupture') continue
+    if (!enemy.alive || !presentOnCurrentLevel(enemy) || enemy.pendingAbility?.type !== 'rupture') continue
     for (const tile of enemy.pendingAbility.tiles) marked.add(keyXY(tile.x,tile.y))
   }
   return marked
@@ -326,7 +326,7 @@ function ruptureHasHypotheticalEscape(newTiles) {
     if (!isWalkableForPlayer(x,y) || warned.has(keyXY(x,y))) continue
     if (dx && dy && !ruptureLegalFloor(player.x+dx,player.y) &&
         !ruptureLegalFloor(player.x,player.y+dy)) continue
-    if (enemies.some(other=>other.alive && onCurrentLevel(other) && other.x===x && other.y===y)) continue
+    if (enemies.some(other=>other.alive && presentOnCurrentLevel(other) && other.x===x && other.y===y)) continue
     if (currentZ===0 && npcs.some(n=>n.x===x && n.y===y)) continue
     return true
   }
@@ -397,7 +397,7 @@ function resolveRuptureDamage(tiles,attack,source=null) {
   // Snapshot the targets because killing one removes it from the enemies array.
   const marked=new Set(tiles.map(tile=>keyXY(tile.x,tile.y)))
   for (const target of enemies.slice()) {
-    if (target===source || !target.alive || target.hp<=0 || !onCurrentLevel(target) ||
+    if (target===source || !target.alive || target.hp<=0 || !presentOnCurrentLevel(target) ||
         enemyHasAbility(target,'fly') || enemyHasAbility(target,'ethereal') ||
         !marked.has(keyXY(target.x,target.y)) || enemyImmunityActive(target)) continue
     const damage=damageRoll(attack,enemyDef(target))

@@ -71,7 +71,7 @@ function enemySacrificeTargets(e) {
   const maximumStrength = monsterStrength(enemyPermanentStats(e)) * (2 / 3)
   return enemies.filter(other => other !== e && other.alive && other.hp > 0 &&
     monsterStrength(enemyPermanentStats(other)) <= maximumStrength &&
-    onCurrentLevel(other) &&
+    presentOnCurrentLevel(other) &&
     Math.max(Math.abs(e.x-other.x), Math.abs(e.y-other.y)) <= SACRIFICE_RADIUS &&
     UndergroundFov.canSee(map,e.x,e.y,other.x,other.y) &&
     !enemyImmunityActive(other) &&
@@ -112,7 +112,7 @@ function rollEnemySurvivalSpell(eligible) {
 
 function tryEnemySpell(e) {
   if (enemyMagicSilenced(e)) return false
-  if (Frostwalker.stranded(e) || ArtifactWayfaring.truce(e) || !e.alive || e.hp <= 0 || !onCurrentLevel(e) || enemyIsPassive(e) ||
+  if (Frostwalker.stranded(e) || ArtifactWayfaring.truce(e) || !e.alive || e.hp <= 0 || !presentOnCurrentLevel(e) || enemyIsPassive(e) ||
       e.summonedTurn === turnCount || e.fearTurns > 0 || ArtifactProfanum.sleeping(e) ||
       player.hp <= 0 || playerHiddenFromEnemy(e) || playerInsideSanctuary() ||
       enemyInsideSanctuary(e) || !enemyHasSight(e)) return false
@@ -230,7 +230,7 @@ function expireEnemyImmunities() {
   for (const e of enemies) {
     if (!e.immunityUntilTurn || turnCount < e.immunityUntilTurn) continue
     e.immunityUntilTurn = 0
-    if (e.alive && onCurrentLevel(e) && enemyIsVisibleOnMainView(e)) {
+    if (e.alive && presentOnCurrentLevel(e) && enemyIsVisibleOnMainView(e)) {
       log(`The ${e.name}'s immunity fades.`, 'good')
       spawnDamageNumber(e.x, e.y, 'Immunity fades!', '#b9e6bc')
     }

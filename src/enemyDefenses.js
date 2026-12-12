@@ -61,13 +61,13 @@ function triggerEnemyShellRetreat(e) {
 }
 
 function tickEnemyDefensiveTimers() {
-  for(const e of enemies)if(e.alive && onCurrentLevel(e) && e.shellRetreatTurns>0)e.shellRetreatTurns--
+  for(const e of enemies)if(e.alive && presentOnCurrentLevel(e) && e.shellRetreatTurns>0)e.shellRetreatTurns--
 }
 
 function tickEnemyRegeneration() {
   const cfg=ENEMY_DEFENSE_CONFIG.regen
   for(const e of enemies) {
-    if(!e.alive || e.hp<=0 || !onCurrentLevel(e) ||
+    if(!e.alive || e.hp<=0 || !presentOnCurrentLevel(e) ||
        ArtifactGeomancy.petrified(e) || ArtifactGeomancy.buried(e) ||
        !enemyHasAbility(e,'regen'))continue
     e.regenPhase++

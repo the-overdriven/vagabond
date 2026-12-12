@@ -259,7 +259,7 @@ const DungeonTraps = (() => {
         path.push({x, y})
         if (groundItems.some(g => onCurrentLevel(g) && g.x === x && g.y === y)) break
         target = player.x === x && player.y === y ? player :
-          enemies.find(e => e.alive && onCurrentLevel(e) && e.x === x && e.y === y)
+          enemies.find(e => e.alive && presentOnCurrentLevel(e) && e.x === x && e.y === y)
         // Arrows phase through ethereal creatures instead of being stopped.
         if (target && target !== player && enemyHasAbility(target, 'ethereal')) target=null
         if (target) break

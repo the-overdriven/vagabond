@@ -116,7 +116,7 @@ function drowningShore(safe = false) {
         (!safe || (!['lava','frozenriver'].includes(map[y][x]) && !isLakeIce(map[y][x]) &&
           !grasslandTrees.has(keyXY(x,y)) && !DungeonTraps.isTrigger(map[y][x]) && !DungeonHazards.knownDanger(x,y) && !DungeonHazards.gasAt(x,y) &&
           !occupied.has(keyXY(x,y)) && !Mimics.hiddenAt(x,y))) &&
-        !enemies.some(e => e.alive && onCurrentLevel(e) && e.x === x && e.y === y) &&
+        !enemies.some(e => e.alive && presentOnCurrentLevel(e) && e.x === x && e.y === y) &&
         !(currentZ === 0 && npcs.some(n => n.x === x && n.y === y))) return {x, y}
     }
   }

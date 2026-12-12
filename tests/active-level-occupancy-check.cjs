@@ -16,7 +16,7 @@ const {run,context}=require('./helpers/node-game-runtime.cjs')
     currentZ=-3;currentCave=-1;map=depthUndergroundMap(3);
     undergroundDiscovered=depthUndergroundDiscovered(3);
     player.x=40;player.y=40;player.hp=1000;player.godMode=false;
-    player.invisibleTurns=8;turnCount=100;enemies=[];occupied=new Set();
+    player.invisibleTurns=8;turnCount=500;enemies=[];occupied=new Set();
     log=()=>{};spawnDamageNumber=()=>{};replayAnimationsDisabled=true;
     for(let y=39;y<=41;y++)for(let x=35;x<=45;x++)map[y][x]='dwarvenwall';
     for(let x=35;x<=45;x++)map[40][x]='marble';

@@ -125,14 +125,14 @@ function playerMovementConfused() {
 function confusionDirection(dx, dy) {
   // Confusion applies only to walking, not deliberate melee attacks.
   const natural=player.confusionTurns>0
-  if (!playerMovementConfused() || player.rootTurns > 0 || enemies.some(e => e.alive && onCurrentLevel(e) &&
+  if (!playerMovementConfused() || player.rootTurns > 0 || enemies.some(e => e.alive && presentOnCurrentLevel(e) &&
       e.x === player.x + dx && e.y === player.y + dy) ||
       !chance(natural?0.40:itemDefinition('waterskin').effect.drunkRedirectChance)) return {dx, dy}
   const choices = DIRS8.filter(([sx, sy]) => {
     if (sx === dx && sy === dy) return false
     const x = player.x + sx, y = player.y + sy
     return isWalkableForPlayer(x, y) && !grasslandTrees.has(keyXY(x,y)) &&
-      !enemies.some(e => e.alive && onCurrentLevel(e) && e.x === x && e.y === y) &&
+      !enemies.some(e => e.alive && presentOnCurrentLevel(e) && e.x === x && e.y === y) &&
       !(currentZ === 0 && npcs.some(n => n.x === x && n.y === y)) &&
       !isClosedDungeonDoorTile(map[y]?.[x]) && !isLockedDungeonDoorTile(map[y]?.[x])
   })
@@ -147,7 +147,7 @@ function confusionDirection(dx, dy) {
 
 function frenzyTargets() {
   if (playerInsideSanctuary()) return []
-  return enemies.filter(e => e.alive && onCurrentLevel(e) &&
+  return enemies.filter(e => e.alive && presentOnCurrentLevel(e) &&
     Math.max(Math.abs(e.x-player.x),Math.abs(e.y-player.y)) === 1)
 }
 
