@@ -6033,13 +6033,14 @@ more difficult:
     // Village NPCs exist only on the surface. Underground/tower terrain must
     // never decide their movement: the same coordinates may be cave floor
     // below a forest tile, bypassing their surface-terrain restrictions.
-    if (currentZ !== 0) {
+    if (currentZ !== 0 || map !== surfaceMap) {
       // Village conversation freezes measure elapsed gameplay turns, even off-floor.
       // Travellers resolve their freeze during surface catch-up instead.
       for (const n of npcs) if (!n.traveller && !n.static && n.talkFreezeTurns > 0) n.talkFreezeTurns--
       return
     }
     WanderingTravellers.regionalSpawn()
+    let travellerThreats
     for (let npcIndex = 0; npcIndex < npcs.length; npcIndex++) {
       const n = npcs[npcIndex]
       const before = replayPlaying ? replayRngIndex : null
@@ -6070,7 +6071,8 @@ more difficult:
         continue
       }
       if (n.traveller) {
-        WanderingTravellers.turn(n, npcIndex)
+        travellerThreats ??= WanderingTravellers.surfaceThreats()
+        WanderingTravellers.turn(n, npcIndex, turnCount, {hazards: travellerThreats})
         if (meta) {
           meta.moved = npcs[npcIndex] !== n || n.x !== meta.x || n.y !== meta.y
           meta.rngAfter = replayRngIndex
@@ -9324,7 +9326,7 @@ more difficult:
     elapsedTurns = Math.min(elapsedTurns, surfaceCatchupTurnCap())
     clearAutoPath()
     pendingMove = null
-    setLoading('Synchronizing surface wildlife…')
+    setLoading('Synchronizing the surface…')
     const steps = surfaceCatchupSteps(elapsedTurns)
     try {
       await paintLoading()
@@ -9332,7 +9334,7 @@ more difficult:
       for (const progress of steps) {
         // Time only chooses when to paint. It never chooses a rule or skips a turn.
         if (performance.now() - started < 8) continue
-        setLoading(`Synchronizing surface wildlife… ${progress}/${elapsedTurns}`)
+        setLoading(`Synchronizing the surface… ${progress}/${elapsedTurns}`)
         await paintLoading()
         started = performance.now()
       }
@@ -9353,18 +9355,25 @@ more difficult:
       (!e.levelKind || e.levelKind === 'surface') && enemyWanderMode(e) === 'far')
     const npcIndices = npcs.flatMap((n,i)=>n.traveller?[i]:[])
     if (!travelers.length && !npcIndices.length) return
-    surfaceFarCatchupTerrain = prepareSurfaceFarCatchupTerrain()
+    if (travelers.length) surfaceFarCatchupTerrain = prepareSurfaceFarCatchupTerrain()
+    let travellerThreats
     try {
       for (let remaining = elapsedTurns - 1; remaining >= 0; remaining--) {
+        const atTurn = turnCount - remaining
         for (const e of travelers) {
-          if (e.alive && !ArtifactOmens.enemyRooted(e,turnCount-remaining) && !ArtifactProfanum.sleeping(e,turnCount-remaining) && !e.profanumBaitId && !e.wallAmbushHidden && !e.pendingAbility)
+          if (e.alive && !ArtifactOmens.enemyRooted(e, atTurn) && !ArtifactProfanum.sleeping(e, atTurn) && !e.profanumBaitId && !e.wallAmbushHidden && !e.pendingAbility)
             enemyFarWander(e, remaining)
           yield elapsedTurns - remaining
         }
+        // The beasts may have moved. All merchants in this turn see their new positions.
+        if (travelers.length) travellerThreats = undefined
         for (const i of npcIndices) {
-          const n=npcs[i]
-          if(n.talkFreezeTurns>0)n.talkFreezeTurns--
-          else WanderingTravellers.turn(n,i,turnCount-remaining,false)
+          const n = npcs[i]
+          if (n.talkFreezeTurns > 0) n.talkFreezeTurns--
+          else if (ENEMY_WANDER_ENABLED) {
+            travellerThreats ??= WanderingTravellers.surfaceThreats()
+            WanderingTravellers.turn(n, i, atTurn, {catchingUp: true, hazards: travellerThreats})
+          }
           yield elapsedTurns - remaining
         }
       }
@@ -9376,6 +9385,7 @@ more difficult:
         e.animFromX = undefined
         e.animFromY = undefined
       }
+      for (const i of npcIndices) npcs[i].animStart = undefined
     }
   }
 

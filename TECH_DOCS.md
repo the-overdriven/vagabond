@@ -10632,14 +10632,32 @@ Initial and replacement travellers begin in the outer 15% of a map side, with a 
 opposite side's outer 15%, on ordinary terrain rather than entrances or buildings. Both must belong to the Temple's connected foot-
 traversable surface terrain; deep water, ice, solid props and tower interiors
 are excluded. Spawn and destination tiles must be free of actors and ground items.
-World generation rejects layouts without a valid pair. They
-travel independently of the ordinary NPC proximity limit on surface turns,
-using far-wandering idle/roam/advance cadence and routes around occupied tiles.
-Routes prefer open terrain: forest, taiga and ancient forest add four movement-cost units. Hostile surface monsters create forbidden zones using their aggro range, environmental and alarm bonuses, carrion bonus (Chebyshev distance). Passive monsters do not create zones. Spawn and destination selection excludes current danger zones. Every movement step and roaming detour is checked against current danger; blocked or unsafe routes are retried every eight turns. If the destination is unreachable, the same search selects a reachable intermediate tile closer to it. On every fourth scheduled retry (32-turn cadence), a reachable alternative in the destination’s nearest edge band may replace the target. If neither is available, the traveller takes a safe local step, preferring progress and open terrain, and retries later. If a monster approaches a traveller, escape takes priority over normal wandering cadence: the traveller chooses an available adjacent tile that reduces combined danger exposure, preferring open terrain on ties. If none exists, the traveller waits rather than moving deeper into danger.
-Underground and tower turns are synchronized on returning to the surface using
-the same capped catch-up as far-wandering beasts. On arrival they are replaced by
-another traveller with a different name and portrait seed, only when both the
-old and new positions are more than 50 tiles (Chebyshev distance) from the player.
+World generation rejects layouts without a valid pair. Travellers use the
+far-wandering idle/roam/advance cadence anywhere on the surface. Forest, taiga
+and ancient forest add four movement-cost units to a route. Travellers avoid
+solid props, grassland trees and vertical entrances. A roaming step rejoins
+the route at the next waypoint so it still makes progress.
+
+Hostile surface monsters create forbidden zones based on their aggro range
+plus environmental, alarm and carrion bonuses (Chebyshev distance). Spawn and
+destination selection excludes these zones, and each movement step checks
+current danger and occupancy. A traveller retries a blocked or unsafe route
+every eight turns. If the destination is unreachable, the traveller can take
+a route to a reachable tile closer to the destination. On the 32-turn retry
+cadence, a reachable alternative in the destination's nearest edge band can become the new
+destination. A traveller with no viable route waits for conditions to change.
+Inside a danger zone, escape takes priority regardless of cadence. The
+traveller chooses an open adjacent tile that reduces combined exposure,
+preferring open terrain on ties, and waits if none is available.
+
+Travellers pause while the player is underground or in the tower. Returning
+advances their routes and conversation freezes using the same capped catch-up
+as far-wandering beasts. Each missed turn moves the beasts first, then the
+travellers use those updated positions. Catch-up keeps each traveller's
+identity and stock and reserves the player's return tile and its neighbors.
+Only ordinary surface turns can replace an arrived traveller with a new name
+and portrait seed. Both positions must be more than 50 tiles (Chebyshev
+distance) from the player.
 This fixed visibility limit also applies to their rendering, independent of zoom.
 While waiting for replacement (player nearby or no valid spawn), an arrived
 traveller continues local wandering within eight tiles of the destination,

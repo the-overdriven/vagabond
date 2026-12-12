@@ -2,6 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {run}=require('./helpers/node-game-runtime.cjs')
 ;(async()=>{
   await run('loadContent()')
+  run('log = () => {}')
   const save=JSON.parse(fs.readFileSync(path.join(__dirname,'saves/Tester_start.json')))
   run('loadGameFromObject('+JSON.stringify(save)+',{isReplayInit:true})')
   for(const seed of [12345,67893,20261211]) {
@@ -20,7 +21,7 @@ const {run}=require('./helpers/node-game-runtime.cjs')
         let prev=n
         for(const p of n.travelPath){check(Math.max(Math.abs(prev.x-p.x),Math.abs(prev.y-p.y))===1&&isWalkable(p.x,p.y)&&map[p.y][p.x]!=='water','valid route');prev=p}
         check(prev.x===n.travelTarget.x&&prev.y===n.travelTarget.y,'route ends at destination')
-        check(npcMenuOptions(n).map(o=>o.id).join()==='greet','greet only')
+        check(npcMenuOptions(n).map(o=>o.id).join()==='greet,news,trade','traveller menu')
       }
       const snap=JSON.parse(JSON.stringify(buildSaveObject())),before=JSON.stringify(snap.npcs)
       loadGameFromObject(snap,{isReplayInit:true})
@@ -54,6 +55,178 @@ const {run}=require('./helpers/node-game-runtime.cjs')
     } finally {enemyFarWanderAction=oldAction}
   })()`)
   console.log('PASS offscreen movement, visible arrival, replacement, catch-up, name conflict')
+  await run(`(async () => {
+    const check = (ok, message) => { if (!ok) throw Error(message) }
+    const entrance = caves.flatMap(c => c.entrances).find(p =>
+      surfaceMap[p.y][p.x] === 'caveentrance' && undergroundMap[p.y][p.x] === 'caveentrance')
+    check(entrance, 'matching cave entrance')
+    const n = npcs.find(n => n.traveller)
+    npcs = [n]
+    enemies = []
+    player.x = entrance.x
+    player.y = entrance.y
+    const farPoint = [n.travelTarget, n].find(p => !WanderingTravellers.nearPlayer(p))
+    check(farPoint, 'arrived traveller is eligible for ordinary replacement')
+    const distant = {x: farPoint.x, y: farPoint.y}
+    n.x = distant.x
+    n.y = distant.y
+    n.travelTarget = {x: n.x, y: n.y}
+    n.travelPath = []
+    n.travelArrived = true
+    n.talkFreezeTurns = 2
+    turnCount = 32
+    rebuildActiveLevelOccupancy()
+    check(enterCave() && currentZ === -1 && surfaceDepartureTurn === 32, 'depart at the same XY')
+    const before = JSON.stringify(n)
+    const startRng = rngState
+    for (let i = 0; i < 24; i++) {
+      turnCount++
+      npcTurn()
+    }
+    check(JSON.stringify(n) === before && rngState === startRng, 'merchant state and RNG paused underground')
+    ensureReplayItemIds()
+    const snapshot = structuredClone(buildSaveObject())
+    const result = () => JSON.stringify({
+      npcs: buildSaveObject().npcs, rngState, occupied: [...occupied], currentZ, surfaceDepartureTurn
+    })
+    const merchantState = () => JSON.stringify(buildSaveObject().npcs)
+    const originalPaint = paintLoading, originalNow = performance.now
+    let paints = 0
+    try {
+      const originalStock = JSON.stringify(n.stock)
+      check(enterCave(), 'return from cave')
+      check(currentZ === 0 && player.x === entrance.x && player.y === entrance.y, 'return keeps shared XY')
+      check(npcs[0] === n && JSON.stringify(n.stock) === originalStock && n.talkFreezeTurns === 0,
+        'arrived merchant keeps identity and stock through every due replacement')
+      check(n.x !== distant.x || n.y !== distant.y || rngState !== startRng, 'merchant applies elapsed turns')
+      const expected = result()
+      const expectedMerchant = merchantState()
+      loadGameFromObject(snapshot, {isReplayInit: true})
+      replayAnimationsDisabled = false
+      let clock = 0
+      performance.now = () => (clock += 10)
+      paintLoading = async () => { paints++; check(surfaceCatchupBusy, 'input locked across paint') }
+      startReplayRecording()
+      const returning = inspect()
+      check(returning?.then, 'long return uses batched simulation')
+      await returning
+      check(paints > 1 && result() === expected, 'saved departure and different presentation give identical result')
+      check(!updateSurfaceAbsence(-1) && result() === expected, 'catch-up cannot run twice')
+      const recorded = structuredClone(replayData)
+      const action = recorded.actions[0]
+      check(action.type === 'inspect' && action._rngEnd === recorded.rng.length && action._rngEnd > action._rngStart,
+        'merchant catch-up RNG belongs to the return action')
+      loadGameFromObject(recorded.initialState, {isReplayInit: true})
+      replayRecording = false
+      replayPlaying = true
+      replaySimulationMode = true
+      replayAnimationsDisabled = true
+      activeReplay = recorded
+      replayRngIndex = 0
+      await runReplayAction(action)
+      check(replayPlaying && replayRngIndex === action._rngEnd && merchantState() === expectedMerchant &&
+        currentZ === 0 && surfaceDepartureTurn === null, 'playback restores exact merchant state and consumes recorded RNG')
+    } finally {
+      paintLoading = originalPaint
+      performance.now = originalNow
+      replayPlaying = replayRecording = replaySimulationMode = replayAnimationsDisabled = false
+    }
+  })()`)
+  console.log('PASS cave pause, arrived stock preservation, save restoration and batched return')
+  run(`(() => {
+    const check = (ok, message) => { if (!ok) throw Error(message) }
+    const saved = {map, surfaceMap, grasslandTrees, tower, npcs, enemies, groundItems, occupied,
+      enemyFarWanderAction, enemyFarWander, pick, playerX: player.x, playerY: player.y}
+    try {
+      map = surfaceMap = Array.from({length: MAP_H}, () => Array(MAP_W).fill('mountain'))
+      tower = null
+      grasslandTrees = new Set()
+      enemies = []
+      groundItems = []
+      player.x = 90
+      player.y = 90
+      const n = {traveller: true, x: 40, y: 40, travelTarget: {x: 46, y: 40}, travelPath: [{x: 41, y: 40}]}
+      npcs = [n]
+      rebuildActiveLevelOccupancy()
+      enemyFarWanderAction = () => 'advance'
+      for (let x = 40; x <= 46; x++) {
+        map[40][x] = x === 40 || x === 46 ? 'grass' : 'forest'
+        map[39][x] = 'grass'
+      }
+      map[40][41] = 'caveentrance'
+      map[40][42] = 'grass'
+      grasslandTrees.add(keyXY(42, 40))
+      groundItems.push({x: 43, y: 40, kind: 'dwarvenstove', level: 0})
+      WanderingTravellers.turn(n, 0, 8)
+      check([n, ...n.travelPath].slice(0, -1).every(p => p.y === 39), 'safe open route around terrain and props')
+
+      for (let x = 40; x <= 46; x++) map[40][x] = 'grass'
+      grasslandTrees.clear()
+      groundItems = []
+      n.x = 40
+      n.y = 40
+      n.travelPath = Array.from({length: 6}, (_, i) => ({x: 41 + i, y: 40}))
+      rebuildActiveLevelOccupancy()
+      enemyFarWanderAction = () => 'roam'
+      pick = options => options[0]
+      for (let t = 1; t <= 6; t++) WanderingTravellers.turn(n, 0, t)
+      check(n.travelArrived && n.x === 46 && n.y === 40, 'consecutive roaming rolls make progress')
+
+      n.x = 2
+      n.y = 40
+      n.travelTarget = {x: 0, y: 40}
+      n.travelArrived = false
+      n.travelPath = []
+      map[40][0] = map[40][2] = map[41][2] = 'grass'
+      groundItems.push({x: 2, y: 41, kind: 'chest'})
+      rebuildActiveLevelOccupancy()
+      enemyFarWanderAction = () => 'advance'
+      WanderingTravellers.turn(n, 0, 32)
+      check(!n.travelArrived && n.x === 2 && n.y === 40 && n.travelTarget.x === 0,
+        'boxed merchant cannot declare arrival on its own tile or a chest')
+      groundItems = []
+      WanderingTravellers.turn(n, 0, 64)
+      check(n.travelArrived && n.y === 41, 'free reachable alternative is used on retry')
+
+      n.x = 40
+      n.y = 40
+      n.travelTarget = {x: 46, y: 40}
+      n.travelArrived = false
+      n.travelPath = Array.from({length: 6}, (_, i) => ({x: 41 + i, y: 40}))
+      n.talkFreezeTurns = 0
+      player.x = 42
+      player.y = 40
+      turnCount = 7
+      rebuildActiveLevelOccupancy()
+      simulateSurfaceFarWandering(1)
+      check(n.x === 40 && n.y === 40, 'catch-up keeps the return tile and its neighbors clear')
+      npcTurn()
+      check(n.x === 41 && n.y === 40, 'ordinary travel can approach the player')
+
+      player.x = 90
+      player.y = 90
+      enemies = [
+        {x: 39, y: 55, level: 0, alive: true, aggro: 2, wander: 'far', abilities: []},
+        {x: 42, y: 40, level: -1, alive: true, aggro: 16, abilities: []}
+      ]
+      rebuildActiveLevelOccupancy()
+      enemyFarWander = e => {
+        occupied.delete(keyXY(e.x, e.y))
+        e.y = 40
+        occupied.add(keyXY(e.x, e.y))
+      }
+      enemyFarWanderAction = () => 'idle'
+      simulateSurfaceFarWandering(1)
+      check(n.x === 42 && n.y === 40 && n.travelPath.length === 0,
+        'merchant reacts to wildlife after it moves and ignores occupants on another floor')
+    } finally {
+      ({map, surfaceMap, grasslandTrees, tower, npcs, enemies, groundItems, occupied,
+        enemyFarWanderAction, enemyFarWander, pick} = saved)
+      player.x = saved.playerX
+      player.y = saved.playerY
+    }
+  })()`)
+  console.log('PASS terrain, roaming progress, blocked destinations and return safety')
   run(`(()=>{
     const n=npcs.find(n=>n.traveller),w=MAP_W,h=MAP_H,old=structuredClone(n.travelPath),target={...n.travelTarget}
     rotateGeneratedWorld(1)
@@ -66,8 +239,21 @@ const {run}=require('./helpers/node-game-runtime.cjs')
     for(const [seed,traits] of [[67893,[]],[12345,['things_below']]]) {
       run(`WORLD_SEED=${seed};rngState=WORLD_SEED;applyWorldTraits(${JSON.stringify(traits)}.map(name=>WORLD_TRAITS.find(t=>t.name===name)),'XS');player.inventory=[];player.curseDebuffs=[];player.poisonTurns=0;player.berryRegenTurns=0;enemies=[];groundItems=[];occupied=new Set()`)
       await run('generateNewWorld()')
-      const summary=run(`(()=>{const ns=npcs.filter(n=>n.traveller);return {count:ns.length,valid:ns.every(n=>occupied.has(keyXY(n.x,n.y))&&n.travelPath.length>0&&n.travelPath.every(p=>isWalkable(p.x,p.y))&&n.travelPath.at(-1).x===n.travelTarget.x&&n.travelPath.at(-1).y===n.travelTarget.y),fort:validateDwarvenRuinsStratum().ok}})()`)
-      assert(summary.count>=1&&summary.count<=3&&summary.valid&&summary.fort)
+      const summary = run(`(() => {
+        const merchants = npcs.filter(n => n.traveller)
+        const caveEntrances = caves.flatMap(c => c.entrances).filter(p => map[p.y][p.x] === 'caveentrance')
+        return {
+          count: merchants.length,
+          valid: merchants.every(n => occupied.has(keyXY(n.x,n.y)) && n.travelPath.length > 0 &&
+            n.travelPath.every(p => isWalkable(p.x,p.y) && !CAVE_TRANSITION_TILES.has(map[p.y][p.x]) &&
+              !grasslandTrees.has(keyXY(p.x,p.y))) &&
+            n.travelPath.at(-1).x === n.travelTarget.x && n.travelPath.at(-1).y === n.travelTarget.y),
+          caveEntrancesPaired: caveEntrances.length > 0 &&
+            caveEntrances.every(p => undergroundMap[p.y][p.x] === 'caveentrance'),
+          fort: validateDwarvenRuinsStratum().ok
+        }
+      })()`)
+      assert(summary.count >= 1 && summary.count <= 3 && summary.valid && summary.caveEntrancesPaired && summary.fort)
       console.log('PASS full world generation',seed,traits,summary)
     }
   }

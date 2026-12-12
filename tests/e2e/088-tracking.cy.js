@@ -188,11 +188,16 @@ describe('Tracking and beast evidence', () => {
         trackAssert(calls===surfaceCatchupTurnCap(), 'catch-up never exceeds its size cap')
       } finally {enemyFarWander=originalFarWander;turnCount=previousTurn}
       const originalPaint = paintLoading, originalNow = performance.now
-      const snapshot = () => JSON.stringify({enemies, tracks:[...beastTracks],
+      const snapshot = () => JSON.stringify({enemies, npcs, tracks:[...beastTracks],
         occupied:[...occupied], rngState})
       const reset = seed => {
         enemies = [trackEnemy(),trackEnemy({id:'second',x:50,y:50}),
           trackEnemy({id:'sleeper',x:60,y:60,sleeping:true})]
+        const travelTarget = {x: 36, y: 50}
+        npcs = [{traveller: true, name: 'Travelling Merchant', portraitSeed: 42,
+          x: 35, y: 50, homeX: 35, homeY: 50, travelTarget, travelPath: [travelTarget],
+          travelArrived: false, talkFreezeTurns: 2, traits: [], stock: [{kind:'pickaxe'}]}]
+        ensureReplayItemIds()
         beastTracks.clear(); rebuildActiveLevelOccupancy(); rngState = seed
       }
       let paints = 0, clock = 0
@@ -212,6 +217,9 @@ describe('Tracking and beast evidence', () => {
         for (const seed of [12345,62123,992341]) {
           replayRecording = false; reset(seed)
           simulateSurfaceFarWandering(12)
+          trackAssert(npcs[0].travelArrived && npcs[0].talkFreezeTurns === 0 &&
+            npcs[0].portraitSeed === 42 && npcs[0].stock[0].kind === 'pickaxe',
+            'merchant finishes travelling after its freeze with the same identity and stock')
           const expected = snapshot()
           reset(seed); startReplayRecording()
           const scope = recordReplayAction({type:'inspect'})

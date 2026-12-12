@@ -90,13 +90,24 @@ const WanderingTravellers = (() => {
   const portraits = new WeakMap()
   const distance = (a,b) => Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))
   const nearPlayer = p => distance(p,player) <= 50
+  const excludedTerrain = new Set(['water', 'lava', 'temple', 'village', 'belltower', 'ruinedchapel'])
   function walk(x,y) {
-    const t=map[y]?.[x]
-    return !!t && isWalkable(x,y) && !['water','lava','temple','village','belltower'].includes(t) && !isLakeIce(t) && !deepSwimmingWater(x,y) && !towerContains(x,y)
+    const tile = map[y]?.[x]
+    return !!tile && !excludedTerrain.has(tile) && !CAVE_TRANSITION_TILES.has(tile) &&
+      !isLakeIce(tile) && !towerContains(x, y) && !grasslandTrees.has(keyXY(x, y)) && isWalkable(x, y)
   }
   const forest = (x,y) => ['forest','taiga','ancientForest'].includes(map[y]?.[x])
-  function threats() {
-    return enemies.filter(e=>e.alive && (e.level??0)===0 && (!e.levelKind||e.levelKind==='surface') && !enemyIsPassive(e)).map(e=>({x:e.x,y:e.y,r:Math.ceil(Math.max(1,enemyAggroRange(e)+WORLD_GEN_CONFIG.environment.enemyAggroBonus+(e.alarmed?2:0)+(enemyCarrionInstinctActive(e)?CARRION_CONFIG.aggroBonus:0)))}))
+  function surfaceThreats() {
+    const hazards = []
+    for (const e of enemies) {
+      if (!e.alive || (e.level ?? 0) !== 0 || (e.levelKind && e.levelKind !== 'surface')) continue
+      const aggro = enemyAggroRange(e)
+      if (aggro === 0) continue
+      const radius = aggro + WORLD_GEN_CONFIG.environment.enemyAggroBonus + (e.alarmed ? 2 : 0) +
+        (enemyCarrionInstinctActive(e) ? CARRION_CONFIG.aggroBonus : 0)
+      hazards.push({x: e.x, y: e.y, r: Math.ceil(Math.max(1, radius))})
+    }
+    return hazards
   }
   function dangerMap(hazards) {
     const danger=new Uint8Array(MAP_W*MAP_H)
@@ -119,29 +130,55 @@ const WanderingTravellers = (() => {
     return blocked
   }
   const exposure=(p,hazards)=>hazards.reduce((sum,e)=>sum+Math.max(0,e.r+1-distance(p,e)),0)
-  function search(start, blocked=false, target=null, hazards=null) {
-    const w=MAP_W, h=MAP_H, prev=new Int32Array(w*h), queue=new Int32Array(w*h)
-    const costs=new Int32Array(w*h), danger=hazards?dangerMap(hazards):null
-    prev.fill(-1);costs.fill(2147483647)
-    const first=start.y*w+start.x, buckets=Array.from({length:14},()=>[])
-    prev[first]=first;costs[first]=0;buckets[0].push(first)
-    let end=0,pending=1,score=0
-    while(pending) {
-      const bucket=buckets[score%14]
-      if(!bucket.length){score++;continue}
-      const p=bucket.pop();pending--
-      if(costs[p]!==score)continue
-      queue[end++]=p
-      const x=p%w,y=Math.floor(p/w)
-      if(target&&x===target.x&&y===target.y)break
-      for(const [dx,dy] of DIRS8) {
-        const nx=x+dx,ny=y+dy,k=ny*w+nx
-        if(nx<0||ny<0||nx>=w||ny>=h||!walk(nx,ny))continue
-        if(blocked&&(occupied.has(keyXY(nx,ny))||(nx===player.x&&ny===player.y)))continue
-        if(danger?.[k])continue
-        const cost=score+1+(target&&forest(nx,ny)?4:0)
-        if(cost>=costs[k])continue
-        costs[k]=cost;prev[k]=p;buckets[cost%14].push(k);pending++
+  const blockedByActor = (x, y, playerBuffer) => occupied.has(keyXY(x, y)) ||
+    Math.max(Math.abs(x - player.x), Math.abs(y - player.y)) <= playerBuffer
+
+  function search(start, {target = null, hazards = null, playerBuffer = null} = {}) {
+    const w = MAP_W, h = MAP_H
+    const prev = new Int32Array(w * h), queue = new Int32Array(w * h)
+    const costs = new Int32Array(w * h), danger = hazards?.length ? dangerMap(hazards) : null
+    const stepCosts = new Uint8Array(w * h)
+    const impassable = 255
+    prev.fill(-1)
+    costs.fill(2147483647)
+    const heuristic = target ? (x, y) => Math.max(Math.abs(x - target.x), Math.abs(y - target.y)) : () => 0
+    const first = start.y * w + start.x
+    // A step costs at most five and changes the estimate by at most one.
+    // Seven buckets cover every priority reachable from the current bucket.
+    const buckets = Array.from({length: 7}, () => [])
+    let end = 0, pending = 1, priority = heuristic(start.x, start.y)
+    prev[first] = first
+    costs[first] = 0
+    buckets[priority % buckets.length].push(first)
+    while (pending) {
+      const bucket = buckets[priority % buckets.length]
+      if (!bucket.length) {
+        priority++
+        continue
+      }
+      const p = bucket.pop()
+      pending--
+      const x = p % w, y = Math.floor(p / w)
+      if (costs[p] + heuristic(x, y) !== priority) continue
+      const currentCost = costs[p]
+      queue[end++] = p
+      if (target && x === target.x && y === target.y) break
+      for (const [dx, dy] of DIRS8) {
+        const nx = x + dx, ny = y + dy, k = ny * w + nx
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h || danger?.[k] || currentCost + 1 >= costs[k]) continue
+        let stepCost = stepCosts[k]
+        if (!stepCost) {
+          const passable = walk(nx, ny) && (playerBuffer === null || !blockedByActor(nx, ny, playerBuffer))
+          stepCost = passable ? (target && forest(nx, ny) ? 5 : 1) : impassable
+          stepCosts[k] = stepCost
+        }
+        const cost = currentCost + stepCost
+        if (stepCost === impassable || cost >= costs[k]) continue
+        costs[k] = cost
+        prev[k] = p
+        const nextPriority = cost + heuristic(nx, ny)
+        buckets[nextPriority % buckets.length].push(k)
+        pending++
       }
     }
     return {prev,queue,end,w,first}
@@ -152,35 +189,50 @@ const WanderingTravellers = (() => {
     while(k!==s.first){path.push({x:k%s.w,y:Math.floor(k/s.w)});k=s.prev[k]}
     return path.reverse()
   }
-  function route(start,target,blocked=false,hazards=null) {
-    return withPathingStoves(()=>{
-      const s=search(start,blocked,target,hazards)
-      return pathTo(s,target.y*s.w+target.x)
-    })
+  function route(start, target, hazards = null) {
+    const s = search(start, {target, hazards})
+    return pathTo(s, target.y * s.w + target.x)
   }
-  function recoverRoute(n,hazards,atTurn) {
-    return withPathingStoves(()=>{
-      const target=n.travelTarget, s=search(n,true,target,hazards)
-      const exact=pathTo(s,target.y*s.w+target.x)
-      if(exact)return exact
+  function recoverRoute(n, hazards, atTurn, playerBuffer) {
+    return withPathingStoves(() => {
+      const target = n.travelTarget
+      const result = search(n, {target, hazards, playerBuffer})
+      const exact = pathTo(result, target.y * result.w + target.x)
+      if (exact) return exact
       // The failed search already contains every safely reachable tile.
-      const side=[0,1,2,3].sort((a,b)=>edge(target,a)/(a<2?MAP_W:MAP_H)-edge(target,b)/(b<2?MAP_W:MAP_H))[0]
-      const band=Math.ceil((side<2?MAP_W:MAP_H)*.15)
-      let best=-1, bestDistance=distance(n,target), alternative=-1, alternativeDistance=Infinity
-      for(let i=0;i<s.end;i++) {
-        const k=s.queue[i],p={x:k%s.w,y:Math.floor(k/s.w)},d=distance(p,target)
-        if(d<bestDistance){best=k;bestDistance=d}
-        if(endpoint(p)&&edge(p,side)<band&&d<alternativeDistance){alternative=k;alternativeDistance=d}
+      const nearestEdge = side => edge(target, side) / (side < 2 ? MAP_W : MAP_H)
+      const side = [0, 1, 2, 3].sort((a, b) => nearestEdge(a) - nearestEdge(b))[0]
+      const band = Math.ceil((side < 2 ? MAP_W : MAP_H) * .15)
+      const ground = atTurn % 32 === 0 ? surfaceGroundTiles() : null
+      let best = -1, bestDistance = distance(n, target)
+      let alternative = -1, alternativeDistance = Infinity
+      // Start at index 1: an alternative must actually take the traveller somewhere.
+      for (let i = 1; i < result.end; i++) {
+        const tile = result.queue[i]
+        const p = {x: tile % result.w, y: Math.floor(tile / result.w)}
+        const d = distance(p, target)
+        if (d < bestDistance) {
+          best = tile
+          bestDistance = d
+        }
+        if (ground && d < alternativeDistance && edge(p, side) < band && endpoint(p) &&
+            !ground.has(keyXY(p.x, p.y))) {
+          alternative = tile
+          alternativeDistance = d
+        }
       }
-      if(atTurn%32===0&&alternative!==-1) {
-        n.travelTarget={x:alternative%s.w,y:Math.floor(alternative/s.w)}
-        return pathTo(s,alternative)
+      if (alternative !== -1) {
+        n.travelTarget = {x: alternative % result.w, y: Math.floor(alternative / result.w)}
+        return pathTo(result, alternative)
       }
-      return best===-1?[]:pathTo(s,best)
+      return best === -1 ? [] : pathTo(result, best)
     })
   }
   function endpoint(p) {
     return ["grass","sand","hill","snow","forest","taiga","ancientForest"].includes(map[p.y]?.[p.x])
+  }
+  function surfaceGroundTiles() {
+    return new Set(groundItems.filter(g => onCurrentLevel(g)).map(g => keyXY(g.x, g.y)))
   }
   function edge(p,side) {
     return [p.x,MAP_W-1-p.x,p.y,MAP_H-1-p.y][side]
@@ -211,26 +263,28 @@ const WanderingTravellers = (() => {
     for(let i=0;i<regions.length;i++) {
       const r=regions[i]
       if(r.unlocked || !r.total || r.killed*10<=r.total*7)continue
-      const n=make(undefined,undefined,pick,randInt,i)
+      const n=make({region: i})
       if(!n)continue
       npcs.push(n);occupied.add(keyXY(n.x,n.y));r.unlocked=true
       break
     }
   }
-  function make(excludeName,excludeSeed,randomPick=pick,randomInt=randInt,region=null, initial=false, debug=false) {
+  function make({excludeName, excludeSeed, randomPick = pick, randomInt = randInt,
+    region = null, initial = false, debug = false, hazards = null}) {
     const reserved=new Set([player.name,excludeName,...villageHuts.map(h=>h.name),...npcs.map(n=>n.name),...NPC_TEMPLATES.map(n=>n.name),'Ancient Lich'].filter(Boolean).map(n=>n.toLowerCase()))
     const names=[...new Set(HUMAN_NAMES)].filter(n=>!reserved.has(n.toLowerCase()))
     if(!names.length)return null
     return withPathingStoves(()=>{
       const s=search(spawnPoint), points=[]
       for(let i=1;i<s.end;i++) {const k=s.queue[i];points.push({x:k%s.w,y:Math.floor(k/s.w)})}
-      const pairs=[], hazards=threats(), danger=dangerMap(hazards)
+      hazards ??= surfaceThreats()
+      const pairs = [], danger = dangerMap(hazards)
       // Runtime arrivals require an empty 50-tile neighbourhood, including passive creatures.
       const spawnDanger=initial||debug?null:spawnExclusion([
         ...enemies.filter(e=>e.alive&&(e.level??0)===0&&(!e.levelKind||e.levelKind==='surface')),
         ...npcs.filter(n=>n.traveller),player
       ])
-      const ground=new Set(groundItems.filter(g=>(g.level??0)===0).map(g=>keyXY(g.x,g.y)))
+      const ground=surfaceGroundTiles()
       const available=p=>endpoint(p)&&!occupied.has(keyXY(p.x,p.y))&&!ground.has(keyXY(p.x,p.y))
       for(let side=0;side<4;side++) {
         const opposite=side^1, span=side<2?MAP_W:MAP_H, band=Math.ceil(span*.15)
@@ -240,7 +294,7 @@ const WanderingTravellers = (() => {
       }
       if(!pairs.length)return null
       const pair=randomPick(pairs), start=randomPick(pair.starts), target=randomPick(pair.ends)
-      const path=route(start,target,false,hazards)||route(start,target)
+      const path=route(start,target,hazards)||route(start,target)
       if(!path?.length)return null
       let portraitSeed=randomInt(0,2147483647)
       while(portraitSeed===excludeSeed||npcs.some(n=>n.traveller&&n.portraitSeed===portraitSeed))portraitSeed=(portraitSeed+1)%2147483648
@@ -254,7 +308,7 @@ const WanderingTravellers = (() => {
     initializeRegions()
     const count=randInt(1,3)
     for(let i=0;i<count;i++) {
-      const n=make(undefined,undefined,pick,randInt,null,true);if(!n)return false
+      const n=make({initial: true});if(!n)return false
       npcs.push(n);occupied.add(keyXY(n.x,n.y))
     }
     return true
@@ -266,36 +320,46 @@ const WanderingTravellers = (() => {
     // Debug generation has a deterministic private stream, including during replay.
     let state=(WORLD_SEED ^ Math.imul(turnCount+1,0x9e3779b9) ^ Math.imul(count+1,0x85ebca6b))>>>0
     const random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296}
-    const n=make(undefined,undefined,arr=>arr[Math.floor(random()*arr.length)],(a,b)=>a+Math.floor(random()*(b-a+1)),null,false,true)
+    const n = make({
+      debug: true,
+      randomPick: items => items[Math.floor(random() * items.length)],
+      randomInt: (a, b) => a + Math.floor(random() * (b - a + 1))
+    })
     if(!n)return false
     npcs.push(n);occupied.add(keyXY(n.x,n.y))
     return true
   }
-  function turn(n,index,atTurn=turnCount,animate=true) {
-    if(!ENEMY_WANDER_ENABLED)return
-    const hazards=threats()
-    const open=p=>p&&distance(n,p)===1&&walk(p.x,p.y)&&!occupied.has(keyXY(p.x,p.y))&&!(p.x===player.x&&p.y===player.y)
+  function turn(n, index, atTurn = turnCount, {catchingUp = false, hazards = null} = {}) {
+    if (!ENEMY_WANDER_ENABLED || currentZ !== 0 || map !== surfaceMap) return
+    hazards ??= surfaceThreats()
+    const playerBuffer = catchingUp ? 1 : 0
+    const localHazards = hazards.filter(hazard => distance(n, hazard) <= hazard.r + 1)
+    const open = p => p && distance(n, p) === 1 && walk(p.x, p.y) && !blockedByActor(p.x, p.y, playerBuffer)
     const adjacent=()=>DIRS8.map(([dx,dy])=>({x:n.x+dx,y:n.y+dy})).filter(open)
-    const risky=p=>p&&exposure(p,hazards)>0
-    const move=next=>{
-      const x=n.x,y=n.y
-      occupied.delete(keyXY(x,y));n.x=next.x;n.y=next.y;occupied.add(keyXY(n.x,n.y));if(animate)beginEnemyMoveAnim(n,x,y)
+    const risky = p => p && exposure(p, localHazards) > 0
+    const move = next => {
+      const x = n.x, y = n.y
+      occupied.delete(keyXY(x, y))
+      n.x = next.x
+      n.y = next.y
+      occupied.add(keyXY(n.x, n.y))
+      if (!catchingUp) beginEnemyMoveAnim(n, x, y)
     }
     const markArrival=()=>{
       if(!n.travelArrived&&n.x===n.travelTarget.x&&n.y===n.travelTarget.y){n.travelArrived=true;n.travelPath=[]}
     }
     markArrival()
     // Escape takes priority over idle cadence and arrival/respawn.
-    const currentExposure=exposure(n,hazards)
+    const currentExposure=exposure(n,localHazards)
     if(currentExposure>0) {
-      const escape=adjacent().map(p=>({p,score:exposure(p,hazards)})).filter(v=>v.score<currentExposure)
+      const escape=adjacent().map(p=>({p,score:exposure(p,localHazards)})).filter(v=>v.score<currentExposure)
       escape.sort((a,b)=>a.score-b.score||Number(forest(a.p.x,a.p.y))-Number(forest(b.p.x,b.p.y))||distance(a.p,n.travelTarget)-distance(b.p,n.travelTarget))
       if(escape.length){move(escape[0].p);n.travelPath=[];markArrival()}
       return
     }
     if(n.travelArrived) {
-      if(!nearPlayer(n)&&atTurn%8===0) {
-        const replacement=make(n.name,n.portraitSeed)
+      if(!catchingUp&&!nearPlayer(n)&&atTurn%8===0) {
+        const replacement = make({excludeName: n.name, excludeSeed: n.portraitSeed, hazards})
         if(replacement){occupied.delete(keyXY(n.x,n.y));npcs[index]=replacement;occupied.add(keyXY(replacement.x,replacement.y));return}
       }
       if(enemyFarWanderAction()==='idle')return
@@ -312,20 +376,15 @@ const WanderingTravellers = (() => {
     if(!open(n.travelPath[0])||risky(n.travelPath[0])) {
       // Retry expensive searches on a fixed cadence; never follow an unsafe step.
       if(atTurn%8!==0)return
-      n.travelPath=recoverRoute(n,hazards,atTurn)
-      markArrival()
-      if(n.travelArrived)return
-      if(!n.travelPath.length) {
-        const safe=adjacent().filter(p=>!risky(p))
-        safe.sort((a,b)=>distance(a,n.travelTarget)-distance(b,n.travelTarget)||Number(forest(a.x,a.y))-Number(forest(b.x,b.y)))
-        if(safe.length)move(safe[0])
-        return
-      }
+      n.travelPath=recoverRoute(n,hazards,atTurn,playerBuffer)
     }
     let next=n.travelPath[0]
-    if(action==='roam'&&next) {
-      const detours=adjacent().filter(p=>distance(p,next)===1&&!forest(p.x,p.y)&&!risky(p))
-      if(detours.length) {next=pick(detours);n.travelPath.unshift(next)}
+    const following = n.travelPath[1]
+    if (action === 'roam' && following) {
+      // Rejoin the route after the sidestep so repeated roaming rolls still advance it.
+      const detours = adjacent().filter(p => distance(p, next) > 0 && distance(p, following) === 1 &&
+        !forest(p.x, p.y) && !risky(p))
+      if (detours.length) next = pick(detours)
     }
     if(!open(next)||risky(next))return
     n.travelPath.shift();move(next);markArrival()
@@ -380,5 +439,5 @@ const WanderingTravellers = (() => {
       n.name=pick(names)
     }
   }
-  return {initializeRegions,recordDeath,serializeRegions,restoreRegions,regionalSpawn,configure,identity,generateStock,homeland,spawn,spawnGodTraveller,turn,portrait,restore,renameConflicts,nearPlayer,debugTurn,debugTeleport,resetDebugCycle}
+  return {initializeRegions,recordDeath,serializeRegions,restoreRegions,regionalSpawn,configure,identity,generateStock,homeland,spawn,spawnGodTraveller,turn,surfaceThreats,portrait,restore,renameConflicts,nearPlayer,debugTurn,debugTeleport,resetDebugCycle}
 })()
