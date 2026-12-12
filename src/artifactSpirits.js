@@ -313,7 +313,7 @@ const ArtifactSpirits = (() => {
     return [...new Set([...(inventory||[]), ...(stock||[]), ...(ground||[]).flatMap(g=>[g,g.item,g.gear]),
       ...(actors||[]).flatMap(e=>[e.stolenItem,...(e.stolenExtraItems||[]),e.equipment])].filter(vessel))]
   }
-  function allVessels() { return vesselItems(player.inventory,merchantStock,groundItems,enemies) }
+  function allVessels() { return vesselItems(player.inventory,[...merchantStock,...npcs.flatMap(n=>n.traveller?n.stock:[])],groundItems,enemies) }
   function emptyVessel(id) { return {vesselId:id,state:'empty',soul:null,escapeTurnsRemaining:0,escapedEnemyId:null} }
   function initVessel(item) {
     // Permadeath reuses world items and ghosts; never reuse an outstanding ID.
@@ -579,7 +579,7 @@ const ArtifactSpirits = (() => {
       if (typeof e.soulVesselGhost!=='boolean' || (e.soulVesselGhost ? e.artifactSoulGhost||!isGhost(e)||(e.soulVesselId!==null && (!Number.isSafeInteger(e.soulVesselId)||e.soulVesselId<=0||ghosts.has(e.soulVesselId))) : e.soulVesselId!==null)) throw Error('Invalid vessel ghost')
       if (e.soulVesselGhost && e.soulVesselId!==null) ghosts.add(e.soulVesselId)
     }
-    for (const item of vesselItems(inventory,world.merchantStock,world.groundItems,world.enemies)) {
+    for (const item of vesselItems(inventory,[...(world.merchantStock||[]),...(world.npcs||[]).flatMap(n=>n.traveller?n.stock:[])],world.groundItems,world.enemies)) {
       const v=item.soulVessel, soul=v?.soul, stats=soul?.originalStats
       if (!v || !Number.isSafeInteger(v.vesselId)||v.vesselId<=0||ids.has(v.vesselId)||!['empty','contained','escaped'].includes(v.state)||
         !Number.isSafeInteger(v.escapeTurnsRemaining)||v.escapeTurnsRemaining<0||v.escapeTurnsRemaining>artifactRule('soul_vessel','escapeMax')||

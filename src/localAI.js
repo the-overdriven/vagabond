@@ -2,9 +2,16 @@
 
 // Presentation only: never advance the game RNG or mutate saved world state.
 const LocalAI = (() => {
-  const model = 'Qwen2.5-3B-Instruct-q4f16_1-MLC'
+  const model = 'Hermes-3-Llama-3.2-3B-q4f16_1-MLC'
   let worker = null, consent = null, pending = null, sequence = 0
   let status = 'Preparing local AI…'
+
+  const consentKey = 'vagabond.localAI.enabled'
+  try { if (localStorage.getItem(consentKey) === 'true') consent = true } catch {}
+  function rememberConsent() {
+    consent = true
+    try { localStorage.setItem(consentKey, 'true') } catch {}
+  }
 
   function cancel() {
     // Detach the conversation, not the model download or resident engine.
@@ -17,8 +24,7 @@ const LocalAI = (() => {
       console.warn('[LocalAI] Local AI unavailable', {webGPU:!!navigator.gpu, secureContext:window.isSecureContext})
       return false
     }
-    if (consent === null) consent = window.confirm('Enable experimental local AI? The first use downloads a large language model (roughly 2 GB) and may use substantial memory. No game data is sent to an AI service. Continue?')
-    if (!consent) return false
+    if (consent === false) return false
     try {
       if (!worker) {
         status = 'Preparing local AI…'
@@ -35,7 +41,14 @@ const LocalAI = (() => {
         }
         active.onmessage = ({data}) => {
           if (worker !== active) return
-          if (data.type === 'progress') {
+          if (data.type === 'consent') {
+            if (pending?.id !== data.id) return
+            if (data.cached || consent === true) rememberConsent()
+            else if (consent === null && window.confirm('Enable experimental local AI? The first use downloads a large language model (roughly 2 GB) and may use substantial memory. No game data is sent to an AI service. Continue?')) rememberConsent()
+            else consent = false
+            if (!consent) { const request = pending; pending = null; request.done(null); return }
+            active.postMessage({...pending.payload, authorized:true})
+          } else if (data.type === 'progress') {
             status = data.text
             pending?.progress(status)
           } else if (data.type === 'error') fail(data.error)
@@ -51,10 +64,13 @@ const LocalAI = (() => {
         active.onmessageerror = () => fail('Worker message could not be decoded')
       }
       const id = ++sequence
-      pending = {id, progress, done}
+      const {systemPrompt, ...generationOptions} = options
+      const messages = Array.isArray(prompt) ? prompt : [...(systemPrompt ? [{role:'system',content:systemPrompt}] : []), {role:'user',content:prompt}]
+      const payload = {id, model, messages, options:generationOptions, authorized:consent === true}
+      pending = {id, progress, done, payload}
       progress(status)
-      worker.postMessage({id, model, prompt, options})
-      console.log('[LocalAI] Full prompt:', id, options.systemPrompt ? [{role:'system',content:options.systemPrompt},{role:'user',content:prompt}] : prompt)
+      worker.postMessage(payload)
+      console.log('[LocalAI] Full prompt:', id, messages)
       return true
     } catch (error) {
       console.warn('[LocalAI] Could not start local AI:', error)

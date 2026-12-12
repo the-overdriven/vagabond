@@ -99,7 +99,7 @@ let replayRngCallers = []
        path (movement/combat/loot/etc.) reproduces the exact same run. */
 // v2 records non-turn NPC service interactions (e.g. opening the Herbalist)
 // because they mutate talkFreezeTurns and therefore affect future RNG consumption.
-const REPLAY_VERSION = 56
+const REPLAY_VERSION = 60
 const REPLAY_ACTION_DELAY_MS = 99
 // const REPLAY_ACTION_DELAY_MS = 169
 
@@ -150,6 +150,7 @@ function ensureReplayItemIds() {
     player?.animatedWeapons?.map(weapon=>weapon.item) || [],
     player?.inventory || [],
     merchantStock || [],
+    ...npcs.filter(n=>n.traveller).map(n=>n.stock),
     groundItems || [],
     player?.equip ? Object.values(player.equip).filter(Boolean) : []
   ]
@@ -470,13 +471,14 @@ async function resolveReplayAction(action) {
       grantHerbalistFirstGift(npc)
       freezeNpcFromWandering(npc)
       serviceNpc = npc
-      AdaptivePlayerTrolling.onHerbalistServicesOpened(npc)
+      if (!npc.traveller) AdaptivePlayerTrolling.onHerbalistServicesOpened(npc)
       break
     }
     case 'buy': {
-      let item = merchantStock.find(it => it?.replayId === action.replayId)
-      if (!item && action.kind) item = merchantStock.find(it => it?.kind === action.kind && it?.name === action.name)
-      if (!item && Number.isInteger(action.fallbackIndex)) item = merchantStock[action.fallbackIndex]
+      const stock = activeTradeStock()
+      let item = serviceNpc?.traveller ? stock[action.fallbackIndex] : stock.find(it => it?.replayId === action.replayId)
+      if (!item && action.kind) item = stock.find(it => it?.kind === action.kind && it?.name === action.name)
+      if (!item && Number.isInteger(action.fallbackIndex)) item = stock[action.fallbackIndex]
       if (!item) return replayDesync(`Replay desynchronized: could not find merchant item ${action.replayId || action.name || ''}.`)
       buyItem(item)
       break

@@ -86,6 +86,7 @@ function decodeBoolGrid(encoded) {
 function buildSaveObject() {
   return {
     version: SAVE_VERSION,
+    npcNewsMemory: {history:(npcNewsHistory.get(player)||[]).map(e=>({...e})),read:npcNewsRead.get(player)||0},
     savedAt: new Date().toISOString(),
     worldSeed: WORLD_SEED,
     travellerRegions: WanderingTravellers.serializeRegions(),
@@ -430,6 +431,7 @@ function buildSaveObject() {
     npcs: npcs.map(n => n.traveller ? {
       traveller:true,name:n.name,x:n.x,y:n.y,homeX:n.homeX,homeY:n.homeY,
       portraitSeed:n.portraitSeed,homelandId:n.homelandId,traits:[...n.traits],
+      wealth:n.wealth,stockBudget:n.stockBudget,stock:structuredClone(n.stock),
       travelTarget:{...n.travelTarget},travelArrived:n.travelArrived,travelPath:n.travelPath.map(p=>({...p})),talkFreezeTurns:n.talkFreezeTurns
     } : ({
       name: n.name, x: n.x, y: n.y, homeX: n.homeX, homeY: n.homeY,
@@ -597,6 +599,8 @@ function saveGame() {
 
 function loadGameFromObject(data, opts = {}) {
   WanderingTravellers.resetDebugCycle()
+  toggleTrade(false)
+  serviceNpc = null
   ArtifactOmens.endAction()
   ArtifactSpirits.clearLinkDeath()
   setAutoForage(false)
@@ -612,8 +616,14 @@ function loadGameFromObject(data, opts = {}) {
   if (data.version !== SAVE_VERSION) {
     throw new Error('This save uses a different game format. Please start a new world.')
   }
+  if (!data.npcNewsMemory || !Array.isArray(data.npcNewsMemory.history) || data.npcNewsMemory.history.length>200 || !Number.isSafeInteger(data.npcNewsMemory.read) || data.npcNewsMemory.read<0 || data.npcNewsMemory.history.some(e=>!Number.isSafeInteger(e.id)||e.id<1||typeof e.msg!=="string")) throw new Error("Invalid NPC news memory")
   ArtifactWayfaring.validate(data.player?.wayfaring,data.player?.inventory)
   ArtifactOmens.validate(data.player?.omens,data.mapWidth,data.mapHeight)
+  if (!Array.isArray(data.npcs) || data.npcs.some(n=>n.traveller &&
+      (!['poor','modest','average','wealthy','rich'].includes(n.wealth) ||
+       !Number.isSafeInteger(n.stockBudget) || n.stockBudget<100 || n.stockBudget>2500 ||
+       !Array.isArray(n.stock) || n.stock.some(it=>!it || typeof it.kind!=='string'))))
+    throw new Error('Invalid wandering merchant stock')
   ArtifactSpirits.validate(data.player?.spirits,data.player?.inventory,data.player.omens,data)
   if (!Array.isArray(data.player.curseDebuffs) || data.player.curseDebuffs.some(d=>
       !Number.isSafeInteger(d.curseSourceId) || d.curseSourceId<=0 || d.curseSourceId>data.player.omens.curseSourceSerial))
@@ -996,34 +1006,7 @@ function loadGameFromObject(data, opts = {}) {
   oldHunterQuest = data.oldHunterQuest || null
   fishermanQuest = data.fishermanQuest || null
   fishermanHut = data.fishermanHut || null
-  hunterEnsureIds()
-  // Recover-item quests can survive older saves where enemy IDs were not persisted.
-  // Repair legacy specific-kill quests whose target ID was lost or changed.
-  if (oldHunterQuest?.type === 'kill_specific' && oldHunterQuest.state === 'active') {
-    const byId = enemies.find(e => e.alive && e.id === oldHunterQuest.targetEnemyId)
-    const named = enemies.filter(e => e.alive && (e.name === oldHunterQuest.targetName || e.baseName === oldHunterQuest.targetName))
-    if (byId) {
-      oldHunterQuest.targetEnemyId = byId.id
-    } else if (named.length === 1) {
-      oldHunterQuest.targetEnemyId = named[0].id
-    } else if (named.length === 0) {
-      // All enemies are persisted in saves; no living target means it was killed.
-      oldHunterQuest.progress = 1
-      oldHunterQuest.state = 'ready'
-    }
-  }
-  if (oldHunterQuest?.type === 'recover_item' && oldHunterQuest.state === 'active') {
-    const carried = player.inventory?.some(i => i && (i.name === oldHunterQuest.targetItemName || i.base === oldHunterQuest.targetItemName))
-    if (carried) {
-      oldHunterQuest.progress = 1
-      oldHunterQuest.state = 'ready'
-    } else {
-      const match = enemies.find(e => e.alive && e.baseName === oldHunterQuest.targetName && e.equipment && (e.equipment.name === oldHunterQuest.targetItemName || e.equipment.base === oldHunterQuest.targetItemName))
-      if (match) oldHunterQuest.targetEnemyId = match.id
-    }
-  }
-  if (oldHunterQuest && ['kill_specific', 'recover_item'].includes(oldHunterQuest.type)) hunterTargetEnemy(oldHunterQuest)
-  if (oldHunterQuest) oldHunterQuestSerial = Math.max(oldHunterQuestSerial, parseInt(String(oldHunterQuest.id).split('_')[1]) || 0)
+  // Current saves preserve exact quest targets and progress.
 
   // The generated village center is gameplay state: several quest/world rules use
   // distance from this exact origin. Reconstructing it from the first village tile
@@ -1044,6 +1027,9 @@ function loadGameFromObject(data, opts = {}) {
     }
 
   Object.assign(player, data.player)
+  npcNewsHistory.set(player,data.npcNewsMemory.history.map(e=>({...e})))
+  npcNewsRead.set(player,data.npcNewsMemory.read)
+  nextLogId=Math.max(nextLogId, data.npcNewsMemory.read+1, ...data.npcNewsMemory.history.map(e=>e.id+1))
   player.wayfaring = structuredClone(data.player.wayfaring)
   player.omens = structuredClone(data.player.omens)
   player.spirits = structuredClone(data.player.spirits)

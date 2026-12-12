@@ -10553,7 +10553,7 @@ Each newly generated world initially contains **1–3 human male travellers** on
 village hut names, named NPCs and other travellers (case-insensitive). They use
 `npc-merchant2.png` in tile mode and the normal NPC initial in ASCII mode. Only the ochre fabric palette is recolored to match the seeded portrait coat, preserving shading and other sprite colors. Recolored sprites are cached by source and coat color; no gameplay randomness or additional saved state is used.
 They are neutral, invulnerable NPCs, not monsters: neither side can attack them,
-and offer Greet and Share news. Each identity has a fixed homeland from
+and offer Greet, Share news and Trade. Each identity has a fixed homeland from
 `content/npc_homelands.json` and 3–6 hidden personality traits from grouped
 `content/npc_personalities.json`. At most one trait per group is selected;
 null entries are skipped and duplicate or explicitly opposing traits excluded.
@@ -10576,6 +10576,56 @@ Speech should use natural medieval language without modern slang, directly addre
 use public names. No player event log, exact gold or hidden properties are supplied.
 The first successful Share news per traveller in a session reacts to the chance encounter according to personality; subsequent stories continue without repeating the initial surprise. The prompt includes the encounter terrain and qualitative distance from the village, so nearby encounters need not imply isolation. The last successful topic and four stories are session-only, independent of gameplay RNG.
 When a visible-in-principle hostile surface creature is within six Chebyshev tiles of the merchant, Share news prioritizes a request to defeat the nearest such creature for safety. Hidden, buried, invisible and passive creatures are excluded. Only the safety-request prompt receives the actual nearest creature species, without numeric distance; ordinary news contains no safety-request instructions. Merchant speech avoids numbers and technical distance units and must not invent current sightings. This is dialogue only, not a quest or reward. News consumes no turns or gameplay RNG, is not replayed, and does not initiate trade.
+
+After safety requests, Share news prioritizes an artifact currently in stock that has not been advertised during the session. Otherwise an unadvertised scroll may be offered with a 25% chance; ordinary goods are not advertised. Only the selected public item name is supplied, never hidden properties or prices. Advertising history is session-only, separate from ordinary stories, and sold items are not offered again unless present in stock. Ordinary news does not advertise goods.
+
+Each traveller has finite personal stock generated once per identity using a private
+seeded stream and ordinary item factories (no Adaptive Player Trolling). Wealth
+sets the initial budget in base item values, including modifier value and stack
+quantity, but excluding unidentified surcharges and trading markups.
+
+| Wealth | Chance | Budget (gold) |
+|---|---:|---:|
+| Poor | 15% | 100–250 |
+| Modest | 30% | 250–500 |
+| Average | 35% | 500–900 |
+| Wealthy | 15% | 900–1500 |
+| Rich | 5% | 1500–2500 |
+
+An unidentified artifact from a tier-3 source has a single 10% roll and is always stocked on success, even if its base value exceeds the budget. Its value is deducted before ordinary goods are generated; 70% of candidates are trinkets. Ordinary equipment
+base tiers are drawn at 20/65/15% for tiers 1/2/3, with normal modifier rules.
+Candidates include up to two weapons (including bows and gear artifacts), two
+shields, two armors, two scrolls, small stacks of consumables and materials,
+and at most one waterskin or flint. Bow and flint eligibility are 10% each;
+ordinary categories are repeatedly drawn using relative weights: melee weapons 65, shields
+35, armor 50, arrows/scrolls/potions/meat 40 each, herbs 45,
+mushrooms/brushwood 30, seashells/other materials 20, and venom gland,
+wasp wax and waterskin 15 each. Quest-only and zero-value items, Adaptive Player
+Trolling potions and Wayfaring scrolls are excluded. Draws continue until the
+budget is exhausted or category limits or affordability prevent further stock;
+a category is retired after 24 consecutive unaffordable draws. Arrow stacks
+may be reduced to fit the remaining budget. A rich merchant can retain unused
+budget if all category limits are reached. An otherwise empty stock receives one herb.
+Wealth, initial budget and remaining stock persist with the NPC in saves and
+replay snapshots, without restocking. Removing the NPC removes its stock.
+Trade uses the ordinary merchant interface and item valuations, with personal
+stock and buybacks (including scrolls). Purchases and sales do not trigger
+Adaptive Player Trolling merchant events. Initial generation limits do not
+restrict buybacks. Identical stackable goods at the same unit price share a trade row; purchases consume one unit from the first matching stock entry. Buybacks retain their separate provenance marker. Grouping does not change saved stock order or replay purchase indices. Trading is available on the surface within one tile.
+Purchase price is the ordinary item buy value multiplied by
+`(1 + 0.01 × Chebyshev distance from the Temple)` and the personality factors
+below, rounded to the nearest gold. Distance does not affect resale prices.
+
+| Trait | Purchase factor | Resale factor |
+|---|---:|---:|
+| Generous | 0.80 | 1.10 |
+| Greedy | 1.25 | 0.80 |
+| Honest | 0.90 | 1.05 |
+
+Applicable factors multiply. Resale is capped at the lowest possible rounded
+traveller purchase price (72% of ordinary buy value, at least one gold),
+preventing profit from immediate resale of unchanged goods. Prices are
+calculated when trading, not stored or recalculated each world turn.
 
 The surface is divided into a fixed 3 × 3 grid after world rotation. Each region tracks its initial living surface monster population, excluding far-wandering monsters. Only player-credited deaths of those original monsters count toward clearance, in their original region regardless of subsequent movement. Later spawns do not change the baseline. Once strictly more than 70% are killed, a nonempty region can add one traveller permanently, up to six worldwide (including debug travellers). Every 32 surface turns, eligible regions are checked in grid order; at most one successful spawn occurs per check. A new traveller starts on safe connected ordinary terrain in that region, more than 50 tiles from other travellers, living surface monsters and the player, with a reachable edge destination. If no valid placement exists, eligibility persists for later retries. The original population membership, counts and regional unlocks persist in saves and replay snapshots. Runtime spawns (regional and replacement) require more than 50 Chebyshev tiles from every living surface monster, other traveller and the player. Initial world generation retains its separate placement rules.
 
@@ -10702,7 +10752,7 @@ Hidden or buried creatures are excluded. Each live Gossip selection has a 10%
 cosmetic chance of the original Ancient Forest warning, independent of game RNG.
 
 Experimental local WebLLM dialogue is optional and requires consent before the
-first model download. It runs in a worker and never changes gameplay or game RNG.
+first model download. Consent is remembered in browser storage, independently of character saves; an already cached model is enabled without another confirmation. A declined request is not repeated in the same session. WebGPU-capable devices can use the Hermes 3 Llama 3.2 3B model. It runs in a worker and never changes gameplay or game RNG.
 Only the completed dialogue is logged; the original Ancient Forest warning is
 used when AI is unavailable, declined, fails or has no observations, and during replay. Generated prose and
 cosmetic lore selection are not replayed. Leaving the conversation or choosing
@@ -10750,7 +10800,7 @@ is independent; changing topic or closing the menu discards pending answers.
 Submitted questions appear in the message log before the answer, even if AI
 is unavailable. The browser console reports selected knowledge, dispatched
 prompts and raw model responses for local dialogue diagnostics.
-Unavailable AI or knowledge produces a neutral failure message, not Gossip. Share news reacts to notable events from the latest 200 session log entries, excluding routine combat and hints. Successful responses advance a session-only news cursor; dialogue is capped at 60 words and does not affect gameplay or replay.
+Unavailable AI or knowledge produces a neutral failure message, not Gossip. Share news keeps the latest 200 complete logged messages and a successful-read cursor in current saves; both reset for a new character or world and are restored after replay. New reportable events take precedence; if none exist, earlier events may be revisited. Routine combat, failed food searches, technical notices, blocked actions and NPC speech are excluded. Reports use first-person player speech in the user role, separate from the experienced Hunter's persona. The selection considers the two strongest named opponents by loot strength (actual enemy stats or species templates), fatal encounters, serious injuries, discoveries, quests and unusual magic. Up to six distinct reports are presented chronologically. Replies target 40 words and are capped at 60 at sentence boundaries, with a 150-token budget. Successful replies advance the cursor and are logged; failed generation does not advance it. The reports and reaction can inform subsequent Ask anything questions until another topic is selected or the menu closes. The Hunter knows the player's name after accepting a hunt. Dialogue is presentation-only and consumes no gameplay RNG or turns.
 
 ## Procedurally generated quests
 
@@ -10814,7 +10864,7 @@ hunt keeps its edge-biome selection and difficulty, and its opening names the
 quarry as “<monster name>, they call it.” Monster names retain their exact
 configured spelling and capitalization.
 
-Quest progress is persisted in the save data. Completed objectives become ready
+Individual hunts credit only the designated enemy ID; group hunts require all designated targets. Loading never infers a kill or retargets a quest. Quest progress is persisted in the save data. Completed objectives become ready
 for turn-in, and turning in a quest grants the configured reward and marks the
 quest completed. Hunter delivery candidates must be actual named, nonstackable
 recoverable items in surface thief bags; artifacts must already be identified.
@@ -11349,7 +11399,7 @@ The common household starting-weapon value and modifier purchase increment are
 configured in `loot_tables.json`.
 
 Initial values preserve the prior pricing: ordinary base purchase values are
-twice the existing sell value; gear modifiers add 10g per modifier point to
+generally twice the existing sell value, except fixed village shop goods whose catalog values match their standard shop prices (Identification 100g, Invisibility 200g, Two-handed Sword 600g); gear modifiers add 10g per modifier point to
 purchase value while continuing to add 5g per point to sell value. Starting
 household weapons cost 4g and sell for 2g; household weapons generated as
 ordinary tier-1 loot under the relevant world trait retain their 30g base value.
@@ -11407,8 +11457,7 @@ fixed prices are configuration data, not hard-coded in `itemSellValue()`.
 Fixed merchant weapons use `base` as a reference into
 `content/gear_weapons.json`; combat stats are not duplicated in merchant
 configuration. The guaranteed Two-handed Sword therefore inherits the
-canonical tier-4 definition (11 ATK, 2 GRACE, two-handed), while
-`merchant_stock.json` supplies only its fixed 600g purchase price. If a
+canonical tier-4 definition (11 ATK, 2 GRACE, two-handed), and its canonical base value is 600g, matching the fixed shop price. If a
 configured weapon name cannot be resolved, the item is skipped and a warning
 is written to the console. `ensureMerchantStock()` is called only during new
 world generation, before the starting replay snapshot; saved stock is restored

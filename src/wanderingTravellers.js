@@ -16,6 +16,61 @@ const WanderingTravellers = (() => {
     if(traits.length!==count) throw Error('Insufficient NPC personality traits')
     return {homelandId,traits}
   }
+  // Private synchronous stream: stock uses ordinary item factories without
+  // consuming world, combat, debug or replay RNG.
+  function generateStock(seed) {
+    let state=(Math.imul(seed ^ 0x51ed270b,0x85ebca6b)) >>> 0
+    const previous=travellerStockRandom
+    travellerStockRandom=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296}
+    try {
+      const wealth=pickWeighted([
+        {id:'poor',weight:15,min:100,max:250}, {id:'modest',weight:30,min:250,max:500},
+        {id:'average',weight:35,min:500,max:900}, {id:'wealthy',weight:15,min:900,max:1500},
+        {id:'rich',weight:5,min:1500,max:2500}
+      ], w=>w.weight)
+      const stockBudget=randInt(wealth.min,wealth.max), stock=[]
+      let remaining=stockBudget
+      const tier=()=>pickWeighted([1,2,3], t=>[0,20,65,15][t])
+      const add=(item, exempt=false)=>{
+        if(!item)return false
+        const unit=itemBaseValue(item)
+        if(unit<=0)return false
+        if(!exempt && unit>remaining)return false
+        if(!exempt && item.count>1)item.count=Math.min(item.count,Math.floor(remaining/unit))
+        remaining-=unit*(item.count??1);stock.push(item);return true
+      }
+      if(chance(.10))add(makeArtifactItem(3,0,chance(.70)?{nonGearOnly:true}:{gearOnly:true}),true)
+      const artifact=stock[0]
+      const bow=!(artifact?.rangedAtk) && chance(.10)
+      const flint=chance(.10)
+      const scrolls=Object.keys(ITEM_DEFINITIONS).filter(k=>isScrollKind(k)&&k!=='wayfaringscroll'&&itemDefinition(k).baseValue>0)
+      const categories=[]
+      const category=(weight,max,factory)=>{if(max>0)categories.push({weight,left:max,factory})}
+      const supply=(weight,max,kinds)=>category(weight,max,()=>createItem(pick(kinds)))
+      // Rare eligibility is rolled once, not once per refill attempt.
+      if(bow && remaining>0)add(makeBowItem(chance(.85)?'Short Bow':'Hunting Bow',0,0,true))
+      if(flint && remaining>0)add(createItem('flint'))
+      category(65,2-stock.filter(it=>it.kind==='weapon'||it.artifactSlot==='weapon').length,()=>makeWeaponItem(tier(),0,0,false,true))
+      category(35,2-Number(artifact?.artifactSlot==='shield'),()=>makeShieldItem(tier(),0,0,true))
+      category(50,2-Number(artifact?.artifactSlot==='armor'),()=>makeArmorItem(tier(),0,0,true))
+      category(40,1,()=>createItem('arrows',{count:randInt(5,20)}))
+      supply(40,2,scrolls)
+      supply(40,3,['potion','speedpotion','stoneSkinPotion','berserkPotion'])
+      supply(45,3,['herb']);supply(30,3,['mushroom','ediblemushroom'])
+      supply(40,3,['meat','roastedMeat']);supply(30,3,['brushwood']);supply(20,3,['seashell'])
+      supply(15,2,['venomGland']);supply(15,2,['waspWax']);supply(15,1,['waterskin'])
+      supply(20,2,['berries','shedSkin','ironPiece','chitin','blightedRoot','spiderSilk','rareTrophy','amber','pickaxe','quartz','amethyst','topaz','aquamarine','emerald','sapphire','ruby'])
+      // Keep drawing while there is budget and capacity. Bound unsuccessful
+      // attempts per category so unaffordable random gear cannot loop forever.
+      while(remaining>0 && categories.length){
+        const c=pickWeighted(categories,c=>c.weight)
+        if(add(c.factory())){c.left--;c.misses=0}else c.misses=(c.misses||0)+1
+        if(!c.left||c.misses>=24)categories.splice(categories.indexOf(c),1)
+      }
+      if(!stock.length)add(createItem('herb'))
+      return {wealth:wealth.id,stockBudget,stock}
+    } finally {travellerStockRandom=previous}
+  }
   function homeland(n) { return homelands.find(h=>h.id===n.homelandId) }
 
   const greeting = 'Safe travels, friend.'
@@ -176,7 +231,9 @@ const WanderingTravellers = (() => {
       if(!path?.length)return null
       let portraitSeed=randomInt(0,2147483647)
       while(portraitSeed===excludeSeed||npcs.some(n=>n.traveller&&n.portraitSeed===portraitSeed))portraitSeed=(portraitSeed+1)%2147483648
-      return {traveller:true,name:randomPick(names),portraitSeed,...identity(portraitSeed),lines:[greeting],free:true,static:false,x:start.x,y:start.y,homeX:start.x,homeY:start.y,travelTarget:target,travelArrived:false,travelPath:path,talkFreezeTurns:0}
+      const goods=generateStock(portraitSeed)
+      for(const item of goods.stock)if(item.abilityId==='soul_vessel')ArtifactSpirits.initVessel(item)
+      return {traveller:true,name:randomPick(names),portraitSeed,...identity(portraitSeed),...goods,lines:[greeting],free:true,static:false,x:start.x,y:start.y,homeX:start.x,homeY:start.y,travelTarget:target,travelArrived:false,travelPath:path,talkFreezeTurns:0}
     })
   }
   function spawn() {
@@ -301,7 +358,7 @@ const WanderingTravellers = (() => {
     if(!portraits.has(n)){const c=document.createElement('canvas');NpcPortrait.render(c,n.portraitSeed);portraits.set(n,c.toDataURL())}
     return portraits.get(n)
   }
-  function restore(n) {return {...n,traits:[...n.traits],travelTarget:{...n.travelTarget},travelPath:n.travelPath.map(p=>({...p})),lines:[greeting],free:true,static:false}}
+  function restore(n) {return {...n,stock:structuredClone(n.stock),traits:[...n.traits],travelTarget:{...n.travelTarget},travelPath:n.travelPath.map(p=>({...p})),lines:[greeting],free:true,static:false}}
   function renameConflicts() {
     for(const n of npcs.filter(n=>n.traveller&&n.name.toLowerCase()===player.name.toLowerCase())) {
       const reserved=new Set([player.name,...villageHuts.map(h=>h.name),...npcs.map(n=>n.name),...NPC_TEMPLATES.map(n=>n.name),'Ancient Lich'].filter(Boolean).map(n=>n.toLowerCase()))
@@ -310,5 +367,5 @@ const WanderingTravellers = (() => {
       n.name=pick(names)
     }
   }
-  return {initializeRegions,recordDeath,serializeRegions,restoreRegions,regionalSpawn,configure,identity,homeland,spawn,spawnGodTraveller,turn,portrait,restore,renameConflicts,nearPlayer,debugTurn,debugTeleport,resetDebugCycle}
+  return {initializeRegions,recordDeath,serializeRegions,restoreRegions,regionalSpawn,configure,identity,generateStock,homeland,spawn,spawnGodTraveller,turn,portrait,restore,renameConflicts,nearPlayer,debugTurn,debugTeleport,resetDebugCycle}
 })()

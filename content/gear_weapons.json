@@ -17,7 +17,7 @@
   {"name": "Prolonged Hammer", "atk":10, "grace":1, "twoHanded": true,  "tier": 3, "baseValue": 110, "ironSalvage": true},
   {"name": "Chain Whip",       "atk":7,  "grace":4, "twoHanded": false, "tier": 4, "baseValue": 180, "ironSalvage": true},
   {"name": "War Sickle",       "atk":9,  "grace":3, "twoHanded": true,  "tier": 4, "baseValue": 180, "ironSalvage": true},
-  {"name": "Two-handed Sword", "atk":11, "grace":2, "twoHanded": true,  "tier": 4, "baseValue": 180, "ironSalvage": true},
+  {"name": "Two-handed Sword", "atk":11, "grace":2, "twoHanded": true,  "tier": 4, "baseValue": 600, "ironSalvage": true},
   {"name": "War Hammer",       "atk":12, "grace":1, "twoHanded": true,  "tier": 4, "baseValue": 180, "ironSalvage": true},
   {"name": "Two-handed Axe",   "atk":13, "grace":1, "twoHanded": true,  "tier": 4, "baseValue": 180, "ironSalvage": true},
   {"name": "Katana",           "atk":11,  "grace":4, "twoHanded": true, "tier": 4, "baseValue": 180, "ironSalvage": true},

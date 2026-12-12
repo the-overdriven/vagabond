@@ -52,11 +52,33 @@ describe('Exact current-save state restoration', () => {
       const n=npcs.find(n=>n.traveller),seed=n.portraitSeed
       check(n.traits.length>=3&&n.traits.length<=6&&new Set(n.traits).size===n.traits.length,'unique personality traits')
       check(WanderingTravellers.homeland(n),'fixed homeland exists')
+      for(const cfg of [...MERCHANT_STOCK_CONFIG.camping,...MERCHANT_STOCK_CONFIG.finiteItems,...Object.values(MERCHANT_STOCK_CONFIG.scrolls)])
+        check(itemBaseValue(createItem(cfg.kind))===(cfg.price??cfg.merchantPrice),'catalog matches village price '+cfg.kind)
+      for(const cfg of MERCHANT_STOCK_CONFIG.fixedItems)
+        check(WEAPONS.find(w=>w.name===cfg.base).baseValue===cfg.merchantPrice,'fixed gear catalog price '+cfg.base)
+      const beforeStockRng=rngState
+      for(let seed=0;seed<128;seed++) {
+        const a=WanderingTravellers.generateStock(seed), b=WanderingTravellers.generateStock(seed)
+        check(JSON.stringify(a)===JSON.stringify(b),'stock is deterministic per identity')
+        const artifactCost=a.stock.filter(it=>it.kind==='artifact').reduce((sum,it)=>sum+itemBaseValue(it),0)
+        const ordinaryCost=a.stock.filter(it=>it.kind!=='artifact').reduce((sum,it)=>sum+itemBaseValue(it)*(it.count??1),0)
+        check(a.stock.length>0&&ordinaryCost<=Math.max(0,a.stockBudget-artifactCost),'ordinary stock fits remaining budget')
+        for(const slot of ['weapon','armor','shield'])check(a.stock.filter(it=>it.kind===slot||it.artifactSlot===slot).length<=2,'gear cap '+slot)
+        check(a.stock.filter(it=>it.rangedAtk).length<=1,'bow cap')
+        check(a.stock.filter(it=>it.kind==='artifact').length<=1&&a.stock.filter(it=>it.kind==='artifact').every(it=>!it.identified),'unidentified artifact cap')
+        check(a.stock.filter(it=>isScrollKind(it.kind)).reduce((sum,it)=>sum+(it.count??1),0)<=2,'scroll cap')
+        check(a.stock.every(it=>!it.unlimitedStock),'finite stock only')
+      }
+      check(rngState===beforeStockRng,'stock does not consume gameplay RNG')
+      const initialStock=structuredClone(n.stock)
+      n.stock.splice(0,1)
+      check(n.stock.length===initialStock.length-1,'simulate depleted stock before save')
+
       player.x=n.travelPath[0].x;player.y=n.travelPath[0].y
       const turns=turnCount
       check(openNpcMenu(n),'traveller menu opens')
       check(npcNewsHistory.get(player).at(-1).msg===(n.name+' says: A fellow traveller.'),'opening greeting is logged')
-      check(npcMenuOptions(n).map(o=>o.id).join()==='greet,news','Greet and Share news are offered')
+      check(npcMenuOptions(n).map(o=>o.id).join()==='greet,news,trade','Greet, Share news and Trade are offered')
       const portrait=document.getElementById('npcPortrait').src
       check(document.getElementById('npcPortrait').style.cssText===(()=>{const el=document.createElement('img');el.style.cssText=terrainPortraitStyle(n.x,n.y);return el.style.cssText})(),'traveller uses own terrain backdrop')
       check(npcMenuOptions({name:'Old Hunter'}).some(o=>o.id==='news'),'Share news is available')
@@ -67,7 +89,8 @@ describe('Exact current-save state restoration', () => {
       check(document.getElementById('npcSpeech').textContent.includes('Safe travels'),'greeting is displayed')
       check(turnCount===turns&&n.talkFreezeTurns>0,'greeting is zero-turn and freezes movement')
       const originalTraits=activeWorldTraits, originalGenerate=LocalAI.generate, beforeNewsRng=rngState, beforeNewsFreeze=n.talkFreezeTurns
-      const originalEnemies=enemies
+      const originalEnemies=enemies, newsStock=n.stock
+      n.stock=[]
       try {
         activeWorldTraits=[]
         enemies=[]
@@ -117,15 +140,107 @@ describe('Exact current-save state restoration', () => {
         enemies=[]
         selectNpcMenuOption('news')
         check(prompt.includes('Topic: ')&&!prompt.includes('for safety'),'empty surroundings do not supply a safety request')
+        const artifact={kind:'artifact',noun:'Ring',name:'Secret artifact',identified:false}
+        const scroll={kind:'idscroll',name:'Scroll of Identification',count:1}
+        n.stock=[artifact,scroll,{kind:'herb',name:'Herb'}]
+        travellerNews.delete(n)
+        enemies=[{alive:true,level:0,x:n.x+6,y:n.y,aggro:3,baseName:'Wolf'}]
+        selectNpcMenuOption('news')
+        check(prompt.includes('Wolf')&&!prompt.includes('Unidentified Ring'),'danger overrides artifact advertising')
+        enemies=[]
+        selectNpcMenuOption('news')
+        check(prompt.includes('Unidentified Ring')&&!prompt.includes('Secret artifact'),'artifact advertised without hidden identity')
+        const savedRandom=Math.random
+        try {
+          Math.random=()=>.1
+          selectNpcMenuOption('news')
+          check(prompt.includes('Scroll of Identification')&&!prompt.includes('Unidentified Ring'),'scroll can be advertised after artifact')
+          selectNpcMenuOption('news')
+          check(prompt.includes('Topic: '),'advertisements do not repeat')
+          travellerNews.delete(n);n.stock=[scroll];Math.random=()=>.9
+          selectNpcMenuOption('news')
+          check(prompt.includes('Topic: ')&&!prompt.includes('Scroll of Identification'),'scroll advertising is optional')
+          n.stock=[];Math.random=()=>.1
+          selectNpcMenuOption('news')
+          check(prompt.includes('Topic: ')&&!prompt.includes('Scroll of Identification'),'removed stock is not advertised')
+        } finally {Math.random=savedRandom}
         check(rngState===beforeNewsRng&&turnCount===turns&&n.talkFreezeTurns===beforeNewsFreeze,'news does not change gameplay')
-      } finally { enemies=originalEnemies;LocalAI.generate=originalGenerate;activeWorldTraits=originalTraits;travellerNews.delete(n) }
+      } finally { n.stock=newsStock; enemies=originalEnemies;LocalAI.generate=originalGenerate;activeWorldTraits=originalTraits;travellerNews.delete(n) }
       document.getElementById('btnNpcGoodbye').click()
       check(npcNewsHistory.get(player).at(-1).msg===(n.name+' says: Farewell, friend.'),'explicit farewell is logged')
+      const hunter={name:'Old Hunter'}, savedHistory=npcNewsHistory.get(player), savedRead=npcNewsRead.get(player)
+      const savedMenuNpc=npcMenuNpc, savedMenuOpen=npcMenuOpen
+      try {
+        npcMenuNpc=hunter; npcMenuOpen=true
+        const reports=[{id:1,msg:'Found a rare scroll.'}]
+        npcNewsHistory.set(player,reports); npcNewsRead.delete(player)
+        let hunterPrompt='', hunterSystem='', calls=0
+        LocalAI.generate=(input,options,progress,done)=>{hunterPrompt=input;hunterSystem=options.systemPrompt;calls++;done('A fine find.');return true}
+        shareNpcNews(hunter)
+        shareNpcNews(hunter)
+        check(calls===2&&hunterPrompt.includes(reports[0].msg.slice(0,-1)),'hunter reacts again when no new reports exist')
+        check(hunterSystem.includes('spent decades')&&hunterSystem.includes('belong to your world')&&hunterSystem.includes('without theatrical archaisms'),'hunter news grounds experienced persona and familiar world concepts')
+        reports.push({id:2,msg:'You hit a wolf.'})
+        shareNpcNews(hunter)
+        check(calls===3&&hunterPrompt.includes(reports[0].msg.slice(0,-1))&&!hunterPrompt.includes(reports[1].msg),'routine logs do not suppress old news')
+        reports.push({id:3,msg:'Bought a scroll of Invisibility.'})
+        shareNpcNews(hunter)
+        check(calls===4&&hunterPrompt.includes(reports[2].msg.slice(0,-1))&&!hunterPrompt.includes(reports[0].msg.slice(0,-1)),'new notable reports take precedence')
+        reports.push({id:4,msg:'You have slain the Cobra!'},{id:5,msg:'You search through the undergrowth but find no food.'},{id:6,msg:'Your weapon is coated in venom.'})
+        shareNpcNews(hunter)
+        check(calls===5&&hunterPrompt.includes('I slew the Cobra!')&&hunterPrompt.includes('My weapon is coated in venom.')&&!hunterPrompt.includes('find no food')&&!hunterSystem.includes('Cobra!'),'hunter receives first-person player reports separately from persona')
+        const weak=ENEMY_TEMPLATES.find(t=>t.tier===1), strong=ENEMY_TEMPLATES.find(t=>t.tier>=3)
+        reports.push({id:7,msg:"You have slain the "+weak.name+"!"},{id:8,msg:"You have slain the Fierce "+strong.name+"!"})
+        for(let i=9;i<25;i++)reports.push({id:i,msg:"Found a herb "+i+"."})
+        reports.push({id:25,msg:'Found a herb 24.'})
+        shareNpcNews(hunter)
+        check(hunterPrompt.includes("I slew the Fierce "+strong.name+"!")&&hunterPrompt.split('Found a herb 24.').length===2,'hunter prioritizes stronger kills over routine finds and collapses duplicates')
+        const memory=buildSaveObject().npcNewsMemory
+        check(memory.read===25&&memory.history.some(e=>e.id===8),'hunter memory is serialized')
+      } finally {
+        LocalAI.generate=originalGenerate; npcMenuNpc=savedMenuNpc; npcMenuOpen=savedMenuOpen
+        npcNewsHistory.set(player,savedHistory)
+        if(savedRead===undefined)npcNewsRead.delete(player);else npcNewsRead.set(player,savedRead)
+      }
       const snapshot=structuredClone(buildSaveObject()),route=JSON.stringify(n.travelPath)
       loadGameFromObject(snapshot,{isReplayInit:true})
       check(JSON.stringify(WanderingTravellers.serializeRegions())===JSON.stringify(snapshot.travellerRegions),'regional state survives replay restoration')
       const restored=npcs.find(candidate=>candidate.name===n.name && candidate.traveller && candidate.portraitSeed===seed)
       check(restored&&JSON.stringify(restored.travelPath)===route,'route survives replay restoration')
+      check(restored.wealth===n.wealth&&restored.stockBudget===n.stockBudget,'wealth and budget survive restoration')
+      check(JSON.stringify(restored.stock)===JSON.stringify(initialStock.slice(1)),'depleted stock survives replay restoration without restock')
+      check(restored.stock!==snapshot.npcs.find(candidate=>candidate.portraitSeed===seed).stock,'restored stock is independently owned')
+      ensureReplayItemIds()
+      const originalStock=restored.stock, originalTraits=restored.traits, originalGold=player.gold
+      const originalInventory=structuredClone(player.inventory), villageStock=JSON.stringify(merchantStock)
+      const originalPosition={x:restored.x,y:restored.y}, heroPosition={x:player.x,y:player.y}
+      restored.stock=[createItem('herb',{count:2}),createItem('scrollOfInvisibility'),createItem('herb')]
+      restored.traits=['generous','honest'];player.gold=10000
+      player.x=restored.x;player.y=restored.y
+      tryOpenTrade(restored)
+      check(tradeOpen&&activeTradeStock()===restored.stock,'trade uses personal stock')
+      const herb=restored.stock[0], price=tradeBuyValue(herb), gold=player.gold
+      const beforeRows=JSON.stringify(restored.stock)
+      check(travellerTradeRows(restored.stock).length===2&&travellerTradeRows(restored.stock)[0].count===3,'matching supplies share one row')
+      check(document.getElementById('tradeBuyList').textContent.includes('Healing Herb x3'),'combined quantity displayed')
+      check(JSON.stringify(restored.stock)===beforeRows,'grouping preserves saved stock order')
+      check(price===Math.max(1,Math.round(itemBuyValue(herb)*(1+.01*Math.max(Math.abs(restored.x-spawnPoint.x),Math.abs(restored.y-spawnPoint.y)))*.8*.9)),'distance and traits affect purchase price')
+      buyItem(herb)
+      check(herb.count===1&&player.gold===gold-price,'finite stock and displayed price charged')
+      check(travellerTradeRows(restored.stock)[0].count===2,'combined quantity decreases after purchase')
+      buyItem(restored.stock[1])
+      check(!restored.stock.some(it=>it.kind==='scrollOfInvisibility'),'ordinary spell scroll can be bought')
+      const idx=player.inventory.findIndex(it=>it.kind==='herb'), resale=tradeSellValue(player.inventory[idx])
+      sellItem(idx)
+      check(restored.stock.some(it=>it.kind==='herb'&&it.merchantSold)&&resale<=price,'buyback and resale guard')
+      const depleted=JSON.stringify(restored.stock)
+      toggleTrade(false);tryOpenTrade(restored)
+      check(JSON.stringify(restored.stock)===depleted,'reopening does not restock')
+      check(JSON.stringify(merchantStock)===villageStock,'village stock unchanged')
+      toggleTrade(false);restored.stock=originalStock;restored.traits=originalTraits;player.gold=originalGold;player.inventory=originalInventory
+      Object.assign(restored,originalPosition);Object.assign(player,heroPosition)
+
+
       check(JSON.stringify(restored.traits)===JSON.stringify(n.traits)&&restored.homelandId===n.homelandId,'identity survives restoration')
       check(WanderingTravellers.portrait(restored)===portrait,'same portrait after restoration')
       const pixels=new Uint8ClampedArray([199,129,30,253,253,180,123,253,85,56,39,253,0,0,0,0,130,85,15,255])
@@ -273,7 +388,7 @@ describe('Exact current-save state restoration', () => {
           const distance=Math.floor(size*fraction)
           const terrain=Array.from({length:size},()=>Array(size).fill('grass'))
           terrain[0][distance]='caveentrance'
-          check(WorldObservations.surfaceGeography({x:0,y:0},terrain)[0].includes("("+band+", about "+distance+" paces in a straight line)"),'cave distance scales with world size')
+          check(WorldObservations.surfaceGeography({x:0,y:0},terrain)[0].includes("("+band+", about "+distance+" tiles in a straight line)"),'cave distance scales with world size')
         }
       }
       check(WorldObservations.surfaceGeography({x:7,y:6},caveTerrain)[0].includes('south'),'speaker movement changes nearest cave')

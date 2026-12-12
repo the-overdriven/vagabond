@@ -1,5 +1,5 @@
 {
-  "debugWanderers": false,
+  "debugWanderers": true,
   "templates": [
     {
       "name": "Fisherman Hermit",

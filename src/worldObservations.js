@@ -66,7 +66,7 @@ const WorldObservations = (() => {
       const side = Math.max(terrain.length, terrain[0]?.length || 0)
       const fraction = distance / side
       const band = fraction <= 0.05 ? 'very close' : fraction <= 0.25 ? 'nearby' : fraction <= 0.5 ? 'farther away' : fraction <= 0.75 ? 'distant' : 'very distant'
-      facts.unshift(distance === 0 ? 'The nearest cave entrance is at your position.' : `The nearest cave entrance lies ${direction} of your position (${band}, about ${Math.round(distance)} paces in a straight line).`)
+      facts.unshift(distance === 0 ? 'The nearest cave entrance is at your position.' : `The nearest cave entrance lies ${direction} of your position (${band}, about ${Math.round(distance)} tiles in a straight line).`)
     } else facts.unshift('No known surface cave entrance.')
     geographyCache.set(terrain, {x:npc.x,y:npc.y,facts})
     return facts
