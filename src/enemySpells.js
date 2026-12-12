@@ -131,7 +131,10 @@ function tryEnemySpell(e) {
     if (!ordinary.length || !chance(ENEMY_SPELL_CHANCE)) return false
     spell = pick(ordinary.flatMap(name => Array(name === 'deathBolt' ? ENEMY_DEATH_BOLT_WEIGHT : 1).fill(name)))
   }
-  if (['weaken','slow','disarm','dispel'].includes(spell) && ArtifactWayfaring.divert(e,effectiveAggroRange(e),true)) return true
+  if (['weaken','slow','disarm','dispel'].includes(spell)) {
+    if (ArtifactWayfaring.divert(e,effectiveAggroRange(e),true)) return true
+    WanderingTravellers.escortPlayerAttacked()
+  }
   if (spell === 'weaken') {
     if (ArtifactOmens.reflect(e,'weakenTurns',ENEMY_DEBUFF_TURNS)) return true
     const before = playerMaxHp()

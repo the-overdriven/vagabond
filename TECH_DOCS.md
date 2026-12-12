@@ -271,7 +271,8 @@ showing the character’s current stats, learned skills, kill achievement and
 other existing counters. **Back to inventory** returns to the same backpack;
 the close button exits inventory. The sheet uses the inventory’s existing
 input blocking and consumes no turn or RNG. Desktop keeps its collapsible
-character stats. Mobile sheet navigation is presentation state, not save data.
+character stats. Both layouts show the current reputation point total.
+Mobile sheet navigation is presentation state, not save data.
 
 A level gain displays a brief animated **Level Up!** notice with the resulting
 level and total max-HP, ATK, DEF, SPD and GRACE gains. Multiple levels earned
@@ -10677,6 +10678,61 @@ consuming gameplay RNG. Rotation transforms route coordinates along with other
 surface actors. NPC occupancy, auto-pathing and combat evasion only block
 coordinates on Z = 0. On a permadeath restart in the same world, any traveller whose
 name matches the new character is renamed before the new replay starts.
+
+### Merchant escorts and reputation
+
+A travelling merchant can ask for an escort if the player has no active
+escort, the merchant is in a nonempty region with at most 70% of its original
+population killed by the player, and the shortest foot route to the current
+destination is at least 100 steps. That distance ignores temporary actors and
+danger zones. At the offer, the merchant gives the compass direction of the
+destination. The reward is revealed on completion.
+
+An escorted merchant keeps the original destination. When a safe step is
+available within four Chebyshev tiles of the player, the merchant advances
+along the route with 80% probability and otherwise waits. The merchant can
+reroute around danger or obstructions. An attack aimed at the player stops
+the merchant even if it misses or is blocked. Travel can resume at the end of
+a full turn without such an attack.
+
+If the player moves more than four tiles away or leaves the surface, the
+merchant waits up to 30 world turns. Being back within range on the surface
+before the last turn ends preserves the escort. Leaving the surface does
+not advance the escorted route during catch-up. If the escort expires while
+the player is away, ordinary merchant movement can catch up from the next
+turn. Abandoning the escort or dying ends it without payment.
+
+Arrival grants one reward if the player survives the turn. The merchant
+retires from the surface at completion and automatically thanks the player
+when the dialogue can open. The merchant's slot is reserved for a successor
+with a new name, portrait seed and stock. The first attempt is made that
+surface turn and uses the ordinary replacement rules for a safe, distant
+start and a reachable edge destination. The start must also be more than
+50 tiles from the retired merchant's final position. If there is no suitable
+start, retries run on the surface at least eight world turns apart. Pending
+replacements persist with the world in saves and replay snapshots. The message log
+records acceptance, pauses, resumptions, completion and failures. The
+reward appears as its own system message in the log. Random idle turns
+do not generate log entries.
+
+| Merchant wealth | Escort reward |
+|---|---|
+| Poor or modest | One reputation point |
+| Average | Equal chance of 100 gold or one reputation point |
+| Wealthy | 150 gold |
+| Rich | 200 gold |
+
+An average merchant's outcome is fixed by their identity. Gold uses the same
+personality factors as merchant payments for items. The applicable factors
+multiply the base reward, then the total rounds to the nearest gold.
+Reputation belongs to the character and survives resurrection. Each point
+reduces purchase prices at wandering merchants by two percentage points, up
+to a 20% discount. The discount multiplies the usual price before rounding.
+Wandering merchants' resale ceiling accounts for the lowest purchase price
+with the current discount. The discount cannot reduce a purchase below the
+ordinary village resale value when the full price was at or above that value.
+The active escort, its timer, and earned reputation persist in saves and
+replay snapshots. Presentation timing does not control movement or payment.
 
 ## Fisherman Hermit / Empty Nets
 

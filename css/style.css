@@ -137,6 +137,24 @@ h1 {
   white-space: nowrap;
 }
 
+#escortStatus:not([hidden]) {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  width: 100%;
+  color: var(--parchment);
+}
+
+#hud:has(#escortStatus:not([hidden])) {
+  flex-wrap: wrap;
+}
+
+#btnAbandonEscort {
+  font-size: inherit;
+}
+
 #hud .stat b {
   color: var(--ember-bright);
 }

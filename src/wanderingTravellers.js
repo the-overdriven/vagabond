@@ -133,7 +133,7 @@ const WanderingTravellers = (() => {
   const blockedByActor = (x, y, playerBuffer) => occupied.has(keyXY(x, y)) ||
     Math.max(Math.abs(x - player.x), Math.abs(y - player.y)) <= playerBuffer
 
-  function search(start, {target = null, hazards = null, playerBuffer = null} = {}) {
+  function search(start, {target = null, hazards = null, playerBuffer = null, preferOpenTerrain = !!target} = {}) {
     const w = MAP_W, h = MAP_H
     const prev = new Int32Array(w * h), queue = new Int32Array(w * h)
     const costs = new Int32Array(w * h), danger = hazards?.length ? dangerMap(hazards) : null
@@ -169,7 +169,7 @@ const WanderingTravellers = (() => {
         let stepCost = stepCosts[k]
         if (!stepCost) {
           const passable = walk(nx, ny) && (playerBuffer === null || !blockedByActor(nx, ny, playerBuffer))
-          stepCost = passable ? (target && forest(nx, ny) ? 5 : 1) : impassable
+          stepCost = passable ? (preferOpenTerrain && forest(nx, ny) ? 5 : 1) : impassable
           stepCosts[k] = stepCost
         }
         const cost = currentCost + stepCost
@@ -193,7 +193,7 @@ const WanderingTravellers = (() => {
     const s = search(start, {target, hazards})
     return pathTo(s, target.y * s.w + target.x)
   }
-  function recoverRoute(n, hazards, atTurn, playerBuffer) {
+  function recoverRoute(n, hazards, atTurn, playerBuffer, allowNewDestination = true) {
     return withPathingStoves(() => {
       const target = n.travelTarget
       const result = search(n, {target, hazards, playerBuffer})
@@ -203,7 +203,7 @@ const WanderingTravellers = (() => {
       const nearestEdge = side => edge(target, side) / (side < 2 ? MAP_W : MAP_H)
       const side = [0, 1, 2, 3].sort((a, b) => nearestEdge(a) - nearestEdge(b))[0]
       const band = Math.ceil((side < 2 ? MAP_W : MAP_H) * .15)
-      const ground = atTurn % 32 === 0 ? surfaceGroundTiles() : null
+      const ground = allowNewDestination && atTurn % 32 === 0 ? surfaceGroundTiles() : null
       let best = -1, bestDistance = distance(n, target)
       let alternative = -1, alternativeDistance = Infinity
       // Start at index 1: an alternative must actually take the traveller somewhere.
@@ -237,11 +237,13 @@ const WanderingTravellers = (() => {
   function edge(p,side) {
     return [p.x,MAP_W-1-p.x,p.y,MAP_H-1-p.y][side]
   }
-  let regions = [], population = new Map()
+  let regions = [], population = new Map(), pendingEscortReplacements = []
   const regionOf = p => Math.floor(p.y*3/MAP_H)*3+Math.floor(p.x*3/MAP_W)
+  const travellerCount = () => npcs.filter(n => n.traveller).length + pendingEscortReplacements.length
   function initializeRegions() {
     regions=Array.from({length:9},()=>({total:0,killed:0,unlocked:false}))
     population=new Map()
+    pendingEscortReplacements = []
     hunterEnsureIds()
     for(const e of enemies) {
       if(!e.alive || (e.level??0)!==0 || (e.levelKind && e.levelKind!=='surface') || enemyWanderMode(e)==='far')continue
@@ -256,10 +258,19 @@ const WanderingTravellers = (() => {
     population.delete(e.id)
     if(playerCredit)regions[region].killed++
   }
-  function serializeRegions() {return {regions:regions.map(r=>({...r})),population:[...population]}}
-  function restoreRegions(state) {regions=state.regions.map(r=>({...r}));population=new Map(state.population)}
+  function serializeRegions() {
+    const state = {regions: regions.map(r => ({...r})), population: [...population]}
+    if (pendingEscortReplacements.length)
+      state.pendingEscortReplacements = pendingEscortReplacements.map(request => ({...request}))
+    return state
+  }
+  function restoreRegions(state) {
+    regions = state.regions.map(r => ({...r}))
+    population = new Map(state.population)
+    pendingEscortReplacements = (state.pendingEscortReplacements ?? []).map(request => ({...request}))
+  }
   function regionalSpawn() {
-    if(currentZ!==0 || map!==surfaceMap || turnCount%32!==0 || npcs.filter(n=>n.traveller).length>=6)return
+    if(currentZ!==0 || map!==surfaceMap || turnCount%32!==0 || travellerCount()>=6)return
     for(let i=0;i<regions.length;i++) {
       const r=regions[i]
       if(r.unlocked || !r.total || r.killed*10<=r.total*7)continue
@@ -270,22 +281,35 @@ const WanderingTravellers = (() => {
     }
   }
   function make({excludeName, excludeSeed, randomPick = pick, randomInt = randInt,
-    region = null, initial = false, debug = false, hazards = null}) {
-    const reserved=new Set([player.name,excludeName,...villageHuts.map(h=>h.name),...npcs.map(n=>n.name),...NPC_TEMPLATES.map(n=>n.name),'Ancient Lich'].filter(Boolean).map(n=>n.toLowerCase()))
+    region = null, initial = false, debug = false, hazards = null, departed = null}) {
+    const reserved=new Set([player.name,excludeName,...villageHuts.map(h=>h.name),...npcs.map(n=>n.name),
+      ...pendingEscortReplacements.map(n=>n.name),...NPC_TEMPLATES.map(n=>n.name),'Ancient Lich'].filter(Boolean).map(n=>n.toLowerCase()))
     const names=[...new Set(HUMAN_NAMES)].filter(n=>!reserved.has(n.toLowerCase()))
     if(!names.length)return null
     return withPathingStoves(()=>{
-      const s=search(spawnPoint), points=[]
-      for(let i=1;i<s.end;i++) {const k=s.queue[i];points.push({x:k%s.w,y:Math.floor(k/s.w)})}
       hazards ??= surfaceThreats()
       const pairs = [], danger = dangerMap(hazards)
       // Runtime arrivals require an empty 50-tile neighbourhood, including passive creatures.
       const spawnDanger=initial||debug?null:spawnExclusion([
         ...enemies.filter(e=>e.alive&&(e.level??0)===0&&(!e.levelKind||e.levelKind==='surface')),
-        ...npcs.filter(n=>n.traveller),player
+        ...npcs.filter(n=>n.traveller),player,...(departed ? [departed] : [])
       ])
       const ground=surfaceGroundTiles()
       const available=p=>endpoint(p)&&!occupied.has(keyXY(p.x,p.y))&&!ground.has(keyXY(p.x,p.y))
+      if (departed && spawnDanger) {
+        const bandX = Math.ceil(MAP_W * .15), bandY = Math.ceil(MAP_H * .15)
+        // A pending successor can retry in a densely populated world. Avoid
+        // the connectivity search when every plausible edge start is blocked.
+        const hasEdgeStart = spawnDanger.some((blocked, k) => {
+          if (blocked || danger[k]) return false
+          const x = k % MAP_W, y = Math.floor(k / MAP_W)
+          return (x < bandX || x >= MAP_W - bandX || y < bandY || y >= MAP_H - bandY) &&
+            available({x, y})
+        })
+        if (!hasEdgeStart) return null
+      }
+      const s=search(spawnPoint), points=[]
+      for(let i=1;i<s.end;i++) {const k=s.queue[i];points.push({x:k%s.w,y:Math.floor(k/s.w)})}
       for(let side=0;side<4;side++) {
         const opposite=side^1, span=side<2?MAP_W:MAP_H, band=Math.ceil(span*.15)
         const starts=points.filter(p=>available(p)&&(region===null?edge(p,side)<band:regionOf(p)===region)&&(debug||(!nearPlayer(p)&&(initial?npcs.every(n=>!n.traveller||distance(n,p)>=30):!spawnDanger[p.y*MAP_W+p.x])))&&!danger[p.y*MAP_W+p.x])
@@ -297,7 +321,8 @@ const WanderingTravellers = (() => {
       const path=route(start,target,hazards)||route(start,target)
       if(!path?.length)return null
       let portraitSeed=randomInt(0,2147483647)
-      while(portraitSeed===excludeSeed||npcs.some(n=>n.traveller&&n.portraitSeed===portraitSeed))portraitSeed=(portraitSeed+1)%2147483648
+      while(portraitSeed===excludeSeed||npcs.some(n=>n.traveller&&n.portraitSeed===portraitSeed)||
+          pendingEscortReplacements.some(n=>n.portraitSeed===portraitSeed))portraitSeed=(portraitSeed+1)%2147483648
       const goods=generateStock(portraitSeed)
       for(const item of goods.stock)if(item.abilityId==='soul_vessel')ArtifactSpirits.initVessel(item)
       return {traveller:true,name:randomPick(names),portraitSeed,...identity(portraitSeed),...goods,lines:[greeting],free:true,static:false,x:start.x,y:start.y,homeX:start.x,homeY:start.y,travelTarget:target,travelArrived:false,travelPath:path,talkFreezeTurns:0}
@@ -315,7 +340,7 @@ const WanderingTravellers = (() => {
   }
   function spawnGodTraveller() {
     if (!player.godMode || currentZ !== 0 || map !== surfaceMap) return false
-    const count=npcs.filter(n=>n.traveller).length
+    const count = travellerCount()
     if(count>=6)return false
     // Debug generation has a deterministic private stream, including during replay.
     let state=(WORLD_SEED ^ Math.imul(turnCount+1,0x9e3779b9) ^ Math.imul(count+1,0x85ebca6b))>>>0
@@ -329,6 +354,258 @@ const WanderingTravellers = (() => {
     npcs.push(n);occupied.add(keyXY(n.x,n.y))
     return true
   }
+
+  function retireEscortedTraveller(n) {
+    pendingEscortReplacements.push({name: n.name, portraitSeed: n.portraitSeed,
+      x: n.x, y: n.y, nextAttempt: turnCount})
+    occupied.delete(keyXY(n.x, n.y))
+    npcs.splice(npcs.indexOf(n), 1)
+  }
+
+  function replaceEscortedTraveller() {
+    if (!pendingEscortReplacements.length || !ENEMY_WANDER_ENABLED || !escortOnSurface() ||
+        player.hp <= 0 || deathTransition) return
+    const index = pendingEscortReplacements.findIndex(request => turnCount >= request.nextAttempt)
+    if (index === -1) return
+    const request = pendingEscortReplacements[index]
+    request.nextAttempt = turnCount + 8
+    const replacement = make({departed: request})
+    if (!replacement) return
+    npcs.push(replacement)
+    occupied.add(keyXY(replacement.x, replacement.y))
+    pendingEscortReplacements.splice(index, 1)
+  }
+
+  const escortRange = 4
+  const escortWaitTurns = 30
+  const escortGold = {average: 100, wealthy: 150, rich: 200}
+  let escort = null, escortAbsence = null, escortThanks = null, reputation = 0
+  let lastEscortTurn = null
+
+  function moveTraveller(n, next, animate = true) {
+    const fromX = n.x, fromY = n.y
+    occupied.delete(keyXY(fromX, fromY))
+    n.x = next.x
+    n.y = next.y
+    occupied.add(keyXY(n.x, n.y))
+    if (animate) beginEnemyMoveAnim(n, fromX, fromY)
+  }
+
+  function markArrival(n) {
+    if (n.travelArrived || distance(n, n.travelTarget) !== 0) return
+    n.travelArrived = true
+    n.travelPath = []
+  }
+
+  const escorted = n => !!(escort && n.traveller && n.portraitSeed === escort.seed)
+  const escortMerchant = () => npcs.find(escorted)
+  const escortOnSurface = () => currentZ === 0 && map === surfaceMap
+
+  function escortOffer(n) {
+    if (escort || !ENEMY_WANDER_ENABLED || !escortOnSurface() || !n?.traveller ||
+        n.travelArrived || distance(n, player) > 1 || !npcs.includes(n)) return null
+    const region = regions[regionOf(n)]
+    if (!region?.total || region.killed * 10 > region.total * 7) return null
+    const target = n.travelTarget
+    const path = withPathingStoves(() => {
+      const result = search(n, {target, preferOpenTerrain: false})
+      return pathTo(result, target.y * result.w + target.x)
+    })
+    if (!path || path.length < 100) return null
+    return TRACK_DIRECTIONS[trackDirection(target.x - n.x, target.y - n.y)]
+  }
+
+  function acceptEscort(n, record = true) {
+    const direction = escortOffer(n)
+    if (!direction) return false
+    const scope = record ? recordReplayAction({type: 'acceptEscort', seed: n.portraitSeed}) : null
+    escort = {seed: n.portraitSeed, status: 'walking', separatedAt: null, attacked: false, nextRetry: turnCount}
+    n.travelPath = []
+    n.talkFreezeTurns = 0
+    log(`You agree to escort ${n.name} ${direction}.`, 'info')
+    if (scope) finishRecordedReplayAction(scope)
+    return true
+  }
+
+  function changeEscortStatus(status, n) {
+    if (escort.status === status) return
+    escort.status = status
+    const separation = currentZ !== 0 ? 'You leave the surface' : 'You move too far away'
+    const line = {
+      walking: `${n.name} resumes the escort.`,
+      separated: `${separation}. ${n.name} waits for you for up to ${escortWaitTurns} turns.`,
+      combat: `${n.name} stops while you are under attack.`,
+      blocked: `${n.name} waits for a safe way forward.`,
+      waiting: `${n.name} waits for you to come closer.`
+    }
+    log(line[status], 'info')
+    updateEscortHud()
+  }
+
+  function endEscort(reason) {
+    if (!escort) return false
+    const name = escortMerchant()?.name || 'the traveller'
+    if (escortAbsence?.seed === escort.seed && escortAbsence.endedAt === null)
+      escortAbsence.endedAt = turnCount
+    escort = null
+    const line = {
+      abandoned: `You abandon the escort for ${name}.`,
+      death: `Your death ends the escort for ${name}.`,
+      expired: `The escort for ${name} expires while the traveller waits for you.`,
+      missing: `The escort for ${name} has ended.`
+    }
+    log(line[reason], 'info')
+    updateEscortHud()
+    return true
+  }
+
+  function abandonEscort(record = true) {
+    if (!escort) return false
+    const scope = record ? recordReplayAction({type: 'abandonEscort', seed: escort.seed}) : null
+    endEscort('abandoned')
+    if (scope) finishRecordedReplayAction(scope)
+    return true
+  }
+
+  function updateEscortProximity(n) {
+    if (!escort) return
+    n ??= escortMerchant()
+    if (!n) return
+    if (currentZ !== 0 || distance(n, player) > escortRange) {
+      escort.separatedAt ??= turnCount
+      changeEscortStatus('separated', n)
+    } else {
+      escort.separatedAt = null
+      if (escort.status === 'separated' && escortOnSurface())
+        changeEscortStatus(escort.attacked ? 'combat' : 'walking', n)
+    }
+  }
+
+  function escortDeparted() {
+    if (!escort) return
+    escortAbsence = {seed: escort.seed, endedAt: null}
+    updateEscortProximity()
+  }
+
+  function skipEscortCatchup(n, atTurn) {
+    return escorted(n) || (escortAbsence !== null && escortAbsence.seed === n.portraitSeed &&
+      (escortAbsence.endedAt === null || atTurn <= escortAbsence.endedAt))
+  }
+
+  function finishEscortCatchup() {
+    escortAbsence = null
+    updateEscortProximity()
+  }
+
+  function escortPlayerAttacked() {
+    if (!escort || !escortOnSurface()) return
+    escort.attacked = true
+    const n = escortMerchant()
+    if (n && escort.separatedAt === null) changeEscortStatus('combat', n)
+  }
+
+  function finishEscort(n) {
+    // A private, domain-separated draw keeps a merchant's reward fixed without
+    // using the action RNG or coupling the result to the merchant's stock rolls.
+    const roll = Math.imul(n.portraitSeed ^ 0x156c7e91, 0x9e3779b1) >>> 0
+    const givesGold = n.wealth === 'wealthy' || n.wealth === 'rich' ||
+      (n.wealth === 'average' && roll < 0x80000000)
+    const gold = givesGold ? Math.round(escortGold[n.wealth] * travellerPriceFactor(n, false)) : 0
+    if (givesGold) player.gold += gold
+    else reputation++
+    escort = null
+    const reward = givesGold ? `${gold} gold` : '1 reputation'
+    const speech = givesGold ? 'Thank you for seeing me safely through. Here, for your trouble.' :
+      'Thank you for seeing me safely through. I will tell the other travellers what you did for me.'
+    log(`You complete the escort for ${n.name}.`, 'good')
+    log(`${n.name} says: ${speech}`, 'info')
+    log(`You received ${reward}.`, 'good')
+    if (!replayPlaying && !replaySimulationMode)
+      escortThanks = {name: n.name, portraitSeed: n.portraitSeed, x: n.x, y: n.y, speech}
+    retireEscortedTraveller(n)
+    clearAutoPath()
+    pendingMove = null
+    updateEscortHud()
+  }
+
+  function advanceEscort() {
+    if (!escort || player.hp <= 0 || deathTransition || lastEscortTurn?.turn === turnCount) return
+    const n = escortMerchant()
+    if (!n) { endEscort('missing'); return }
+    lastEscortTurn = {seed: n.portraitSeed, turn: turnCount}
+    updateEscortProximity(n)
+    const attacked = escort.attacked
+    escort.attacked = false
+    if (escort.separatedAt !== null) {
+      if (turnCount - escort.separatedAt >= escortWaitTurns) endEscort('expired')
+      return
+    }
+    if (!escortOnSurface()) return
+    if (attacked) { changeEscortStatus('combat', n); return }
+    if (distance(n, n.travelTarget) === 0) {
+      markArrival(n)
+      finishEscort(n)
+      return
+    }
+    const hazards = surfaceThreats()
+    const localHazards = hazards.filter(hazard => distance(n, hazard) <= hazard.r + 1)
+    const safeStep = p => p && distance(n, p) === 1 && walk(p.x, p.y) &&
+      !blockedByActor(p.x, p.y, 0) && exposure(p, localHazards) === 0
+    if (!safeStep(n.travelPath[0]) && turnCount >= escort.nextRetry) {
+      escort.nextRetry = turnCount + 8
+      // Route recovery may find a reachable intermediate waypoint. The
+      // destination itself stays fixed for the duration of the escort.
+      n.travelPath = recoverRoute(n, hazards, turnCount, 0, false)
+    }
+    const next = n.travelPath[0]
+    if (!safeStep(next)) { changeEscortStatus('blocked', n); return }
+    if (distance(next, player) > escortRange) { changeEscortStatus('waiting', n); return }
+    changeEscortStatus('walking', n)
+    if (!chance(0.8)) return
+    n.travelPath.shift()
+    moveTraveller(n, next)
+    markArrival(n)
+    if (n.travelArrived) finishEscort(n)
+  }
+
+  const skipOrdinaryTurn = n => escorted(n) ||
+    (lastEscortTurn?.turn === turnCount && lastEscortTurn.seed === n.portraitSeed)
+  const escortSeed = () => escort?.seed
+  const reputationPoints = () => reputation
+  const reputationDiscount = () => Math.min(reputation, 10) * 0.02
+  const hasEscortThanks = () => escortThanks !== null
+  function takeEscortThanks() {
+    const thanks = escortThanks
+    escortThanks = null
+    return thanks
+  }
+  function escortHud() {
+    if (!escort) return null
+    const name = escortMerchant()?.name || 'Traveller'
+    if (escort.status === 'separated') {
+      const remaining = Math.max(0, escortWaitTurns - (turnCount - escort.separatedAt))
+      return `Escort ${name} · Return within ${remaining} ${remaining === 1 ? 'turn' : 'turns'}`
+    }
+    const status = {
+      walking: 'Travelling', combat: 'Waiting for combat to end',
+      blocked: 'Waiting for a safe route', waiting: 'Waiting for you nearby'
+    }
+    return `Escort ${name} · ${status[escort.status]}`
+  }
+
+  function serializeEscort() {
+    if (!escort && !escortAbsence && !escortThanks && !reputation) return undefined
+    return structuredClone({escort, escortAbsence, escortThanks, reputation})
+  }
+
+  function restoreEscort(state = {}, present = true) {
+    escort = state.escort ? {...state.escort} : null
+    escortAbsence = state.escortAbsence ? {...state.escortAbsence} : null
+    escortThanks = present && state.escortThanks ? {...state.escortThanks} : null
+    reputation = state.reputation ?? 0
+    lastEscortTurn = null
+  }
+
   function turn(n, index, atTurn = turnCount, {catchingUp = false, hazards = null} = {}) {
     if (!ENEMY_WANDER_ENABLED || currentZ !== 0 || map !== surfaceMap) return
     hazards ??= surfaceThreats()
@@ -337,24 +614,14 @@ const WanderingTravellers = (() => {
     const open = p => p && distance(n, p) === 1 && walk(p.x, p.y) && !blockedByActor(p.x, p.y, playerBuffer)
     const adjacent=()=>DIRS8.map(([dx,dy])=>({x:n.x+dx,y:n.y+dy})).filter(open)
     const risky = p => p && exposure(p, localHazards) > 0
-    const move = next => {
-      const x = n.x, y = n.y
-      occupied.delete(keyXY(x, y))
-      n.x = next.x
-      n.y = next.y
-      occupied.add(keyXY(n.x, n.y))
-      if (!catchingUp) beginEnemyMoveAnim(n, x, y)
-    }
-    const markArrival=()=>{
-      if(!n.travelArrived&&n.x===n.travelTarget.x&&n.y===n.travelTarget.y){n.travelArrived=true;n.travelPath=[]}
-    }
-    markArrival()
+    const move = next => moveTraveller(n, next, !catchingUp)
+    markArrival(n)
     // Escape takes priority over idle cadence and arrival/respawn.
     const currentExposure=exposure(n,localHazards)
     if(currentExposure>0) {
       const escape=adjacent().map(p=>({p,score:exposure(p,localHazards)})).filter(v=>v.score<currentExposure)
       escape.sort((a,b)=>a.score-b.score||Number(forest(a.p.x,a.p.y))-Number(forest(b.p.x,b.p.y))||distance(a.p,n.travelTarget)-distance(b.p,n.travelTarget))
-      if(escape.length){move(escape[0].p);n.travelPath=[];markArrival()}
+      if(escape.length){move(escape[0].p);n.travelPath=[];markArrival(n)}
       return
     }
     if(n.travelArrived) {
@@ -387,7 +654,7 @@ const WanderingTravellers = (() => {
       if (detours.length) next = pick(detours)
     }
     if(!open(next)||risky(next))return
-    n.travelPath.shift();move(next);markArrival()
+    n.travelPath.shift();move(next);markArrival(n)
   }
   function debugTurn() {
     if (!debugWanderers || replayPlaying || replaySimulationMode || turnCount % 20 !== 0) return
@@ -439,5 +706,10 @@ const WanderingTravellers = (() => {
       n.name=pick(names)
     }
   }
-  return {initializeRegions,recordDeath,serializeRegions,restoreRegions,regionalSpawn,configure,identity,generateStock,homeland,spawn,spawnGodTraveller,turn,surfaceThreats,portrait,restore,renameConflicts,nearPlayer,debugTurn,debugTeleport,resetDebugCycle}
+  return {initializeRegions,recordDeath,serializeRegions,restoreRegions,regionalSpawn,configure,identity,
+    generateStock,homeland,spawn,spawnGodTraveller,turn,surfaceThreats,portrait,restore,renameConflicts,
+    nearPlayer,debugTurn,debugTeleport,resetDebugCycle,escorted,escortOffer,acceptEscort,endEscort,
+    abandonEscort,updateEscortProximity,escortDeparted,skipEscortCatchup,finishEscortCatchup,
+    escortPlayerAttacked,advanceEscort,skipOrdinaryTurn,escortSeed,reputationPoints,reputationDiscount,hasEscortThanks,
+    takeEscortThanks,escortHud,serializeEscort,restoreEscort,replaceEscortedTraveller}
 })()

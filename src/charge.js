@@ -110,6 +110,7 @@ function tryEnemyRush(e) {
     // The rush reserves its own visual slot. The queued melee lunge and
     // damage popup already follow it; adding a second delay would desync them.
   } else {
+    WanderingTravellers.escortPlayerAttacked()
     const flavorId=ENEMY_TEMPLATE_BY_NAME[e.baseName || e.name]?.pullFlavor || 'web'
     const flavor=PULL_CONFIG.flavors?.[flavorId] || PULL_CONFIG.flavors?.web || {}
     log((flavor.message || '<enemy> drags you closer!').replace(/<enemy>/g, e.name), 'bad')

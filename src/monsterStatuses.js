@@ -60,6 +60,7 @@ function tryEnemyGazeOrWail(e) {
   const distance = Math.max(Math.abs(e.x - player.x), Math.abs(e.y - player.y))
   if (enemyHasAbility(e, 'petrifyingGaze') && distance <= 3 &&
       turnCount >= e.gazeReadyTurn && chance(0.25)) {
+    WanderingTravellers.escortPlayerAttacked()
     e.gazeReadyTurn = turnCount + 6
     if (ArtifactOmens.reflect(e,'gazeTurns',3)) return true
     player.gazeTurns = 3
@@ -69,6 +70,7 @@ function tryEnemyGazeOrWail(e) {
     return true
   }
   if (enemyHasAbility(e, 'wail') && distance <= 4 && turnCount >= e.wailReadyTurn && chance(0.25)) {
+    WanderingTravellers.escortPlayerAttacked()
     e.wailReadyTurn = turnCount + 8
     if (ArtifactOmens.reflect(e,'confusionTurns',5)) return true
     player.confusionTurns = 5

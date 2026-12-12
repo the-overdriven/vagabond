@@ -90,6 +90,7 @@ function buildSaveObject() {
     savedAt: new Date().toISOString(),
     worldSeed: WORLD_SEED,
     travellerRegions: WanderingTravellers.serializeRegions(),
+    travellerEscort: WanderingTravellers.serializeEscort(),
     worldTraits: activeWorldTraits,
     adaptivePlayerTrolling: AdaptivePlayerTrolling.serialize(),
     collectiveMindFloors: structuredClone(collectiveMindFloors),
@@ -1390,6 +1391,7 @@ function loadGameFromObject(data, opts = {}) {
   } else {
     throw new Error('Save data is missing NPC state.')
   }
+  WanderingTravellers.restoreEscort(data.travellerEscort, !isReplayInit)
   // Restore occupancy from the active map only; an enemy on another floor
   // must not block pathfinding here simply because it shares coordinates.
   rebuildActiveLevelOccupancy()

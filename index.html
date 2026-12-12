@@ -349,6 +349,10 @@ more difficult:
       <button class="slbtn" id="btnHighscores" type="button" aria-label="Highscores" title="Highscores">🏆</button>
       <input type="file" id="fileLoad" accept="application/json,.json" class="visually-hidden">
     </div>
+    <div id="escortStatus" hidden>
+      <span id="escortStatusText" role="status"></span>
+      <button id="btnAbandonEscort" type="button" class="slbtn">Abandon escort</button>
+    </div>
   </div>
   <div id="graphicsRecoveryNotice" role="status" hidden style="padding:8px;color:#e7dbc3;background:#382b24;text-align:center">
     Graphics temporarily unavailable. Wait for recovery, or save and reload.
@@ -1710,7 +1714,7 @@ more difficult:
     const occupants=actors.filter(e=>e.x===x && e.y===y)
     // Earthmaw mounds reserve the exact square; stair travel must not shove
     // one aside and desynchronize its emergence or replay.
-    if(occupants.some(e=>ArtifactGeomancy.buried(e)))return false
+    if(occupants.some(e=>ArtifactGeomancy.buried(e) || WanderingTravellers.escorted(e)))return false
     if(!occupants.length)return true
     const level=kind==='chain'?deepLevels[chainDepthForZ(z)-2]:null
     const blocked=new Set(actors.map(e=>keyXY(e.x,e.y)))
@@ -3233,6 +3237,7 @@ more difficult:
     // Binding belongs to the victim, not to its source weapon. Every real
     // relocation breaks every binding the player has created, on any level.
     for (const enemy of enemies) if (enemy.artifactBound) enemy.artifactBound = false
+    WanderingTravellers.updateEscortProximity()
   }
 
   function playerHeldPosition() {
@@ -6057,6 +6062,10 @@ more difficult:
         chanceResult: null,
         moved: false
       } : null
+      if (n.traveller && WanderingTravellers.skipOrdinaryTurn(n)) {
+        if (meta) { meta.skip = 'escort'; npcDiag.push(meta) }
+        continue
+      }
       if (n.static) {
         if (meta) { meta.skip = 'static'; npcDiag.push(meta) }
         continue
@@ -6136,6 +6145,7 @@ more difficult:
       beginEnemyMoveAnim(n, fromX, fromY)
       if (meta) { meta.moved = true; meta.rngAfter = replayRngIndex; npcDiag.push(meta) }
     }
+    WanderingTravellers.replaceEscortedTraveller()
     if (replayPlaying && npcDiag.length === 0) replayNpcDiagnostics = npcDiag
   }
 
@@ -7188,6 +7198,7 @@ more difficult:
     if (!isExtraAttack && switchEnemyShooterMode(e, 'melee')) return false
     const phantom = ArtifactWayfaring.divert(e,1,false,false)
     if (phantom) {ArtifactWayfaring.attackPhantomMelee(e,phantom);return false}
+    WanderingTravellers.escortPlayerAttacked()
     AdaptivePlayerTrolling.onCombatAttack(turnCount)
     revealEnemyInvisibility(e)
     clearAutoPath()
@@ -7603,6 +7614,7 @@ more difficult:
     const animationDelay = spellAttack ? shot.animationMs : RANGED_CONFIG.projectileAnimationMs
     const diverted=ArtifactWayfaring.divert(e,shot.range || effectiveAggroRange(e),true,false)
     if(diverted){ArtifactWayfaring.attackPhantomRanged(e,diverted,projectile,animationDelay,!spellAttack);return false}
+    WanderingTravellers.escortPlayerAttacked()
     if (!spellAttack && ArtifactCraftwork.orbitingShields().length) {
       const presentation = queueEnemyAttackPresentation(animationDelay,true)
       spawnProjectileAnim(projectilePath,projectile,animationDelay,presentation.delay)
@@ -8100,6 +8112,7 @@ more difficult:
       permadeath: false
     })
     updateSurfaceAbsence(departureZ)
+    WanderingTravellers.restoreEscort()
     selectedRaceId = DEFAULT_RACE
   }
 
@@ -8150,6 +8163,7 @@ more difficult:
 
   function die(killer = null, cause = 'environment', impactDelay = 0) {
     if (deathTransition) return
+    WanderingTravellers.endEscort('death')
     playLootSound('playerDeath', impactDelay)
     ArtifactCunning.reset()
     ArtifactCraftwork.finishMadness()
@@ -9369,6 +9383,7 @@ more difficult:
         if (travelers.length) travellerThreats = undefined
         for (const i of npcIndices) {
           const n = npcs[i]
+          if (WanderingTravellers.skipEscortCatchup(n, atTurn)) continue
           if (n.talkFreezeTurns > 0) n.talkFreezeTurns--
           else if (ENEMY_WANDER_ENABLED) {
             travellerThreats ??= WanderingTravellers.surfaceThreats()
@@ -9407,6 +9422,7 @@ more difficult:
     ArtifactSpirits.syncLink();ArtifactSpirits.syncCommand();ArtifactSpirits.syncRupture()
     if (previousZ === 0 && currentZ !== 0) {
       surfaceDepartureTurn = turnCount
+      WanderingTravellers.escortDeparted()
       return false
     }
     if (previousZ !== 0 && currentZ === 0) {
@@ -9415,7 +9431,9 @@ more difficult:
       reanchorSurfaceHomeWanderers()
       if (responsive && elapsed >= 10 && !replayPlaying && !replayAnimationsDisabled && !replaySimulationMode)
         return simulateSurfaceFarWanderingResponsive(elapsed).then(() => true)
+          .finally(WanderingTravellers.finishEscortCatchup)
       simulateSurfaceFarWandering(elapsed)
+      WanderingTravellers.finishEscortCatchup()
       return elapsed > 0
     }
     return false
@@ -9842,6 +9860,7 @@ more difficult:
       if (turnCount>before) {ArtifactProfanum.tickPersona();ArtifactProfanum.tickEnemies()}
       ArtifactOmens.finishWorldTurn()
       ArtifactOmens.endAction(chainAction)
+      if (turnCount > before) WanderingTravellers.advanceEscort()
     }
   }
 
@@ -11788,6 +11807,7 @@ more difficult:
   let dreamViewOpen = false
   function openVisionRegion() {return dreamViewOpen?ArtifactOmens.dreamRegion():ArtifactWayfaring.farsightRegion()}
   let npcMenuOpen = false, npcMenuNpc = null
+  let npcEscortOfferDirection = null, npcEscortThanking = false
   let raceOpen = true // block play input from startup through character creation
   let worldGenerating = false
   let reusingWorldAfterPermadeath = false
@@ -11799,7 +11819,12 @@ more difficult:
   }
 
   function npcMenuOptions(npc) {
-    if (npc.traveller) return [{id:"greet",label:"Greet"},{id:"news",label:"Share news"},{id:"trade",label:"Trade"}]
+    if (npc.traveller) {
+      if (npcEscortThanking) return []
+      const options = [{id:"greet",label:"Greet"},{id:"news",label:"Share news"},{id:"trade",label:"Trade"}]
+      if (npcMenuNpc === npc && npcEscortOfferDirection) options.push({id:'acceptEscort',label:'Accept escort'})
+      return options
+    }
     if (npc.name === 'Old Hunter') {
       const options = [{id:'talk',label:'Talk'},{id:'gossip',label:'Gossip'},{id:'news',label:'Share news'}]
       const ready = hunterQuestReadyToTurnIn(oldHunterQuest)
@@ -11856,6 +11881,8 @@ more difficult:
     if (!npcMenuOpen) return
     npcMenuOpen = false
     npcMenuNpc = null
+    npcEscortOfferDirection = null
+    npcEscortThanking = false
     document.getElementById('npcOverlay').classList.remove('show')
     updateTouchControlsVisibility()
   }
@@ -11943,16 +11970,21 @@ more difficult:
     panel.style.top = `${Math.max(8, Math.min(y - panel.offsetHeight / 3, stage.clientHeight - panel.offsetHeight - 8))}px`
   }
 
-  function openNpcMenu(npc) {
+  function openNpcMenu(npc, thanks = null) {
     if (ArtifactProfanum.prone(player) || !npc || currentZ !== 0 || raceOpen || replayPlaying || replaySimulationMode ||
-        Math.max(Math.abs(npc.x - player.x), Math.abs(npc.y - player.y)) > 1) return false
+        (!thanks && Math.max(Math.abs(npc.x - player.x), Math.abs(npc.y - player.y)) > 1)) return false
     clearAutoPath()
     pendingMove = null
     npcNewsContext = ""
     npcMenuNpc = npc
     npcMenuOpen = true
-    document.getElementById('npcSpeech').textContent = npc.traveller ? 'A fellow traveller.' : 'What would you like to discuss?'
-    if (npc.traveller) log(`${npc.name} says: A fellow traveller.`, 'info')
+    npcEscortThanking = !!thanks
+    npcEscortOfferDirection = thanks ? null : WanderingTravellers.escortOffer(npc)
+    let speech = npc.traveller ? 'A fellow traveller.' : 'What would you like to discuss?'
+    if (thanks) speech = thanks.speech
+    else if (npcEscortOfferDirection) speech = `I'm headed ${npcEscortOfferDirection}. Will you see me safely through?`
+    document.getElementById('npcSpeech').textContent = speech
+    if (npc.traveller && !thanks) log(`${npc.name} says: ${speech}`, 'info')
     // Entering the Herbalist conversation opens all her services, including
     // the first-visit gift, before the player selects any dialogue option.
     if (npc.name === 'Herbalist') {
@@ -11965,9 +11997,22 @@ more difficult:
     renderNpcMenu()
     document.getElementById('npcOverlay').classList.add('show')
     positionNpcMenu()
-    document.querySelector('#npcChoices button')?.focus()
+    if (thanks) document.getElementById('btnNpcGoodbye').focus()
+    else document.querySelector('#npcChoices button')?.focus()
     updateTouchControlsVisibility()
     return true
+  }
+
+  function showEscortThanksWhenReady() {
+    if (!WanderingTravellers.hasEscortThanks() || currentZ !== 0 || replayPlaying || replaySimulationMode ||
+        player.hp <= 0 || ArtifactProfanum.prone(player) || deathTransition || raceOpen || worldGenerating ||
+        npcMenuOpen || tradeOpen || invOpen || mapOpen || bestiaryOpen || campOpen || craftingOpen ||
+        treasureMapOpen || holeJumpOpen || fireballAim || player.wayfaring.rush ||
+        AdaptivePlayerTrolling.pendingDebtCollector() || onlineRecordsBlockActions() ||
+        surfaceCatchupBusy || cameraAnimating || attackAnim ||
+        chargeAnimationPending() || enemyAttackPresentationPending()) return false
+    const thanks = WanderingTravellers.takeEscortThanks()
+    return openNpcMenu({traveller: true, ...thanks}, thanks)
   }
 
   function interactOrdinaryNpc(npc, record = true, topic = 'talk') {
@@ -12296,6 +12341,13 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       tryOpenTrade(npc)
       return
     }
+    if (action === 'acceptEscort') {
+      if (WanderingTravellers.acceptEscort(npc)) {
+        closeNpcMenu()
+        updateHud()
+      }
+      return
+    }
     if (action === 'fish' && npc.name === FISHERMAN_NAME) {
       closeNpcMenu()
       interactFisherman()
@@ -12312,7 +12364,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   document.getElementById('btnNpcClose').addEventListener('click', closeNpcMenu)
   document.getElementById('btnNpcGoodbye').addEventListener('click', () => {
-    if (npcMenuOpen && npcMenuNpc?.traveller) log(`${npcMenuNpc.name} says: Farewell, friend.`, 'info')
+    if (npcMenuOpen && npcMenuNpc?.traveller && !npcEscortThanking) log(`${npcMenuNpc.name} says: Farewell, friend.`, 'info')
     closeNpcMenu()
   })
   document.getElementById('npcOverlay').addEventListener('click', event => {
@@ -12446,6 +12498,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (onlineRecordsBlockActions()) return
     // Do not consume a route step while tryMove would only buffer it again.
     if (!replayAnimationsDisabled && (cameraAnimating || attackAnim || chargeAnimationPending() || enemyAttackPresentationPending())) return
+    if (showEscortThanksWhenReady()) return
     if (autoPathTargetEnemy) refreshAutoChasePath()
     if (autoPath && autoPath.length) {
       // Water endurance may have changed since the route was planned (for
@@ -15615,6 +15668,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
           animLoopFrame = requestAnimationFrame(step)
         } else {
           animLoopFrame = null
+          showEscortThanksWhenReady()
           updatePlayerStatuses()
           if (lastMousePx !== null) updateTooltip()
         }
@@ -15848,6 +15902,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     ambientTileAnimIntervalStarted = true
     setInterval(() => {
       if (!gameCanvasLost && !surfaceCatchupBusy && !document.hidden) {
+        showEscortThanksWhenReady()
         if (ArtifactOmens.hasDirectionalSigns() && !document.hidden && !worldGenerating &&
             !deathTransition && !animationsPending() && !cameraAnimating && !attackAnim) render(performance.now(),null,false)
         else renderAmbientTerrain()
@@ -19023,6 +19078,18 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   /* ============================== HUD / OVERLAYS ============================== */
+  document.getElementById('btnAbandonEscort').addEventListener('click', () => {
+    if (replayPlaying || surfaceCatchupBusy || worldGenerating || deathTransition) return
+    WanderingTravellers.abandonEscort()
+  })
+
+  function updateEscortHud() {
+    const label = WanderingTravellers.escortHud()
+    document.getElementById('escortStatus').hidden = !label
+    const text = document.getElementById('escortStatusText')
+    if (text.textContent !== (label || '')) text.textContent = label || ''
+  }
+
   function updateHud() {
     ArtifactOmens.syncSigns()
     document.getElementById('hLvl').textContent = player.lvl
@@ -19049,6 +19116,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     }
     document.getElementById('hMf').textContent = playerMf()
     document.getElementById('hGold').textContent = player.gold
+    updateEscortHud()
     document.getElementById('hDeaths').textContent = player.deaths
     updatePlayerStatuses()
     updateMobileForageAvailability()
@@ -19252,6 +19320,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       // ['🎚️ Level', player.lvl],
       ['✨ XP to Next Level', player.xp + ' / ' + xpToNext(player.lvl)],
       ['📈 XP Bonus', Math.round((xpMultiplier() - 1) * 100) + '%'],
+      ['🤝 Reputation', WanderingTravellers.reputationPoints()],
       ['🤺 Character GRACE', '+' + playerGraceBonus()],
       ['🤺 Weapon GRACE', equippedWeaponGrace === null ? '—' : equippedWeaponGrace],
       ['🤺 Applied GRACE', equippedWeaponGrace === null ? '—' : '+' + (playerGraceBonus() * weaponAffinity).toFixed(1)],
@@ -20025,13 +20094,21 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const base = serviceNpc?.traveller ? travellerCatalogValue(it) : itemBuyValue(it)
     if (!serviceNpc?.traveller || base <= 0) return base
     const distance = Math.max(Math.abs(serviceNpc.x-spawnPoint.x), Math.abs(serviceNpc.y-spawnPoint.y))
-    return Math.max(1, Math.round(base * (1 + distance*.01) * travellerPriceFactor(serviceNpc,true)))
+    const price = base * (1 + distance * .01) * travellerPriceFactor(serviceNpc, true)
+    const discount = WanderingTravellers.reputationDiscount()
+    const regular = Math.max(1, Math.round(price))
+    if (!discount) return regular
+    // The village merchant buys these items at the ordinary resale value.
+    // Keep that price floor without raising the merchant's undiscounted price.
+    const villageResale = itemSellValue(it) * Math.max(1, it.bundleSize || 1)
+    return Math.max(1, Math.round(price * (1 - discount)), Math.min(regular, villageResale))
   }
   function tradeSellValue(it) {
     const base = itemSellValue(it)
     if (!serviceNpc?.traveller || base <= 0) return base
+    const cheapestTraveller = .72 * (1 - WanderingTravellers.reputationDiscount())
     return Math.max(0, Math.min(Math.round(base * travellerPriceFactor(serviceNpc,false)),
-      Math.max(1, Math.round(travellerCatalogValue(it)*.72))))
+      Math.max(1, Math.round(travellerCatalogValue(it) * cheapestTraveller))))
   }
 
   function renderTrade() {
@@ -20039,7 +20116,10 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const tradeMode = fisherman ? 'services' : 'merchant'
     document.getElementById('tradePanel').dataset.tradeMode = tradeMode
     document.getElementById('tradeOverlay').dataset.tradeMode = tradeMode
-    document.getElementById('tradeTitle').textContent = fisherman ? 'Services of the Fisherman Hermit' : serviceNpc?.traveller ? 'Trade with ' + serviceNpc.name : 'Trade with the Merchant'
+    const travellerDiscount = serviceNpc?.traveller ? Math.round(WanderingTravellers.reputationDiscount() * 100) : 0
+    const reputationLabel = travellerDiscount ? ` · ${travellerDiscount}% reputation discount` : ''
+    document.getElementById('tradeTitle').textContent = fisherman ? 'Services of the Fisherman Hermit' :
+      serviceNpc?.traveller ? 'Trade with ' + serviceNpc.name + reputationLabel : 'Trade with the Merchant'
     if (fisherman) {
       const buyList = document.getElementById('tradeBuyList')
       buyList.innerHTML = ''
@@ -22200,6 +22280,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   async function generateNewWorldContent() {
     resetNewsMemory()
+    WanderingTravellers.restoreEscort()
     ArtifactOmens.endAction()
     setAutoForage(false)
     player.wayfaring = ArtifactWayfaring.freshState()

@@ -420,7 +420,10 @@ function resolveRuptureDamage(tiles,attack,source=null) {
     return false
   }
   let damage=damageRoll(attack,playerDef())
-  if (source) damage=Math.round(damage*(1-ArtifactCraftwork.incomingReduction('direct')))
+  if (source) {
+    WanderingTravellers.escortPlayerAttacked()
+    damage=Math.round(damage*(1-ArtifactCraftwork.incomingReduction('direct')))
+  }
   artifactLosePlayerHp(damage)
   spawnDamageNumber(player.x,player.y,damage,RENDER_STYLE.damage.playerHit)
   log(source?cfg.hitMessage.replace(/<enemy>/g,source.name).replace(/<damage>/g,String(damage)):`Your eruption hits you for ${damage}!`,'bad')

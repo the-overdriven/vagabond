@@ -37,6 +37,7 @@ function enemyWrestleEligible(e) {
 
 function tryEnemyWrestle(e) {
   if (ArtifactProfanum.cannotAct(e) || !enemyWrestleEligible(e) || !chance(WRESTLE_CHANCE)) return false
+  WanderingTravellers.escortPlayerAttacked()
   const fromEnemy = {x:e.x, y:e.y}
   const fromPlayer = {x:player.x, y:player.y}
   // Move the monster before the player so occupancy, traps and terrain are

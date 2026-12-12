@@ -99,7 +99,7 @@ let replayRngCallers = []
        path (movement/combat/loot/etc.) reproduces the exact same run. */
 // v2 records non-turn NPC service interactions (e.g. opening the Herbalist)
 // because they mutate talkFreezeTurns and therefore affect future RNG consumption.
-const REPLAY_VERSION = 62
+const REPLAY_VERSION = 63
 const REPLAY_ACTION_DELAY_MS = 99
 // const REPLAY_ACTION_DELAY_MS = 169
 
@@ -454,6 +454,16 @@ async function resolveReplayAction(action) {
         return replayDesync(`Replay desynchronized: invalid ${action.topic || 'topic'} conversation with ${action.npc || 'NPC'}.`)
       break
     }
+    case 'acceptEscort': {
+      const npc = npcs.find(n => n.traveller && n.portraitSeed === action.seed)
+      if (!WanderingTravellers.acceptEscort(npc))
+        return replayDesync('Replay desynchronized: invalid merchant escort.')
+      break
+    }
+    case 'abandonEscort':
+      if (WanderingTravellers.escortSeed() !== action.seed || !WanderingTravellers.abandonEscort())
+        return replayDesync('Replay desynchronized: invalid escort cancellation.')
+      break
     case 'herbalistVisit': {
       const npc = npcs.find(n => n.name === action.npc)
       if (!npc || !AdaptivePlayerTrolling.onHerbalistServicesOpened(npc))
