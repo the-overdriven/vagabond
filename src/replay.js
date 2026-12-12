@@ -460,6 +460,10 @@ async function resolveReplayAction(action) {
         return replayDesync('Replay desynchronized: invalid merchant escort.')
       break
     }
+    case 'escortGoodbye':
+      if (WanderingTravellers.takeEscortThanks()?.portraitSeed !== action.seed || !WanderingTravellers.finishEscortGoodbye(false))
+        return replayDesync('Replay desynchronized: invalid escort goodbye.')
+      break
     case 'abandonEscort':
       if (WanderingTravellers.escortSeed() !== action.seed || !WanderingTravellers.abandonEscort())
         return replayDesync('Replay desynchronized: invalid escort cancellation.')

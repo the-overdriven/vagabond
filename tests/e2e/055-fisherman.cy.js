@@ -369,6 +369,7 @@ describe('Fisherman and swimming', () => {
         const unrelated=fishermanQuest.state
         killEnemy(target)
         const ready=fishermanHasNewDialogue()
+        const beforeRep=WanderingTravellers.reputationPoints()
         interactFisherman()
         if(player.swimming!==0 || !player.fishermanLessonPending) throw new Error('Lesson awarded before entering water')
         player.x=npc.x+1;player.y=npc.y
@@ -376,6 +377,7 @@ describe('Fisherman and swimming', () => {
         await tryMove(0,1)
         const skill=player.swimming
         interactFisherman()
+        if(WanderingTravellers.reputationPoints()!==beforeRep+1) throw Error("Fisherman reputation must be awarded once")
         return {placement,active,unique,unrelated,ready,skill,
           completed:fishermanQuest.state,marker:fishermanHasNewDialogue(),
           fish:player.inventory.some(i=>i.kind==='fish')}

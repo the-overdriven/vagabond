@@ -10698,10 +10698,9 @@ the player is away, ordinary merchant movement can catch up from the next
 turn. Abandoning the escort or dying ends it without payment.
 
 Arrival grants one reward if the player survives the turn. The merchant
-retires from the surface at completion and automatically thanks the player
-when the dialogue can open. The merchant's slot is reserved for a successor
-with a new name, portrait seed and stock. The first attempt is made that
-surface turn and uses the ordinary replacement rules for a safe, distant
+automatically thanks the player when the dialogue can open, remaining stationary
+on the map until the player selects Goodbye. Only then does the merchant retire. The merchant's slot is reserved for a successor
+with a new name, portrait seed and stock. The first attempt is made on Goodbye and uses the ordinary replacement rules for a safe, distant
 start and a reachable edge destination. The start must also be more than
 50 tiles from the retired merchant's final position. If there is no suitable
 start, retries run on the surface at least eight world turns apart. Pending
@@ -10720,14 +10719,21 @@ do not generate log entries.
 An average merchant's outcome is fixed by their identity. Gold uses the same
 personality factors as merchant payments for items. The applicable factors
 multiply the base reward, then the total rounds to the nearest gold.
-Reputation belongs to the character and survives resurrection. Each point
+Reputation belongs to the character and survives resurrection. Every 1,000 gold
+spent on purchases from the village merchant or wandering merchants grants one
+point. Spending accumulates across purchases and merchants, using actual prices
+paid; sales do not subtract from the total. The remainder persists in saves and
+replays. Completing Empty Nets, either Old Hunter quest, or returning the Dwarven
+Trade Ledger grants one point per quest in addition to its ordinary reward.
+Escort rewards retain their separate wealth-dependent rule. Each point
 reduces purchase prices at wandering merchants by two percentage points, up
 to a 20% discount. The discount multiplies the usual price before rounding.
 Wandering merchants' resale ceiling accounts for the lowest purchase price
 with the current discount. The discount cannot reduce a purchase below the
 ordinary village resale value when the full price was at or above that value.
 The active escort, its timer, and earned reputation persist in saves and
-replay snapshots. Presentation timing does not control movement or payment.
+replay snapshots. The pending farewell persists in saves and replay snapshots; Goodbye is a
+recorded gameplay action. Presentation timing does not control movement or payment.
 
 ## Fisherman Hermit / Empty Nets
 

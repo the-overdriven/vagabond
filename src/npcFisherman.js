@@ -239,6 +239,7 @@ function interactFisherman(record = true) {
     fishermanQuest.state = 'completed'
     if (!player.fishermanFishGiftGiven) {
       player.fishermanFishGiftGiven = true
+      WanderingTravellers.gainReputation()
       addFishermanFish()
     }
     if (raceHas('swims')) {

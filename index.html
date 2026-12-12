@@ -5927,6 +5927,7 @@ more difficult:
         gainXp(q.rewardXp || 100)
       }
       oldHunterQuest = {...q, state: 'completed'}
+      WanderingTravellers.gainReputation()
       updateHud()
       render()
       return true
@@ -11890,6 +11891,7 @@ more difficult:
     npcMenuNpc = null
     npcEscortOfferDirection = null
     npcEscortThanking = false
+    document.getElementById('btnNpcClose').hidden = false
     document.getElementById('npcOverlay').classList.remove('show')
     updateTouchControlsVisibility()
   }
@@ -11986,6 +11988,7 @@ more difficult:
     npcMenuNpc = npc
     npcMenuOpen = true
     npcEscortThanking = !!thanks
+    document.getElementById('btnNpcClose').hidden = !!thanks
     npcEscortOfferDirection = thanks ? null : WanderingTravellers.escortOffer(npc)
     let speech = npc.traveller ? 'A fellow traveller.' : 'What would you like to discuss?'
     if (thanks) speech = thanks.speech
@@ -12369,13 +12372,19 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     document.querySelector('#npcChoices button')?.focus()
   }
 
-  document.getElementById('btnNpcClose').addEventListener('click', closeNpcMenu)
+  document.getElementById('btnNpcClose').addEventListener('click', () => { if (!npcEscortThanking) closeNpcMenu() })
   document.getElementById('btnNpcGoodbye').addEventListener('click', () => {
+    if (npcEscortThanking) {
+      if (!WanderingTravellers.finishEscortGoodbye()) return
+      closeNpcMenu()
+      render()
+      return
+    }
     if (npcMenuOpen && npcMenuNpc?.traveller && !npcEscortThanking) log(`${npcMenuNpc.name} says: Farewell, friend.`, 'info')
     closeNpcMenu()
   })
   document.getElementById('npcOverlay').addEventListener('click', event => {
-    if (event.target.id === 'npcOverlay') closeNpcMenu()
+    if (event.target.id === 'npcOverlay' && !npcEscortThanking) closeNpcMenu()
   })
   document.getElementById('npcPortrait').addEventListener('error', event => {
     event.currentTarget.hidden = true
@@ -20274,6 +20283,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       carryItem(bought)
     }
     player.gold -= value
+    if (!serviceNpc || serviceNpc.traveller || serviceNpc.name === 'Merchant') WanderingTravellers.recordMerchantSpend(value)
     recordReplayAction({type:'buy', replayId, fallbackIndex, kind:it.kind, name:it.name})
     if (!serviceNpc?.traveller) AdaptivePlayerTrolling.onMerchantTransaction('buy', value)
     log(it.bundleSize ? `You buy ${it.bundleSize} arrows for ${value} gold.` :
@@ -21771,7 +21781,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       return
     }
     if (npcMenuOpen) {
-      if (k === 'Escape') { ev.preventDefault(); closeNpcMenu() }
+      if (k === 'Escape') { ev.preventDefault(); if (!npcEscortThanking) closeNpcMenu() }
       else if (k === 'Tab') {
         ev.preventDefault()
         const controls = [...document.querySelectorAll('#npcOverlay button:not(:disabled), #npcOverlay input')]

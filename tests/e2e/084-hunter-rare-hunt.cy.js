@@ -99,6 +99,9 @@ describe('Old Hunter rare Tracking hunt and Echo-Blight Horn', () => {
       check(oldHunterQuest.progress===1,'unrelated kill ignored')
       onOldHunterEnemyKilled({id:'b'})
       check(hunterQuestReadyToTurnIn(oldHunterQuest),'full group hunt')
+      const beforeRep = WanderingTravellers.reputationPoints()
+      interactOldHunter()
+      check(WanderingTravellers.reputationPoints() === beforeRep + 1, 'first hunt grants reputation')
     })()`))
   })
 
@@ -144,9 +147,11 @@ describe('Old Hunter rare Tracking hunt and Echo-Blight Horn', () => {
         if (!npcMenuOptions(hunter).some(option => option.id==='quest' && option.ready))
           throw Error('hunter reward option is not highlighted when quest is ready')
         const markerReady = oldHunterHasNewDialogue()
+        const beforeRep = WanderingTravellers.reputationPoints()
         const beforeReward = player.totalXpEarned
         const expectedReward = Math.round(400 * xpMultiplier())
         interactOldHunter()
+        if (WanderingTravellers.reputationPoints() !== beforeRep + 1) throw Error('rare hunt grants one reputation')
         const horn = player.inventory.find(it => it.kind === 'echoBlightHorn')
         return {
           markerBefore,

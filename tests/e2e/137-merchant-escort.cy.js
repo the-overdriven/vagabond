@@ -54,6 +54,10 @@ describe('Wandering merchant escorts', () => {
     cy.get('#npcSpeech').should('contain.text', 'Thank you for seeing me safely through').and('not.contain.text', '165 gold')
     cy.contains('#logpanel .good', 'You received 165 gold.', {timeout: 10000}).should('exist')
     cy.get('#hGold').should('have.text', '165')
+    cy.window().should(win => {
+      expect(win.eval('npcs.some(n => n.portraitSeed === 42)')).to.equal(true)
+      expect(win.eval('WanderingTravellers.hasEscortThanks()')).to.equal(true)
+    })
     cy.get('#btnNpcGoodbye').click()
     cy.get('#npcOverlay').should('not.be.visible')
     cy.window().should(win => {
@@ -66,5 +70,16 @@ describe('Wandering merchant escorts', () => {
     })
     cy.window().then(win => win.eval('toggleInv(true)'))
     cy.contains('#statGrid .row', 'Reputation').find('b').should('have.text', '0')
+    cy.window().then(win => {
+      const result = win.eval(`(() => {
+        WanderingTravellers.recordMerchantSpend(600)
+        const state = WanderingTravellers.serializeEscort()
+        WanderingTravellers.restoreEscort(state)
+        WanderingTravellers.recordMerchantSpend(1900)
+        return WanderingTravellers.serializeEscort()
+      })()`)
+      expect(result.reputation).to.equal(2)
+      expect(result.merchantSpend).to.equal(500)
+    })
   })
 })

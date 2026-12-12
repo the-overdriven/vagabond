@@ -4790,6 +4790,7 @@ const AdaptivePlayerTrolling = (() => {
       player.inventory.splice(index,1)
       receiveLootGold(cfg.rewardGold)
       state.completed.push('fort_quest')
+      WanderingTravellers.gainReputation()
       debugEvent('Fort Quest completed and paid; no repeat reward.')
       log(`Merchant says: The old trade records! That is exactly what I needed. Here are your ${cfg.rewardGold} gold, as promised.`, 'good')
     }

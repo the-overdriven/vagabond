@@ -414,7 +414,7 @@ const WanderingTravellers = (() => {
   const escortRange = 4
   const escortWaitTurns = 30
   const escortGold = {average: 100, wealthy: 150, rich: 200}
-  let escort = null, escortAbsence = null, escortThanks = null, reputation = 0
+  let escort = null, escortAbsence = null, escortThanks = null, reputation = 0, merchantSpend = 0
   let lastEscortTurn = null
 
   function moveTraveller(n, next, animate = true) {
@@ -523,7 +523,7 @@ const WanderingTravellers = (() => {
   }
 
   function skipEscortCatchup(n, atTurn) {
-    return escorted(n) || (escortAbsence !== null && escortAbsence.seed === n.portraitSeed &&
+    return escorted(n) || escortThanks?.portraitSeed === n.portraitSeed || (escortAbsence !== null && escortAbsence.seed === n.portraitSeed &&
       (escortAbsence.endedAt === null || atTurn <= escortAbsence.endedAt))
   }
 
@@ -555,9 +555,7 @@ const WanderingTravellers = (() => {
     log(`You complete the escort for ${n.name}.`, 'good')
     log(`${n.name} says: ${speech}`, 'info')
     log(`You received ${reward}.`, 'good')
-    if (!replayPlaying && !replaySimulationMode)
-      escortThanks = {name: n.name, portraitSeed: n.portraitSeed, x: n.x, y: n.y, speech}
-    retireEscortedTraveller(n)
+    escortThanks = {name: n.name, portraitSeed: n.portraitSeed, x: n.x, y: n.y, speech}
     clearAutoPath()
     pendingMove = null
     updateEscortHud()
@@ -603,16 +601,33 @@ const WanderingTravellers = (() => {
     if (n.travelArrived) finishEscort(n)
   }
 
-  const skipOrdinaryTurn = n => escorted(n) ||
+  const skipOrdinaryTurn = n => escorted(n) || escortThanks?.portraitSeed === n.portraitSeed ||
     (lastEscortTurn?.turn === turnCount && lastEscortTurn.seed === n.portraitSeed)
   const escortSeed = () => escort?.seed
   const reputationPoints = () => reputation
   const reputationDiscount = () => Math.min(reputation, 10) * 0.02
   const hasEscortThanks = () => escortThanks !== null
-  function takeEscortThanks() {
-    const thanks = escortThanks
+  const takeEscortThanks = () => escortThanks
+  function finishEscortGoodbye(record = true) {
+    if (!escortThanks) return false
+    const n = npcs.find(n => n.traveller && n.portraitSeed === escortThanks.portraitSeed)
+    if (!n) return false
+    const scope = record ? recordReplayAction({type: 'escortGoodbye', seed: n.portraitSeed}) : null
     escortThanks = null
-    return thanks
+    retireEscortedTraveller(n)
+    replaceEscortedTraveller()
+    if (scope) finishRecordedReplayAction(scope)
+    return true
+  }
+  function gainReputation(points = 1) {
+    reputation += points
+    log(`You received ${points} reputation.`, 'good')
+  }
+  function recordMerchantSpend(gold) {
+    merchantSpend += gold
+    const points = Math.floor(merchantSpend / 1000)
+    merchantSpend %= 1000
+    if (points) gainReputation(points)
   }
   function escortHud() {
     if (!escort) return null
@@ -629,15 +644,16 @@ const WanderingTravellers = (() => {
   }
 
   function serializeEscort() {
-    if (!escort && !escortAbsence && !escortThanks && !reputation) return undefined
-    return structuredClone({escort, escortAbsence, escortThanks, reputation})
+    if (!escort && !escortAbsence && !escortThanks && !reputation && !merchantSpend) return undefined
+    return structuredClone({escort, escortAbsence, escortThanks, reputation, merchantSpend})
   }
 
   function restoreEscort(state = {}, present = true) {
     escort = state.escort ? {...state.escort} : null
     escortAbsence = state.escortAbsence ? {...state.escortAbsence} : null
-    escortThanks = present && state.escortThanks ? {...state.escortThanks} : null
+    escortThanks = state.escortThanks ? {...state.escortThanks} : null
     reputation = state.reputation ?? 0
+    merchantSpend = state.merchantSpend ?? 0
     lastEscortTurn = null
   }
 
@@ -752,5 +768,5 @@ const WanderingTravellers = (() => {
     nearPlayer,debugTurn,debugTeleport,resetDebugCycle,escorted,escortOffer,acceptEscort,endEscort,
     abandonEscort,updateEscortProximity,escortDeparted,skipEscortCatchup,finishEscortCatchup,
     escortPlayerAttacked,advanceEscort,skipOrdinaryTurn,escortSeed,reputationPoints,reputationDiscount,hasEscortThanks,
-    takeEscortThanks,escortHud,serializeEscort,restoreEscort,replaceEscortedTraveller}
+    takeEscortThanks,finishEscortGoodbye,gainReputation,recordMerchantSpend,escortHud,serializeEscort,restoreEscort,replaceEscortedTraveller}
 })()

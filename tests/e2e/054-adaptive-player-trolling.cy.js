@@ -2408,8 +2408,10 @@ describe('Adaptive Player Trolling', () => {
         check(AdaptivePlayerTrolling.fortQuestOption()==='turnin','carrying ledger enables return')
         check(npcHasNewDialogue(merchant),'merchant marker signals the recovered ledger')
         const priorGold=player.gold
+        const priorRep=WanderingTravellers.reputationPoints()
         check(interactNpcTopic(npcs.find(n=>n.name==='Merchant'),'fortQuest',false),
           'merchant accepts the physical ledger')
+        check(WanderingTravellers.reputationPoints()===priorRep+1,'ledger grants one reputation')
         check(player.gold===priorGold+350 &&
           !player.inventory.some(i=>i.kind==='dwarvenTradeLedger') &&
           AdaptivePlayerTrolling.completed('fort_quest') &&

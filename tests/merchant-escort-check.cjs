@@ -243,10 +243,10 @@ const {run, context} = require('./helpers/node-game-runtime.cjs')
     startReplayRecording()
     for (let i = 0; i < 5 && WanderingTravellers.escorted(lastMerchant); i++) await skipTurn()
     checkEscort(player.gold === 0 && WanderingTravellers.reputationDiscount() === .02, 'one reputation reward')
-    checkEscort(!npcs.includes(lastMerchant) && !occupied.has(keyXY(lastMerchant.x, lastMerchant.y)),
-      'completed escort retires the merchant and clears the tile')
-    checkEscort(WanderingTravellers.serializeRegions().pendingEscortReplacements.length === 1,
-      'a merchant retires even when no successor can spawn yet')
+    checkEscort(npcs.includes(lastMerchant) && occupied.has(keyXY(lastMerchant.x, lastMerchant.y)),
+      'completed escort keeps the merchant until Goodbye')
+    checkEscort(!WanderingTravellers.serializeRegions().pendingEscortReplacements,
+      'replacement waits for Goodbye')
     const recording = structuredClone(replayData)
     const completed = structuredClone(buildSaveObject())
     checkEscort(WanderingTravellers.hasEscortThanks(), 'completion queues automatic thanks')
@@ -259,8 +259,8 @@ const {run, context} = require('./helpers/node-game-runtime.cjs')
       'queued dialogue opens automatically with the merchant’s thanks')
     checkEscort(escortLogs.filter(line => line === 'You received 1 reputation.').length === 1,
       'reputation appears once in its own system message')
-    checkEscort(!WanderingTravellers.hasEscortThanks(), 'thanks only opens once')
-    closeNpcMenu()
+    checkEscort(WanderingTravellers.hasEscortThanks(), 'thanks remains pending until Goodbye')
+    document.getElementById('btnNpcGoodbye').click()
     await skipTurn()
     checkEscort(WanderingTravellers.reputationDiscount() === .02, 'completed escort cannot pay a second time')
 
@@ -271,9 +271,8 @@ const {run, context} = require('./helpers/node-game-runtime.cjs')
     replayRngIndex = 0
     try {
       for (const action of recording.actions) await runReplayAction(action)
-      checkEscort(replayPlaying && replayRngIndex === recording.rng.length && npcs.length === 0 &&
-        WanderingTravellers.serializeRegions().pendingEscortReplacements.length === 1 &&
-        WanderingTravellers.reputationDiscount() === .02 && !WanderingTravellers.hasEscortThanks(),
+      checkEscort(replayPlaying && replayRngIndex === recording.rng.length && npcs.length === 1 &&
+        WanderingTravellers.reputationDiscount() === .02 && WanderingTravellers.hasEscortThanks(),
         'automatic reward is deterministic without replay dialogue')
     } finally { replayPlaying = replaySimulationMode = false }
   })()`)
@@ -285,7 +284,7 @@ const {run, context} = require('./helpers/node-game-runtime.cjs')
     nearEscortGoal(immediate)
     map = surfaceMap = Array.from({length: MAP_H}, () => Array(MAP_W).fill('grass'))
     const originalRng = rng
-    try { rng = () => 0; escortTick() } finally { rng = originalRng }
+    try { rng = () => 0; escortTick(); WanderingTravellers.finishEscortGoodbye(false) } finally { rng = originalRng }
     checkEscort(npcs.length === 1 && npcs[0] !== immediate && !WanderingTravellers.serializeRegions().pendingEscortReplacements,
       'available successor spawns on the same turn')
 
@@ -293,7 +292,7 @@ const {run, context} = require('./helpers/node-game-runtime.cjs')
     checkEscort(WanderingTravellers.acceptEscort(retired, false), 'accept replacement fixture')
     nearEscortGoal(retired)
     const oldRng = rng
-    try { rng = () => 0; escortTick() } finally { rng = oldRng }
+    try { rng = () => 0; escortTick(); WanderingTravellers.finishEscortGoodbye(false) } finally { rng = oldRng }
     const departed = WanderingTravellers.serializeRegions().pendingEscortReplacements[0]
     checkEscort(npcs.length === 0 && departed.nextAttempt === turnCount + 8, 'failed spawn schedules a retry')
 
