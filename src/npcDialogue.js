@@ -163,7 +163,7 @@ Answer: Common tongue, mostly. Though I reckon you could use a few lessons yours
         .replace(/ has spotted you!/g,' spotted me!').replace(/ poisons you!/g,' poisoned me!').replace(/ renews your poison/g,' renewed my poison')
         .replace(/^The poison wears off\./,'The poison wore off.').replace(/^The Temple restores your strength\./,'The Temple restored my strength.')
         .replace(/\bYou['’]re\b/gi,"I'm").replace(/\bYou['’]ve\b/gi,"I've").replace(/\bYou were\b/gi,'I was').replace(/\bYou are\b/gi,'I am')
-        .replace(/^You\b/i,'I').replace(/\byou\b/gi,'me').replace(/\byour\b/gi,'my')
+        .replace(/^You\b/i,'I').replace(/\byou\b/gi,'me').replace(/^Your\b/,'My').replace(/\byour\b/gi,'my')
     })
   }
   function filterNews(messages) {
@@ -171,29 +171,65 @@ Answer: Common tongue, mostly. Though I reckon you could use a few lessons yours
     const noise=/^(?:Poison deals \d+ HP damage\.|The freezing cold bites you for \d+ HP\.|Save download requested\b|Game (?:loaded|saved|started)\b|God mode\b|\[[A-Z_]+\]|The Merchant now stocks .*test artifacts|You gain [\d,]+ XP\b|You reached Level \d+|Strike again to mine|You ask |[^:]+ says:|You (?:need (?:a |an |to |\d+g\b)|cannot (?:mine|swim|use items|shoot|attack|cast|equip|sprint|perform|wait|continue camping)\b|don['’]t know how to swim\b|already searched here\b|have already dug here\b)|There is (?:nothing to loot here|no safe space to use this passage)\b|The ground here is already occupied\b|(?:This dead body|These (?:dwarven|skeletal) remains) (?:has|have) already been (?:looted|searched)\b|You['’]ve already searched these remains\b|Your equipped weapon already has venom prepared\b|You search through the undergrowth but find no food)/i
     return messages.filter(m=>m&&!noise.test(m)&&!/^.+ outpaces .+, striking again!$/i.test(m)&&(!routine.test(m)||m.includes('SHATTERS!')))
   }
-  function newsBrief(messages, creatures=[]) {
-    const names=[...creatures].sort((a,b)=>b.name.length-a.name.length)
-    const events=filterNews(messages).map((raw,index)=>{
-      let remaining=raw.toLowerCase(), found=[]
-      for(const c of names){const pattern=new RegExp('\\b'+c.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','g');if(pattern.test(remaining)){found.push(c);remaining=remaining.replace(pattern,' ')}}
-      return {raw,index,found,text:newsReports([raw])[0]}
-    })
-    const strongest=new Map();for(const e of events)for(const c of e.found)strongest.set(c.name,c)
-    const chosen=new Set([...strongest.values()].sort((a,b)=>b.strength-a.strength).slice(0,2).map(c=>c.name))
-    const fatal=e=>/has tasted victory|killed you|slew you|^I died\b/i.test(e.raw+' '+e.text)||/^I died\b/i.test(e.text)
-    const priority=e=>fatal(e)?100:/hurt badly|badly wounded|near death|mortally wounded|Temple restored/i.test(e.text)?90:/\b(?:artifact|rare treasure|Scroll of|quest|reward)\b/i.test(e.text)?80:/time stood still|borrowed time demanded/i.test(e.text)?75:/poison|venom/i.test(e.text)?70:e.found.some(c=>chosen.has(c.name))?65:/brushwood|berries|undergrowth/i.test(e.text)?10:30
-    const ranked=events.filter(e=>!e.found.length||fatal(e)||e.found.every(c=>chosen.has(c.name))).map(e=>({...e,rank:priority(e)})).sort((a,b)=>b.rank-a.rank||b.index-a.index)
-    const selected=[],seen=new Set()
-    for(const e of ranked){const group=/renewed|poisoned me/i.test(e.text)?'poison exposure':e.rank===10?'gathering':e.text;if(seen.has(group))continue;seen.add(group);selected.push(e);if(selected.length===6)break}
-    return selected.sort((a,b)=>a.index-b.index).map(e=>e.rank>=80?e.text.replace(/[.!?]+$/,'')+'!':e.text)
+  // Names are matched longest-first, so a named variant is not counted twice.
+  function selectNewsEnemies(messages, creatures) {
+    const names = [...creatures].sort((a,b) => b.name.length-a.name.length)
+    const matches = message => {
+      let remaining = message.toLowerCase()
+      const found = []
+      for (const creature of names) {
+        const escaped = creature.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        const pattern = new RegExp('\\b'+escaped+'\\b', 'g')
+        if (!pattern.test(remaining)) continue
+        found.push(creature)
+        remaining = remaining.replace(pattern, ' ')
+      }
+      return found
+    }
+    const events = messages.map(text => ({text, creatures:matches(text)}))
+    const encountered = new Map()
+    const killers = new Set()
+    for (const event of events) {
+      for (const creature of event.creatures) {
+        encountered.set(creature.name, creature)
+        if (/has tasted victory|killed you|slew you/i.test(event.text)) killers.add(creature.name)
+      }
+    }
+    const chosen = new Set([...encountered.values()].sort((a,b) => b.strength-a.strength).slice(0,2).map(c => c.name))
+    return events.filter(event => !event.creatures.length || event.creatures.every(c => chosen.has(c.name) || killers.has(c.name))).map(event => event.text)
+  }
+  function newsBrief(messages) {
+    const priority = text => {
+      if (/^I died\b/i.test(text)) return 100
+      if (/hurt badly|badly wounded|near death|mortally wounded|Temple restored/i.test(text)) return 90
+      if (/\b(?:artifact|rare treasure|Scroll of|quest|reward)\b/i.test(text)) return 80
+      if (/time stood still|borrowed time demanded/i.test(text)) return 75
+      if (/poison|venom/i.test(text)) return 70
+      if (/\b(?:slain|slew)\b|spotted me/i.test(text)) return 50
+      if (/(?:finds?|found) no food/i.test(text)) return 0
+      if (/brushwood|berries|undergrowth/i.test(text)) return 10
+      return 30
+    }
+    const ranked = newsReports(messages).map((text,index) => ({text,index,rank:priority(text)}))
+      .filter(event => event.rank > 0).sort((a,b) => b.rank-a.rank || (a.rank === 70 ? Number(/renewed/i.test(a.text))-Number(/renewed/i.test(b.text)) || a.index-b.index : b.index-a.index))
+    const selected = [], seen = new Set()
+    for (const event of ranked) {
+      const group = event.rank === 70 ? 'poison' : event.rank === 10 ? 'gathering' : event.text
+      if (seen.has(group)) continue
+      seen.add(group)
+      selected.push(event)
+      if (selected.length === 6) break
+    }
+    return selected.sort((a,b) => a.index-b.index).map(event => event.rank >= 80 ? event.text.replace(/[.!?]+$/, '') + '!' : event.text)
   }
   function newsFallback(key) { const lines=profile(key)?.news_fallback||[];return lines.length?lines[Math.floor(Math.random()*lines.length)]:'Quite a tale. Keep your wits about you.' }
-  function shareNews(key,reports,progress,done,name='') {
+  function shareNews(key,messages,progress,done,name='') {
     cancel();const serial=questionSerial,p=profile(key)
+    const reports = newsBrief(messages)
     if(!p?.news_prompt||!reports.length)return false
     const system=p.news_prompt+travelerNameContext(name)+(reports.some(r=>/^I died\b/i.test(r))?' The traveler died; acknowledge their death.':'')
-    return LocalAI.generate('Let me tell you what happened to me.\n'+reports.join('\n'),{systemPrompt:system,temperature:.5,top_p:.9,max_tokens:150},progress,text=>{if(serial===questionSerial)done(completeStory(text,60))})
+    return LocalAI.generate([{role:'system',content:system},{role:'user',content:'Let me tell you what happened to me.\n'+reports.join('\n')}],{temperature:.5,top_p:.9,max_tokens:150},progress,text=>{if(serial===questionSerial)done(completeStory(text,60))})
   }
   function cancel() { questionSerial++; LocalAI.cancel() }
-  return {newsReports, filterNews, newsBrief, newsFallback, shareNews, completeStory, configure, profile, loreRoll, prompt, immersivePrompt, groundedDialogue, generate, extractKnowledge, selectKnowledge, unfamiliarQuestion, ask, cancel}
+  return {newsReports, filterNews, selectNewsEnemies, newsBrief, newsFallback, shareNews, completeStory, configure, profile, loreRoll, prompt, immersivePrompt, groundedDialogue, generate, extractKnowledge, selectKnowledge, unfamiliarQuestion, ask, cancel}
 })()

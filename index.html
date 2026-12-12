@@ -6147,8 +6147,25 @@ more difficult:
   /* ============================== LOG ============================== */
   const logEl = document.getElementById('logpanel')
   const logQueue = []
-  const npcNewsHistory = new WeakMap()
-  const npcNewsRead = new WeakMap()
+  // Presentation history is independent of animation and replay log waiters.
+  let newsHistory = []
+  let newsSerial = 0
+  let newsReadByNpc = Object.create(null)
+  function resetNewsMemory() {
+    newsHistory = []
+    newsSerial = 0
+    newsReadByNpc = Object.create(null)
+  }
+  function snapshotNewsMemory() {
+    return {serial:newsSerial, history:newsHistory.map(e => ({...e})), read:{...newsReadByNpc}}
+  }
+  function restoreNewsMemory(memory) {
+    resetNewsMemory()
+    if (!memory) return
+    newsSerial = memory.serial
+    newsHistory = memory.history.map(e => ({...e}))
+    newsReadByNpc = Object.assign(Object.create(null), memory.read)
+  }
   let npcNewsContext = ""
   function npcKnownTravelerName(npc) { return npc.name === "Old Hunter" && oldHunterQuest ? player.name : "" }
   let isTyping = false
@@ -6192,10 +6209,9 @@ more difficult:
       .map(match => ({text: match[0], statDelta: Number.parseInt(match[0], 10)}))
     highlights = [...highlights, ...statChanges]
     const id = nextLogId++
-    if (player && !replayPlaying && !replaySimulationMode && cls !== 'wanderers-debug') {
-      let history=npcNewsHistory.get(player)
-      if(!history) npcNewsHistory.set(player,history=[])
-      history.push({id,msg,cls});if(history.length>200)history.shift()
+    if (!replayPlaying && !replaySimulationMode && cls !== 'wanderers-debug') {
+      newsHistory.push({id:++newsSerial, text:msg})
+      if (newsHistory.length > 200) newsHistory.shift()
     }
     logQueue.push({id: id, msg: msg, cls: cls || 'info', highlights, instant: replayPlaying})
     processLogQueue()
@@ -6261,6 +6277,7 @@ more difficult:
 
     const div = document.createElement('div')
     div.className = cls
+    div.dataset.fullMessage = msg
     logEl.appendChild(div)
 
     const trimLog = () => {
@@ -7972,7 +7989,7 @@ more difficult:
   }
 
   function resetForNewCharacter() {
-    npcNewsHistory.delete(player); npcNewsRead.delete(player)
+    resetNewsMemory()
     ArtifactCunning.reset()
     player.profanumProneActions = 0
     ArtifactProfanum.resetPersona()
@@ -12208,29 +12225,37 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     }))failed()
   }
   function shareNpcNews(npc) {
-    if(npc.traveller){shareTravellerNews(npc);return}
     if (replayPlaying || replaySimulationMode) return
-    const history=npcNewsHistory.get(player)||[], last=npcNewsRead.get(player)||0
-    const creatures = new Map(ENEMY_TEMPLATES.map(t => [t.name, {name:t.name,strength:baseMonsterLootStrength(t)}]))
+    if (npc.traveller) { shareTravellerNews(npc); return }
+    const key = NPC_TEMPLATES.find(t => t.name === npc.name)?.portrait
+    const cutoff = newsSerial
+    const npcKey = npc.name
+    const previous = newsReadByNpc[npcKey] ?? 0
+    const reports = entries => NpcDialogue.filterNews(entries.map(e => e.text))
+    const fresh = reports(newsHistory.filter(e => e.id > previous))
+    const rawMessages = NpcDialogue.newsBrief(fresh).length ? fresh : reports(newsHistory)
+    const creatures = new Map(ENEMY_TEMPLATES.map(t => [t.name, {name:t.name, strength:baseMonsterLootStrength(t)}]))
     for (const e of enemies) {
-      const strength=monsterLootStrength(enemyPermanentStats(e))
-      if (Number.isFinite(strength) && strength >= (creatures.get(e.name)?.strength ?? -Infinity)) creatures.set(e.name,{name:e.name,strength})
+      const strength = monsterLootStrength(enemyPermanentStats(e))
+      if (Number.isFinite(strength) && strength >= (creatures.get(e.name)?.strength ?? -Infinity)) creatures.set(e.name, {name:e.name, strength})
     }
-    const brief = entries => NpcDialogue.newsBrief(entries.map(e=>e.msg), creatures.values())
-    const fresh=brief(history.filter(e=>e.id>last))
-    const reports=fresh.length?fresh:brief(history)
-    const show=text=>{if(npcMenuOpen&&npcMenuNpc===npc){document.getElementById('npcSpeech').textContent=text;positionNpcMenu()}}
-    if(!reports.length){show('Nothing much to tell, then?');return}
-    const latest=history.at(-1).id
-    const key=NPC_TEMPLATES.find(t=>t.name===npc.name)?.portrait || 'old_hunter'
-    const done=text=>{
-      if(!npcMenuOpen||npcMenuNpc!==npc)return
-      if(text)npcNewsRead.set(player,latest)
-      else text=NpcDialogue.newsFallback(key)
-      npcNewsContext=JSON.stringify({events:reports,reaction:text})
-      show(text);log(`${npc.name} says: ${text}`,'info')
+    const messages = NpcDialogue.selectNewsEnemies(rawMessages, creatures.values())
+    const show = text => {
+      if (!npcMenuOpen || npcMenuNpc !== npc) return
+      document.getElementById('npcSpeech').textContent = text
+      positionNpcMenu()
     }
-    if(!NpcDialogue.shareNews(key,reports,show,done,npcKnownTravelerName(npc)))done(null)
+    if (!messages.length) { show('Nothing much to tell, then?'); return }
+    const done = text => {
+      if (!npcMenuOpen || npcMenuNpc !== npc) return
+      if (text?.trim()) newsReadByNpc[npcKey] = Math.max(newsReadByNpc[npcKey] ?? 0, cutoff)
+      else text = NpcDialogue.newsFallback(key)
+      npcNewsContext = JSON.stringify({events:NpcDialogue.newsBrief(messages),reaction:text})
+      show(text)
+      log(`${npc.name} says: ${text}`, 'info')
+      positionNpcMenu()
+    }
+    if (!NpcDialogue.shareNews(key, messages, show, done, npcKnownTravelerName(npc))) done(null)
   }
 
   function selectNpcMenuOption(action) {
@@ -22164,7 +22189,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   async function generateNewWorldContent() {
-    npcNewsHistory.delete(player); npcNewsRead.delete(player)
+    resetNewsMemory()
     ArtifactOmens.endAction()
     setAutoForage(false)
     player.wayfaring = ArtifactWayfaring.freshState()

@@ -86,7 +86,7 @@ function decodeBoolGrid(encoded) {
 function buildSaveObject() {
   return {
     version: SAVE_VERSION,
-    npcNewsMemory: {history:(npcNewsHistory.get(player)||[]).map(e=>({...e})),read:npcNewsRead.get(player)||0},
+    newsMemory: snapshotNewsMemory(),
     savedAt: new Date().toISOString(),
     worldSeed: WORLD_SEED,
     travellerRegions: WanderingTravellers.serializeRegions(),
@@ -616,7 +616,6 @@ function loadGameFromObject(data, opts = {}) {
   if (data.version !== SAVE_VERSION) {
     throw new Error('This save uses a different game format. Please start a new world.')
   }
-  if (!data.npcNewsMemory || !Array.isArray(data.npcNewsMemory.history) || data.npcNewsMemory.history.length>200 || !Number.isSafeInteger(data.npcNewsMemory.read) || data.npcNewsMemory.read<0 || data.npcNewsMemory.history.some(e=>!Number.isSafeInteger(e.id)||e.id<1||typeof e.msg!=="string")) throw new Error("Invalid NPC news memory")
   ArtifactWayfaring.validate(data.player?.wayfaring,data.player?.inventory)
   ArtifactOmens.validate(data.player?.omens,data.mapWidth,data.mapHeight)
   if (!Array.isArray(data.npcs) || data.npcs.some(n=>n.traveller &&
@@ -1027,9 +1026,7 @@ function loadGameFromObject(data, opts = {}) {
     }
 
   Object.assign(player, data.player)
-  npcNewsHistory.set(player,data.npcNewsMemory.history.map(e=>({...e})))
-  npcNewsRead.set(player,data.npcNewsMemory.read)
-  nextLogId=Math.max(nextLogId, data.npcNewsMemory.read+1, ...data.npcNewsMemory.history.map(e=>e.id+1))
+  restoreNewsMemory(data.newsMemory)
   player.wayfaring = structuredClone(data.player.wayfaring)
   player.omens = structuredClone(data.player.omens)
   player.spirits = structuredClone(data.player.spirits)

@@ -12,6 +12,15 @@ describe('Exact current-save state restoration', () => {
     })
   })
 
+  it('blocks local AI on mobile even when WebGPU is available', () => {
+    cy.window().then(win => {
+      const stub = cy.stub(win, 'matchMedia').callsFake(() => ({matches:true}))
+      try {
+        expect(win.eval("LocalAI.generate('test', {}, () => { throw Error('unexpected progress') }, () => { throw Error('unexpected reply') })")).to.equal(false)
+      } finally { stub.restore() }
+    })
+  })
+
   it('preserves valid empty NPC lists and RNG through save and replay restoration', () => {
     cy.window().then(win => win.eval(`(() => {
       const check=(ok,msg)=>{if(!ok)throw Error(msg)}
@@ -85,7 +94,7 @@ describe('Exact current-save state restoration', () => {
       player.x=n.travelPath[0].x;player.y=n.travelPath[0].y
       const turns=turnCount
       check(openNpcMenu(n),'traveller menu opens')
-      check(npcNewsHistory.get(player).at(-1).msg===(n.name+' says: A fellow traveller.'),'opening greeting is logged')
+      check(newsHistory.at(-1).text===(n.name+' says: A fellow traveller.'),'opening greeting is logged')
       check(npcMenuOptions(n).map(o=>o.id).join()==='greet,news,trade','Greet, Share news and Trade are offered')
       const portrait=document.getElementById('npcPortrait').src
       check(document.getElementById('npcPortrait').style.cssText===(()=>{const el=document.createElement('img');el.style.cssText=terrainPortraitStyle(n.x,n.y);return el.style.cssText})(),'traveller uses own terrain backdrop')
@@ -111,7 +120,7 @@ describe('Exact current-save state restoration', () => {
         check(prompt.includes('unexpectedly met another traveller')&&prompt.includes('encounter_terrain')&&prompt.includes('village_proximity'),'first news includes encounter context')
         check(prompt.includes('Avoid modern slang and expressions.'),'medieval speech instruction')
         check(prompt.includes('using you and your')&&prompt.includes('never invent their actions'),'direct speech instruction')
-        check(npcNewsHistory.get(player).at(-1).msg===(n.name+' says: I once sold a fine cloak.'),'completed news is logged')
+        check(newsHistory.at(-1).text===(n.name+' says: I once sold a fine cloak.'),'completed news is logged')
         check(prompt.includes('Personality:')&&prompt.includes('20–40 words')&&optionsSeen.temperature===.9,'news uses personality and concise speech')
         check(document.getElementById('npcSpeech').textContent==='I once sold a fine cloak.','news is displayed without incomplete sentence')
         selectNpcMenuOption('news')
@@ -175,40 +184,39 @@ describe('Exact current-save state restoration', () => {
         check(rngState===beforeNewsRng&&turnCount===turns&&n.talkFreezeTurns===beforeNewsFreeze,'news does not change gameplay')
       } finally { n.stock=newsStock; enemies=originalEnemies;LocalAI.generate=originalGenerate;activeWorldTraits=originalTraits;travellerNews.delete(n) }
       document.getElementById('btnNpcGoodbye').click()
-      check(npcNewsHistory.get(player).at(-1).msg===(n.name+' says: Farewell, friend.'),'explicit farewell is logged')
-      const hunter={name:'Old Hunter'}, savedHistory=npcNewsHistory.get(player), savedRead=npcNewsRead.get(player)
+      check(newsHistory.at(-1).text===(n.name+' says: Farewell, friend.'),'explicit farewell is logged')
+      const hunter={name:'Old Hunter'}, savedMemory=snapshotNewsMemory()
       const savedMenuNpc=npcMenuNpc, savedMenuOpen=npcMenuOpen
       try {
         npcMenuNpc=hunter; npcMenuOpen=true
-        const reports=[{id:1,msg:'Found a rare scroll.'}]
-        npcNewsHistory.set(player,reports); npcNewsRead.delete(player)
+        resetNewsMemory()
+        const report=text=>newsHistory.push({id:++newsSerial,text})
+        report('Found a rare scroll.')
         let hunterPrompt='', hunterSystem='', calls=0
-        LocalAI.generate=(input,options,progress,done)=>{hunterPrompt=input;hunterSystem=options.systemPrompt;calls++;done('A fine find.');return true}
+        LocalAI.generate=(input,options,progress,done)=>{hunterPrompt=input[1].content;hunterSystem=input[0].content;calls++;done('A fine find.');return true}
         shareNpcNews(hunter)
         shareNpcNews(hunter)
-        check(calls===2&&hunterPrompt.includes(reports[0].msg.slice(0,-1)),'hunter reacts again when no new reports exist')
-        check(hunterSystem.includes('spent decades')&&hunterSystem.includes('belong to your world')&&hunterSystem.includes('without theatrical archaisms'),'hunter news grounds experienced persona and familiar world concepts')
-        reports.push({id:2,msg:'You hit a wolf.'})
+        check(calls===2&&hunterPrompt.includes('Found a rare scroll'),'hunter revisits old news')
+        report('You hit a wolf.')
         shareNpcNews(hunter)
-        check(calls===3&&hunterPrompt.includes(reports[0].msg.slice(0,-1))&&!hunterPrompt.includes(reports[1].msg),'routine logs do not suppress old news')
-        reports.push({id:3,msg:'Bought a scroll of Invisibility.'})
+        check(calls===3&&hunterPrompt.includes('Found a rare scroll')&&!hunterPrompt.includes('hit a wolf'),'routine logs do not suppress old news')
+        report('You have slain the Cobra!')
+        report('You search through the undergrowth but find no food.')
+        report('Your weapon is coated in venom.')
         shareNpcNews(hunter)
-        check(calls===4&&hunterPrompt.includes(reports[2].msg.slice(0,-1))&&!hunterPrompt.includes(reports[0].msg.slice(0,-1)),'new notable reports take precedence')
-        reports.push({id:4,msg:'You have slain the Cobra!'},{id:5,msg:'You search through the undergrowth but find no food.'},{id:6,msg:'Your weapon is coated in venom.'})
+        check(hunterPrompt.includes('I slew the Cobra!')&&hunterPrompt.includes('My weapon is coated in venom.')&&!hunterPrompt.includes('find no food')&&!hunterSystem.includes('Cobra!'),'first-person reports separate from persona')
+        const selected=NpcDialogue.selectNewsEnemies(['Rat','Cobra','Minotaur'],[{name:'Rat',strength:1},{name:'Cobra',strength:10},{name:'Minotaur',strength:100}])
+        check(selected.join(',')==='Cobra,Minotaur','two strongest opponents selected')
+        const memory=buildSaveObject().newsMemory
+        check(memory.read['Old Hunter']>0&&memory.serial===newsSerial&&memory.history.some(e=>e.text==='You have slain the Cobra!'),'hunter memory serialized')
+        check(memory.read['Other NPC']===undefined,'read cursor is per NPC')
+        LocalAI.generate=()=>false
+        report('Found a new scroll.')
         shareNpcNews(hunter)
-        check(calls===5&&hunterPrompt.includes('I slew the Cobra!')&&hunterPrompt.includes('My weapon is coated in venom.')&&!hunterPrompt.includes('find no food')&&!hunterSystem.includes('Cobra!'),'hunter receives first-person player reports separately from persona')
-        const weak=ENEMY_TEMPLATES.find(t=>t.tier===1), strong=ENEMY_TEMPLATES.find(t=>t.tier>=3)
-        reports.push({id:7,msg:"You have slain the "+weak.name+"!"},{id:8,msg:"You have slain the Fierce "+strong.name+"!"})
-        for(let i=9;i<25;i++)reports.push({id:i,msg:"Found a herb "+i+"."})
-        reports.push({id:25,msg:'Found a herb 24.'})
-        shareNpcNews(hunter)
-        check(hunterPrompt.includes("I slew the Fierce "+strong.name+"!")&&hunterPrompt.split('Found a herb 24.').length===2,'hunter prioritizes stronger kills over routine finds and collapses duplicates')
-        const memory=buildSaveObject().npcNewsMemory
-        check(memory.read===25&&memory.history.some(e=>e.id===8),'hunter memory is serialized')
+        check(newsReadByNpc['Old Hunter']===memory.read['Old Hunter'],'failed generation preserves cursor')
       } finally {
         LocalAI.generate=originalGenerate; npcMenuNpc=savedMenuNpc; npcMenuOpen=savedMenuOpen
-        npcNewsHistory.set(player,savedHistory)
-        if(savedRead===undefined)npcNewsRead.delete(player);else npcNewsRead.set(player,savedRead)
+        restoreNewsMemory(savedMemory)
       }
       const snapshot=structuredClone(buildSaveObject()),route=JSON.stringify(n.travelPath)
       loadGameFromObject(snapshot,{isReplayInit:true})

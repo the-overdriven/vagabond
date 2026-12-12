@@ -18,8 +18,13 @@ const LocalAI = (() => {
     pending = null
   }
 
+  function mobileDevice() {
+    return navigator.userAgentData?.mobile === true || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') || window.matchMedia?.('(pointer: coarse)')?.matches === true
+  }
+
   function generate(prompt, options, progress, done) {
     cancel()
+    if (mobileDevice()) return false
     if (!navigator.gpu || typeof Worker === 'undefined') {
       console.warn('[LocalAI] Local AI unavailable', {webGPU:!!navigator.gpu, secureContext:window.isSecureContext})
       return false
