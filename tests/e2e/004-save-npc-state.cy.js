@@ -227,7 +227,7 @@ describe('Exact current-save state restoration', () => {
       check(JSON.stringify(restored.stock)===JSON.stringify(initialStock.slice(1)),'depleted stock survives replay restoration without restock')
       check(restored.stock!==snapshot.npcs.find(candidate=>candidate.portraitSeed===seed).stock,'restored stock is independently owned')
       ensureReplayItemIds()
-      const originalStock=restored.stock, originalTraits=restored.traits, originalGold=player.gold
+      const originalStock=restored.stock, originalMerchantTraits=restored.traits, originalGold=player.gold
       const originalInventory=structuredClone(player.inventory), villageStock=JSON.stringify(merchantStock)
       const originalPosition={x:restored.x,y:restored.y}, heroPosition={x:player.x,y:player.y}
       restored.stock=[createItem('herb',{count:2}),createItem('scrollOfInvisibility'),createItem('herb')]
@@ -259,7 +259,7 @@ describe('Exact current-save state restoration', () => {
       toggleTrade(false);tryOpenTrade(restored)
       check(JSON.stringify(restored.stock)===depleted,'reopening does not restock')
       check(JSON.stringify(merchantStock)===villageStock,'village stock unchanged')
-      toggleTrade(false);restored.stock=originalStock;restored.traits=originalTraits;player.gold=originalGold;player.inventory=originalInventory
+      toggleTrade(false);restored.stock=originalStock;restored.traits=originalMerchantTraits;player.gold=originalGold;player.inventory=originalInventory
       Object.assign(restored,originalPosition);Object.assign(player,heroPosition)
 
 

@@ -237,6 +237,8 @@ function generateSurface() {
   mausoleumMap = null
   mausoleumHutPos = null
   mausoleumQuarterTurns = 0
+  villageHuts = []
+  villageCenter = null
   tileUnderlays = {}
   rubbleStrikes = {}
   grasslandTrees = new Set()
@@ -831,6 +833,15 @@ function generateMap() {
   const worldAttempts = MAX_WORLD_ATTEMPTS
   for (let attempt = 1; attempt <= worldAttempts; attempt++) {
     generateSurface()
+    const starterHuts = villageHuts.filter(hut =>
+      map[hut.y]?.[hut.x] === 'village' && !hut.mausoleum)
+    if (!starterHuts.some(hut => hut.startingWeapon) ||
+        !starterHuts.some(hut => hut.guaranteedGold && !hut.startingWeapon)) {
+      if (attempt === worldAttempts)
+        throw new Error(`Could not place distinct village huts for the starting weapon and gold in ${worldAttempts} world attempts.`)
+      reportWorldGenerationRejection(`Discarding world ${attempt}: missing starting weapon or gold hut.`)
+      continue
+    }
     // A bell on a mountain edge is not necessarily connected to the Temple.
     // Check the complete walking component after volcanoes have been stamped.
     if (!isBigBellReachableFromTemple()) {
@@ -1122,7 +1133,7 @@ function placeGeomancyStoneObstacles() {
     return neighbors.every(([dx,dy])=>seen.has(keyXY(x+dx,y+dy))) &&
       (!trapBlocked || dwarvenStoneHasSafeDetour(terrain,x,y,trapBlocked,range))
   }
-  const place = (terrain, localMasks, z, range, floorFilter, rubble = false, trapBlocked = null) => {
+  const place = (terrain, localMasks, z, range, floorFilter, rubble = false, trapBlocked = null, guardSlots = null) => {
     const desired = randInt(range[0],range[1]), candidates=[]
     for (let y=2;y<MAP_H-2;y++) for (let x=2;x<MAP_W-2;x++) {
       if (!floorTile.has(terrain[y]?.[x]) ||
@@ -1135,7 +1146,7 @@ function placeGeomancyStoneObstacles() {
     let built=0
     while (candidates.length && built<desired) {
       const idx=randInt(0,candidates.length-1),{x,y}=candidates.splice(idx,1)[0]
-      if (!safety(terrain,x,y,z,rubble,trapBlocked)) continue
+      if (guardSlots?.has(keyXY(x,y)) || !safety(terrain,x,y,z,rubble,trapBlocked)) continue
       const underlay=terrain[y][x],to=rubble?'dwarvenrubble':'boulder'
       terrain[y][x]=to
       for (const local of localMasks || []) if (local !== terrain && local[y]?.[x] === underlay)
@@ -1171,7 +1182,10 @@ function placeGeomancyStoneObstacles() {
     }
     const trapBlocked = level.kind === 'dwarvenRuins'
       ? new Set((level.traps || []).map(t=>keyXY(t.trigger.x,t.trigger.y))) : null
-    place(level.map,level.caveMaps,z,range,(x,y)=>!reserved.has(keyXY(x,y)),false,trapBlocked)
+    const throneHall = level.rooms?.find(room => room.landmark === 'throneHall')
+    const guardSlots = new Set(Object.values(throneHall?.tacticalSlots || {}).flat()
+      .map(({x,y}) => keyXY(x,y)))
+    place(level.map,level.caveMaps,z,range,(x,y)=>!reserved.has(keyXY(x,y)),false,trapBlocked,guardSlots)
     if (mine) place(level.map,level.caveMaps,z,cfg.mineRubble,()=>true,true)
   }
   return true

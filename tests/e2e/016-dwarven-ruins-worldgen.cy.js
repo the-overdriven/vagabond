@@ -1,6 +1,7 @@
 describe('Persistent Dwarven Ruins stratum', () => {
   beforeEach(() => {
     cy.visit('/')
+    cy.window().then(win => win.eval('WORLD_SEED = 123456789; rngState = WORLD_SEED'))
     cy.get('#raceName').clear().type('Dwarven Ruins Tester')
     cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
@@ -12,6 +13,7 @@ describe('Persistent Dwarven Ruins stratum', () => {
   for (const fixture of [
     {seed: -469464482, traits: []},
     {seed: 24680, traits: []},
+    {seed: 1789669271, traits: [], size: 'XS'},
     {seed: 424242, traits: ['underkings_legacy']}
   ]) {
     const traitLabel = fixture.traits.length ? ` with ${fixture.traits.join(', ')}` : ''
@@ -27,13 +29,16 @@ describe('Persistent Dwarven Ruins stratum', () => {
         map = surfaceMap
         const traits = WORLD_TRAITS.filter(trait => traitNames.includes(trait.name))
         check(traits.length === traitNames.length, 'requested test traits exist')
-        applyWorldTraits(traits)
+        applyWorldTraits(traits, ${JSON.stringify(fixture.size)})
         WORLD_SEED = seed
         rngState = WORLD_SEED
         await generateNewWorld()
 
         const ruins = deepLevels.filter(level => level.dungeonPackage === 'dwarvenRuins')
         check(ruins.length >= 3 && ruins.length <= 5, 'Dwarven Ruins floor count is 3-5')
+        for (const level of ruins) for (const room of level.rooms.filter(room => room.landmark === 'throneHall'))
+          for (const point of Object.values(room.tacticalSlots).flat())
+            check(level.map[point.y]?.[point.x] === 'marble', 'Throne Hall guard slots stay clear')
         check(deepLevels[0]?.kind === 'caves', 'z:-2 remains the cave layer')
         check(deepLevels[1]?.kind === 'dwarvenFort', 'z:-3 remains the Dwarven Fort')
         check(ENEMY_TEMPLATE_BY_NAME.Mimic.aggro === 4 && Mimics.STATIONARY_AFTER_REVEAL === false,

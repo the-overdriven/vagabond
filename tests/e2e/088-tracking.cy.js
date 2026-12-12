@@ -197,7 +197,7 @@ describe('Tracking and beast evidence', () => {
         const travelTarget = {x: 36, y: 50}
         npcs = [{traveller: true, name: 'Travelling Merchant', portraitSeed: 42,
           x: 35, y: 50, homeX: 35, homeY: 50, travelTarget, travelPath: [travelTarget],
-          travelArrived: false, talkFreezeTurns: 2, traits: [], stock: [{kind:'pickaxe'}]}]
+          travelArrived: false, talkFreezeTurns: 2, traits: [], stock: [{kind:'pickaxe', replayId:'tracking-catchup-pickaxe'}]}]
         ensureReplayItemIds()
         beastTracks.clear(); rebuildActiveLevelOccupancy(); rngState = seed
       }

@@ -1623,8 +1623,8 @@ containing another 2–9 gold. The mausoleum and weapon huts receive no gold.
 The gold and its amount are rolled once during world generation, then saved in
 the hut metadata. Inspecting a gold hut grants its gold once, regardless of
 equipment, and logs `Inside, you found <amount> gold.` after the hut owner's
-introduction. New-game initialization verifies that the guaranteed gold hut
-exists.
+introduction. World generation retries surface layouts that cannot provide
+separate ordinary huts for the weapon and guaranteed gold.
 
 ### Hut generation
 <details>
@@ -2853,9 +2853,9 @@ replay ordering in the accepted world.
 
 Optional natural boulders in the Ruins must preserve cardinal, trap-free
 walking connections without relying on closed or locked doors as alternative
-routes. Doorway approaches stay clear. Fewer boulders are placed when no safe
-candidate remains; a boulder must never force players to trigger a trap or
-mine an obstruction in order to reach mandatory stairs or keys.
+routes. Doorway approaches and Throne Hall guard positions stay clear. When
+safe candidates run out, fewer boulders are placed. Players can reach mandatory
+stairs and keys without triggering a trap or mining a boulder.
 
 Tile and ASCII modes distinguish locked, intact-open and breached progression
 gates, while reusing the normal solid dwarven door sprites for room entrances

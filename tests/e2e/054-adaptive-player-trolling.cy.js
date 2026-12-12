@@ -1,6 +1,7 @@
 describe('Adaptive Player Trolling', () => {
   beforeEach(() => {
     cy.visit('/')
+    cy.window().then(win => win.eval('WORLD_SEED = 123456789; rngState = WORLD_SEED'))
     cy.get('#raceName').clear().type('World Rules Tester')
     cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
@@ -1177,14 +1178,22 @@ describe('Adaptive Player Trolling', () => {
           'ignored visit counter persists')
         currentZ=-1;currentCave=0;map=undergroundMap
         undergroundDiscovered=undergroundDiscoveredL1
-        player.x=22;player.y=26
-        for(let y=23;y<=39;y++)for(let x=20;x<=55;x++)map[y][x]='cavefloor'
+        // Put both the approach and the unexplored patch outside the shared maze.
+        const site = [{x:22,y:26},{x:MAP_W-48,y:26},
+          {x:22,y:MAP_H-29},{x:MAP_W-48,y:MAP_H-29}].find(({x,y}) =>
+          Array.from({length:9},(_,dy) => y+dy-4).every(row =>
+            Array.from({length:26},(_,dx) => x+dx-2).every(col => !TowerMaze.inRegion(-1,col,row))))
+        check(!!site,'test mushroom patch fits outside the protected maze')
+        player.x=site.x;player.y=site.y
+        for(let y=site.y-4;y<=site.y+4;y++)
+          for(let x=site.x-2;x<=site.x+23;x++)map[y][x]='cavefloor'
         enemies=enemies.filter(e=>(e.level??0)!==-1)
         groundItems=groundItems.filter(g=>(g.level??0)!==-1)
         caveDecorations=caveDecorations.filter(d=>d.level!==-1)
         rebuildActiveLevelOccupancy()
         undergroundDiscovered.forEach(row=>row.fill(true))
-        for(let y=30;y<=39;y++)for(let x=40;x<=55;x++)undergroundDiscovered[y][x]=false
+        for(let y=site.y-3;y<=site.y+3;y++)
+          for(let x=site.x+16;x<=site.x+23;x++)undergroundDiscovered[y][x]=false
         check(AdaptivePlayerTrolling.onFloorChanged(),'first suitable untouched floor spawns cluster')
         const mushrooms=groundItems.filter(g=>g.adaptiveEventId==='ignored_mushroom_cleaning')
         check(mushrooms.length===6 && mushrooms.every(g=>g.kind==='droppeditem' && !undergroundDiscovered[g.y][g.x]),
