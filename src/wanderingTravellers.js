@@ -239,6 +239,7 @@ const WanderingTravellers = (() => {
   }
   let regions = [], population = new Map(), pendingEscortReplacements = []
   const regionOf = p => Math.floor(p.y*3/MAP_H)*3+Math.floor(p.x*3/MAP_W)
+  const maxTravellers = 5
   const travellerCount = () => npcs.filter(n => n.traveller).length + pendingEscortReplacements.length
   function initializeRegions() {
     regions=Array.from({length:9},()=>({total:0,killed:0,unlocked:false}))
@@ -270,7 +271,7 @@ const WanderingTravellers = (() => {
     pendingEscortReplacements = (state.pendingEscortReplacements ?? []).map(request => ({...request}))
   }
   function regionalSpawn() {
-    if(currentZ!==0 || map!==surfaceMap || turnCount%32!==0 || travellerCount()>=6)return
+    if(currentZ!==0 || map!==surfaceMap || turnCount%32!==0 || travellerCount()>=maxTravellers)return
     for(let i=0;i<regions.length;i++) {
       const r=regions[i]
       if(r.unlocked || !r.total || r.killed*10<=r.total*7)continue
@@ -288,7 +289,7 @@ const WanderingTravellers = (() => {
     if(!names.length)return null
     return withPathingStoves(()=>{
       hazards ??= surfaceThreats()
-      const pairs = [], danger = dangerMap(hazards)
+      const danger = dangerMap(hazards)
       // Runtime arrivals require an empty 50-tile neighbourhood, including passive creatures.
       const spawnDanger=initial||debug?null:spawnExclusion([
         ...enemies.filter(e=>e.alive&&(e.level??0)===0&&(!e.levelKind||e.levelKind==='surface')),
@@ -296,25 +297,54 @@ const WanderingTravellers = (() => {
       ])
       const ground=surfaceGroundTiles()
       const available=p=>endpoint(p)&&!occupied.has(keyXY(p.x,p.y))&&!ground.has(keyXY(p.x,p.y))
-      if (departed && spawnDanger) {
-        const bandX = Math.ceil(MAP_W * .15), bandY = Math.ceil(MAP_H * .15)
-        // A pending successor can retry in a densely populated world. Avoid
-        // the connectivity search when every plausible edge start is blocked.
-        const hasEdgeStart = spawnDanger.some((blocked, k) => {
+      const bandX = Math.ceil(MAP_W * .15), bandY = Math.ceil(MAP_H * .15)
+      if (spawnDanger) {
+        // All runtime spawns can fail on a populated map. Reject impossible
+        // starts before searching the Temple's connected terrain.
+        const hasStart = spawnDanger.some((blocked, k) => {
           if (blocked || danger[k]) return false
           const x = k % MAP_W, y = Math.floor(k / MAP_W)
-          return (x < bandX || x >= MAP_W - bandX || y < bandY || y >= MAP_H - bandY) &&
-            available({x, y})
+          const point = {x, y}
+          const inStartArea = region === null
+            ? x < bandX || x >= MAP_W - bandX || y < bandY || y >= MAP_H - bandY
+            : regionOf(point) === region
+          return inStartArea && available(point)
         })
-        if (!hasEdgeStart) return null
+        if (!hasStart) return null
       }
-      const s=search(spawnPoint), points=[]
-      for(let i=1;i<s.end;i++) {const k=s.queue[i];points.push({x:k%s.w,y:Math.floor(k/s.w)})}
-      for(let side=0;side<4;side++) {
-        const opposite=side^1, span=side<2?MAP_W:MAP_H, band=Math.ceil(span*.15)
-        const starts=points.filter(p=>available(p)&&(region===null?edge(p,side)<band:regionOf(p)===region)&&(debug||(!nearPlayer(p)&&(initial?npcs.every(n=>!n.traveller||distance(n,p)>=30):!spawnDanger[p.y*MAP_W+p.x])))&&!danger[p.y*MAP_W+p.x])
-        const ends=points.filter(p=>available(p)&&edge(p,opposite)<band&&!danger[p.y*MAP_W+p.x]&&(region===null||regionOf(p)!==region))
-        if(starts.length&&ends.length)pairs.push({starts,ends})
+      const startsBySide = Array.from({length: 4}, () => [])
+      const endsBySide = Array.from({length: 4}, () => [])
+      const regionalStarts = []
+      const connected = search(spawnPoint)
+      const initialTravellers = initial ? npcs.filter(n => n.traveller) : []
+      // Classify each reachable tile once and retain the search order within
+      // each band so random selection uses the same candidate ordering.
+      for (let i = 1; i < connected.end; i++) {
+        const k = connected.queue[i]
+        if (danger[k]) continue
+        const point = {x: k % MAP_W, y: Math.floor(k / MAP_W)}
+        if (!available(point)) continue
+        const mayStart = debug || (initial
+          ? !nearPlayer(point) && initialTravellers.every(n => distance(n, point) >= 30)
+          : !spawnDanger[k])
+        const inRegion = region !== null && regionOf(point) === region
+        if (inRegion) {
+          if (mayStart) regionalStarts.push(point)
+          continue
+        }
+        const bands = (point.x < bandX ? 1 : 0) | (point.x >= MAP_W - bandX ? 2 : 0) |
+          (point.y < bandY ? 4 : 0) | (point.y >= MAP_H - bandY ? 8 : 0)
+        for (let side = 0; side < 4; side++) {
+          if (!(bands & (1 << side))) continue
+          endsBySide[side].push(point)
+          if (region === null && mayStart) startsBySide[side].push(point)
+        }
+      }
+      const pairs = []
+      for (let side = 0; side < 4; side++) {
+        const starts = region === null ? startsBySide[side] : regionalStarts
+        const ends = endsBySide[side ^ 1]
+        if (starts.length && ends.length) pairs.push({starts, ends})
       }
       if(!pairs.length)return null
       const pair=randomPick(pairs), start=randomPick(pair.starts), target=randomPick(pair.ends)
@@ -331,7 +361,7 @@ const WanderingTravellers = (() => {
   function spawn() {
     resetDebugCycle()
     initializeRegions()
-    const count=randInt(1,3)
+    const count=randInt(1,2)
     for(let i=0;i<count;i++) {
       const n=make({initial: true});if(!n)return false
       npcs.push(n);occupied.add(keyXY(n.x,n.y))
@@ -341,7 +371,7 @@ const WanderingTravellers = (() => {
   function spawnGodTraveller() {
     if (!player.godMode || currentZ !== 0 || map !== surfaceMap) return false
     const count = travellerCount()
-    if(count>=6)return false
+    if(count>=maxTravellers)return false
     // Debug generation has a deterministic private stream, including during replay.
     let state=(WORLD_SEED ^ Math.imul(turnCount+1,0x9e3779b9) ^ Math.imul(count+1,0x85ebca6b))>>>0
     const random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296}
@@ -356,10 +386,11 @@ const WanderingTravellers = (() => {
   }
 
   function retireEscortedTraveller(n) {
-    pendingEscortReplacements.push({name: n.name, portraitSeed: n.portraitSeed,
-      x: n.x, y: n.y, nextAttempt: turnCount})
     occupied.delete(keyXY(n.x, n.y))
     npcs.splice(npcs.indexOf(n), 1)
+    if (travellerCount() < maxTravellers)
+      pendingEscortReplacements.push({name: n.name, portraitSeed: n.portraitSeed,
+        x: n.x, y: n.y, nextAttempt: turnCount})
   }
 
   function replaceEscortedTraveller() {
@@ -367,6 +398,10 @@ const WanderingTravellers = (() => {
         player.hp <= 0 || deathTransition) return
     const index = pendingEscortReplacements.findIndex(request => turnCount >= request.nextAttempt)
     if (index === -1) return
+    if (travellerCount() > maxTravellers) {
+      pendingEscortReplacements.splice(index, 1)
+      return
+    }
     const request = pendingEscortReplacements[index]
     request.nextAttempt = turnCount + 8
     const replacement = make({departed: request})
@@ -624,8 +659,15 @@ const WanderingTravellers = (() => {
       if(escape.length){move(escape[0].p);n.travelPath=[];markArrival(n)}
       return
     }
+    // Spread independent route and replacement searches across world turns.
+    const retryPhase = atTurn + (n.portraitSeed & 7)
     if(n.travelArrived) {
-      if(!catchingUp&&!nearPlayer(n)&&atTurn%8===0) {
+      if(!catchingUp&&!nearPlayer(n)&&retryPhase%8===0) {
+        if (travellerCount() > maxTravellers) {
+          occupied.delete(keyXY(n.x, n.y))
+          npcs.splice(index, 1)
+          return true
+        }
         const replacement = make({excludeName: n.name, excludeSeed: n.portraitSeed, hazards})
         if(replacement){occupied.delete(keyXY(n.x,n.y));npcs[index]=replacement;occupied.add(keyXY(replacement.x,replacement.y));return}
       }
@@ -641,9 +683,8 @@ const WanderingTravellers = (() => {
     const action=enemyFarWanderAction()
     if(action==='idle')return
     if(!open(n.travelPath[0])||risky(n.travelPath[0])) {
-      // Retry expensive searches on a fixed cadence; never follow an unsafe step.
-      if(atTurn%8!==0)return
-      n.travelPath=recoverRoute(n,hazards,atTurn,playerBuffer)
+      if(retryPhase%8!==0)return
+      n.travelPath=recoverRoute(n,hazards,retryPhase,playerBuffer)
     }
     let next=n.travelPath[0]
     const following = n.travelPath[1]

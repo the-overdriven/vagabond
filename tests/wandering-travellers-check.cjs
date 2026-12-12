@@ -11,7 +11,7 @@ const {run}=require('./helpers/node-game-runtime.cjs')
       npcs=npcs.filter(n=>!n.traveller);rebuildActiveLevelOccupancy();rngState=${seed}
       check(WanderingTravellers.spawn(),'spawn succeeds')
       const ns=npcs.filter(n=>n.traveller),reserved=new Set([player.name,...villageHuts.map(h=>h.name),...npcs.filter(n=>!n.traveller).map(n=>n.name)].filter(Boolean).map(n=>n.toLowerCase()))
-      check(ns.length>=1&&ns.length<=3,'population')
+      check(ns.length>=1&&ns.length<=2,'population')
       for(const n of ns){
         check(!reserved.has(n.name.toLowerCase()),'unique name');reserved.add(n.name.toLowerCase())
         const a=[n.x,MAP_W-1-n.x,n.y,MAP_H-1-n.y],b=[n.travelTarget.x,MAP_W-1-n.travelTarget.x,n.travelTarget.y,MAP_H-1-n.travelTarget.y]
@@ -28,7 +28,7 @@ const {run}=require('./helpers/node-game-runtime.cjs')
       check(JSON.stringify(buildSaveObject().npcs)===before&&rngState===snap.rngState,'exact save/replay restoration')
       return ns.length
     })()`)
-    assert(result>=1&&result<=3)
+    assert(result>=1&&result<=2)
     console.log('PASS traveller spawn and save on fixed fixture, seed',seed,'count',result)
   }
   run(`(()=>{
@@ -36,7 +36,7 @@ const {run}=require('./helpers/node-game-runtime.cjs')
     const i=npcs.findIndex(n=>n.traveller),n=npcs[i],oldAction=enemyFarWanderAction
     enemyFarWanderAction=()=> 'advance'
     try {
-      turnCount=8;enemies=[];rebuildActiveLevelOccupancy()
+      turnCount=8-(n.portraitSeed&7);enemies=[];rebuildActiveLevelOccupancy()
       const next={...n.travelPath[0]};WanderingTravellers.turn(n,i)
       check(n.x===next.x&&n.y===next.y,'offscreen advance')
       const oldName=n.name,oldSeed=n.portraitSeed
@@ -145,7 +145,8 @@ const {run}=require('./helpers/node-game-runtime.cjs')
       groundItems = []
       player.x = 90
       player.y = 90
-      const n = {traveller: true, x: 40, y: 40, travelTarget: {x: 46, y: 40}, travelPath: [{x: 41, y: 40}]}
+      const n = {traveller: true, portraitSeed: 3, x: 40, y: 40, travelTarget: {x: 46, y: 40},
+        travelPath: [{x: 41, y: 40}]}
       npcs = [n]
       rebuildActiveLevelOccupancy()
       enemyFarWanderAction = () => 'advance'
@@ -157,7 +158,9 @@ const {run}=require('./helpers/node-game-runtime.cjs')
       map[40][42] = 'grass'
       grasslandTrees.add(keyXY(42, 40))
       groundItems.push({x: 43, y: 40, kind: 'dwarvenstove', level: 0})
-      WanderingTravellers.turn(n, 0, 8)
+      WanderingTravellers.turn(n, 0, 4)
+      check(n.x === 40 && n.y === 40, 'traveller waits for its own retry slot')
+      WanderingTravellers.turn(n, 0, 5)
       check([n, ...n.travelPath].slice(0, -1).every(p => p.y === 39), 'safe open route around terrain and props')
 
       for (let x = 40; x <= 46; x++) map[40][x] = 'grass'
@@ -181,11 +184,11 @@ const {run}=require('./helpers/node-game-runtime.cjs')
       groundItems.push({x: 2, y: 41, kind: 'chest'})
       rebuildActiveLevelOccupancy()
       enemyFarWanderAction = () => 'advance'
-      WanderingTravellers.turn(n, 0, 32)
+      WanderingTravellers.turn(n, 0, 29)
       check(!n.travelArrived && n.x === 2 && n.y === 40 && n.travelTarget.x === 0,
         'boxed merchant cannot declare arrival on its own tile or a chest')
       groundItems = []
-      WanderingTravellers.turn(n, 0, 64)
+      WanderingTravellers.turn(n, 0, 61)
       check(n.travelArrived && n.y === 41, 'free reachable alternative is used on retry')
 
       n.x = 40
@@ -234,6 +237,107 @@ const {run}=require('./helpers/node-game-runtime.cjs')
     if(MAP_W!==h||MAP_H!==w||JSON.stringify(n.travelPath)!==JSON.stringify(old.map(rotate))||JSON.stringify(n.travelTarget)!==JSON.stringify(rotate(target)))throw Error('traveller route rotation')
   })()`)
   console.log('PASS traveller route rotates with shared world coordinates')
+  run(`(() => {
+    const check = (ok, message) => { if (!ok) throw Error(message) }
+    const saved = {map, surfaceMap, npcs, enemies, occupied, isWalkable, enemyFarWanderAction,
+      turnCount, playerX: player.x, playerY: player.y, godMode: player.godMode}
+    const regionsBefore = WanderingTravellers.serializeRegions()
+    try {
+      map = surfaceMap = Array.from({length: MAP_H}, () => Array(MAP_W).fill('grass'))
+      player.x = 100
+      player.y = 100
+      player.godMode = true
+      turnCount = 7
+      const arrived = {traveller: true, name: 'Arrived', portraitSeed: 1, x: 5, y: 5,
+        travelArrived: true, travelTarget: {x: 5, y: 5}, travelPath: []}
+      npcs = [arrived]
+      enemies = []
+      for (let y = 0; y < MAP_H; y += 50) for (let x = 0; x < MAP_W; x += 50)
+        enemies.push({x, y, level: 0, alive: true, aggro: 0})
+      rebuildActiveLevelOccupancy()
+      enemyFarWanderAction = () => 'idle'
+      isWalkable = () => { throw Error('failed spawn should skip terrain search') }
+      const beforeRng = rngState
+      WanderingTravellers.turn(arrived, 0)
+      check(npcs[0] === arrived && rngState === beforeRng, 'no search or stock roll without a spawn tile')
+
+      const fillSlots = count => {
+        npcs = [arrived, ...Array.from({length: count - 1}, (_, i) => ({
+          ...arrived, x: 6 + i, y: 10, portraitSeed: i + 2, name: 'Merchant ' + i,
+          travelArrived: false
+        }))]
+        rebuildActiveLevelOccupancy()
+      }
+      fillSlots(5)
+      check(!WanderingTravellers.spawnGodTraveller(), 'five travellers fill the world cap')
+      fillSlots(4)
+      WanderingTravellers.restoreRegions({...regionsBefore, pendingEscortReplacements: [
+        {name: 'Departed', portraitSeed: 999, x: 110, y: 110, nextAttempt: 1000}
+      ]})
+      check(!WanderingTravellers.spawnGodTraveller(), 'a pending successor reserves the fifth slot')
+
+      WanderingTravellers.restoreRegions(regionsBefore)
+      fillSlots(6)
+      npcTurn()
+      check(npcs.length === 5 && !npcs.includes(arrived) && !occupied.has(keyXY(arrived.x, arrived.y)),
+        'normal departure brings an already overfull world back to the cap')
+
+      isWalkable = saved.isWalkable
+      enemies = []
+      npcs = []
+      rebuildActiveLevelOccupancy()
+      turnCount = 32
+      const eligibleRegions = Array.from({length: 9}, (_, index) =>
+        ({total: 10, killed: index === 0 ? 8 : 0, unlocked: false}))
+      WanderingTravellers.restoreRegions({regions: eligibleRegions, population: []})
+      WanderingTravellers.regionalSpawn()
+      const regional = npcs[0]
+      const inFirstRegion = p => p.x * 3 < MAP_W && p.y * 3 < MAP_H
+      check(npcs.length === 1 && inFirstRegion(regional) && !inFirstRegion(regional.travelTarget) &&
+        !WanderingTravellers.nearPlayer(regional), 'regional spawn retains its start and destination rules')
+    } finally {
+      ({map, surfaceMap, npcs, enemies, occupied, isWalkable, enemyFarWanderAction, turnCount} = saved)
+      player.x = saved.playerX
+      player.y = saved.playerY
+      player.godMode = saved.godMode
+      WanderingTravellers.restoreRegions(regionsBefore)
+    }
+  })()`)
+  console.log('PASS spawn precheck, regional routes, five slots including successors, overfull world departure')
+  run(`(() => {
+    const check = (ok, message) => { if (!ok) throw Error(message) }
+    const saved = {map, surfaceMap, occupied, spawnPoint, enemyFarCanTraverse}
+    try {
+      map = surfaceMap = Array.from({length: MAP_H}, () => Array(MAP_W).fill('grass'))
+      spawnPoint = {x: 2, y: 2}
+      const beast = {x: 34, y: 70, level: 0, wander: 'far', abilities: []}
+      const blocked = {x: 80, y: 70}
+      occupied = new Set([keyXY(beast.x, beast.y), keyXY(blocked.x, blocked.y)])
+      for (let y = 0; y < MAP_H; y++) map[y][180] = 'mountain'
+      let visits = 0
+      enemyFarCanTraverse = (...args) => { visits++; return saved.enemyFarCanTraverse(...args) }
+      const before = rngState
+      const direct = enemyBuildFarPath(beast, 155, 70)
+      const directedVisits = visits
+      visits = 0
+      const breadthFirst = enemyBuildFarPath({...beast, wander: 'roam'}, 155, 70)
+      check(direct?.length > 0 && direct.length === breadthFirst?.length && directedVisits < visits,
+        'live far route is shortest and examines fewer tiles')
+      check(direct.every((p, i) => {
+        const from = direct[i - 1] || beast
+        return Math.max(Math.abs(p.x - from.x), Math.abs(p.y - from.y)) === 1 && !occupied.has(keyXY(p.x, p.y))
+      }), 'directed route respects live occupancy and tile steps')
+
+      const search = enemyFarSearch()
+      check(enemyBuildFarPath(beast, 190, 70, false, search) === null, 'blocked map partitions are unreachable')
+      const beforeReuse = visits
+      const reachable = enemyBuildFarPath(beast, 155, 70, false, search)
+      check(reachable?.length === direct.length && beforeReuse === visits,
+        'failed directed search supplies a shortest path to another reachable candidate')
+      check(rngState === before, 'live far pathfinding consumes no RNG')
+    } finally { ({map, surfaceMap, occupied, spawnPoint, enemyFarCanTraverse} = saved) }
+  })()`)
+  console.log('PASS live far shortest path, reduced search work, safe occupancy and exhausted search reuse')
   if(process.argv.includes('--worldgen')) {
     run(`CaveSilhouettes.prepare=async(seed)=>{CAVE_SILHOUETTES=[{id:CaveSilhouettes.idForSeed(seed),sourceIds:['mock-a','mock-b'],rows:Array.from({length:32},(_,y)=>Array.from({length:32},(_,x)=>((x-15)**2+(y-15)**2<212?'1':'0')).join(''))}];return CAVE_SILHOUETTES[0]};log=()=>{};renderInventory=()=>{};replayAnimationsDisabled=true;replayRecording=false;raceOpen=false`)
     for(const [seed,traits] of [[67893,[]],[12345,['things_below']]]) {
@@ -253,7 +357,7 @@ const {run}=require('./helpers/node-game-runtime.cjs')
           fort: validateDwarvenRuinsStratum().ok
         }
       })()`)
-      assert(summary.count >= 1 && summary.count <= 3 && summary.valid && summary.caveEntrancesPaired && summary.fort)
+      assert(summary.count >= 1 && summary.count <= 2 && summary.valid && summary.caveEntrancesPaired && summary.fort)
       console.log('PASS full world generation',seed,traits,summary)
     }
   }

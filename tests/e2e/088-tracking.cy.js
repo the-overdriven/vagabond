@@ -139,13 +139,14 @@ describe('Tracking and beast evidence', () => {
     })()`))
   })
 
-  it('uses deterministic shortest routes around obstacles during surface catch-up', () => {
+  it('uses deterministic shortest routes around obstacles in live turns and catch-up', () => {
     cy.window().then(win => win.eval(`(() => {
       const traveler=trackEnemy({x:40,y:45,farTargetX:52,farTargetY:45})
       enemies=[traveler];occupied=new Set([keyXY(traveler.x,traveler.y)])
       for(let y=40;y<=50;y++)surfaceMap[y][46]='mountain'
       const rngBefore=rngState
-      const ordinary=enemyBuildFarPath(traveler,52,45)
+      const breadthFirst=enemyBuildFarPath({...traveler,wander:'roam'},52,45)
+      const live=enemyBuildFarPath(traveler,52,45)
       const beforeCache=surfaceFarCatchupTerrain
       let fast
       try {
@@ -156,13 +157,13 @@ describe('Tracking and beast evidence', () => {
         trackAssert(JSON.stringify(afterWrap) === JSON.stringify(fast),
           'reused search storage remains correct after stamp rollover')
       } finally { surfaceFarCatchupTerrain=beforeCache }
-      trackAssert(ordinary?.length>0&&fast?.length===ordinary.length,
-        'catch-up path remains shortest despite detouring around a wall')
-      trackAssert(fast.every((step,i)=>{
-        const last=i?fast[i-1]:traveler
+      trackAssert(breadthFirst?.length>0&&fast?.length===breadthFirst.length&&live?.length===breadthFirst.length,
+        'both surface paths remain shortest despite detouring around a wall')
+      trackAssert([live,fast].every(path=>path.every((step,i)=>{
+        const last=i?path[i-1]:traveler
         return Math.max(Math.abs(step.x-last.x),Math.abs(step.y-last.y))===1 &&
           surfaceMap[step.y][step.x]!=='mountain'
-      }), 'every catch-up path step remains adjacent and walkable')
+      })), 'every surface path step remains adjacent and walkable')
       trackAssert(rngState===rngBefore,'fast pathfinding consumes no RNG')
     })()`))
   })

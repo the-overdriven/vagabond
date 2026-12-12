@@ -6081,12 +6081,13 @@ more difficult:
       }
       if (n.traveller) {
         travellerThreats ??= WanderingTravellers.surfaceThreats()
-        WanderingTravellers.turn(n, npcIndex, turnCount, {hazards: travellerThreats})
+        const retired = WanderingTravellers.turn(n, npcIndex, turnCount, {hazards: travellerThreats})
         if (meta) {
           meta.moved = npcs[npcIndex] !== n || n.x !== meta.x || n.y !== meta.y
           meta.rngAfter = replayRngIndex
           npcDiag.push(meta)
         }
+        if (retired) npcIndex--
         continue
       }
       // Reuse the exact same distance-based wandering eligibility as
@@ -8921,11 +8922,13 @@ more difficult:
         const minY = side === 'south' ? MAP_H - yCut : 0
         const maxY = side === 'north' ? yCut - 1 : MAP_H - 1
         for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
+          if (!cache && ((x === e.x && y === e.y) || search.blocked[y * MAP_W + x])) continue
           if (!enemyFarCanTraverse(e,x,y,search)) continue
           region.push({x,y})
         }
         if (cache) cache.set(cacheKey,region)
       }
+      if (!cache) return region
       return region.filter(p => !(p.x===e.x && p.y===e.y) &&
         !search.blocked[p.y*MAP_W+p.x])
     }
@@ -9024,11 +9027,16 @@ more difficult:
         const forbidden = rules.outside && (sanctuaryDistance(x,y) <= FLEE_DISTANCE ||
           (rules.protectedPlayer && Math.max(Math.abs(x-player.x),Math.abs(y-player.y)) <= ATTACK_RANGE))
         if (forbidden) search.traversable[i] = 2
+        else if (pathingSolidPropTiles.size && pathingSolidPropTiles.has(keyXY(x, y)))
+          search.traversable[i] = enemyCanOpenDungeonDoor(e, x, y) ? 1 : 2
         else {
-          const key = map[y]?.[x] + '|' + pathingSolidPropTiles.has(keyXY(x,y))
-          if (!rules.terrain.has(key)) rules.terrain.set(key,
-            enemyCanTraverse(e,x,y) || enemyCanOpenDungeonDoor(e,x,y))
-          search.traversable[i] = rules.terrain.get(key) ? 1 : 2
+          const tile = map[y]?.[x]
+          let passable = rules.terrain.get(tile)
+          if (passable === undefined) {
+            passable = enemyCanTraverse(e, x, y) || enemyCanOpenDungeonDoor(e, x, y)
+            rules.terrain.set(tile, passable)
+          }
+          search.traversable[i] = passable ? 1 : 2
         }
       } else if (surfaceFarCatchupTerrain && !e.humanoid) {
         if (!search.catchupRules) search.catchupRules = {
@@ -9050,20 +9058,32 @@ more difficult:
   }
 
   let surfaceFarAStarBuffers = null
-  function enemyBuildFarCatchupPath(e, targetX, targetY, avoidVillage, search) {
-    // A goal-directed shortest-path search keeps long absences practical.
-    // Its tie breaks are stable; no animation frames, time or random rolls
-    // influence the selected path.
-    if (search.exhausted) return null
+  function traceEnemyFarPath(prev, start, target) {
+    const path = []
+    for (let step = target; step !== start; step = prev[step])
+      path.push({x: step % MAP_W, y: Math.floor(step / MAP_W)})
+    return path.reverse()
+  }
+
+  function enemyBuildFarDirectedPath(e, targetX, targetY, avoidVillage, search) {
+    // Surface trips use stable, goal-directed shortest paths in live turns
+    // and during catch-up. Only the terrain cache differs across those modes.
+    if (targetX < 0 || targetX >= MAP_W || targetY < 0 || targetY >= MAP_H) return null
     const total = MAP_W * MAP_H
     if (!surfaceFarAStarBuffers || surfaceFarAStarBuffers.cost.length !== total) {
       surfaceFarAStarBuffers = {cost:new Int32Array(total), seen:new Uint32Array(total),
         closed:new Uint32Array(total), epoch:0, heap:[], nodes:[]}
     }
     const {cost, seen, closed, heap, nodes} = surfaceFarAStarBuffers
+    const start = e.y * MAP_W + e.x, target = targetY * MAP_W + targetX
+    if (search.exhausted && !search.blocked[target]) {
+      // A failed search settled every reachable, unoccupied tile. Later
+      // target candidates can reuse that shortest-path tree.
+      return closed[target] === search.exhaustedEpoch ? traceEnemyFarPath(search.prev, start, target) : null
+    }
+    search.exhausted = false
     const epoch = surfaceFarAStarBuffers.epoch = (surfaceFarAStarBuffers.epoch + 1) >>> 0 || 1
     if (epoch === 1) { seen.fill(0); closed.fill(0) }
-    const start = e.y * MAP_W + e.x, target = targetY * MAP_W + targetX
     const heuristic = (x, y) => Math.max(Math.abs(targetX - x), Math.abs(targetY - y))
     heap.length = 0
     let nodeCount = 0
@@ -9107,22 +9127,15 @@ more difficult:
     while (heap.length) {
       const {id} = pop()
       if (closed[id] === epoch) continue
-      if (id === target) {
-        const path = []
-        for (let step = target; step !== start; step = search.prev[step])
-          path.push({x: step % MAP_W, y: Math.floor(step / MAP_W)})
-        path.reverse()
-        return path
-      }
+      if (id === target) return traceEnemyFarPath(search.prev, start, target)
       closed[id] = epoch
       const x = id % MAP_W, y = Math.floor(id / MAP_W)
       for (const [dx, dy] of DIRS8) {
         const nx = x + dx, ny = y + dy
         if (nx < 0 || ny < 0 || nx >= MAP_W || ny >= MAP_H) continue
         const next = ny * MAP_W + nx
-        if (closed[next] === epoch || !enemyFarCanTraverse(e, nx, ny, search) ||
-            (next !== target && search.blocked[next]) ||
-            (nx === player.x && ny === player.y)) continue
+        if (closed[next] === epoch || (next !== target && search.blocked[next]) ||
+            (nx === player.x && ny === player.y) || !enemyFarCanTraverse(e, nx, ny, search)) continue
         if (avoidVillage) {
           const fromVillage = enemyFarVillageDistance(x, y)
           const toVillage = enemyFarVillageDistance(nx, ny)
@@ -9139,6 +9152,7 @@ more difficult:
       }
     }
     search.exhausted = true
+    search.exhaustedEpoch = epoch
     return null
   }
 
@@ -9147,8 +9161,8 @@ more difficult:
   }
 
   function enemyBuildFarPathWithStoves(e, targetX, targetY, avoidVillage = false, search = enemyFarSearch()) {
-    if (surfaceFarCatchupTerrain)
-      return enemyBuildFarCatchupPath(e, targetX, targetY, avoidVillage, search)
+    if (surfaceFarCatchupTerrain || (currentZ === 0 && map === surfaceMap && enemyWanderMode(e) === 'far'))
+      return enemyBuildFarDirectedPath(e, targetX, targetY, avoidVillage, search)
     const start = e.y * MAP_W + e.x
     const target = targetY * MAP_W + targetX
     const {prev, queue, blocked} = search
@@ -9185,14 +9199,7 @@ more difficult:
       return null
     }
 
-    const path = []
-    let cur = target
-    while (cur !== start) {
-      path.push({x: cur % MAP_W, y: Math.floor(cur / MAP_W)})
-      cur = prev[cur]
-    }
-    path.reverse()
-    return path
+    return traceEnemyFarPath(prev, start, target)
   }
 
   function enemyChooseFarTarget(e, avoidVillage = false) {

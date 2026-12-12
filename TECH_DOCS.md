@@ -6052,19 +6052,13 @@ different destination. The village-avoidance radius is configured by
 `content/enemy_config.json -> wandering.farVillageAvoidRadius`; it defaults to
 20 if omitted.
 
-Far-path BFS reuses typed scratch buffers and a numeric occupancy snapshot.
-Traversal results are cached only within one synchronous search/target
-selection, so terrain changes and earlier creatures' moves are reflected in the
-next search. After an unreachable candidate exhausts the search, the same
-predecessor tree answers the remaining unoccupied candidates. Candidate
-sampling, RNG consumption, eight-direction visitation order and shortest-path
-tie breaks remain unchanged; scratch data is never saved. When catching up
-surface travelers after an absence, destination steps use a deterministic,
-goal-directed shortest-path search to avoid repeated full-world scans. It
-applies the same terrain, occupancy, player-tile and village-avoidance rules,
-though equally short paths can differ from ordinary live wandering. This
-shortcut consumes no additional RNG and does not change the 40/20/40 movement
-probabilities.
+Far-wandering surface monsters use a deterministic, goal-directed shortest-path
+search during ordinary turns and surface catch-up. Each search checks live
+occupancy, terrain, the player tile and village avoidance. If an unreachable
+target exhausts the search, its predecessor tree also answers subsequent
+unoccupied targets. Equivalent shortest paths use a stable tie break.
+Home-return paths use breadth-first search. Search scratch data is temporary,
+and route calculation uses no random rolls.
 
 The fixed 20-tile radius replaced the old "is this enemy on screen" check,
 which depended on the live canvas viewport (window size, sidebar
@@ -10549,7 +10543,7 @@ clothing and minor details vary while the base skin palette is fixed. The genera
 uses its own seeded random stream, independent of world and combat randomness.
 The same generator supplies cached transparent portraits in the dialogue and inspection UI, over the same coordinate-selected terrain backdrop used by the hero. In the dialogue, the square portrait is aligned to the bottom of its taller frame so the torso meets the lower edge without stretching or cropping the face.
 
-Each newly generated world initially contains **1–3 human male travellers** on the surface
+Each newly generated world initially contains **1–2 human male travellers** on the surface
 (Z = 0). Their names are drawn from the human name pool, excluding the player,
 village hut names, named NPCs and other travellers (case-insensitive). They use
 `npc-merchant2.png` in tile mode and the normal NPC initial in ASCII mode. Only the ochre fabric palette is recolored to match the seeded portrait coat, preserving shading and other sprite colors. Recolored sprites are cached by source and coat color; no gameplay randomness or additional saved state is used.
@@ -10627,7 +10621,7 @@ traveller purchase price (72% of ordinary buy value, at least one gold),
 preventing profit from immediate resale of unchanged goods. Prices are
 calculated when trading, not stored or recalculated each world turn.
 
-The surface is divided into a fixed 3 × 3 grid after world rotation. Each region tracks its initial living surface monster population, excluding far-wandering monsters. Only player-credited deaths of those original monsters count toward clearance, in their original region regardless of subsequent movement. Later spawns do not change the baseline. Once strictly more than 70% are killed, a nonempty region can add one traveller permanently, up to six worldwide (including debug travellers). Every 32 surface turns, eligible regions are checked in grid order; at most one successful spawn occurs per check. A new traveller starts on safe connected ordinary terrain in that region, more than 50 tiles from other travellers, living surface monsters and the player, with a reachable edge destination. If no valid placement exists, eligibility persists for later retries. The original population membership, counts and regional unlocks persist in saves and replay snapshots. Runtime spawns (regional and replacement) require more than 50 Chebyshev tiles from every living surface monster, other traveller and the player. Initial world generation retains its separate placement rules.
+The surface is divided into a fixed 3 × 3 grid after world rotation. Each region tracks its initial living surface monster population, excluding far-wandering monsters. Only player-credited deaths of those original monsters count toward clearance, in their original region regardless of subsequent movement. Later spawns do not change the baseline. Once strictly more than 70% are killed, a nonempty region can add one traveller permanently, up to **five slots worldwide**, including debug travellers and pending successors. Worlds already above the limit lose excess slots through normal departures. Every 32 surface turns, eligible regions are checked in grid order; at most one successful spawn occurs per check. A new traveller starts on safe connected ordinary terrain in that region, more than 50 tiles from other travellers, living surface monsters and the player, with a reachable edge destination. If no valid placement exists, eligibility persists for later retries. The original population membership, counts and regional unlocks persist in saves and replay snapshots. Runtime spawns (regional and replacement) require more than 50 Chebyshev tiles from every living surface monster, other traveller and the player. Initial world generation retains its separate placement rules.
 
 Initial and replacement travellers begin in the outer 15% of a map side, with a destination in the
 opposite side's outer 15%, on ordinary terrain rather than entrances or buildings. Both must belong to the Temple's connected foot-
@@ -10643,9 +10637,9 @@ Hostile surface monsters create forbidden zones based on their aggro range
 plus environmental, alarm and carrion bonuses (Chebyshev distance). Spawn and
 destination selection excludes these zones, and each movement step checks
 current danger and occupancy. A traveller retries a blocked or unsafe route
-every eight turns. If the destination is unreachable, the traveller can take
-a route to a reachable tile closer to the destination. On the 32-turn retry
-cadence, a reachable alternative in the destination's nearest edge band can become the new
+every eight turns, staggered by identity. If the destination is unreachable,
+the traveller can take a route to a reachable tile closer to the destination.
+Every fourth retry slot, a reachable alternative in the destination's nearest edge band can become the new
 destination. A traveller with no viable route waits for conditions to change.
 Inside a danger zone, escape takes priority regardless of cadence. The
 traveller chooses an open adjacent tile that reduces combined exposure,
@@ -10666,11 +10660,12 @@ using the normal idle cadence, preferring non-forest tiles and avoiding danger.
 Escape can take them beyond that radius; subsequent local wandering cannot
 increase that distance. Arrival is permanent for that identity: the destination
 is a local roaming anchor, not a new pathfinding goal. Replacement is retried
-every eight turns when the traveller is outside the player's visibility limit.
+every eight turns when the traveller is outside the player's visibility limit,
+on the same identity-based schedule as route retries.
 
 The optional `content/npcs.json -> debugWanderers` flag (default false) reports all travellers in the message log every twenty turns, with compass direction, Chebyshev distance and surface coordinates. Off-surface reports show the last synchronized positions. Diagnostics are excluded from replay playback and NPC news history and do not consume gameplay RNG. In God Mode, pressing N cycles through surface travellers and teleports to an available adjacent tile; each successful teleport reports the selected traveller’s name and hidden personality traits as a diagnostic, independently of the periodic debug flag.
 
-Each accepted God Mode activation on the surface adds one ordinary traveller, up to six total. Debug spawns bypass the population-clearance and minimum-distance requirements for players, monsters and other travellers. Connected, unoccupied edge endpoints outside actual monster aggro zones are still required; if no valid pair exists, no traveller is added. Activations off the surface do not spawn travellers. Disabling God Mode leaves existing travellers intact. Debug generation uses a separate deterministic stream and consumes neither turns nor gameplay RNG; the resulting NPCs persist in saves and are reproduced by the recorded activation.
+Each accepted God Mode activation on the surface adds one ordinary traveller when a slot is available. Debug spawns bypass the population-clearance and minimum-distance requirements for players, monsters and other travellers. Connected, unoccupied edge endpoints outside actual monster aggro zones are still required; if no valid pair exists, no traveller is added. Activations off the surface do not spawn travellers. Disabling God Mode leaves existing travellers intact. Debug generation uses a separate deterministic stream and consumes neither turns nor gameplay RNG; the resulting NPCs persist in saves and are reproduced by the recorded activation.
 
 Names, portrait seeds, homeland identifiers, personality traits, positions, destination, arrival flag, remaining route and conversation
 freeze are saved and restored exactly; portrait pixels are regenerated without
