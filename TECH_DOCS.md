@@ -1530,8 +1530,8 @@ solution. The message appears in the game log.
 | −2 | 8–15 | 10% tier 2, 25% tier 3, 65% tier 4 |
 
 Each creature is individually sampled by weighted rarity from existing normal
-species in its rolled tier, excluding **mine-specific, event-only, flying and
-ethereal monsters (including Ghost)**. Each sampled creature that is weaker than
+species in its rolled tier, excluding **world-unique beasts (`ultraRare`), mine-specific and event-only
+species, and flying and ethereal monsters (including Ghost)**. Each sampled creature that is weaker than
 the Minotaur has a separate **30% chance to become a Minotaur** before prefix
 and equipment rolls. Weaker requires a tier no higher than the Minotaur's, HP no
 higher than its base HP (84), and a strictly lower sum of base ATK + DEF + SPD +

@@ -135,12 +135,15 @@ describe('Guaranteed elevated tower',()=>{
             new Set(merchantArtifacts.map(it=>artifactGearCategory(it.artifactSlot,it))).size===3,
           mimicInDeadEnd,invisibleApproach,noSpoilers,persisted:towerMaze.active,
           monsters:[count(-1),count(-2)],
+          uniqueCandidates:[-1,-2].flatMap(z=>TowerMaze.wheelEncounterTemplates(z))
+            .filter(t=>t.ultraRare).map(t=>t.name),
           ghost:enemies.some(e=>e.towerMazeResident &&
             (e.abilities.includes('fly')||e.abilities.includes('ethereal'))),
           chest:groundItems.filter(g=>g.towerMazeTreasure).length,
           upper:undergroundMap[towerMaze.center.y][towerMaze.center.x],
           lower:deepLevels[0].map[towerMaze.down.y][towerMaze.down.x]}
       })()`)
+      expect(result.uniqueCandidates, 'world-unique beasts excluded from both labyrinth pools').to.deep.equal([])
       expect(result).to.include({down:true,deep:true,back:true,lever:true,
         sealed:true,basementFeedback:true,towerFeedback:true,
         mimicInDeadEnd:true,invisibleApproach:true,noSpoilers:true,persisted:true,ghost:false,chest:1,

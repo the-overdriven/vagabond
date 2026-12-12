@@ -300,7 +300,7 @@ const TowerMaze = (() => {
   }
 
   function enemyPool(tier) {
-    return ENEMY_TEMPLATES.filter(t=>t.tier===tier && t.rarity>0 && !t.adaptiveOnly &&
+    return ENEMY_TEMPLATES.filter(t=>t.tier===tier && t.rarity>0 && !t.ultraRare && !t.adaptiveOnly &&
       !t.abilities?.includes('fly') && !t.abilities?.includes('ethereal') &&
       !enemyBiomes(t).some(b=>MAZE_MINE_BIOMES.has(b)) &&
       !enemyBiomes(t).includes('adaptive-only') && naturalSpawnEligible(t))
