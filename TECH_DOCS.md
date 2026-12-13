@@ -605,12 +605,11 @@ remain shared rather than duplicated. Hovering any visible living enemy, whether
 adjacent or distant, changes the canvas cursor to a red diagonal sword whose
 hotspot is the sword tip. Outside an enemy, the inline cursor override is
 cleared so the canvas keeps its existing stylesheet/default cursor. Clicking a
-visible, non-adjacent enemy uses normal auto-pathing toward its clicked tile,
-including the path preview on hover. Once clicked, auto-travel follows that
-particular creature: before each next step it refreshes the route when the
-target changes position or the way ahead becomes blocked. When the selected
-creature enters melee range, the route ends and hands off to auto-fight.
-Its low-HP cutoff applies before the first swing. The selected creature's
+visible, non-adjacent enemy previews a route to an adjacent tile. Once clicked,
+auto-travel follows that creature and refreshes the route when needed. It ends
+within melee range without making an attack. Clicking an adjacent enemy
+directly still starts the normal attack or auto-fight. The low-HP cutoff
+applies before the first auto-fight swing. The selected creature's
 attacks and targeted spells do not interrupt the route. An attack
 from another creature, forced movement, or a status that blocks or redirects
 walking can still end the pursuit. The pursuit also ends if the target dies,
@@ -954,8 +953,10 @@ changes to the water or current endurance make it unsafe before the next step.
 Manual swimming and unexpected ice collapse still follow the normal drowning
 rules (§6).
 
-Occupied enemy/NPC tiles are generally avoided except when they are the intended
-destination.
+Auto-travel routes around closed or locked doors, NPCs and monsters. Open doors
+remain walkable. If a blocker enters the next step, travel replans toward the
+original destination, or stops without spending a turn if no route remains.
+Walking routes cannot open doors, start dialogue or initiate attacks.
 
 Direct interaction cancels pathing. Keyboard movement also cancels both the
 active path and its preview; the desktop preview returns when the pointer enters
@@ -1884,12 +1885,9 @@ replay as distinct deterministic actions. Humanoid enemies treat unlocked closed
 doors as traversable routes but spend an action opening the encountered leaf
 before moving through it. Non-humanoids do not open them, while ethereal
 traversal retains its existing ability to pass through otherwise blocked
-terrain. Auto-travel may route through a known closed door and accounts for the
-extra opening action. Clicking or tapping a closed door as the destination opens
-it but stops before entering its tile, even when the player approaches from
-farther away. A route to a destination beyond the door continues through the
-doorway after the opening turn. Door state lives directly in the Ruins terrain
-map, so save/load and replay restore the exact open/closed state.
+terrain. Auto-travel routes around closed doors. A direct click or tap on an
+adjacent closed door still opens it without entering its tile. The Ruins terrain
+map stores the door state for save/load and replay.
 
 Every Ruins floor now also contains one **two-leaf mandatory progression gate**
 on the route from its entrance to its deeper exit. The gate is selected only
@@ -1944,10 +1942,10 @@ locked. Their adjacent prison-bar partitions follow the same sight and
 projectile rules. Keys are tied to a specific physical lock rather than acting
 as universal Dwarven keys. Inspecting a Dwarven Key also states its originating
 underground floor (e.g. `Found on floor -5.`), determined from its existing lock
-identity; keys retain that label through save, load and replay. Auto-travel may
-plan through a locked door/gate only when the matching key is already carried;
-it never chooses weapon breaching on the player's behalf. Humanoids can still
-open ordinary *unlocked* doors, but do not unlock or breach locked doors.
+identity; keys retain that label through save, load and replay. Traveling
+automatically avoids locked doors and gates even when the matching key is
+carried. A direct interaction is required to unlock or breach them. Humanoids
+can open ordinary unlocked doors. They cannot unlock or breach locked doors.
 Ethereal movement keeps its existing terrain- passing exception. Any door/gate
 transition from sight-blocking to open or breached terrain invalidates the
 cached underground FOV immediately, so sight through the new opening updates in
@@ -10368,6 +10366,8 @@ Each portion takes one real turn and transforms one ingredient:
 | Potato | Baked Potato | `12 + floor(0.04 × max HP)` |
 | Fresh Fish | Cooked Fish | `24 + floor(0.04 × max HP)` |
 
+Roasted Meat inspection logs its recovery and the faster rate while resting.
+
 Total recovery is calculated **when eaten**, using current effective maximum HP.
 Feast increases the total by 50% if a burning fireplace is reachable when the
 food is eaten. Apply the multiplier after the existing racial calculation,
@@ -12658,12 +12658,12 @@ Therefore:
 
 # 69. UI Controls
 
-Left-click a monster with a melee weapon or bare fists to auto-fight. A
-non-adjacent target is approached first. On touch screens, inspect the
-enemy and tap the sword in the upper-right corner of its inspection panel.
-For a distant enemy, this starts the same pursuit and begins auto-fight upon
-entering melee range. The centered sword icon changes to a stop icon during auto-fight. An unavailable action
-is dimmed, with the reason in its accessible label.
+Left-click an adjacent monster with a melee weapon or bare fists to auto-fight.
+For a distant creature, the click starts an approach that ends beside it. On
+touch screens, inspect the enemy and tap the sword in its inspection panel.
+The button approaches distant targets and starts auto-fight on adjacent targets.
+The sword changes to a stop icon during auto-fight. An unavailable action is
+dimmed, with the reason in its accessible label.
 The game outlines the selected enemy in tile and ASCII views. Click it again,
 press Escape or tap the stop icon in the mobile inspection panel to end the sequence. A movement input ends
 auto-fight and performs that move or bump attack after any committed exchange.

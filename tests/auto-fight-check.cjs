@@ -241,13 +241,11 @@ async function main() {
   assert.equal(run('pathTurns'), 1)
   run('stopCameraAnimation(); flushPendingMove()')
   await finishExchange()
-  assert.equal(run('autoFight?.target === movingQuarry'), true, 'the moving target enters melee range and starts auto-fight')
+  assert.equal(run('autoFight'), null, 'approaching a target stops without initiating combat')
   assert.equal(run('autoPath'), null)
-  assert.equal(run('pathTurns'), 2)
-  assert.equal(run('replayData.actions.length'), 2, 'one movement and one attack are recorded')
-  assert.equal(run("replayData.actions[1].type === 'move' && replayData.actions[1].dx === 0 && replayData.actions[1].dy === 1"), true)
-  await nextSwing()
-  assert.equal(run('pathTurns'), 3, 'the same click also submits future swings')
+  assert.equal(run('pathTurns'), 1)
+  assert.equal(run('movingQuarry.hp'), 50)
+  assert.equal(run('replayData.actions.length'), 1, 'only the walking step is recorded')
   run('stopAutoFight()')
 
   now = run('enemyAttackVisualEnd') + 1
@@ -268,7 +266,33 @@ async function main() {
   assert.equal(run('turnCount'), beforeApproach + 1, 'falling below 20% during approach prevents the first attack')
   assert.equal(run('autoFight'), null)
 
-  console.log('PASS auto-fight pacing, replay, low HP, aggro, melee-only input, pursuit under fire, and chase handoff')
+  run(`
+    clearEnemyAnims(); stopCameraAnimation(); clearAutoPath()
+    player.hp=playerMaxHp(); player.x=50; player.y=50
+    enemies=[]; npcs=[]; occupied=new Set();
+    for(let y=48;y<=52;y++)for(let x=49;x<=57;x++) {
+      map[y][x]='grass';grasslandTrees.delete(keyXY(x,y))
+    }
+    const obstruction=makeAutoFightEnemy(53,50)
+    npcs=[{name:'Bystander',x:54,y:50}]
+    map[50][52]='dwarvendoorclosed';rebuildActiveLevelOccupancy()
+  `)
+  assert.equal(run(`findPlayerPath(56,50).every(p=>p.y!==50||p.x<52||p.x>54)`),true)
+  assert.equal(run(`[52,53,54].every(x=>findPlayerPath(x,50)===null)`),true)
+  const obstructionTurn=run('turnCount')
+  run("map[50][51]='dwarvendoorclosed'")
+  await run('tryMove(1,0,true)')
+  run("map[50][51]='grass'")
+  assert.equal(run('turnCount'),obstructionTurn,'automatic movement cannot interact with a door')
+  run(`autoPath=findPlayerPath(56,50);const nextPathStep=autoPath[0];
+    npcs.push({name:'Moving bystander',x:nextPathStep.x,y:nextPathStep.y});
+    enemyTurn=()=>{turnCount++}; flushPendingMove()`)
+  assert.equal(run('player.x===nextPathStep.x&&player.y===nextPathStep.y'),false)
+  assert.equal(run('npcMenuOpen'),false)
+  assert.equal(run('turnCount'),obstructionTurn+1,'an occupied next step reroutes instead of opening dialogue')
+  run('clearAutoPath()')
+
+  console.log('PASS auto-fight pacing, replay, low HP, aggro, melee-only input, pursuit under fire, and safe chase completion')
 }
 
 main().catch(error => { console.error(error.stack); process.exitCode = 1 })

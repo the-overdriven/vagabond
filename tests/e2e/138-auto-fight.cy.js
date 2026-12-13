@@ -116,7 +116,7 @@ describe('Auto-fight controls', () => {
     cy.window().then(win => expect(win.eval('replayData.actions.length')).to.equal(1))
   })
 
-  it('approaches a distant inspected monster from the touch icon and starts auto-fight', () => {
+  it('approaches a distant inspected monster without starting auto-fight', () => {
     cy.viewport(390, 844)
     cy.then(() => cdpTouch(true))
     loadFight()
@@ -141,11 +141,11 @@ describe('Auto-fight controls', () => {
     })
     cy.get('#autoFightHud').should('not.exist')
     cy.get('#mobileInspection #btnMobileAutoFight').should('be.visible').and('be.enabled')
-      .and('have.attr', 'aria-label', 'Approach and auto-fight').click()
-    cy.get('#btnMobileAutoFight').should('have.attr', 'aria-label', 'Stop auto-fight').click()
+      .and('have.attr', 'aria-label', 'Approach').click()
     cy.get('#autoFightHud').should('not.exist')
     cy.window().should(win => {
       expect(win.eval('autoFight')).to.equal(null)
+      expect(win.eval('autoPath')).to.equal(null)
       expect(win.eval('Math.max(Math.abs(player.x-window.__foe.x), Math.abs(player.y-window.__foe.y))')).to.equal(1)
     })
   })

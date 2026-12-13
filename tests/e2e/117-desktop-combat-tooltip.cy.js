@@ -201,12 +201,14 @@ describe('Desktop combat enemy tooltip', () => {
         const startRng=rngState
         occupied.delete(keyXY(quarry.x,quarry.y));quarry.x=45;quarry.y=42
         occupied.add(keyXY(quarry.x,quarry.y));flushPendingMove()
-        check(autoPath?.at(-1)?.x===45&&autoPath.at(-1).y===42,
+        check(autoPath?.length&&Math.max(Math.abs(autoPath.at(-1).x-quarry.x),
+          Math.abs(autoPath.at(-1).y-quarry.y))===1,
           'next movement automatically reroutes when monster wanders')
         check(rngState===startRng,'replanning has no RNG cost')
         occupied.delete(keyXY(quarry.x,quarry.y));quarry.x=46;quarry.y=42
         occupied.add(keyXY(quarry.x,quarry.y));flushPendingMove()
-        check(autoPath?.at(-1)?.x===46&&autoPath.at(-1).y===42,
+        check(autoPath?.length&&Math.max(Math.abs(autoPath.at(-1).x-quarry.x),
+          Math.abs(autoPath.at(-1).y-quarry.y))===1,
           'further movement keeps following the same monster')
         quarry.wallAmbushHidden=true;flushPendingMove()
         check(autoPath===null&&autoPathTargetEnemy===null,'unseen target cancels pursuit')
