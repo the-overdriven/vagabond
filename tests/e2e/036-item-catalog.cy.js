@@ -434,7 +434,7 @@ describe('Non-gear item catalog', () => {
       const panel = win.document.getElementById('tradePanel')
       const buyList = win.document.getElementById('tradeBuyList')
       const sellList = win.document.getElementById('tradeSellList')
-      const close = win.document.getElementById('btnTradeClose')
+      const close = win.document.getElementById('btnTradeCloseDesktop')
       const panelRect = panel.getBoundingClientRect()
       expect(panelRect.bottom, 'trade occupies the desktop space down to the viewport edge')
         .to.be.closeTo(win.innerHeight - 8, 2)
@@ -442,8 +442,10 @@ describe('Non-gear item catalog', () => {
         .to.be.greaterThan(500)
       for (const list of [buyList, sellList]) {
         expect(win.getComputedStyle(list).overflowY, 'only item lists scroll').to.eq('auto')
-        expect(list.getBoundingClientRect().bottom, 'item list stays above Close')
-          .to.be.lessThan(close.getBoundingClientRect().top)
+        expect(list.getBoundingClientRect().top, 'item list starts below the desktop close control')
+          .to.be.greaterThan(close.getBoundingClientRect().bottom)
+        expect(list.getBoundingClientRect().bottom, 'item list stays within the panel')
+          .to.be.at.most(panelRect.bottom)
       }
       expect(close.getBoundingClientRect().bottom, 'Close stays in view')
         .to.be.lessThan(win.innerHeight)

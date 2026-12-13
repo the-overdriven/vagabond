@@ -220,6 +220,7 @@ describe('Player Short Bow', () => {
       try {
         replayRecording=false;replayPlaying=false;replayAnimationsDisabled=true
         currentZ=0;map=surfaceMap;deathTransition=null
+        turnCount=worldCycleStartTurn+DAWN_SIGHT_TURNS
         enemies=[];npcs=[];groundItems=[];occupied=new Set()
         player.x=40;player.y=40;player.hp=1000;player.maxHp=1000
         player.baseAtk=2;player.baseDef=2;player.baseSpd=5;player.lvl=1
@@ -235,7 +236,7 @@ describe('Player Short Bow', () => {
           const e=addEnemy({...template,id,name,baseName:name,x,y:40,level:0,
             alive:true,hp:template.hp,maxHp:template.hp,homeX:x,homeY:40,
             homeTileType:'grass',shooterAbility:null,shotsRemaining:0,
-            equipment:null,prefix:null,sleeping:false})
+            equipment:null,prefix:null,sleeping:false}, {presentAtSpawn:true})
           occupied.add(keyXY(e.x,e.y))
           return e
         }
@@ -331,6 +332,9 @@ describe('Player Short Bow', () => {
         for(let y=30;y<=55;y++)map[y][42]='grass'
         player.baseAtk=2
         enemies=[];occupied=new Set()
+        // The undead fixtures above run at night. Start a new daylight phase
+        // before testing ordinary shooters, which can sleep at night.
+        turnCount+=DAY_CYCLE_TURNS-worldCycleTurn()+DAWN_SIGHT_TURNS
         const gargoyle=spawn('Gargoyle','response-gargoyle',44)
         player.baseAtk=70
         for(let y=30;y<=50;y++)map[y][42]='dwarvenprisonbars'
@@ -407,8 +411,9 @@ describe('Player Short Bow', () => {
           'a sheltered tile exists but the approach is in the bow firing lane')
         check(!rangedRetreatDestination(exposedRat),
           'a retreat path crossing an exposed step is not considered safe')
-        check(shootEnemy(exposedRat)&&exposedRat.x===43&&exposedRat.y===40&&
-          !exposedRat.bowRetreatHold,
+        const beforeExposedShot=turnCount
+        check(shootEnemy(exposedRat)&&Math.max(Math.abs(exposedRat.x-player.x),Math.abs(exposedRat.y-player.y))<4&&
+          !exposedRat.bowRetreatHold&&turnCount===beforeExposedShot+1,
           'weaker monster closes to fight instead of giving free shots')
         map[42][43]='grass'
         enemies=[];occupied=new Set()

@@ -93,9 +93,12 @@ describe('Exact current-save state restoration', () => {
 
       player.x=n.travelPath[0].x;player.y=n.travelPath[0].y
       const turns=turnCount
+      const direction=WanderingTravellers.escortOffer(n)
+      const greeting=direction ? "I'm headed "+direction+". Will you see me safely through?" : 'A fellow traveller.'
       check(openNpcMenu(n),'traveller menu opens')
-      check(newsHistory.at(-1).text===(n.name+' says: A fellow traveller.'),'opening greeting is logged')
-      check(npcMenuOptions(n).map(o=>o.id).join()==='greet,news,trade','Greet, Share news and Trade are offered')
+      check(newsHistory.at(-1).text===n.name+' says: '+greeting,'opening greeting is logged')
+      const expectedOptions=direction ? 'greet,news,trade,acceptEscort' : 'greet,news,trade'
+      check(npcMenuOptions(n).map(o=>o.id).join()===expectedOptions,'traveller options match escort availability')
       const portrait=document.getElementById('npcPortrait').src
       check(document.getElementById('npcPortrait').style.cssText===(()=>{const el=document.createElement('img');el.style.cssText=terrainPortraitStyle(n.x,n.y);return el.style.cssText})(),'traveller uses own terrain backdrop')
       check(npcMenuOptions({name:'Old Hunter'}).some(o=>o.id==='news'),'Share news is available')

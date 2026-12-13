@@ -334,7 +334,7 @@ async function main() {
         const e=addEnemy({...t,id,baseName:name,name,x:44,y:40,level:0,
           alive:true,hp:500,maxHp:500,homeX:44,homeY:40,
           equipment:null,shooterAbility:null,shotsRemaining:0,wander:false,
-          invisibleUntilTurn:0,invisibilityReadyTurn:999999})
+          invisibleUntilTurn:0,invisibilityReadyTurn:999999}, {presentAtSpawn:true})
         occupied.add(keyXY(e.x,e.y));return e
       }
       for(const name of ['Skeleton','Ghoul','Ghost','Mummy','Gargoyle','Giant Rat']){
@@ -656,8 +656,8 @@ async function main() {
       check(rat.aware && rat.x===42&&!rat.bowRetreatHold,'recently shot weaker target stays engaged without retreat: '+rat.x+','+rat.y)
       rat.x=43;rat.aware=true;rat.alarmed=true;occupied=new Set([keyXY(43,40)])
       rat.bowRetreatHold=false // model an ordinary unprovoked pursuer
-      enemyTurn(null,null,null)
-      check(!rat.aware&&!rat.alarmed,'ordinary turn still allows SPD disengagement')
+      enemyTurn(null,{fromTile:'grass'},null)
+      check(!rat.aware&&!rat.alarmed,'player movement still allows SPD disengagement')
     } finally {chance=oldChance}
     enemies=[];occupied=new Set()
     const covered=addEnemy({...t,id:'shot-covered',baseName:'Goblin',name:'Goblin',

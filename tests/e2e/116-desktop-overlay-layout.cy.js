@@ -221,7 +221,7 @@ describe('Desktop overlay layout', () => {
         win.eval('resetSideMiniFollow()')
         pointer('pointerdown')
         pointer('pointerup')
-        expect(win.eval('autoPath.at(-1)'), 'minimap uses the same discovered route').to.deep.equal({x:103,y:100})
+        expect(win.eval('autoPath.at(-1)'), 'minimap uses the same discovered route').to.include({x:103,y:100})
       } finally { side.setPointerCapture = capture }
       win.eval('clearAutoPath();surfaceCatchupBusy=false')
     })

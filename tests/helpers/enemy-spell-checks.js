@@ -28,7 +28,7 @@ function makeSpellTestEnemy(name, abilities, x=38, y=40) {
   // window.eval. Keep the function self-contained (no transpiler object-spread helpers).
   const enemy=addEnemy(Object.assign({},template,{baseName:name,abilities:abilities??template.abilities,
     x,y,hp:template.hp,maxHp:template.hp,alive:true,aware:true,level:0,
-    homeX:x,homeY:y,homeTileType:'grass',prefix:null,equipment:null,shooterAbility:null,shotsRemaining:0}))
+    homeX:x,homeY:y,homeTileType:'grass',prefix:null,equipment:null,shooterAbility:null,shotsRemaining:0}), {presentAtSpawn:true})
   occupied.add(keyXY(x,y))
   return enemy
 }

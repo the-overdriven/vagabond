@@ -313,7 +313,7 @@ describe('Guaranteed elevated tower',()=>{
     cy.viewport(1280,800);loadTower()
     cy.window().then(win=>{
       const result=win.eval(`(()=>{
-        const saved={currentZ,map,enemies,camX,camY,useTiles:USE_TILE_IMAGES,
+        const saved={currentZ,map,enemies,camX,camY,turnCount,useTiles:USE_TILE_IMAGES,
           drawEnemyVisual,drawImageVisual,enemyHasAbility}
         const x=tower.x-2,y=tower.y+4,key=keyXY(x,y)
         const savedTile=surfaceMap[y][x],savedUnderlay=tileUnderlays[key]
@@ -322,11 +322,12 @@ describe('Guaranteed elevated tower',()=>{
           const template=enemies.find(e=>e.alive&&(e.level??0)===0)
           if(!template)throw Error('Missing surface enemy in tower fixture')
           currentZ=4;map=towerLevels[3].map;USE_TILE_IMAGES=true
+          turnCount=worldCycleStartTurn+DAWN_SIGHT_TURNS
           camX=x-2;camY=y-2
           surfaceMap[y][x]='forest';tileUnderlays[key]='sand';discovered[y][x]=true
           foragedTiles.delete(key)
           const e={...template,x,y,level:0,levelKind:'surface',abilities:[],
-            animStart:undefined,invisibleUntilTurn:0,wallAmbushHidden:false,pendingAbility:null}
+            animStart:undefined,invisibleUntilTurn:0,nightDormant:false,wallAmbushHidden:false,pendingAbility:null}
           enemies=[e]
           const draws=[]
           drawEnemyVisual=()=>draws.push('enemy')
@@ -345,7 +346,7 @@ describe('Guaranteed elevated tower',()=>{
           return {groundRoof,groundRoom,flying,ascii}
         } finally {
           currentZ=saved.currentZ;map=saved.map;enemies=saved.enemies
-          camX=saved.camX;camY=saved.camY
+          camX=saved.camX;camY=saved.camY;turnCount=saved.turnCount
           USE_TILE_IMAGES=saved.useTiles
           drawEnemyVisual=saved.drawEnemyVisual;drawImageVisual=saved.drawImageVisual
           enemyHasAbility=saved.enemyHasAbility

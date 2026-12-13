@@ -304,7 +304,13 @@ describe('Catalog food through save and replay', () => {
 describe('Batch brewing through save and replay', () => {
   it('records one batch action and reproduces its ingredients, potions, and gold', () => {
     let expected
-    beginDeterministicReplayGame('Brewing Replay Tester', 'XS')
+    cy.visit('/')
+    cy.get('#loadingOverlay').should('not.be.visible')
+    cy.readFile('tests/saves/Tester_start.json').then(save => cy.window().then(win => {
+      win.__brewingFixture = save
+      win.eval('loadGameFromObject(window.__brewingFixture, {isReplayInit: true})')
+      delete win.__brewingFixture
+    }))
     cy.window().then(win => win.eval(`
       player.inventory = []; addInventoryItem('herb', {count: 7}); player.gold = 30
       herbalistGiftGiven = false
