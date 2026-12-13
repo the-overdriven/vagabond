@@ -1459,7 +1459,7 @@
           2
         ],
         "libraryScrolls": {
-          "chance": 0.4,
+          "chance": 0.9,
           "identificationChance": 0.05,
           "kinds": [
             "scrollOfFear",
@@ -1821,7 +1821,7 @@
     "lichTopUpAttempts": 200,
     "statVarianceSpan": 0.1,
     "forestAmbushChance": 0.025,
-    "forestAmbushCooldownTurns": 30,
+    "forestAmbushCooldownTurns": 40,
     "highTierMinTier": 3,
     "farPromotionChance": 0,
     "roamPromotionChance": 0,

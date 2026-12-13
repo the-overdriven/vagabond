@@ -191,7 +191,7 @@ describe('Dwarven Ruins encounter progression', () => {
     })()`))
   })
 
-  it('counts three separated scroll-invisibility engagements and spawns one True Sight Champion Oculus', () => {
+  it('counts four separated scroll-invisibility engagements and spawns one True Sight Champion Oculus', () => {
     cy.window().then(win => win.eval(`(() => {
       const check=(ok,msg)=>{if(!ok)throw Error(msg)}
       const before=JSON.parse(JSON.stringify(buildSaveObject()))
@@ -226,7 +226,9 @@ describe('Dwarven Ruins encounter progression', () => {
           'previously counted enemy cannot qualify twice')
         tryHit(c,122)
         check(AdaptivePlayerTrolling.serialize().oculusTargetIds.length===3,
-          'third separate engagement with a new enemy qualifies')
+          'third separate engagement counts toward the trigger')
+        tryHit(prey('oculus-prey-d'),127)
+        check(AdaptivePlayerTrolling.serialize().oculusTargetIds.length===4,'four distinct engagements qualify')
         const ruins=deepLevels.filter(f=>f.dungeonPackage==='dwarvenRuins')
         check(ruins.length>=2,'test world has late ruins floors')
         const enter=(floor)=>{
@@ -889,8 +891,8 @@ describe('Dwarven Ruins encounter progression', () => {
         check(AdaptivePlayerTrolling.onFloorChanged(),'tenth search qualifies the collector')
         let ghost=enemies.find(e=>e.adaptiveEventId==='debt_collector')
         check(!!ghost && ghost.baseName==='Ghost' && ghost.name==='Debt Collector' &&
-          ghost.maxHp===36 && ghost.debtDemandState==='watching',
-          'a neutral dwarven ghost using Ghost stats spawns on the last ruin floor')
+          ghost.maxHp===93 && ghost.atk===21 && ghost.debtDemandState==='watching',
+          'the collector starts neutral with enhanced Ghost stats')
         check(!originalVisible(ghost.x,ghost.y),'collector starts outside sight')
         check(AdaptivePlayerTrolling.serialize().floorThreats['chain:'+currentZ+':-1']===1,
           'collector occupies one optional threat slot')
@@ -898,7 +900,10 @@ describe('Dwarven Ruins encounter progression', () => {
         enemyCanBeSeen=()=>true
         playerHiddenFromEnemy=()=>false
         check(AdaptivePlayerTrolling.onEnemyTurn(ghost,turnCount),'collector cannot attack while making demand')
-        check(!!AdaptivePlayerTrolling.pendingDebtCollector(), 'demand becomes pending on discovery')
+        check(!AdaptivePlayerTrolling.pendingDebtCollector(), 'distance prevents a visible collector from demanding payment')
+        ghost.x=player.x+1;ghost.y=player.y;rebuildActiveLevelOccupancy()
+        check(AdaptivePlayerTrolling.onEnemyTurn(ghost,turnCount)&&AdaptivePlayerTrolling.pendingDebtCollector(),
+          'the adjacent collector demands payment')
         const demandedId=ghost.debtDemandLootId
         check([held,worn,arrows].some(i=>i.dwarvenRemainsLootId===demandedId),
           'demand draws only from provenance-marked held or equipped items')

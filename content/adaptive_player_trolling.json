@@ -102,7 +102,7 @@
     },
     "oculus": {
       "type": "champion_invisibility_counter",
-      "minSeparateEngagements": 3,
+      "minSeparateEngagements": 4,
       "minAttackFreeTurns": 5,
       "location": "last_two_dwarven_ruins_floors",
       "prefix": "Champion",

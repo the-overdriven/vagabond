@@ -5946,7 +5946,8 @@ player. A miss or evade does not trigger the status. Sound needs no line of
 sight; a glancing hit, including zero damage, still counts as a hit. Monsters
 also become Alarmed silently the first time they spot the player, including when
 they wander into detection range or first attack from an adjacent tile. Passive
-AGGRO 0 enemies remain unaffected.
+AGGRO 0 enemies remain unaffected. The map shows **!** only while an Alarmed
+creature is not actively tracking the player.
 
 Alarmed temporarily adds 2 to the monster's effective AGGRO range without
 changing its saved base AGGRO. Alarmed monsters may pursue around sight-blocking
@@ -7374,7 +7375,8 @@ base price, but receive one eligible power instead of random numeric bonuses or
 maximum-HP effects. Existing trinkets retain all saved bonuses, tier and prices.
 Trinkets remain passive in inventory. An identified gear artifact appears in its
 corresponding inventory tab and compares with normal gear for upgrade
-suggestions. Gear artifacts use their base equipment icon. In inventory, trade and
+suggestions. Known cursed artifacts are excluded from equipment suggestions.
+Gear artifacts use their base equipment icon. In inventory, trade and
 tile mode, trinkets use the icon for their noun before and after identification.
 Trinkets without dedicated artwork use the generic artifact icon. Artifact combat
 messages use names without a leading `The`, including for already-named equipped
@@ -7621,7 +7623,7 @@ identification-dependent prices apply to gear and trinkets.
 | Ashen Wanderer | Lava is harmless; each completed world turn spent actually swimming costs 2% maximum HP (rounded to nearest integer, minimum 1), including Merlings. Walking on water or ice is not swimming. Intrinsic curse, occupying the ordinary curse slot. | 400g |
 | Castaway | Once per Temple visit, fatal damage during actual swimming sends the player to a reachable unoccupied safe shore on the same map and Z, before Death Shield is considered. Health becomes 1 + floor(max HP × min(10%, 1% × floor(Swimming / 10))); Merlings count as Swimming 100. If no valid shore exists, the rescue is not spent and normal fatal damage rules apply. Exile does not prevent recharging. | 450g |
 | Escape Artist | Prevents Rooted, including clearing any existing root when the artifact is acquired. Web pull distance becomes `max(0, round(normal pull distance × random integer 25–75 / 100) - floor(max(0, player ATK - source ATK) / 5))`. Generic non-web grasp is unaffected; the spider attacks only if the resolved position is adjacent. | 300g |
-| Rush | Choose up to four successive legal steps with normal directions, including turns. Each entry resolves immediately; the sprint consumes one world turn total. Trap triggers, ice collapse, involuntary displacement and Rooted interrupt it. The first successful step commits a 500-turn cooldown; cancelling before moving is free. | 450g |
+| Rush | Up to four steps in one turn. Cooldown: 250 turns. | 450g |
 | Backtrack | Return to the exact position at the end of the world turn three turns earlier, including stationary turns. Destination must be free and walkable on the same Z and map identity; does not restore HP, items, statuses or time. 500-turn cooldown. | 400g |
 | Blink | Randomly choose a free tile reachable within 12 ordinary dry walking steps without opening doors or interacting with terrain. Unknown tiles are eligible. Same Z and map identity only; God Mode does not bypass these restrictions. 500-turn cooldown. | 500g |
 | Phantom Trail | Create a stationary translucent double on the player’s current tile for eight world turns, including the activation turn. It is hidden and cannot be targeted while the player occupies that tile. When an enemy attempts a direct attack against the player, it has a 50% chance to target the double instead if it is a legal target within its attack range. Pursuing enemies can also spend their pursuit action attacking the double when they cannot directly attack the player. True Sight and blind creatures ignore it. The double survives attacks. Each fooled enemy grants one surprise opening: +10 critical chance percentage points for the next direct strike against it, also +25% melee damage with Shadow Strike. These half-strength bonuses do not stack with the corresponding full invisible-strike bonuses. 500-turn cooldown. | 450g |
@@ -7630,6 +7632,10 @@ identification-dependent prices apply to gear and trinkets.
 | One with the Wild | Ordinary beasts respect a forest truce; attacking beasts in the forest disables it for 1,000 turns. Cancels random beast forest ambushes even while the truce is broken. | 400g |
 | Farsight | Reveal a wholly undiscovered square on the current map, side `min(6, 4 + floor(max(0, MF)/5))`. Underground it must overlap the connected cavern and cannot include floor belonging to another complex. See scouting below. 1,000-turn cooldown. | 400g |
 | Spelunker | At natural cave entrances, sense the size of the connected cave on the destination level, whether it has a deeper passage and another exit. | 200g |
+
+Rush commits its cooldown on the first successful step. Cancelling beforehand
+is free. Each step resolves immediately, and traps, collapsing ice, forced
+movement and Rooted can end the sprint early. Rush grants no damage bonus.
 
 Pilgrim and Expedition announce their reward before the XP gain and any
 resulting level-up messages.
@@ -8119,7 +8125,7 @@ before identification, and duplicate copies do not stack.
 | Leaky Quiver | **Active.** All visible arrow and small-stone shooters within Chebyshev distance 5 and direct line of sight lose their remaining ammunition. Arrows fall beneath each shooter; small stones are lost. Large boulders and magical projectiles are unaffected. Cooldown: 300 turns. | 300g |
 | Tripwire | **Active.** Join two visible solid supports with a straight or 45° span across 1–4 empty walkable tiles. The first grounded, corporeal enemy to enter the span trips and loses its next two action opportunities. Cooldown: 100 turns. | 100g |
 | False Alarm | **Active.** Place a sound in a visible 2×2 area within Fireball targeting range. All non-passive enemies within 15 Euclidean tiles of its nearest cell hear it. Cooldown: 100 turns. | 100g |
-| Playing Dead | **Active.** Lie still for up to 20 world turns. Creatures with far or home-reanchored wandering abandon pursuit unless undead, constructs or True Sight. Cannot dodge while playing dead. Cooldown: 300 turns. | 300g |
+| Playing Dead | Feign death for up to 20 turns. Cooldown: 300 turns. | 300g |
 | Impersonation | **Active.** Choose a previously slain humanoid species from the Bestiary and assume its ordinary appearance for 25 turns. Unalerted members of the same species ignore the player until they recognize the disguise within one tile. Cooldown: 300 turns. | 300g |
 | Chameleon | **Active.** Assume the appearance of a random distinct base item type from the backpack for 25 turns. Unalerted beasts and humanoids overlook the player unless the item type occurs in their base species loot table or they recognize the disguise within two tiles. Cooldown: 300 turns. | 350g |
 | Grease | **Active.** Cover dry walkable tiles in the wall-clipped Fireball footprint for 50 world turns. A susceptible actor entering the area has a 33% chance to fall. Cooldown: 200 turns. | 250g |
@@ -8183,7 +8189,9 @@ Once acquired, the item becomes stolen loot and triggers a new 40-step Thief
 escape; any prior stolen items are retained. The lure and loot are persistent,
 and pursuit is suspended while the player is elsewhere.
 
-Playing Dead stops susceptible enemies' pursuit without clearing Alarmed.
+Playing Dead stops living enemies' pursuit, including attackers already chasing
+the player. It leaves Alarmed intact. True Sight, undead and constructs ignore
+the pose.
 They resume normal wandering, while immune enemies can attack the prone
 player. Waiting advances ordinary world turns, including hazards and food
 regeneration, and is allowed beyond the normal consecutive-wait limit for
@@ -9757,6 +9765,9 @@ Magic Find gained later can affect that ordinary chest, not the Mimic's
 already fixed contents.
 
 ## Chest loot selection
+
+A Dwarven Ruins Library rolls one loose spell scroll on an eligible tile.
+Identification retains its 5% chance within the library roll.
 
 Ordinary physical chests first roll for an artifact using their source tier:
 
@@ -11781,7 +11792,7 @@ candidate selection excludes enemy templates with `aggro: 0`; passive creatures
 do not initiate ambushes. Each eligible step onto forest or ancient-forest
 terrain rolls the base `surfaceEnemies.forestAmbushChance` of **2.5% in daylight
 and dusk**, or twice that amount at night (**5%** before modifiers), unless a forest ambush
-successfully spawned in the preceding **30 turns**. The cooldown begins only
+successfully spawned in the preceding **40 turns**. The cooldown begins only
 after the monster is placed, not after a failed chance or invalid spawn, and
 expires at `ambush turn + forestAmbushCooldownTurns` from
 `content/world_generation.json`. It applies to random forest ambushes, including
@@ -14367,7 +14378,7 @@ traversal, placement rules and seeded random draws.
 | 3 | **Fan Club** (`fan_club`) | Equip prefixed weapon, shield and armor with the **same modifier**. | Three matching-prefixed Kobold, Goblin and Skink copy the style, use real enchanted equipment and can drop it. |
 | 4 | **Fireball Self-Harm** (`self_fireball`) | Damage yourself with **two separately cast Fireballs**. | A Scroll of Fireball appears in an accessible narrow underground corridor. |
 | 5 | **Venom Eater** (`venom_eater`) | Poison **10 distinct enemies**, or spend **5 venom coatings** on undead targets. | Venom Eater appears in deep ruins or mines from floor 2 onward; poisoned weapon hits heal it instead of poisoning. |
-| 6 | **Champion Oculus** (`oculus`) | Hit **3 distinct enemies** while invisible from a scroll, in **3 separate engagements**. | A True Sight Champion Oculus can hunt the invisible player in deep ruins. |
+| 6 | Champion Oculus | 4 scroll-invisible fights, 4 foes. | True Sight hunter. |
 | 7 | **Ancient Scarab** (`ancient_scarab`) | Dig **35 distinct sand tiles**, then dig another new sand tile. | A doubled-stat Champion Scarab emerges from sand. |
 | 8 | **Trogloraptor Ambush** (`trogloraptor_ambush`) | Completely extract **12 mineral deposits**, then extract another. | A hidden Trogloraptor ambushes from an intact wall on a suitable mine floor. |
 | 9 | **Mushroom Prophet** (`mushroom_prophet`) | Collect **30 ordinary Mushrooms**. | A Mushroom Prophet appears near underground fungi and pauses to deliver a warning. |
@@ -15403,11 +15414,9 @@ reachable, trap-safe ground, at least 10 tiles away and outside sight. It reuses
 the Ghost walking sprite, its own dwarven-ghost portrait and name, and applies
 the Champion prefix twice (93 HP, 21 ATK, 4 DEF, 9 SPD before other modifiers).
 It follows the debtor on the current floor via normal monster pathfinding,
-including while the player is invisible. As soon as it reaches an adjacent
-cell, it interrupts auto-travel and opens the mandatory payment dialog. An
-attempt to attack it directly instead opens the same dialog before damage,
-ammunition use or a combat turn. Until the choice is made, the collector cannot
-attack or inspire allies and is protected from incidental damage. The player
+when it can detect the player. It demands payment only when visible and adjacent.
+Injuring or poisoning it first makes it hostile. While payment is pending, the
+collector cannot attack or inspire allies. The player
 may surrender the selected loot or gold, or refuse and fight/flee. It cannot
 teleport between floors; leaving its floor before contact postpones the demand.
 
@@ -15442,8 +15451,8 @@ recorded as separate purses of their original 5–25 gold amounts and can also
 be demanded by the Collector when the player holds enough money. Gold remains
 ordinary fungible currency, not a separate inventory item.
 
-**Champion Oculus:** In Cursed World, hitting **three different enemies**
-while under the effect of a Scroll of Invisibility, in **three separate
+**Champion Oculus:** In Cursed World, hitting **four different enemies**
+while under the effect of a Scroll of Invisibility, in **four separate
 engagements**, qualifies one Champion Oculus on either of the last two
 Dwarven Ruins floors. An engagement begins with an attack after at least five
 full gameplay turns without any player melee, bow or Fireball attack or a

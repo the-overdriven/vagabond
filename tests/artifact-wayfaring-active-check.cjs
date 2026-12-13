@@ -27,7 +27,7 @@ const eq=(code,val,msg)=>assert.deepEqual(JSON.parse(JSON.stringify(run(code))),
   assert(await run('tryMove(0,1)'));eq('player.y',41);eq('turnCount',0);eq('ArtifactWayfaring.rushRemaining()',2);eq('startPlannedAutoPath([{x:42,y:41}])',false)
   run('globalThis.mid=structuredClone(buildSaveObject());loadGameFromObject(mid,{isReplayInit:true})');eq('player.wayfaring.rush.steps',2)
   eq('ArtifactWayfaring.rushStep(1,0)',true);eq('ArtifactWayfaring.rushStep(0,1)',true)
-  eq('player.wayfaring.rush',null);eq('turnCount',1);eq('phaseCalls',1);eq('player.poisonTurns',1);eq('ArtifactWayfaring.cooldownRemaining("rush")',499)
+  eq('player.wayfaring.rush',null);eq('turnCount',1);eq('phaseCalls',1);eq('player.poisonTurns',1);eq('ArtifactWayfaring.cooldownRemaining("rush")',249)
   eq('player.wayfaring.history.map(p=>[p.turn,p.x,p.y])',[[0,40,40],[1,42,42]])
   run(`player.inventory.push(sampleD('rush'))`);eq('ArtifactWayfaring.activate(1)',false)
   // A trap interrupts immediately without another opportunity to choose steps.

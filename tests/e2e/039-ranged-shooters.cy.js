@@ -331,6 +331,12 @@ describe('Ranged shooter monster variants', () => {
         useRolls([0,0]); enemyRangedAttackPlayer(e,clearProjectilePath(e))
         rangedAssert(player.inventory.find(i=>i.kind==='arrows')?.count===1,'stones are not arrows')
         player.inventory=oldInventory
+        resetRangedArena(); e=makeShooter('Kobold',4,{shotsRemaining:8})
+        const arrowsBefore=player.inventory.filter(i=>i.kind==='arrows').reduce((n,i)=>n+i.count,0)
+        e.hp=0;killEnemy(e,false,'trap')
+        rangedAssert(player.inventory.filter(i=>i.kind==='arrows').reduce((n,i)=>n+i.count,0)===arrowsBefore &&
+          groundItems.some(g=>g.x===e.x&&g.y===e.y&&g.item?.kind==='arrows'&&g.item.count===8),
+          'trap deaths leave remaining arrows at the body')
 
         resetRangedArena(); e=makeShooter('Skeleton',3,{shotsRemaining:2})
         before=player.hp; useRolls([0]); enemyRangedAttackPlayer(e,clearProjectilePath(e))

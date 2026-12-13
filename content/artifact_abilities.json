@@ -786,7 +786,7 @@
       "name": "Rush",
       "description": "Choose up to four consecutive steps in a single world turn. Traps can interrupt the sprint.",
       "priceBonus": 450,
-      "cooldown": 500,
+      "cooldown": 250,
       "maxSteps": 4,
       "enabled": true
     },
@@ -2020,7 +2020,7 @@
     },
     "playing_dead": {
       "name": "Playing Dead",
-      "description": "Lie still and fool certain pursuing creatures for 20 turns. Moving, acting or taking damage ends the trick.",
+      "description": "Lie still and fool living enemies without True Sight for 20 turns. Moving, acting or taking damage ends the trick.",
       "enabled": true,
       "priceBonus": 300,
       "cooldown": 300,

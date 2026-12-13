@@ -2901,10 +2901,15 @@ const AdaptivePlayerTrolling = (() => {
       if (enemy.hp < ArtifactOmens.enemyMaxHp(enemy) || enemy.poisonTurns > 0) {
         enemy.debtDemandState = 'hostile'
         enemy.aware = true
+        enemy.aggro = ENEMY_TEMPLATE_BY_NAME.Ghost.aggro
         return true
       }
-      if (!undergroundTileVisible(enemy.x,enemy.y) || !enemyCanBeSeen(enemy) ||
-          playerHiddenFromEnemy(enemy)) return true
+      if (playerHiddenFromEnemy(enemy) || enemyInsideSanctuary(enemy)) return true
+      if (Math.max(Math.abs(enemy.x-player.x),Math.abs(enemy.y-player.y)) > 1) {
+        if (!ArtifactOmens.enemyRooted(enemy)) enemyStepTowardPlayer(enemy)
+        return true
+      }
+      if (!undergroundTileVisible(enemy.x,enemy.y) || !enemyCanBeSeen(enemy)) return true
       const loot = recoverableRemainsCandidates()
       enemy.debtDemandLootId = loot.length ? pick(loot).id : null
       enemy.debtDemandState = 'pending'
@@ -2951,6 +2956,8 @@ const AdaptivePlayerTrolling = (() => {
       x:spot.x,y:spot.y,homeX:spot.x,homeY:spot.y,homeTileType:map[spot.y][spot.x],
       level:currentZ,levelKind:'chain',caveIndex:-1,alive:true,aware:false,
       equipment:null,debtDemandState:'watching',debtDemandLootId:null}
+    applyEnemyPrefix(ghost,'Champion')
+    applyEnemyPrefix(ghost,'Champion')
     addEnemy(ghost)
     occupied.add(keyXY(spot.x,spot.y))
     if (!recordThreat('debt_collector','chain',currentZ,-1)) {

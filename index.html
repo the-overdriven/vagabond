@@ -7906,7 +7906,7 @@ more difficult:
     }
     if (!vesselGhost && !e.artifactSoulGhost && cause !== 'sacrifice' && !Mimics.deathLoot(e, visibleAtDeath, deathFxDelay)) {
       const distance = Math.max(Math.abs(e.x - player.x), Math.abs(e.y - player.y))
-      lootFromEnemy(e, indirectSpiritDeath || cause === 'drowning' || (cause === 'aftershock' && !presentOnCurrentLevel(e)) ||
+      lootFromEnemy(e, indirectSpiritDeath || cause === 'trap' || cause === 'drowning' || (cause === 'aftershock' && !presentOnCurrentLevel(e)) ||
         (playerCredit && ['arrow', 'fireball', 'poison', 'aftershock', 'anvil_echo','call_to_arms'].includes(cause) && distance > ATTACK_RANGE),
         visibleAtDeath, deathFxDelay, deathContext)
     }
@@ -17751,7 +17751,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         ctx.strokeText('zzz', vx + TILE_PX, vy); ctx.fillText('zzz', vx + TILE_PX, vy)
         ctx.restore()
       }
-      if (e.alarmed) {
+      if (e.alarmed && !e.aware) {
         ctx.save()
         ctx.font = `bold ${Math.max(12, Math.round(TILE_PX * 0.46))}px Consolas, 'Courier New', monospace`
         ctx.textAlign = 'center'
@@ -19815,7 +19815,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   function bestSlotIndexes(kind) {
     const inventoryCandidates = player.inventory
       .map((it, idx) => ({it, idx}))
-      .filter(entry => entry.it.kind === kind || (entry.it.kind === 'artifact' && entry.it.identified && entry.it.artifactSlot === kind))
+      .filter(({it}) => !artifactIsCursed(it) && (it.kind === kind ||
+        (it.kind === 'artifact' && it.identified && it.artifactSlot === kind)))
 
     if (inventoryCandidates.length === 0) return new Set()
 
@@ -21156,7 +21157,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       return false // Ties keep the equipped item or first inventory candidate.
     }
     for (const item of player.inventory) {
-      if (!accepts(item) || (item.kind === 'artifact' && !item.identified)) continue
+      if (!accepts(item) || artifactIsCursed(item) || (item.kind === 'artifact' && !item.identified)) continue
       if (!best || better(item, best)) best = item
     }
     return best

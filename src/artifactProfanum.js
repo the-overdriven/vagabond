@@ -92,8 +92,8 @@ const ArtifactProfanum = (() => {
 
   function playingDeadFools(e) {
     const family = e?.family || enemyTemplateForSavedEnemy(e)?.family
-    return playingDead() && !!e && presentOnCurrentLevel(e) && !['undead','construct'].includes(family) &&
-      !enemyHasAbility(e,'trueSight') && ['far','homeReanchored'].includes(enemyWanderMode(e))
+    return playingDead() && !!e && presentOnCurrentLevel(e) && family === 'living' &&
+      !enemyHasAbility(e,'trueSight')
   }
 
   function formApplicable(e,form) {
