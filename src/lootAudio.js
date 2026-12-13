@@ -41,6 +41,7 @@ const LootAudio = (() => {
     ['doorLocked', ['dragon-studio-door-closed-382707.mp3']],
     ['corpseLoot', ['tommasomotteran-item-pickup-game-ui-collect-sfx-553942.mp3']],
     ['combatHit', ['620354_13732472-lq.mp3']],
+    ['projectileMiss', ['djartmusic-arrow-swish_03-306040.mp3']],
     ['arrowHit', ['djartmusic-arrow-twang_01-306041.mp3']],
     ['combatGlance', ['54427377-sword-slash-476148.mp3']],
     ['combatBlock', ['daviddumaisaudio-sword-slash-with-metal-shield-impact-185433.mp3']],
@@ -57,7 +58,7 @@ const LootAudio = (() => {
     'doorClose', 'doorBash', 'doorBreach', 'doorUnlock', 'doorOpen', 'doorLocked', 'bellRing', 'corpseLoot'
   ])
   const lastVariant = new Map()
-  const combatCues = new Set(['combatHit', 'combatGlance', 'combatBlock', 'combatMiss', 'arrowHit'])
+  const combatCues = new Set(['combatHit', 'combatGlance', 'combatBlock', 'combatMiss', 'arrowHit', 'projectileMiss'])
   const active = new Map()
   const activeCombat = new Set()
   const scheduled = new Set()

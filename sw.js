@@ -3,7 +3,7 @@
 const CACHE_PREFIX = 'vagabond-';
 const RELEASE = new URL(self.location.href).searchParams.get('release');
 const RELEASE_ID = /^[a-f0-9]{40}$/i.test(RELEASE || '') ? RELEASE : null;
-const CACHE_REVISION = 183;
+const CACHE_REVISION = 184;
 const CACHE_VERSION = CACHE_PREFIX + (RELEASE_ID || 'local-' + CACHE_REVISION);
 const PRECACHE = CACHE_VERSION + '-precache';
 const RUNTIME = CACHE_VERSION + '-runtime';
@@ -76,6 +76,7 @@ const PRECACHE_URLS = [
   './audio/sounds/loot/tommasomotteran-item-pickup-game-ui-collect-sfx-553942.mp3',
   './audio/sounds/620354_13732472-lq.mp3',
   './audio/sounds/djartmusic-arrow-twang_01-306041.mp3',
+  './audio/sounds/djartmusic-arrow-swish_03-306040.mp3',
   './audio/sounds/54427377-sword-slash-476148.mp3',
   './audio/sounds/daviddumaisaudio-sword-slash-with-metal-shield-impact-185433.mp3',
   './audio/sounds/universfield-fast-swoosh-383967.mp3',

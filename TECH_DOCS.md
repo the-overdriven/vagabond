@@ -9414,8 +9414,10 @@ Unlocked openings alternate between two variants without immediate repeats.
 Visible humanoid openings use the same cue as an unlocked player opening.
 Action and theft sounds can play alongside the loot cue. Melee and projectile
 combat distinguish landed hits, glances, shield blocks and misses, including
-dodges. Arrows that deal damage use a distinct impact cue, including arrows
-fired by wall traps. Enemy deaths visible on the current level use two variants. Player
+dodges. Missed physical projectiles (arrows and thrown stones of either size)
+use a separate flight cue, including wall arrows that hit no target. Arrows
+that deal damage use a distinct impact cue, including arrows fired by wall
+traps. Enemy deaths visible on the current level use two variants. Player
 deaths use a separate stinger for both ordinary death and permadeath.
 Successive combat cues overlap so both a hit and its counterattack can play
 to completion. Combat and death cues can play alongside loot. Impact timing

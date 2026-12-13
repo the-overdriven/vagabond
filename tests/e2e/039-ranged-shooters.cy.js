@@ -341,6 +341,17 @@ describe('Ranged shooter monster variants', () => {
         resetRangedArena(); e=makeShooter('Skeleton',3,{shotsRemaining:2})
         before=player.hp; useRolls([0]); enemyRangedAttackPlayer(e,clearProjectilePath(e))
         rangedAssert(player.hp===before && e.shotsRemaining===1, 'dodged shot consumes ammo without damage')
+        const originalPlay=LootAudio.play, sounds=[]
+        try {
+          for (const name of ['Skeleton','Goblin','Cyclops']) {
+            resetRangedArena(); const shooter=makeShooter(name,3)
+            replayAnimationsDisabled=false; LootAudio.play=cue=>sounds.push(cue)
+            useRolls([0]); enemyRangedAttackPlayer(shooter,clearProjectilePath(shooter))
+          }
+          rangedAssert(sounds.join(',')==='projectileMiss,projectileMiss,projectileMiss',
+            'dodged arrows, stones and boulders use the projectile miss cue')
+        } finally { LootAudio.play=originalPlay; replayAnimationsDisabled=true }
+        resetRangedArena(); e=makeShooter('Skeleton',3,{shotsRemaining:1})
         before=player.hp; useRolls([0.99,0.5,0.99]); enemyRangedAttackPlayer(e,clearProjectilePath(e))
         rangedAssert(player.hp<before && e.shotsRemaining===0 && !enemyIsShooter(e), 'tenth/final shot resolves before exhaustion')
         rangedAssert(!tileInspectInfo(e.x,e.y).html.includes('shooter-marker'), 'exhausted tooltip drops bow')

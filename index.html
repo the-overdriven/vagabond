@@ -7491,19 +7491,20 @@ more difficult:
     const masterwork = primary && masterworkOpening(e)
     let hit = false
     if (rareBlocked) {
+      playLootSound('projectileMiss', deathFxDelay)
       log(`Your arrow cannot catch the fleeing ${e.name}.`, 'info')
     } else if (enemyImmunityActive(e) || (ArtifactSpirits.etherealBlocksWeapon(e, bow))) {
       log(`Your arrow passes harmlessly through the ${e.name}!`, 'bad')
       spawnDamageNumber(e.x, e.y, 'Immune!', RENDER_STYLE.damage.miss, deathFxDelay)
     } else if (!masterwork && tryEvadePlayerAttack(e)) {
       trainCombatSkill('marksmanship', e)
-      playLootSound('combatMiss', deathFxDelay)
+      playLootSound('projectileMiss', deathFxDelay)
       ArtifactOmens.missed(e,'evaded')
       log(`Your arrow misses the dodging ${e.name}.`, 'info')
     } else if (!masterwork && ArtifactOmens.playerMiss(Waterskins.adjustMiss(marksmanshipMissChance(missChance(playerSpd(), enemySpd(e))) -
         (playerHasArtifactAbility('deadeye') && playerHeldPosition() ? artifactRule('deadeye','hitBonus') : 0)))) {
       trainCombatSkill('marksmanship', e)
-      playLootSound('combatMiss', deathFxDelay)
+      playLootSound('projectileMiss', deathFxDelay)
       ArtifactOmens.missed(e,'ordinary')
       log(`You shoot at the ${e.name} but miss.`, 'info')
       spawnDamageNumber(e.x, e.y, 'Miss!', RENDER_STYLE.damage.miss, deathFxDelay)
@@ -7691,7 +7692,7 @@ more difficult:
       spawnProjectileAnim(projectilePath, projectile, animationDelay, presentation.delay)
       spawnPlayerProjectileDodge(e, presentation.start + animationDelay - dodgeLead)
       spawnDamageNumber(player.x, player.y, 'Miss!', RENDER_STYLE.damage.miss, presentation.delay + animationDelay)
-      if (spellAttack !== DEATH_BOLT_CONFIG) playLootSound('combatMiss', presentation.delay + animationDelay)
+      if (spellAttack !== DEATH_BOLT_CONFIG) playLootSound(spellAttack ? 'combatMiss' : 'projectileMiss', presentation.delay + animationDelay)
       log(`You dodge the ${possessive}.`, 'good')
       ArtifactWayfaring.onDodge()
       const impactDelay = presentation.delay + animationDelay
@@ -7712,7 +7713,7 @@ more difficult:
     else dmg = Math.max(1, dmg)
     const incoming = artifactIncomingHit(dmg, e, fate, true, spellAttack ? 'magic' : 'projectile')
     if (incoming.evaded) {
-      if (spellAttack !== DEATH_BOLT_CONFIG) playLootSound('combatMiss', animationDelay)
+      if (spellAttack !== DEATH_BOLT_CONFIG) playLootSound(spellAttack ? 'combatMiss' : 'projectileMiss', animationDelay)
       ArtifactProfanum.catchArrow(projectile, spellAttack)
       ArtifactOmens.finishAttempt(luck)
       return false
@@ -7722,7 +7723,7 @@ more difficult:
       const presentation = queueEnemyAttackPresentation(animationDelay, !spellAttack)
       spawnProjectileAnim(projectilePath, projectile, animationDelay, presentation.delay)
       if (['dodge', 'evade'].includes(intervention.defense)) {
-        if (spellAttack !== DEATH_BOLT_CONFIG) playLootSound('combatMiss', presentation.delay + animationDelay)
+        if (spellAttack !== DEATH_BOLT_CONFIG) playLootSound(spellAttack ? 'combatMiss' : 'projectileMiss', presentation.delay + animationDelay)
         ArtifactProfanum.catchArrow(projectile, spellAttack, presentation.delay + animationDelay)
       }
       ArtifactOmens.finishAttempt(luck); updateHud()

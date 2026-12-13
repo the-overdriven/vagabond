@@ -318,9 +318,9 @@ test('real loot and tool actions request the appropriate cues', async () => {
     chance=()=>false;DungeonTraps.onEntry(player,99,100);
     chance=()=>true;DungeonTraps.onEntry(player,99,100);
     chance=originalChance;deepLevels[2].traps=[];`)
-  assert.equal(run('cueList()'),'["arrowHit","combatMiss"]')
+  assert.equal(run('cueList()'),'["arrowHit","projectileMiss"]')
   assert.deepEqual(JSON.parse(run('JSON.stringify(cueDelays)')),
-    ['arrowHit', 'combatMiss'].map(cue => [cue, run('RANGED_CONFIG.projectileAnimationMs')]))
+    ['arrowHit', 'projectileMiss'].map(cue => [cue, run('RANGED_CONFIG.projectileAnimationMs')]))
   await run(`(async()=>{
     currentZ=0;map=surfaceMap;currentCave=-1;player.x=40;player.y=40;
     player.equip={weapon:makeImprovisedWeapon('Club'),armor:null,shield:null,blackkey:null};
@@ -343,11 +343,19 @@ test('real loot and tool actions request the appropriate cues', async () => {
       shieldingBlockChance=()=>1;enemyAttackPlayer(target,true);
       chance=()=>false;
       const testBow=makeShortBowItem();
+      ArtifactOmens.playerMiss=()=>true;
+      resolvePlayerBowShot(target,testBow,{primary:true,venomArrow:false,impactAt:performance.now()+80});
+      ArtifactOmens.playerMiss=()=>false;
       resolvePlayerBowShot(target,testBow,{primary:true,venomArrow:false,impactAt:performance.now()+80});
       const archer=addEnemy({...ENEMY_TEMPLATE_BY_NAME.Kobold,name:'Kobold',baseName:'Kobold',
         level:0,levelKind:'surface',x:42,y:40,alive:true,hp:100,maxHp:100,aware:true});
       archer.shooterMode='ranged';archer.shooterAbility='shooterArrows';archer.shotsRemaining=5;
       enemyRangedAttackPlayer(archer,[{x:42,y:40},{x:41,y:40},{x:40,y:40}]);
+      ArtifactOmens.defenseRoll=(p,fate,context,kind)=>kind==='dodge';
+      for (const ability of ['shooterArrows','shooterStones','shooterBigStones']) {
+        archer.shooterAbility=ability;archer.abilities=[ability];
+        enemyRangedAttackPlayer(archer,[{x:42,y:40},{x:41,y:40},{x:40,y:40}]);
+      }
       enemyIsVisibleOnMainView=()=>true;target.equipment=plainGear;
       cueDelays.length=0;killEnemy(target,false,'arrow',180);
       player.hp=0;die();
@@ -356,8 +364,8 @@ test('real loot and tool actions request the appropriate cues', async () => {
       enemyIsVisibleOnMainView=visible;shieldingBlockChance=blockChance;chance=originalChance;
     }
   })()`)
-  assert.deepEqual(JSON.parse(run('cueList()')).filter(cue=>typeof cue==='string' && /combat|Death|arrowHit/.test(cue)),
-    ['combatMiss','combatHit','combatGlance','combatBlock','arrowHit','arrowHit','enemyDeath','playerDeath'])
+  assert.deepEqual(JSON.parse(run('cueList()')).filter(cue=>typeof cue==='string' && /combat|Death|arrowHit|projectileMiss/.test(cue)),
+    ['combatMiss','combatHit','combatGlance','combatBlock','projectileMiss','arrowHit','arrowHit','projectileMiss','projectileMiss','projectileMiss','enemyDeath','playerDeath'])
   assert.deepEqual(JSON.parse(run('JSON.stringify(cueDelays.slice(0,2))')),
     [['enemyDeath',180],[1,180 + 1000 / 3]])
   run(`cueDelays.length=0;
@@ -567,8 +575,8 @@ test('worker serves the regional soundtrack fallbacks and loot cues without a ne
   const sourceFiles = ['musicAudio.js','lootAudio.js']
   ctx.html=fs.readFileSync(path.join(root,'index.html'),'utf8')
   for (const name of sourceFiles) assert.ok(vm.runInContext('requiredFiles(html)',ctx).includes('./src/'+name))
-  assert.equal(assets.length,45)
-  assert.equal(assets.filter(asset => asset.startsWith('./audio/sounds/')).length,43)
+  assert.equal(assets.length,46)
+  assert.equal(assets.filter(asset => asset.startsWith('./audio/sounds/')).length,44)
   assert.ok(assets.includes('./audio/music/rpg_ambience_-_exploration.mp3'))
   assert.ok(assets.includes('./audio/music/dark-fantasy-gothic-dungeon.mp3'))
   for(const asset of assets){

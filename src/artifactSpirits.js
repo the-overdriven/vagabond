@@ -241,6 +241,7 @@ const ArtifactSpirits = (() => {
     // Invisibility still protects the target against enemies without True Sight.
     const miss=Math.min(1,missChance(enemySpd(actor),enemySpd(target))*(shot?RANGED_CONFIG.dodgeMultiplier:1))
     if (chance(miss) || (enemyInvisibleActive(target) && !enemyHasAbility(actor,'trueSight') && chance(MONSTER_INVISIBILITY_MISS_CHANCE))) {
+      if (shot && visible && actorVisible) playLootSound('projectileMiss', RANGED_CONFIG.projectileAnimationMs)
       report(`misses ${defender}.`)
       if (visible) spawnDamageNumber(target.x,target.y,'Miss!','#B4D7FF')
       return

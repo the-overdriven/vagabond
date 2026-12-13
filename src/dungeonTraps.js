@@ -269,9 +269,9 @@ const DungeonTraps = (() => {
     const result = target ? hit(target, trap) : null
     const impactDelay = path?.length > 1 ? RANGED_CONFIG.projectileAnimationMs : 0
     if (path?.length > 1) spawnProjectileAnim(path, 'arrow')
-    if (!target) { log('A wall mechanism fires an arrow through the ruins.', 'info'); return }
-    if (trap.type === 'projectile' && (target === player || (result.lost > 0 && enemyIsVisibleOnMainView(target))))
-      playLootSound(result.missed ? 'combatMiss' : 'arrowHit', impactDelay)
+    if (!target) { playLootSound('projectileMiss', impactDelay); log('A wall mechanism fires an arrow through the ruins.', 'info'); return }
+    if (trap.type === 'projectile' && (target === player || ((result.missed || result.lost > 0) && enemyIsVisibleOnMainView(target))))
+      playLootSound(result.missed ? 'projectileMiss' : 'arrowHit', impactDelay)
     spawnDamageNumber(at.x, at.y, result.immune ? 'Immune!' : result.missed ? 'Miss!' : result.damage,
       target === player ? RENDER_STYLE.damage.playerHit : RENDER_STYLE.damage.enemyHit)
     const who = target === player ? 'You' : target.name

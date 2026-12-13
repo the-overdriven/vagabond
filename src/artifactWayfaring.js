@@ -759,6 +759,7 @@ const ArtifactWayfaring = (() => {
   function attackPhantomRanged(e,target,projectile,ms,volley){
     const presentation=queueEnemyAttackPresentation(ms,volley)
     spawnProjectileAnim(target.path,projectile,ms,presentation.delay)
+    if (volley) playLootSound('projectileMiss',presentation.delay+ms)
     fooled(e,target,presentation.delay+ms)
   }
   function takeSurprise(e) {
