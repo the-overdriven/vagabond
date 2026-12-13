@@ -86,6 +86,7 @@ describe('Monster poison', () => {
     cy.visit('/')
     cy.get('#raceName').clear().type('Venom Melee Tester')
     cy.get('#worldSizeSelect').select('XS')
+    cy.window().then(win => win.eval('WORLD_SEED=12345; rngState=WORLD_SEED'))
     cy.get('#btnBegin').click()
     cy.get('#raceOverlay').should('not.have.class', 'show')
     cy.window().then(win => win.eval(`(async () => {

@@ -3,13 +3,11 @@ describe('Deep Caves 2.0 — rewards and permanent clues', () => {
     cy.visit('/')
     cy.get('#raceName').clear().type('Cave Rewards Tester')
     cy.get('#worldSizeSelect').select('XS')
+    cy.window().then(win => win.eval('WORLD_SEED=12345; rngState=WORLD_SEED'))
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay', {timeout:60000}).should('not.be.visible')
-    cy.window().then(win => win.eval(`(async()=>{
+    cy.window().then(win => win.eval(`(()=>{
       const assert=(condition,message)=>{if(!condition)throw new Error(message)}
-      replayRecording=false;replayPlaying=false;currentZ=0;currentCave=-1;map=surfaceMap
-      WORLD_SEED=12345;rngState=WORLD_SEED;applyWorldTraits([],'XS')
-      await generateNewWorld()
       const level=deepLevels[0]
       const drops=groundItems.filter(g=>g.level===-2&&g.levelKind==='chain' && !g.towerMazeTreasure&&
         ['chest','potion','scrollOfInvisibility','idscroll'].includes(g.kind))

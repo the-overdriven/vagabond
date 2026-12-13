@@ -288,34 +288,35 @@ describe('Exact current-save state restoration', () => {
         check(rngState===debugRng&&turnCount===debugTurns,'diagnostic teleport consumes no RNG or turns')
       } finally {player.godMode=oldGod;log=oldLog}
       // Debug activation adds ordinary travellers, without changing gameplay RNG.
-      const savedGodState=structuredClone(buildSaveObject()), oldConfirm=window.confirm, originalPassive=enemyIsPassive
+      const savedGodState=structuredClone(buildSaveObject()), oldConfirm=window.confirm
       try {
         window.confirm=()=>true
         enemies=[];player.x=0;player.y=0;rebuildActiveLevelOccupancy()
         // Passive monsters cover the map with 50-tile exclusion zones without aggro.
-        for(let y=0;y<MAP_H;y+=40)for(let x=0;x<MAP_W;x+=40)enemies.push({alive:true,level:0,x,y,aggro:0,passive:true})
-        enemyIsPassive=()=>true
+        for(let y=0;y<MAP_H;y+=40)for(let x=0;x<MAP_W;x+=40)
+          addEnemy({...ENEMY_TEMPLATE_BY_NAME.Fungus,alive:true,level:0,x,y})
         player.godMode=false
         const count=()=>npcs.filter(n=>n.traveller).length
         const before=count(), beforeRng=rngState, beforeTurns=turnCount
-        for(let i=before;i<6;i++) {
+        for(let i=before;i<5;i++) {
           useGodModeKey()
           check(count()===i+1,'activation adds one traveller despite spawn exclusion zones')
           useGodModeKey(true)
           check(count()===i+1,'deactivation retains travellers')
         }
         useGodModeKey()
-        check(count()<=6,'activation respects six traveller cap')
+        check(count()===5,'activation respects the five-traveller cap')
         check(rngState===beforeRng&&turnCount===beforeTurns,'debug generation consumes no gameplay RNG or turns')
         enemies=[];rebuildActiveLevelOccupancy()
         const expanded=structuredClone(buildSaveObject())
         loadGameFromObject(expanded,{isReplayInit:true})
         check(count()===expanded.npcs.filter(n=>n.traveller).length&&JSON.stringify(npcs.filter(n=>n.traveller).map(n=>n.portraitSeed))===JSON.stringify(expanded.npcs.filter(n=>n.traveller).map(n=>n.portraitSeed)),'extra identities survive save restoration')
-      } finally {enemyIsPassive=originalPassive;window.confirm=oldConfirm;loadGameFromObject(savedGodState,{isReplayInit:true})}
+      } finally {window.confirm=oldConfirm;loadGameFromObject(savedGodState,{isReplayInit:true})}
       // Isolate movement on open surface terrain, including a monster that moves closer.
-      const oldMap=map,oldEnemies=enemies,oldAction=enemyFarWanderAction
+      const oldMap=map,oldSurface=surfaceMap,oldTrees=grasslandTrees,oldEnemies=enemies,oldAction=enemyFarWanderAction
       try {
-        map=Array.from({length:MAP_H},()=>Array(MAP_W).fill('grass'))
+        map=surfaceMap=Array.from({length:MAP_H},()=>Array(MAP_W).fill('grass'))
+        grasslandTrees=new Set()
         player.x=1;player.y=1
         const x=Math.floor(MAP_W/2),y=Math.floor(MAP_H/2)
         const t={...restored,x,y,travelTarget:{x:x+20,y},travelPath:[{x:x+1,y}]}
@@ -349,7 +350,10 @@ describe('Exact current-save state restoration', () => {
         const arrivedSave=structuredClone(buildSaveObject())
         check(arrivedSave.npcs.find(n=>n.traveller).travelArrived===true,'arrival is serialized')
         check(WanderingTravellers.restore(arrivedSave.npcs.find(n=>n.traveller)).travelArrived===true,'arrival is restored')
-      } finally {map=oldMap;enemies=oldEnemies;enemyFarWanderAction=oldAction;rebuildActiveLevelOccupancy()}
+      } finally {
+        map=oldMap;surfaceMap=oldSurface;grasslandTrees=oldTrees;enemies=oldEnemies
+        enemyFarWanderAction=oldAction;rebuildActiveLevelOccupancy()
+      }
 
     })()`))
   })
