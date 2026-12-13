@@ -24,9 +24,9 @@ const WanderingTravellers = (() => {
     travellerStockRandom=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296}
     try {
       const wealth=pickWeighted([
-        {id:'poor',weight:regional ? 5 : 15,min:100,max:250}, {id:'modest',weight:regional ? 40 : 30,min:250,max:500},
-        {id:'average',weight:35,min:500,max:900}, {id:'wealthy',weight:15,min:900,max:1500},
-        {id:'rich',weight:5,min:1500,max:2500}
+        {id:'poor',weight:regional ? 5 : 15,min:100,max:250}, {id:'modest',weight:regional ? 20 : 30,min:250,max:500},
+        {id:'average',weight:35,min:500,max:900}, {id:'wealthy',weight:regional ? 30 : 15,min:900,max:1500},
+        {id:'rich',weight:regional ? 10 : 5,min:1500,max:2500}
       ], w=>w.weight)
       const stockBudget=randInt(wealth.min,wealth.max), stock=[]
       const specialty=chance(.50) ? pick(['Scrolls','Potions','Equipment','Food','Utilities']) : null

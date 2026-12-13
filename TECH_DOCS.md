@@ -10735,13 +10735,13 @@ seeded stream and ordinary item factories (no Adaptive Player Trolling). Wealth
 sets the initial budget in base item values, including modifier value and stack
 quantity, but excluding unidentified surcharges and trading markups.
 
-| Wealth | Chance | Budget (gold) |
-|---|---:|---:|
-| Poor | 15% | 100–250 |
-| Modest | 30% | 250–500 |
-| Average | 35% | 500–900 |
-| Wealthy | 15% | 900–1500 |
-| Rich | 5% | 1500–2500 |
+| Wealth | Ordinary | Regional unlock | Budget (gold) |
+|---|---:|---:|---:|
+| Poor | 15% | 5% | 100–250 |
+| Modest | 30% | 20% | 250–500 |
+| Average | 35% | 35% | 500–900 |
+| Wealthy | 15% | 30% | 900–1500 |
+| Rich | 5% | 10% | 1500–2500 |
 
 An unidentified artifact from a tier-3 source has a single 10% roll and is always stocked on success, even if its base value exceeds the budget. Its value is deducted before ordinary goods are generated; 70% of candidates are trinkets. Ordinary equipment
 base tiers are drawn at 20/60/15/4/1% for tiers 1–5. Melee weapons, shields and armor additionally have a 5% premium modifier roll, replacing the ordinary modifier with a source-tier-3 roll; flat modifiers have a minimum randomly drawn from +2 to +5. Affordability can reduce the realized frequency of premium gear.
@@ -10794,10 +10794,10 @@ lose excess slots through normal departures. Every 32 surface turns, eligible
 regions are checked in grid order; at most one successful spawn occurs per check.
 A new traveller starts on safe connected ordinary terrain in that region, more
 than 50 tiles from other travellers, living surface monsters and the player, with
-a reachable edge destination. Merchants unlocked by clearing a region have a **5%**
-chance to be poor and **40%** to be modest, compared with **15%** and **30%**
-for other merchants. If no valid placement exists, eligibility persists for later
-retries. The original population membership, counts and regional unlocks persist
+a reachable edge destination. Merchants unlocked by clearing a region use the
+regional wealth distribution above; initial merchants and ordinary replacements
+use the ordinary distribution. If no valid placement exists, eligibility persists
+for later retries. The original population membership, counts and regional unlocks persist
 in saves and replay snapshots. Runtime spawns (regional and replacement) require
 more than 50 Chebyshev tiles from every living surface monster, other traveller
 and the player. Initial world generation retains its separate placement rules.

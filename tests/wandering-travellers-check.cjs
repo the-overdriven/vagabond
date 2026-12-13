@@ -332,6 +332,17 @@ const {run}=require('./helpers/node-game-runtime.cjs')
         Food: it => ['mushroom','ediblemushroom','meat','roastedMeat','berries'].includes(it.kind)
       }
       const beforeRng = rngState
+      for (let seed=0;seed<128;seed++) {
+        const roll=((Math.imul(Math.imul(seed ^ 0x51ed270b,0x85ebca6b),1664525)+1013904223)>>>0)/4294967296*100
+        for (const regional of [false,true]) {
+          const limits=regional?[5,25,60,90,100]:[15,45,80,95,100]
+          const expected=['poor','modest','average','wealthy','rich'][limits.findIndex(limit=>roll<=limit)]
+          const stock=WanderingTravellers.generateStock(seed,regional)
+          check(stock.wealth===expected,'merchant wealth follows its spawn distribution')
+          check(JSON.stringify(stock)===JSON.stringify(WanderingTravellers.generateStock(seed,regional)),
+            'merchant stock remains deterministic for both distributions')
+        }
+      }
       const stocks = Array.from({length:300},(_,i)=>WanderingTravellers.generateStock(i))
       const specialists = stocks.filter(s=>s.specialty)
       check(specialists.length > 110 && specialists.length < 190 &&
