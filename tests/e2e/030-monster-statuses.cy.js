@@ -105,6 +105,14 @@ describe('Monster combat statuses and berserk frenzy', () => {
         e.artifactSilencedUntilTurn=0
         statusCheck(tryEnemyGazeOrWail(e),'Banshee wails after Silence ends')
         statusCheck(player.confusionTurns===5,'five-turn confusion')
+        const intended=statusMonster('Ogre',41,40),alternate=statusMonster('Goblin',40,39)
+        chance=p=>p===0.40
+        const redirect=confusionDirection(1,0)
+        statusCheck(redirect.dx===0&&redirect.dy===-1,'confused melee retargets a visible adjacent enemy')
+        player.spirits.command={ghostId:alternate.id,targetId:intended.id,z:currentZ,
+          levelKind:currentLevelKind(),until:turnCount+5,engaged:false}
+        statusCheck(confusionDirection(1,0).dx===1,'Confusion does not redirect into a Command ally')
+        player.spirits.command=null
         updatePlayerStatuses()
         const save=JSON.parse(JSON.stringify(buildSaveObject()))
         statusCheck(save.player.confusionSourceId===e.id,'source ID saved')

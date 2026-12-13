@@ -98,8 +98,11 @@ const ArtifactSpirits = (() => {
   function syncLink(endOfTurn=false) { if (link() && (!validLink() || (endOfTurn && link().until<=turnCount))) clearLink() }
   function forgetEnemy(e) {
     if (link()?.ids.includes(e.id)) clearLink()
-    if (command()?.ghostId===e.id) clearCommand()
-    else if (command()?.targetId===e.id) clearCommandTarget()
+    if (command()?.ghostId===e.id) {
+      log(knownEndpoint(e) ? `Your commanded ${e.name} falls. The command ends.` :
+        'Your commanded creature falls. The command ends.', 'bad')
+      clearCommand(false)
+    } else if (command()?.targetId===e.id) clearCommandTarget()
   }
   function residualLinkSource() { return validLink() && link().ids.includes(playerEndpoint) ? link().curseSourceId : null }
   // Fatal linked damage is settled at the synchronous action boundary, after
@@ -227,16 +230,25 @@ const ArtifactSpirits = (() => {
     }
     revealEnemyInvisibility(actor,!knownEndpoint({...actor,invisibleUntilTurn:0}))
     if (!shot) exposeEnemyAfterMelee(actor)
-    const visible=knownEndpoint(target)
+    const visible=knownEndpoint(target), actorVisible=knownEndpoint(actor)
+    const attacker = credit ? (actorVisible ? `Your commanded ${actor.name}` : 'Your commanded creature') :
+      (actorVisible ? `The ${actor.name}` : 'An unseen foe')
+    const defender = credit ? (visible ? `the ${target.name}` : 'an unseen foe') :
+      (visible ? `your commanded ${target.name}` : 'your commanded creature')
+    const report = text => {
+      if (actorVisible || visible) log(`${attacker} ${text}`,credit?'info':'bad')
+    }
     // Invisibility still protects the target against enemies without True Sight.
     const miss=Math.min(1,missChance(enemySpd(actor),enemySpd(target))*(shot?RANGED_CONFIG.dodgeMultiplier:1))
     if (chance(miss) || (enemyInvisibleActive(target) && !enemyHasAbility(actor,'trueSight') && chance(MONSTER_INVISIBILITY_MISS_CHANCE))) {
+      report(`misses ${defender}.`)
       if (visible) spawnDamageNumber(target.x,target.y,'Miss!','#B4D7FF')
       return
     }
     // A commanded ethereal creature is vulnerable to mundane monster attacks.
     const weapon=isWeaponItem(actor.equipment)?actor.equipment:null
     if (enemyImmunityActive(target) || (enemyHasAbility(target,'ethereal') && !isCommanded(target) && !ArtifactCraftwork.isMagicalGear(weapon))) {
+      report(`cannot harm ${defender}.`)
       if (visible) spawnDamageNumber(target.x,target.y,'Immune!','#B4D7FF')
       return
     }
@@ -247,6 +259,7 @@ const ArtifactSpirits = (() => {
     else if (crit) damage=Math.round(damage*2)
     const lost=damageEnemyHp(target,damage,{playerCredit:credit,command:true})
     absorbEnemyFatalHit(target,!visible)
+    report(lost > 0 ? `hits ${defender} for ${lost} damage.` : `hits ${defender} without dealing damage.`)
     const arrowHit = shot?.projectile === 'arrow' && visible && lost > 0
     const arrowDelay = arrowHit ? RANGED_CONFIG.projectileAnimationMs : 0
     if (visible && lost>0) {

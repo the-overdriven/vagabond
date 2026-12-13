@@ -125,11 +125,29 @@ function playerMovementConfused() {
 }
 
 function confusionDirection(dx, dy) {
-  // Confusion applies only to walking, not deliberate melee attacks.
-  const natural=player.confusionTurns>0
-  if (!playerMovementConfused() || player.rootTurns > 0 || enemies.some(e => e.alive && presentOnCurrentLevel(e) &&
-      e.x === player.x + dx && e.y === player.y + dy) ||
-      !chance(natural?0.40:itemDefinition('waterskin').effect.drunkRedirectChance)) return {dx, dy}
+  if (!playerMovementConfused()) return {dx, dy}
+  const natural = player.confusionTurns > 0
+  const intended = enemies.find(e => e.alive && presentOnCurrentLevel(e) &&
+    e.x === player.x + dx && e.y === player.y + dy)
+  if (intended) {
+    // Drunkenness affects walking only. A rooted player can still swing.
+    if (!natural || playerInsideSanctuary() || !enemyCanBeSeen(intended) ||
+        ArtifactCraftwork.weaponAt(intended.x,intended.y)) return {dx, dy}
+    const alternatives = enemies.filter(e => e !== intended && e.alive && e.hp > 0 &&
+      presentOnCurrentLevel(e) && Math.max(Math.abs(e.x-player.x),Math.abs(e.y-player.y)) === 1 &&
+      enemyCanBeSeen(e) && !enemyInvisibleActive(e) && undergroundTileVisible(e.x,e.y) &&
+      !enemyIsPassive(e) && !ArtifactSpirits.isCommanded(e) && !ArtifactWayfaring.truce(e) &&
+      !ArtifactCraftwork.weaponAt(e.x,e.y))
+    if (!alternatives.length || !chance(0.40)) return {dx, dy}
+    const other = alternatives.length === 1 ? alternatives[0] : pick(alternatives)
+    stopAutoFight()
+    clearAutoPath()
+    log('Confusion turns your strike aside!', 'bad')
+    spawnDamageNumber(player.x,player.y,'Confused!','#dba3fa')
+    return {dx:other.x-player.x, dy:other.y-player.y}
+  }
+  if (player.rootTurns > 0 ||
+      !chance(natural ? 0.40 : itemDefinition('waterskin').effect.drunkRedirectChance)) return {dx, dy}
   const choices = DIRS8.filter(([sx, sy]) => {
     if (sx === dx && sy === dy) return false
     const x = player.x + sx, y = player.y + sy

@@ -97,6 +97,33 @@ async function main() {
   assert.equal(run('player.confusionTurns'),0,'caster death ends confusion')
   assert.equal(run('player.confusionSourceId'),null)
   console.log('PASS banshee confusion movement and death-based clearing')
+  reset('Ogre',41,40)
+  run(`player.confusionTurns=5;
+    alternate=addEnemy({...ENEMY_TEMPLATE_BY_NAME.Goblin,baseName:'Goblin',x:40,y:39,
+      hp:99,maxHp:99,alive:true,level:0});
+    rebuildActiveLevelOccupancy();chance=p=>p===0.40`)
+  assert.equal(run('JSON.stringify(confusionDirection(1,0))'),'{"dx":0,"dy":-1}')
+  run(`player.spirits.command={ghostId:alternate.id,targetId:testEnemy.id,z:0,
+    levelKind:currentLevelKind(),until:turnCount+5,engaged:false};
+    confuseRolls=0;chance=()=>{confuseRolls++;return true}`)
+  assert.equal(run('JSON.stringify(confusionDirection(1,0))'),'{"dx":1,"dy":0}')
+  assert.equal(run('confuseRolls'),0,'Command ally is not a potential redirect')
+  run(`player.spirits.command=null;chance=originalChance;
+    for(let seed=1;seed<10000;seed++){rngState=seed;if(rng()<.40){rngState=seed;break}}
+    startReplayRecording()`)
+  await run('tryMove(1,0)')
+  assert(run("logHistory.includes('Confusion turns your strike aside!')"))
+  context.confusedReplay=run('structuredClone(replayData)')
+  assert.equal(context.confusedReplay.actions.length,1)
+  const result=run('JSON.stringify({turnCount,x:player.x,y:player.y,confusion:player.confusionTurns, hp:player.hp, monsters:enemies.map(e=>[e.id,e.hp,e.x,e.y])})')
+  run(`loadGameFromObject(confusedReplay.initialState,{isReplayInit:true});
+    activeReplay=confusedReplay;replayPlaying=true;replaySimulationMode=true;replayRecording=false;replayRngIndex=0;replayAnimationsDisabled=true`)
+  for(const action of context.confusedReplay.actions) await run('runReplayAction('+JSON.stringify(action)+')')
+  assert.equal(run('JSON.stringify({turnCount,x:player.x,y:player.y,confusion:player.confusionTurns, hp:player.hp, monsters:enemies.map(e=>[e.id,e.hp,e.x,e.y])})'),result)
+  assert.equal(run('replayRngIndex'),context.confusedReplay.rng.length)
+  run('replayPlaying=false;replaySimulationMode=false;activeReplay=null')
+  console.log('PASS confused melee redirects, excludes Command allies and replays its target')
+
 
   // Silence must block Wail/Gaze before any RNG or cooldown is spent.
   for (const [species,ability,deadline] of [['Banshee','wail','wailReadyTurn'],

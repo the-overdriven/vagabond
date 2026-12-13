@@ -244,6 +244,12 @@ async function spiritsChecks(fixture) {
     check(!ArtifactSpirits.commandTurn(ct)&&cg.hp===100,'no retaliation before engagement')
     check(ArtifactSpirits.commandTurn(cg)&&ct.hp===90&&cg.hp===100&&ArtifactSpirits.command().engaged,'ghost attacks target without instant retaliation')
     check(ArtifactSpirits.commandTurn(ct)&&cg.hp===90,'ordinary retaliation bypasses commanded ghost Ethereal')
+    check(lines.includes('Your commanded Ghost hits the Cyclops for 10 damage.') &&
+      lines.includes('The Cyclops hits your commanded Ghost for 10 damage.'),'both sides of the duel are logged')
+    chance=()=>true
+    check(ArtifactSpirits.commandTurn(cg)&&lines.includes('Your commanded Ghost misses the Cyclops.'),
+      'a missed Command attack is logged')
+    chance=()=>false
     // An obstructed ranged shot must fall back, and the shared chase must
     // target the enemy, not the player or an occupied tile.
     ct.x=44;ct.y=40;rebuildActiveLevelOccupancy()
@@ -260,6 +266,11 @@ async function spiritsChecks(fixture) {
     check(!ArtifactSpirits.commandTurn(ct)&&ct.shotsRemaining===3,'player blocks monster projectile')
     player.x=40;const ghostBeforeShot=cg.hp
     check(ArtifactSpirits.commandTurn(ct)&&ct.shotsRemaining===2&&cg.hp===ghostBeforeShot-10,'ranged retaliation consumes one shot and harms commanded Ethereal ghost')
+    const duelSave=structuredClone(buildSaveObject())
+    cg.hp=1;ct.x=cg.x+1;ct.y=cg.y;ct.shooterAbility=null;rebuildActiveLevelOccupancy()
+    check(ArtifactSpirits.commandTurn(ct)&&!cg.alive&&!ArtifactSpirits.command()&&
+      lines.includes('Your commanded Ghost falls. The command ends.'),'retaliation death is distinguished from expiry')
+    restore(duelSave)
     currentZ=-1;ArtifactSpirits.syncCommand();check(!ArtifactSpirits.command(),'global Z change clears command')
     chance=original.chance;damageRoll=original.damageRoll;resolveEnemyPhase=original.resolveEnemyPhase
     // Any hostile tier 1–3 creature is eligible, but tier 4+ is target-only.

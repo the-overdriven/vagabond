@@ -2284,21 +2284,26 @@ vault, unless the Champion must carry a progression key elsewhere. The floor
 still has exactly one guaranteed Champion and retains the same encounter-family
 count, wander/Alarmed rules, ordinary chest budget. In addition, the royal
 treasury is protected by **2–3 extra Tier-4 enemies** plus one Lich moved from
-the surface outside the ordinary guard budget. The Tier-4 enemies are taken from
-the current depth-eligible, common monster pool (`rarity > 0.1`). They spawn
-around the rear portion of the hall, without taking ordinary floor threat points
-or introducing an extra Champion. Their ordinary XP and loot drops still apply.
-Guards remain free to pursue the player; the hall does not lock during combat.
+the surface outside the ordinary guard budget. The Lich takes the closest legal
+position to the throne or chest, with other guards placed farther from both.
+The Tier-4 enemies come from the depth-eligible common pool (`rarity > 0.1`).
+They spawn toward the rear of the hall outside the ordinary floor threat budget
+and grant ordinary XP and loot. Guards remain free to pursue the player.
+The hall does not lock during combat.
 
 The throne recipe is revision 3. The progression gate **cannot** occupy the
 throne entrance: it belongs on the mandatory route to the sealed mine. The
 throne hall can still have an ordinary closed or locked door under the normal
-doorway rules. The royal chest guarantees **one item plus 450–900 gold**
-(before the world-gold multiplier): **60%** chance of prefixed equipment with
-a Tier-4 or Tier-5 base, or **40%** chance of a tier-5-source artifact. It is
-separate from the existing guaranteed artifact chest and therefore sometimes
-gives a second artifact. The outcome is rolled by the seeded gameplay RNG when
-opened, just like ordinary chests; no respawning or reward reroll on save/load.
+doorway rules. Behind the throne, prison bars and a locked barred door enclose
+the royal chest and two or three random gems on separate tiles. The Lich carries
+the key for that door. The player can also breach it using the ordinary
+door-bashing rules. The treasury is optional and its door does not gate the mine
+route. The royal chest guarantees **one item plus 450–900 gold** before the
+world-gold multiplier. It has a **60%** chance of prefixed Tier-4 or Tier-5 gear
+and a **40%** chance of a tier-5-source artifact. It can therefore yield a second
+artifact on the floor, alongside the separate guaranteed artifact chest. As
+with ordinary chests, seeded gameplay RNG rolls the reward when opened. Saving
+and loading cannot respawn the chest or reroll its contents.
 This remains a landmark rather than a new boss or interactive throne. Landmark
 role positions, family assignments and enemy affiliations are persisted with
 existing room and monster records; loading never repopulates or rerolls the hall.
@@ -4573,14 +4578,17 @@ independent deadlines. Only the strongest currently active reduction
 applies, so the weaker effect can resume when the stronger expires.
 Deadlines are saved and replayed; effects do not depend on animation timing.
 
-The Banshee's Wail may trigger at four tiles even though its ordinary AGGRO
-is three. When a player tries to attack an adjacent monster, confusion does
-**not** redirect that deliberate melee action. It also never redirects into
-another creature or a closed/locked door. Movement redirected onto a hazard
-uses that tile's ordinary movement and hazard rules; redirecting cannot make
-an impassable tile walkable. When there are no alternate legal destinations,
-the intended move proceeds. An actual misstep cancels auto-travel. Root
-prevents movement even while confused.
+The Banshee's Wail may trigger at four tiles even though its ordinary AGGRO is
+three. Confusion has a 40% chance to redirect a melee attack to another visible,
+hostile adjacent creature on the same level. Commanded creatures cannot be
+picked as the alternate target. With no valid alternative, the swing proceeds.
+A redirected strike stops auto-fight and uses the ordinary melee rules.
+
+Confused movement cannot redirect into another creature or a closed or locked
+door. Redirecting onto a hazard uses the tile's ordinary hazard rules and
+cannot make impassable terrain walkable. With no legal alternative, the intended
+move proceeds. A misstep cancels auto-travel. Root prevents movement while
+confused, but it does not prevent swinging at an adjacent creature.
 
 Confusion tracks the **individual Banshee's ID**. Killing that specific Banshee
 immediately removes its confusion, but killing a different Banshee does not.
@@ -8746,10 +8754,12 @@ acquires a new eligible target on its next enemy phase, or waits without
 attacking the player until one becomes available. Loss of visibility alone
 does not cancel an existing pursuit. Retargeting does not renew the duration.
 After engagement the target can retaliate during its own phase or continue
-normal AI. Other creatures retain their normal targets. Ordinary combat stats,
-misses, critical hits, immunities and fatal shields apply; the commanded
-creature can be harmed by ordinary monster attacks despite Ethereal. Monster
-combat does not execute player-specific weapon procs or special attacks.
+normal AI. Visible exchanges report hits, misses and immunity in the log, and
+a commanded creature's death gets its own message. Neither reveals unseen names.
+Other creatures retain their normal targets. Ordinary combat stats, misses,
+critical hits, immunities and fatal shields apply. Ordinary monster attacks can
+harm a commanded creature despite Ethereal. Monster combat does not execute
+player-specific weapon procs or special attacks.
 A credited kill awards normal XP, loot and quest progress, but cannot summon
 a Soul Eater ghost or capture a soul (including a kill propagated by Soul
 Link). Soul Vessel escapees retain their rewardless recovery rules. Direct
@@ -12715,7 +12725,7 @@ not spend a turn.
 | Root | Remaining turns: walking blocked, melee/item use allowed. |
 | Petrifying Gaze | Remaining turns: −3 SPD / −3 GRACE. |
 | Mummy Curse | Remaining turns: −2 ATK. |
-| Confusion | Remaining turns: 40% redirected walk attempts, ending early when its Banshee dies. |
+| Confusion | 40% redirect on move or melee. Ends if the source Banshee dies. |
 | Drunk | Remaining turns and the current mode: unsteady walking, or +2 ATK and −15 percentage points hit chance. |
 | Drowning | Condition only, no countdown. Active while consecutive deep-water time exceeds the learned safe limit; each movement/wait costs 5% max HP, minimum 1. |
 

@@ -2257,6 +2257,19 @@ function deriveDwarvenTacticalSlots(cm, room, roleCounts = null) {
   }
 }
 
+function dwarvenRoyalTreasury(room, throne) {
+  const {forward} = dwarvenThroneHallGeometry(room)
+  const side = {x:forward[1],y:-forward[0]}
+  const halfWidth = Math.floor((Math.min(room.w,room.h)-2)/2)
+  const at = (depth,offset=0) => ({
+    x:throne.x+depth*forward[0]+offset*side.x,
+    y:throne.y+depth*forward[1]+offset*side.y
+  })
+  const offsets = Array.from({length:halfWidth*2+1},(_,i)=>i-halfWidth)
+  return {door:at(2),chest:at(3),bars:offsets.filter(offset=>offset!==0).map(offset=>at(2,offset)),
+    cells:offsets.map(offset=>at(3,offset))}
+}
+
 // Fixed role areas relative to the hall's near port. The central approach
 // remains open to movement, while flankers use column gaps and ranged guards
 // use an actual clear projectile line toward the entrance apron.
@@ -3204,8 +3217,8 @@ function createDwarvenRuinsFloor(entry, floorIndex, floorCount, includeKitchen) 
   reservedGallery = gallerySource
   const hallGeometry = hall ? dwarvenThroneHallGeometry(hall) : null
   const thronePosition = hall ? {
-    x:hall.cx + hallGeometry.forward[0]*(Math.floor((hall.facing%2 ? hall.w : hall.h)/2)-3),
-    y:hall.cy + hallGeometry.forward[1]*(Math.floor((hall.facing%2 ? hall.w : hall.h)/2)-3)
+    x:hall.cx + hallGeometry.forward[0]*(Math.floor((hall.facing%2 ? hall.w : hall.h)/2)-4),
+    y:hall.cy + hallGeometry.forward[1]*(Math.floor((hall.facing%2 ? hall.w : hall.h)/2)-4)
   } : null
   const hallPortOutside = () => hallGeometry.nearOutside[1]
   const galleryPortOutside = (room, other) => {
@@ -3772,6 +3785,14 @@ function createDwarvenRuinsFloor(entry, floorIndex, floorCount, includeKitchen) 
       cm[spot.y][spot.x]='dwarvenrubble'
     }
   }
+  const treasury = hall ? dwarvenRoyalTreasury(hall,thronePosition) : null
+  if (treasury) {
+    for (const p of [...treasury.bars,treasury.door,...treasury.cells])
+      if (cm[p.y]?.[p.x] !== 'marble' || reserved.has(keyXY(p.x,p.y))) return null
+    for (const p of treasury.bars) cm[p.y][p.x] = 'dwarvenprisonbars'
+    cm[treasury.door.y][treasury.door.x] = 'dwarvenprisondoorlocked'
+    for (const p of treasury.cells) reserved.add(keyXY(p.x,p.y))
+  }
   if (!addDwarvenRoomInternalLocks(cm, roomMetas, vaults, entry, floorZ, ordinaryLocks, ordinaryKeys, reserved,usedKeyRooms)) return null
   if (!dwarvenLockLeavesAreUnambiguous(cm,ordinaryLocks,gateDoorway,gatePreBreached?null:gateKeyId)) return null
   if (roomMetas.filter(room => room.archetype === 'Prison').length < requiredPrisons) return null
@@ -3787,6 +3808,9 @@ function createDwarvenRuinsFloor(entry, floorIndex, floorCount, includeKitchen) 
     room.tacticalSlots = room.gallery ? room.tacticalSlots : room.landmark === 'throneHall'
       ? deriveDwarvenThroneHallSlots(cm, room, [entry, exit])
       : deriveDwarvenTacticalSlots(cm, room, vault?.roles || null)
+    if (room.landmark === 'throneHall' && treasury)
+      for (const [role,points] of Object.entries(room.tacticalSlots))
+        room.tacticalSlots[role] = points.filter(p => !treasury.cells.some(cell => cell.x===p.x && cell.y===p.y))
     if (vault) vault.slots = structuredClone(room.tacticalSlots)
     if (vault?.roles?.backline > 0 && !(vault.slots.backline || []).some(p =>
       [entry, exit].every(e => Math.max(Math.abs(e.x - p.x), Math.abs(e.y - p.y)) >
@@ -3834,17 +3858,10 @@ function createDwarvenRuinsFloor(entry, floorIndex, floorCount, includeKitchen) 
   const serializableArtifactRoom = artifactRoom
     ? serializableRooms.find(room => room.id === artifactRoom.id) || null
     : null
-  // The royal cache is against the rear wall, two cells behind the throne.
-  // Both side approaches remain open; it is never on the mandatory route.
-  const royalChestSpot = hall ? {
-    x:thronePosition.x + hallGeometry.forward[0]*2,
-    y:thronePosition.y + hallGeometry.forward[1]*2
-  } : null
-  if (royalChestSpot && (cm[royalChestSpot.y]?.[royalChestSpot.x] !== 'marble' ||
-      !eventualReach.has(keyXY(royalChestSpot.x,royalChestSpot.y)) ||
-      reserved.has(keyXY(royalChestSpot.x,royalChestSpot.y)) ||
-      Object.values(roomMetas.find(room=>room.landmark==='throneHall')?.tacticalSlots || {})
-        .flat().some(p=>p.x===royalChestSpot.x && p.y===royalChestSpot.y))) return null
+  const royalChestSpot = treasury?.chest ?? null
+  if (treasury && (!eventualReach.has(keyXY(royalChestSpot.x,royalChestSpot.y)) ||
+      dungeonWalkDistancesWithDoorTraversal(cm,entry,new Set([keyXY(treasury.door.x,treasury.door.y)]),true)
+        .has(keyXY(royalChestSpot.x,royalChestSpot.y)))) return null
   let artifactSpot = null
   if (artifactRoom) {
     const tacticalKeys = new Set(Object.values(artifactRoom.tacticalSlots || {}).flat().map(p => keyXY(p.x, p.y)))
@@ -4116,6 +4133,16 @@ function buildDwarvenRuinsStratum() {
         royalThroneChest:true,
         dungeonRoomId:level.landmarks[0].roomId
       })
+      const landmark = level.landmarks[0]
+      const hallRoom = level.rooms.find(room => room.id === landmark.roomId)
+      const treasury = dwarvenRoyalTreasury(hallRoom,landmark.thronePosition)
+      const spots = treasury.cells.filter(p => p.x!==treasury.chest.x || p.y!==treasury.chest.y)
+      const gemKinds = ['quartz','amethyst','topaz','aquamarine','emerald','sapphire','ruby','amber']
+      for (let i=0,count=randInt(2,3);i<count;i++) {
+        const [spot] = spots.splice(randInt(0,spots.length-1),1)
+        groundItems.push({...spot,level:chainZForDepth(floorIndex+4),levelKind:'chain',caveIndex:-1,
+          kind:pick(gemKinds),dungeonRoomId:hallRoom.id})
+      }
     }
     delete level._royalChestSpot
     if (level._artifactSpot) {
@@ -6713,11 +6740,16 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
     const entrances = descriptor?.entrances || []
     const rooms = Array.isArray(level.rooms) && level.rooms.length ? level.rooms : (level._encounterRooms || [])
     const roomById = new Map(rooms.map(room => [room.id, room]))
+    const landmark = level.landmarks?.find(record => record.type === 'throneHall')
+    const royalRoom = landmark && roomById.get(landmark.roomId)
+    const treasury = royalRoom && dwarvenRoyalTreasury(royalRoom,landmark.thronePosition)
+    const treasuryTiles = new Set((treasury?.cells || []).map(p=>keyXY(p.x,p.y)))
     const walkableTiles = [], safeTiles = []
     for (let y = 1; y < MAP_H - 1; y++) for (let x = 1; x < MAP_W - 1; x++) {
       const tile = level.map[y]?.[x]
       if (!TILE[tile]?.walk) continue
       walkableTiles.push({x, y})
+      if (treasuryTiles.has(keyXY(x,y))) continue
       if (Array.isArray(cfg.spawnFloorTiles) && cfg.spawnFloorTiles.length && !cfg.spawnFloorTiles.includes(tile)) continue
       if (entrances.some(e => Math.max(Math.abs(e.x - x), Math.abs(e.y - y)) <= entranceClearance)) continue
       if (!DungeonTraps.safeSpawn(x, y, z)) continue
@@ -6996,6 +7028,33 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
     const throneRoom = packageId === 'dwarvenRuins' && floorIndex === ruins.length-1
       ? rooms.find(room => room.landmark === 'throneHall') || null : null
     if (throneRoom) {
+      const chest = groundItems.find(item => item.level === z && item.royalThroneChest)
+      if (!chest) continue
+      const throne = level.landmarks.find(landmark => landmark.roomId === throneRoom.id)?.thronePosition
+      if (!throne) continue
+      const distance = (a,b) => Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))
+      const innerDistance = p => Math.min(distance(p,chest),distance(p,throne))
+      const tacticalKeys = new Set(Object.values(throneRoom.tacticalSlots || {}).flat()
+        .map(p => keyXY(p.x,p.y)))
+      const hallTiles = safeTiles.filter(p => p.x > throneRoom.x &&
+        p.x < throneRoom.x+throneRoom.w-1 && p.y > throneRoom.y &&
+        p.y < throneRoom.y+throneRoom.h-1 && !tacticalKeys.has(keyXY(p.x,p.y)))
+      const lichSpot = hallTiles.filter(p => distance(p,chest)>0 && validSpot(p,true))
+        .sort((a,b) => innerDistance(a)-innerDistance(b) ||
+          distance(a,chest)-distance(b,chest) ||
+          (Math.abs(a.x-chest.x)+Math.abs(a.y-chest.y))-
+          (Math.abs(b.x-chest.x)+Math.abs(b.y-chest.y)) || a.y-b.y || a.x-b.x)[0]
+      const surfaceLich = enemies.findIndex(enemy => isSurfaceEnemy(enemy) && enemy.baseName === 'Lich')
+      const guardian = surfaceLich >= 0 && lichSpot &&
+        spawnTemplate(ENEMY_TEMPLATE_BY_NAME.Lich,claimSpot(lichSpot),null,'throneLich',null,throneRoom.id,null)
+      if (guardian) {
+        guardian.carriedDungeonKey = {kind:'dwarvenkey',keyId:dwarvenDungeonLockId(z,'door',[treasury.door])}
+        const [relocated] = enemies.splice(surfaceLich,1)
+        occupied.delete(keyXY(relocated.x,relocated.y))
+        // Keep the closest part of the hall for the Lich when other groups spawn.
+        for (const p of dwarvenRoomInterior(throneRoom))
+          if (innerDistance(p) <= innerDistance(lichSpot)) safeSet.delete(keyXY(p.x,p.y))
+      }
       // This is the final-floor defensive encounter, not a bonus population.
       // Favor a family with a ranged member when one is already selected, but
       // never force a ranged species into a non-shooter family.
@@ -7019,17 +7078,9 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
       const royalCfg = packageCfg.landmarks?.throneHall?.royalTreasury || {}
       const royalPool = eligible.filter(tmpl => tmpl.tier === 4 &&
         (tmpl.rarity ?? 1) > (cfg.dominantRarityCutoff ?? .1))
-      const chest = groundItems.find(item => item.level === z && item.royalThroneChest)
-      if (!royalPool.length || !chest) continue // Final validator will reject and retry this populated world
+      if (!royalPool.length) continue // Final validator will reject and retry this populated world
       const guardCount = randInt(royalCfg.guardCountRange?.[0] ?? 2, royalCfg.guardCountRange?.[1] ?? 3)
-      const tacticalKeys = new Set(Object.values(throneRoom.tacticalSlots || {}).flat()
-        .map(p => keyXY(p.x,p.y)))
-      const candidates = safeTiles.filter(p =>
-        p.x > throneRoom.x && p.x < throneRoom.x+throneRoom.w-1 &&
-        p.y > throneRoom.y && p.y < throneRoom.y+throneRoom.h-1 &&
-        !tacticalKeys.has(keyXY(p.x,p.y)) &&
-        // Leave the chest, the throne's dais and the flank approaches empty.
-        Math.max(Math.abs(p.x-chest.x),Math.abs(p.y-chest.y)) >= 2)
+      const candidates = hallTiles.filter(p => distance(p,chest) >= 2)
         .sort((a,b) => {
           const da=Math.max(Math.abs(a.x-chest.x),Math.abs(a.y-chest.y))
           const db=Math.max(Math.abs(b.x-chest.x),Math.abs(b.y-chest.y))
@@ -7042,14 +7093,7 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
         const claimed = claimSpot(spot)
         spawnTemplate(tmpl,claimed,null,'royalGuard',null,throneRoom.id,null)
       }
-      const surfaceLich = enemies.findIndex(enemy => isSurfaceEnemy(enemy) && enemy.baseName === 'Lich')
-      const lich = ENEMY_TEMPLATE_BY_NAME.Lich
-      const lichSpot = candidates.find(p => validSpot(p,true))
-      if (surfaceLich >= 0 && lichSpot &&
-          spawnTemplate(lich,claimSpot(lichSpot),null,'throneLich',null,throneRoom.id,null)) {
-        const [relocated] = enemies.splice(surfaceLich,1)
-        occupied.delete(keyXY(relocated.x,relocated.y))
-      }
+
     }
     // Vaults spend their most tactical slots first. A backline slot is not a
     // cosmetic label: where the selected family has a ranged-capable member,
@@ -7834,8 +7878,10 @@ function validateDwarvenRuinsStratum() {
       if (!dungeonWalkDistancesWithDoorTraversal(level.map,entry).has(keyXY(room.cx,room.cy)))
         issues.push(`${tag}: throne hall is not accessible by its entrance`)
       const throne = hallRecord.thronePosition
-      if (!throne || level.map[throne.y]?.[throne.x] !== 'dwarventhrone')
+      if (!throne || level.map[throne.y]?.[throne.x] !== 'dwarventhrone') {
         issues.push(`${tag}: missing blocking throne at landmark anchor`)
+        continue
+      }
       const throneCells = dwarvenRoomInterior(room).filter(p => level.map[p.y]?.[p.x] === 'dwarventhrone')
       if (throneCells.length !== 1) issues.push(`${tag}: throne hall must have exactly one throne`)
       if (hallRecord.recipeRevision !== 3) issues.push(`${tag}: unexpected throne recipe revision`)
@@ -7873,9 +7919,28 @@ function validateDwarvenRuinsStratum() {
         issues.push(`${tag}: royal guard count, tier or rarity is invalid`)
       const throneLiches = hallGuards.filter(enemy => enemy.dungeonRole === 'throneLich' && enemy.baseName === 'Lich')
       if (throneLiches.length !== 1) issues.push(`${tag}: throne hall must contain one Lich`)
+      else {
+        const distance = (a,b) => Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))
+        const chest = (floorGround || []).find(item => item.royalThroneChest)
+        const lich = throneLiches[0]
+        if (chest && hallGuards.some(enemy => enemy !== lich &&
+          Math.min(distance(enemy,chest),distance(enemy,throne)) <=
+          Math.min(distance(lich,chest),distance(lich,throne))))
+          issues.push(`${tag}: throne Lich must stand closer to the throne or chest than the other guards`)
+      }
       const royalChests = (floorGround || []).filter(item => item.royalThroneChest)
-      const forward = [[0,-1],[1,0],[0,1],[-1,0]][hallRecord.facing]
-      const expectedChest = {x:throne.x+2*forward[0],y:throne.y+2*forward[1]}
+      const treasury = dwarvenRoyalTreasury(room,throne)
+      const expectedChest = treasury.chest
+      const tileKey = p => keyXY(p.x,p.y)
+      const lockId = dwarvenDungeonLockId(z,'door',[treasury.door])
+      const withoutDoor = dungeonWalkDistancesWithDoorTraversal(level.map,entry,new Set([tileKey(treasury.door)]),true)
+      const withDoor = dungeonWalkDistancesWithDoorTraversal(level.map,entry,null,true)
+      if (level.map[treasury.door.y]?.[treasury.door.x] !== 'dwarvenprisondoorlocked' ||
+          treasury.bars.some(p=>level.map[p.y]?.[p.x] !== 'dwarvenprisonbars') ||
+          treasury.cells.some(p=>withoutDoor.has(tileKey(p)) || !withDoor.has(tileKey(p))) ||
+          throneLiches[0]?.carriedDungeonKey?.keyId !== lockId ||
+          !withoutDoor.has(tileKey(throneLiches[0])))
+        issues.push(`${tag}: royal treasury barrier or key is invalid`)
       if (royalChests.length !== 1 || royalChests[0].x !== expectedChest.x ||
           royalChests[0].y !== expectedChest.y ||
           royalChests[0].kind !== 'chest' || royalChests[0].artifactGuaranteed ||
