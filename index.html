@@ -7691,7 +7691,7 @@ more difficult:
       spawnProjectileAnim(projectilePath, projectile, animationDelay, presentation.delay)
       spawnPlayerProjectileDodge(e, presentation.start + animationDelay - dodgeLead)
       spawnDamageNumber(player.x, player.y, 'Miss!', RENDER_STYLE.damage.miss, presentation.delay + animationDelay)
-      playLootSound('combatMiss', presentation.delay + animationDelay)
+      if (spellAttack !== DEATH_BOLT_CONFIG) playLootSound('combatMiss', presentation.delay + animationDelay)
       log(`You dodge the ${possessive}.`, 'good')
       ArtifactWayfaring.onDodge()
       const impactDelay = presentation.delay + animationDelay
@@ -7712,7 +7712,7 @@ more difficult:
     else dmg = Math.max(1, dmg)
     const incoming = artifactIncomingHit(dmg, e, fate, true, spellAttack ? 'magic' : 'projectile')
     if (incoming.evaded) {
-      playLootSound('combatMiss', animationDelay)
+      if (spellAttack !== DEATH_BOLT_CONFIG) playLootSound('combatMiss', animationDelay)
       ArtifactProfanum.catchArrow(projectile, spellAttack)
       ArtifactOmens.finishAttempt(luck)
       return false
@@ -7722,7 +7722,7 @@ more difficult:
       const presentation = queueEnemyAttackPresentation(animationDelay, !spellAttack)
       spawnProjectileAnim(projectilePath, projectile, animationDelay, presentation.delay)
       if (['dodge', 'evade'].includes(intervention.defense)) {
-        playLootSound('combatMiss', presentation.delay + animationDelay)
+        if (spellAttack !== DEATH_BOLT_CONFIG) playLootSound('combatMiss', presentation.delay + animationDelay)
         ArtifactProfanum.catchArrow(projectile, spellAttack, presentation.delay + animationDelay)
       }
       ArtifactOmens.finishAttempt(luck); updateHud()
@@ -10683,8 +10683,9 @@ more difficult:
       if (!canUseItemsWhileSwimming()) return
       const item = player.inventory[idx]
       const description = itemDefinition(item.kind).description || item.description
+      const recovery = item.kind === 'roastedMeat' ? ` ${itemStatLine(item)}.` : ''
       const floor = item.kind === 'dwarvenkey' ? Number(item.keyId?.split(':')[1]) : NaN
-      log(description + (Number.isInteger(floor) && floor < 0 ? ` Found on floor ${floor}.` : ''), 'info')
+      log(description + recovery + (Number.isInteger(floor) && floor < 0 ? ` Found on floor ${floor}.` : ''), 'info')
     },
     inscription: idx => {
       if (!canUseItemsWhileSwimming()) return
@@ -13918,6 +13919,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       if (bellReturnedToChapel && !bellRung) {
         bellRung = true
         refreshDrunkLines()
+        playLootSound('bellRing')
         log('You ring the bell. Its thunderous peal echoes through the village and beyond. Loud enough to wake the dead. Perhaps, somewhere, it did.', 'good')
         spawnAncientBellLich()
         return
@@ -20108,7 +20110,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       appendItemStatLine(suffix, it, countTag + (!cookedFood && line ? ' | ' : ''),
         cookedFood ? '' : line, (it.geomancyAegis ? ' | Aegis charged' : '') + visibleItemTierTag(it))
       nm.appendChild(suffix)
-      if (cookedFood) {
+      if (cookedFood && it.kind !== 'roastedMeat') {
         const detail = document.createElement('span')
         detail.className = 'inventory-food-detail'
         detail.textContent = line
@@ -20117,7 +20119,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       }
       if (TACTICAL_CONSUMABLE_KINDS.includes(it.kind)) nm.title = itemDefinition(it.kind).description
       row.appendChild(nm)
-      if (cookedFood) {
+      if (cookedFood && it.kind !== 'roastedMeat') {
         const detail = nm.querySelector('.inventory-food-detail')
         const infoBtn = document.createElement('button')
         infoBtn.textContent = '?'
@@ -20129,6 +20131,14 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
           infoBtn.textContent = detail.hidden ? '?' : '×'
           infoBtn.setAttribute('aria-expanded',String(!detail.hidden))
         }
+        row.appendChild(infoBtn)
+      }
+      if (it.kind === 'roastedMeat') {
+        const infoBtn = document.createElement('button')
+        infoBtn.textContent = '?'
+        infoBtn.title = 'Describe Roasted Meat'
+        infoBtn.setAttribute('aria-label', infoBtn.title)
+        infoBtn.onclick = () => ITEM_ACTION_HANDLERS.inspect(idx)
         row.appendChild(infoBtn)
       }
       if (it.kind === 'artifact') {

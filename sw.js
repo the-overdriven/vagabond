@@ -3,7 +3,7 @@
 const CACHE_PREFIX = 'vagabond-';
 const RELEASE = new URL(self.location.href).searchParams.get('release');
 const RELEASE_ID = /^[a-f0-9]{40}$/i.test(RELEASE || '') ? RELEASE : null;
-const CACHE_REVISION = 182;
+const CACHE_REVISION = 183;
 const CACHE_VERSION = CACHE_PREFIX + (RELEASE_ID || 'local-' + CACHE_REVISION);
 const PRECACHE = CACHE_VERSION + '-precache';
 const RUNTIME = CACHE_VERSION + '-runtime';
@@ -66,7 +66,8 @@ const PRECACHE_URLS = [
   './audio/sounds/freesound_community-water-drop-3-84577.mp3',
   './audio/sounds/lesiakower-coin-collect-retro-8-bit-sound-effect-145251.mp3',
   './audio/sounds/dragon-studio-door-slam-478362.mp3',
-  './audio/sounds/soundreality-door-slam-172171.mp3',
+  './audio/sounds/soundreality-door-slam-172171-quieter.mp3',
+  './audio/sounds/freesound_community-old-church-bell-6298.mp3',
   './audio/sounds/universfield-door-slam-229310.mp3',
   './audio/sounds/freesound_community-unlock-the-door-1-46012.mp3',
   './audio/sounds/dragon-studio-door-opening-397990.mp3',

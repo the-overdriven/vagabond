@@ -93,6 +93,8 @@ describe('Guaranteed Dwarven Throne Hall geometry', () => {
         check(royalGuards.length >= 2 && royalGuards.length <= 3 &&
           royalGuards.every(enemy => enemy.tier === 4), 'additional tier-4 royal defenders')
         // Compare the gameplay contract, not incidental generated-item metadata.
+        check(guards.filter(enemy => enemy.dungeonRole === 'throneLich' && enemy.baseName === 'Lich').length === 1,
+          'a Lich from the surface is an additional throne defender')
         // The rule-level royal treasury test separately checks complete save data.
         const chestState = item => ({x:item.x,y:item.y,level:item.level,
           levelKind:item.levelKind,caveIndex:item.caveIndex,kind:item.kind,

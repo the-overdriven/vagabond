@@ -535,8 +535,8 @@ never remove proficiency.
 | Shielding | 20% chance to block a landed melee attack, reducing damage to one-third and preventing critical damage |
 | Marksmanship | Reduce the Short Bow's ranged miss multiplier from 2× to 1.5× |
 
-Melee gear templates classify weapons as blunt, piercing, or slashing. These
-classifications currently have no combat effect.
+Melee gear templates classify weapons as blunt, piercing, or
+slashing. These classifications currently have no combat effect.
 
 Effects scale linearly with proficiency. Shield blocks require an equipped
 shield and do not occur after armor already produces a glancing hit. Shield
@@ -547,12 +547,12 @@ Melee swings and bow shots train their respective skills on hits and misses,
 including zero-damage glances. Attacks stopped by immunity or a target that
 cannot be attacked do not train. Shielding trains on landed incoming melee
 attacks while the player carries a shield. Each monster has a persistent
-**2–6 XP budget per skill** of `clamp(ceil(monster kill XP / 25), 2, 6)`.
-Eligible actions give 1 skill XP, or 2 against enemies at least two tiers above
-the minimum relevant tier. The minimum eligible monster tier is
-`clamp(floor(player level / 5), 1, 5)`; weaker opponents and God Mode award no
-combat skill XP. Budgets persist across saves and replay to prevent indefinite
-training against regenerating or intentionally prolonged opponents.
+**2–6 XP budget per skill** of `clamp(ceil(monster kill XP / 25), 2, 6)`
+. Eligible actions give 1 skill XP, or 2 against enemies at least two
+tiers above the minimum relevant tier. The minimum eligible monster tier
+is `clamp(floor(player level / 5), 1, 5)` ; weaker opponents and God Mode
+award no combat skill XP. Budgets persist across saves and replay to prevent
+indefinite training against regenerating or intentionally prolonged opponents.
 
 For skill value `s`, the next point costs `3 × (1 + floor(s / 25))` skill XP,
 for cumulative requirements **75 / 225 / 450 / 750** at levels **25 / 50 / 75 /
@@ -2273,35 +2273,35 @@ aisle, columns, dais, doorway landings and tactical slots remain clear of
 ambient dressing. Searchable corpses, regular chests and the artifact are placed
 in other rooms.
 
-The hall's own tactical slots are measured relative to its entrance: two
-frontline flankers near column gaps, two supporting defenders farther back, a
-far-side ranged slot when the chosen encounter family includes a shooter, and a
-position for the existing guaranteed Champion. Guards use one of the floor's
-already-selected encounter families and spend the **current depth threat
-budget**; when no shooter is available, the backline is omitted rather than
-inventing a ranged species. The Champion and its existing escort may defend the
-throne instead of a fitted vault, unless the Champion must carry a progression
-key elsewhere. The floor still has exactly one guaranteed Champion and retains
-the same encounter-family count, wander/Alarmed rules, ordinary chest budget. In
-addition, the royal treasury is protected by **2–3 extra Tier-4 enemies** taken
-from the current depth-eligible, common monster pool (`rarity > 0.1`). They
-spawn around the rear portion of the hall, without taking ordinary floor threat
-points or introducing an extra Champion. Their ordinary XP and loot drops still
-apply. Guards remain free to pursue the player; the hall does not lock during
-combat.
+The hall's own tactical slots are measured relative to its entrance: two frontline
+flankers near column gaps, two supporting defenders farther back, a far-side
+ranged slot when the chosen encounter family includes a shooter, and a position for
+the existing guaranteed Champion. Guards use one of the floor's already-selected
+encounter families and spend the **current depth threat budget**; when no shooter
+is available, the backline is omitted rather than inventing a ranged species.
+The Champion and its existing escort may defend the throne instead of a fitted
+vault, unless the Champion must carry a progression key elsewhere. The floor
+still has exactly one guaranteed Champion and retains the same encounter-family
+count, wander/Alarmed rules, ordinary chest budget. In addition, the royal
+treasury is protected by **2–3 extra Tier-4 enemies** plus one Lich moved from
+the surface outside the ordinary guard budget. The Tier-4 enemies are taken from
+the current depth-eligible, common monster pool (`rarity > 0.1`). They spawn
+around the rear portion of the hall, without taking ordinary floor threat points
+or introducing an extra Champion. Their ordinary XP and loot drops still apply.
+Guards remain free to pursue the player; the hall does not lock during combat.
 
 The throne recipe is revision 3. The progression gate **cannot** occupy the
 throne entrance: it belongs on the mandatory route to the sealed mine. The
 throne hall can still have an ordinary closed or locked door under the normal
-doorway rules. The royal chest guarantees **one item plus 450–900 gold** (before
-the world-gold multiplier): **60%** chance of prefixed equipment with a Tier-4
-or Tier-5 base, or **40%** chance of a tier-5-source artifact. It is separate from the
-existing guaranteed artifact chest and therefore sometimes gives a second
-artifact. The outcome is rolled by the seeded gameplay RNG when opened, just
-like ordinary chests; no respawning or reward reroll on save/load. This remains
-a landmark rather than a new boss or interactive throne. Landmark role
-positions, family assignments and enemy affiliations are persisted with existing
-room and monster records; loading never repopulates or rerolls the hall.
+doorway rules. The royal chest guarantees **one item plus 450–900 gold**
+(before the world-gold multiplier): **60%** chance of prefixed equipment with
+a Tier-4 or Tier-5 base, or **40%** chance of a tier-5-source artifact. It is
+separate from the existing guaranteed artifact chest and therefore sometimes
+gives a second artifact. The outcome is rolled by the seeded gameplay RNG when
+opened, just like ordinary chests; no respawning or reward reroll on save/load.
+This remains a landmark rather than a new boss or interactive throne. Landmark
+role positions, family assignments and enemy affiliations are persisted with
+existing room and monster records; loading never repopulates or rerolls the hall.
 
 ### Rooms, vaults, tactical encounters and loot (v61)
 
@@ -4850,15 +4850,16 @@ cannot target an invisible player, so Invisibility is removable only by a
 caster that can actually see that player. No eligible buff means no Dispel
 attempt or target-selection RNG.
 
-Death Bolt has **unlimited ammunition** and shares arrow/stone rules for ranged
-SPD-based dodge (2× normal), armor glancing blows, and critical hits. Its damage
-roll ignores numeric DEF. Ordinary ranged misses deal no damage; glancing may deal zero; an actual
-non-glancing hit deals at least 1. Like ordinary projectiles, Death Bolt cannot
-pass through projectile-blocking terrain or living ground creatures, but can
-pass through flying creatures. A blocked line removes Death Bolt from that
-turn's eligible spell pool without consuming a cast or an RNG roll; the monster
-can still pursue or choose another spell. True Sight is required to target an
-invisible player. Sanctuary protections remain in force.
+Dodging a Death Bolt uses the regular dodge feedback without playing the weapon
+miss sound. Death Bolt has **unlimited ammunition** and shares arrow/stone rules
+for ranged SPD-based dodge (2× normal), armor glancing blows, and critical hits.
+Its damage roll ignores numeric DEF. Ordinary ranged misses deal no damage;
+glancing may deal zero; an actual non-glancing hit deals at least 1. Like ordinary
+projectiles, Death Bolt cannot pass through projectile-blocking terrain or living
+ground creatures, but can pass through flying creatures. A blocked line removes
+Death Bolt from that turn's eligible spell pool without consuming a cast or an
+RNG roll; the monster can still pursue or choose another spell. True Sight is
+required to target an invisible player. Sanctuary protections remain in force.
 
 The supplied pixel-art skull is rendered as a `deathBolt` projectile in tile
 mode (with an ASCII skull fallback), travelling for **650 ms** compared with
@@ -8899,7 +8900,7 @@ the ability cannot cast Identification, Homecoming or Wayfaring.
 | Last Stand | bulwark | Crossing from **above 25% HP to 25% or lower**, while surviving, grants **50% incoming damage reduction** for the triggering reaction and the next **3 player turns** (not for the triggering damage), with a **50-turn cooldown**. Damage costs bypass it. |
 | Pain Eater | bulwark | Each separate HP-loss event adds **+1 damage** to the next melee attack action. This charge is spent on an attack, **including misses**, and applies to at most the first landed blow of a GRACE series. Damage taken during Blood Pact charges the next attack instead. |
 | Plague Mail | bulwark | **+1 DEF** per poisoned, living enemy within **2 tiles at the same Z level**, without an extra cap. A damaging eligible attack from a poison-capable foe has **100% poison application chance** instead of the usual 30%; normal immunity rules still apply. |
-| Rhythm Guard | bulwark | A second **damaging direct hit in the same player attack action** (such as a GRACE follow-up) prepares a single guard. The next landed incoming blow deals **50% less damage**. The popup appears when the guard is prepared, and absorption is reported in the log. Extra targets of later AoE effects do not count. |
+| Rhythm Guard | bulwark | A prepared guard halves the next landed blow. |
 | Sacred Aegis | bulwark | Absorbs the next damaging melee, projectile or direct spell hit, then recharges over **10 player turns**. Does not absorb poison ticks, terrain, traps or HP costs. Equipping another artifact cannot reset recharge. |
 | Taunt | bulwark | Increases enemy detection radius by **3 tiles** and suppresses strength-based bow avoidance and ranged spacing, but never fear or invisibility. |
 | Tideguard | bulwark | While standing on unfrozen **water or river** terrain, armor grants **+20% DEF** (rounded down from the ordinary pre-conditional DEF basis) and shields grant **+15 percentage points** to normal melee block chance. Both slot effects may operate together, but duplicate copies of either effect do not stack. Frozen rivers and lake ice do not qualify. |
@@ -8926,7 +8927,7 @@ the ability cannot cast Identification, Homecoming or Wayfaring.
 | Retribution | martial | Stores **HP actually lost except damage caused by dungeon traps** while equipped; the next damaging melee strike gains **floor(50% × qualifying HP lost)** as added damage. A miss keeps the charge; the next hit spends it. Trap damage still harms the hero normally, but never increases the stored charge. |
 | Riposte | martial | A **successful shield block** or an enemy **glancing melee hit** prepares +50% on the next damaging melee strike. A miss keeps the charge; removing the Riposte weapon clears it. |
 | Shadow Strike | martial | A melee hit begun while invisible deals **50% more damage**. Invisibility is checked independently at the start of each strike, including additional strikes. |
-| Silence | martial | Each damaging melee hit has a **30%** chance to suppress supernatural abilities for **3 player turns**, including ordinary spells, Gaze, Wail, magical self-healing and summoning. Suppression is checked before activation RNG or cooldowns. Ordinary attacks and movement still work. |
+| Silence | martial | 30% on damaging melee hits. Blocks magic for 10 turns. |
 | Slow | martial | Each damaging melee hit has a **30%** chance to apply **Slow for 3 player turns**. |
 | Soul Eater | martial | Every player-credited kill of a **non-undead humanoid** has a **50%** chance to create a hostile `ghost of <victim>` on a free safe neighboring floor tile on the same global Z level. Only **one** Soul Eater ghost can be alive anywhere in the world at once. The ghost has **half the slain creature’s maximum HP, ATK, DEF, SPD and GRACE** (rounded to nearest integer, minimum 1 for HP/ATK/SPD), but retains Ghost species behavior, including ethereal and invisibility. It does not inherit the victim’s gear, abilities, prefix or loot. It grants normal stat-based **XP**, but drops **nothing**. Killing that ghost with player credit awards **Soul Fed: +1 ATK for 300 player turns**, with **independent uncapped stack expiries**. |
 | Soulburst | martial | Killing a foe with a direct melee strike bursts over a **7×7** area centered on the victim. Other enemies in sight on the same Z level take damage with **30% of the killing strike's damage** before their own DEF reduction. Bursts cannot trigger further bursts or weapon powers; the player is unharmed. |
@@ -8936,6 +8937,15 @@ the ability cannot cast Identification, Homecoming or Wayfaring.
 | Shield Mastery | shields | **+10 percentage points** to normal shield block chance, without removing existing Shielding skill rules. |
 | Vengeful Precision | shields | A successful ordinary melee shield block readies **+8 percentage points** critical chance for the next individual melee weapon strike. The strike consumes it even if it misses, and a second block cannot stack another charge. Shield Bash does not spend it. Removing the shield clears it. |
 
+**Rhythm Guard.** A second **damaging direct hit in the same player attack action**
+(such as a GRACE follow-up) prepares a single guard. The next landed incoming
+blow deals **50% less damage**. The popup appears when the guard is prepared, and
+absorption is reported in the log. Extra targets of later AoE effects do not count.
+
+**Silence.** Each damaging melee hit has a **30%** chance to suppress
+supernatural abilities for **10 player turns**, including ordinary spells,
+Gaze, Wail, magical self-healing and summoning. Suppression is checked
+before activation RNG or cooldowns. Ordinary attacks and movement still work.
 
 Dancer uses the same pre-conditional defense basis as Brace, Vigorplate and
 Tideguard, so percentages never compound. Only actual, voluntary legal
@@ -9586,10 +9596,10 @@ roll and the strongest-kill record. An already spent attempt never resets.
 
 Death resolves the trinket roll before conversion, using one shared snapshot of
 strength and MF. Conversion and Disarm are synchronous seeded decisions; item
-placement, automatic collection and hidden identification follow the existing
-loot rules. Disarm does not reveal rarity or artifact status through drop
-feedback. Death drops still use their usual rarity sounds and visuals. Each equipment instance is delivered at most
-once, including stolen gear recovered after Disarm.
+placement, automatic collection and hidden identification follow the existing loot
+rules. Disarm does not reveal rarity or artifact status through drop feedback.
+Death drops still use their usual rarity sounds and visuals. Each equipment
+instance is delivered at most once, including stolen gear recovered after Disarm.
 
 The level-11 target of 3–5 additional gear artifacts is a balance estimate, not
 a guaranteed outcome. The calibration script
@@ -9902,11 +9912,11 @@ exactly one scroll to the available stock. The stock config key is
 
 Homecoming cannot be read inside the surface Temple sanctuary that monsters
 avoid. This also applies when casting it from a Spell Cairn. Carrying Exile
-or Drifter prevents reading Homecoming, even if unidentified. A
-blocked attempt consumes no scroll, turn or RNG (including berserk frenzy) and
-does not create or replace the bound Scroll of Wayfaring. The log names a known
-blocking power, or uses a generic message if none is identified. The restriction
-does not block reading an existing Scroll of Wayfaring.
+or Drifter prevents reading Homecoming, even if unidentified. A blocked
+attempt consumes no scroll, turn or RNG (including berserk frenzy) and
+does not create or replace the bound Scroll of Wayfaring. The log names
+a known blocking power, or uses a generic message if none is identified.
+The restriction does not block reading an existing Scroll of Wayfaring.
 
 ## Scroll of Wayfaring
 
@@ -10749,9 +10759,25 @@ traveller purchase price (72% of ordinary buy value, at least one gold),
 preventing profit from immediate resale of unchanged goods. Prices are
 calculated when trading, not stored or recalculated each world turn.
 
-The surface is divided into a fixed 3 × 3 grid after world rotation. Each region tracks its initial living surface monster population, excluding far-wandering monsters. Only player-credited deaths of those original monsters count toward clearance, in their original region regardless of subsequent movement. Later spawns do not change the baseline. At 70% or more, the region is cleared. A white message announces the clearance and the player gains one reputation point once per region. The region can add one traveller permanently, up to **five slots worldwide**, including debug travellers and pending successors. Worlds already above the limit lose excess slots through normal departures. Every 32 surface turns, eligible regions are checked in grid order; at most one successful spawn occurs per check. A new traveller starts on safe connected ordinary terrain in that region, more than 50 tiles from other travellers, living surface monsters and the player, with a reachable edge destination. Merchants unlocked by clearing a region have a **5%** chance to
-be poor and **40%** to be modest, compared with **15%** and **30%** for other
-merchants. If no valid placement exists, eligibility persists for later retries. The original population membership, counts and regional unlocks persist in saves and replay snapshots. Runtime spawns (regional and replacement) require more than 50 Chebyshev tiles from every living surface monster, other traveller and the player. Initial world generation retains its separate placement rules.
+The surface is divided into a fixed 3 × 3 grid after world rotation. Each region
+tracks its initial living surface monster population, excluding far-wandering
+monsters. Only player-credited deaths of those original monsters count toward
+clearance, in their original region regardless of subsequent movement. Later spawns
+do not change the baseline. At 70% or more, the region is cleared. A white message
+announces the clearance and the player gains one reputation point once per region.
+The region can add one traveller permanently, up to **five slots worldwide**,
+including debug travellers and pending successors. Worlds already above the limit
+lose excess slots through normal departures. Every 32 surface turns, eligible
+regions are checked in grid order; at most one successful spawn occurs per check.
+A new traveller starts on safe connected ordinary terrain in that region, more
+than 50 tiles from other travellers, living surface monsters and the player, with
+a reachable edge destination. Merchants unlocked by clearing a region have a **5%**
+chance to be poor and **40%** to be modest, compared with **15%** and **30%**
+for other merchants. If no valid placement exists, eligibility persists for later
+retries. The original population membership, counts and regional unlocks persist
+in saves and replay snapshots. Runtime spawns (regional and replacement) require
+more than 50 Chebyshev tiles from every living surface monster, other traveller
+and the player. Initial world generation retains its separate placement rules.
 
 Initial and replacement travellers begin in the outer 15% of a map side, with a destination in the
 opposite side's outer 15%, on ordinary terrain rather than entrances or buildings. Both must belong to the Temple's connected foot-
@@ -10806,8 +10832,7 @@ name matches the new character is renamed before the new replay starts.
 
 ### Merchant escorts and reputation
 
-WebLLM dialogue treats the player as liked at **5–10 reputation** and famous
-and liked above **10**.
+WebLLM sees **5–10 reputation** as liked and **11+** as famous and liked.
 
 A travelling merchant can ask for an escort if the player has no active
 escort, the merchant is in a nonempty region with fewer than 70% of its original
@@ -11007,7 +11032,25 @@ is independent; changing topic or closing the menu discards pending answers.
 Submitted questions appear in the message log before the answer, even if AI
 is unavailable. The browser console reports selected knowledge, dispatched
 prompts and raw model responses for local dialogue diagnostics.
-Unavailable AI or knowledge produces a neutral failure message, not Gossip. Share news keeps the latest 200 complete logged messages and a separate successful-read cursor for each NPC in optional presentation data in current saves; history and cursors reset for a new character or world and are restored after replay. When the player attacks a living beast and then breaks away while it is still alive, the retreat becomes a reportable event. Merely spotting a beast does not count. New reportable events take precedence; if none exist, earlier events may be revisited. Routine combat, failed food searches, technical notices, blocked actions and NPC speech are excluded. Reports use first-person player speech in the user role, separate from the experienced Hunter's persona. The selection considers the two strongest named opponents by loot strength (actual enemy stats or species templates), fatal encounters, serious injuries, discoveries, quests and unusual magic. Up to six distinct reports are presented chronologically. Replies target 40 words and are capped at 60 at sentence boundaries, with a 150-token budget. Successful replies advance the cursor and are logged; failed generation does not advance it. The reports and reaction can inform subsequent Ask anything questions until another topic is selected or the menu closes. The Hunter knows the player's name after accepting a hunt. Dialogue is presentation-only and consumes no gameplay RNG or turns.
+
+Unavailable AI or knowledge produces a neutral failure message, not Gossip. Share
+news keeps the latest 200 complete logged messages and a separate successful-read
+cursor for each NPC in optional presentation data in current saves; history and
+cursors reset for a new character or world and are restored after replay. When the
+player attacks a living beast and then breaks away while it is still alive, the
+retreat becomes a reportable event. Merely spotting a beast does not count. New
+reportable events take precedence; if none exist, earlier events may be revisited.
+Routine combat, failed food searches, technical notices, blocked actions and NPC
+speech are excluded. Reports use first-person player speech in the user role,
+separate from the experienced Hunter's persona. The selection considers the two
+strongest named opponents by loot strength (actual enemy stats or species templates),
+fatal encounters, serious injuries, discoveries, quests and unusual magic. Up to
+six distinct reports are presented chronologically. Replies target 40 words and are
+capped at 60 at sentence boundaries, with a 150-token budget. Successful replies
+advance the cursor and are logged; failed generation does not advance it. The reports
+and reaction can inform subsequent Ask anything questions until another topic is
+selected or the menu closes. The Hunter knows the player's name after accepting
+a hunt. Dialogue is presentation-only and consumes no gameplay RNG or turns.
 
 ## Procedurally generated quests
 
@@ -11779,7 +11822,7 @@ Important mystery systems currently include:
 <details>
   <summary>Details</summary>
 
-The Temple has a bell tower where the bell is missing.
+The Temple bell is missing. Once restored, it peals when the player rings it.
 
 A huge brass bell exists elsewhere.
 

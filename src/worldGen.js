@@ -7042,6 +7042,14 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
         const claimed = claimSpot(spot)
         spawnTemplate(tmpl,claimed,null,'royalGuard',null,throneRoom.id,null)
       }
+      const surfaceLich = enemies.findIndex(enemy => isSurfaceEnemy(enemy) && enemy.baseName === 'Lich')
+      const lich = ENEMY_TEMPLATE_BY_NAME.Lich
+      const lichSpot = candidates.find(p => validSpot(p,true))
+      if (surfaceLich >= 0 && lichSpot &&
+          spawnTemplate(lich,claimSpot(lichSpot),null,'throneLich',null,throneRoom.id,null)) {
+        const [relocated] = enemies.splice(surfaceLich,1)
+        occupied.delete(keyXY(relocated.x,relocated.y))
+      }
     }
     // Vaults spend their most tactical slots first. A backline slot is not a
     // cosmetic label: where the selected family has a ranged-capable member,
@@ -7863,6 +7871,8 @@ function validateDwarvenRuinsStratum() {
             (ENEMY_TEMPLATES.find(t=>t.name === enemy.baseName)?.rarity ?? 1) <=
               (cfg.encounters?.dominantRarityCutoff ?? .1)))
         issues.push(`${tag}: royal guard count, tier or rarity is invalid`)
+      const throneLiches = hallGuards.filter(enemy => enemy.dungeonRole === 'throneLich' && enemy.baseName === 'Lich')
+      if (throneLiches.length !== 1) issues.push(`${tag}: throne hall must contain one Lich`)
       const royalChests = (floorGround || []).filter(item => item.royalThroneChest)
       const forward = [[0,-1],[1,0],[0,1],[-1,0]][hallRecord.facing]
       const expectedChest = {x:throne.x+2*forward[0],y:throne.y+2*forward[1]}

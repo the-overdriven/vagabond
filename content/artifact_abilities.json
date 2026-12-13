@@ -1284,10 +1284,10 @@
     "silence": {
       "passive": true,
       "name": "Silence",
-      "description": "Damaging melee hits have a 30% chance to prevent enemy spellcasting for 3 player turns.",
+      "description": "Damaging melee hits have a 30% chance to prevent enemy spellcasting for 10 player turns.",
       "enabled": true,
       "chance": 0.3,
-      "duration": 3,
+      "duration": 10,
       "priceBonus": 190
     },
     "confusion": {

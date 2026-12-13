@@ -33,7 +33,8 @@ const LootAudio = (() => {
     ['waterFill', ['freesound_community-water-drop-3-84577.mp3']],
     ['theft', ['lesiakower-coin-collect-retro-8-bit-sound-effect-145251.mp3']],
     ['doorClose', ['dragon-studio-door-slam-478362.mp3']],
-    ['doorBash', ['soundreality-door-slam-172171.mp3']],
+    ['doorBash', ['soundreality-door-slam-172171-quieter.mp3']],
+    ['bellRing', ['freesound_community-old-church-bell-6298.mp3']],
     ['doorBreach', ['universfield-door-slam-229310.mp3']],
     ['doorUnlock', ['freesound_community-unlock-the-door-1-46012.mp3']],
     ['doorOpen', ['dragon-studio-door-opening-397990.mp3', 'soundreality-opening-door-411632.mp3']],
@@ -53,7 +54,7 @@ const LootAudio = (() => {
     names.map(name => [name, lootCues.has(cue) ? `audio/sounds/loot/${name}` : `audio/sounds/${name}`]))
   const actionCues = new Set([
     'bowDrop', 'crateBreak', 'pickaxe', 'waterFill',
-    'doorClose', 'doorBash', 'doorBreach', 'doorUnlock', 'doorOpen', 'doorLocked', 'corpseLoot'
+    'doorClose', 'doorBash', 'doorBreach', 'doorUnlock', 'doorOpen', 'doorLocked', 'bellRing', 'corpseLoot'
   ])
   const lastVariant = new Map()
   const combatCues = new Set(['combatHit', 'combatGlance', 'combatBlock', 'combatMiss', 'arrowHit'])

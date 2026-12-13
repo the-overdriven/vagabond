@@ -560,8 +560,8 @@ test('worker serves the regional soundtrack fallbacks and loot cues without a ne
   const sourceFiles = ['musicAudio.js','lootAudio.js']
   ctx.html=fs.readFileSync(path.join(root,'index.html'),'utf8')
   for (const name of sourceFiles) assert.ok(vm.runInContext('requiredFiles(html)',ctx).includes('./src/'+name))
-  assert.equal(assets.length,44)
-  assert.equal(assets.filter(asset => asset.startsWith('./audio/sounds/')).length,42)
+  assert.equal(assets.length,45)
+  assert.equal(assets.filter(asset => asset.startsWith('./audio/sounds/')).length,43)
   assert.ok(assets.includes('./audio/music/rpg_ambience_-_exploration.mp3'))
   assert.ok(assets.includes('./audio/music/dark-fantasy-gothic-dungeon.mp3'))
   for(const asset of assets){
