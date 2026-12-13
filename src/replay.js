@@ -813,6 +813,11 @@ async function playNextReplayAction() {
 }
 
 function startReplayPlayback() {
+  stopAutoFight()
+  if (autoFightExchangePending) {
+    log('Finish the current attack before playing the replay.', 'info')
+    return
+  }
   closeNpcMenu()
   replayActionDiagnostics = []
   replayCurrentActionIndex = null

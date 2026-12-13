@@ -132,8 +132,10 @@ function tryEnemySpell(e) {
     if (!ordinary.length || !chance(ENEMY_SPELL_CHANCE)) return false
     spell = pick(ordinary.flatMap(name => Array(name === 'deathBolt' ? ENEMY_DEATH_BOLT_WEIGHT : 1).fill(name)))
   }
-  if (['weaken','slow','disarm','dispel'].includes(spell)) {
+  const debuffsPlayer = ['weaken','slow','disarm','dispel'].includes(spell)
+  if (debuffsPlayer) {
     if (ArtifactWayfaring.divert(e,effectiveAggroRange(e),true)) return true
+    noteNewAutoFightAttacker(e)
     WanderingTravellers.escortPlayerAttacked()
   }
   if (spell === 'weaken') {
@@ -214,7 +216,8 @@ function tryEnemySpell(e) {
     log(`The ${e.name} dispels your ${buff.label}!`, 'bad')
     spawnDamageNumber(player.x, player.y, `${buff.label} dispelled!`, '#c7a5f6', 0, SUMMON_ANIM_MS)
   }
-  clearAutoPath()
+  if (debuffsPlayer || spell === 'deathBolt') interruptAutoPathFromEnemyAttack(e)
+  else clearAutoPath()
   checkPlayerHealthWarning()
   return true
 }

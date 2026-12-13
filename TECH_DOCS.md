@@ -604,10 +604,13 @@ cleared so the canvas keeps its existing stylesheet/default cursor. Clicking a
 visible, non-adjacent enemy uses normal auto-pathing toward its clicked tile,
 including the path preview on hover. Once clicked, auto-travel follows that
 particular creature: before each next step it refreshes the route when the
-target changes position or the way ahead becomes blocked. Reaching melee range
-attacks through the ordinary movement/combat rules. The pursuit ends if the
-creature dies, becomes unseen, leaves the visible screen or level, or cannot be
-reached using known terrain. Clicking empty ground still targets a fixed tile.
+target changes position or the way ahead becomes blocked. When the selected
+creature enters melee range, the route ends and hands off to auto-fight.
+Its low-HP cutoff applies before the first swing. The selected creature's
+attacks and targeted spells do not interrupt the route. An attack
+from another creature, forced movement, or a status that blocks or redirects
+walking can still end the pursuit. The pursuit also ends if the target dies,
+becomes unseen, leaves the screen or level, or cannot be reached. Clicking empty ground still targets a fixed tile.
 Unreachable targets do not start a route. Coarse-pointer/mobile input does not
 use this cursor or desktop monster-click behavior. Both sword and bow SVGs are
 prioritized with the essential startup images. The game rasterizes them into
@@ -6199,7 +6202,23 @@ rule is unchanged.
 
 # 24. Combat
 
-Combat occurs when the player attempts to move into an adjacent enemy.
+Moving into an adjacent enemy makes one melee attack. Auto-fight repeats that
+same melee action against one adjacent, visible creature, including passive monsters. 
+It never approaches, chases or switches targets, and each attack gives the world its
+normal turn. It stops strictly below **20% max HP**, using the same threshold
+as the blinking health bar. Another hostile creature interrupts when it newly
+acquires or directly targets the player. A creature that simply comes into view
+or passes nearby does not interrupt. Damage, poison, roots and misses do not
+interrupt by themselves. The sequence also ends if the target is defeated or
+unavailable, the player is displaced, or frenzy takes over target selection.
+Manual melee remains available at low HP.
+
+An auto-fight swing uses ordinary combat rules, including follow-up strikes,
+enemy abilities, and passive artifact effects. At the end of the player’s
+attack, the enemy presentation waits at least **180 ms** before showing its
+response. The HP bar follows the displayed hit. Auto-fight waits at least
+**240 ms** after the exchange’s presentation before submitting its next swing.
+Enemy actions and RNG resolve without waiting for either delay.
 
 Attack range:
 
@@ -12561,6 +12580,19 @@ Therefore:
 
 # 69. UI Controls
 
+Left-click a monster with a melee weapon or bare fists to auto-fight. A
+non-adjacent target is approached first. On touch screens, inspect the
+enemy and tap the sword in the upper-right corner of its inspection panel.
+For a distant enemy, this starts the same pursuit and begins auto-fight upon
+entering melee range. The centered sword icon changes to a stop icon during auto-fight. An unavailable action
+is dimmed, with the reason in its accessible label.
+The game outlines the selected enemy in tile and ASCII views. Click it again,
+press Escape or tap the stop icon in the mobile inspection panel to end the sequence. A movement input ends
+auto-fight and performs that move or bump attack after any committed exchange.
+Clicking or tapping the floor during the exchange can queue normal movement after the current
+presentation. A bow click still shoots. Closing or changing sessions does not
+carry over an active auto-fight.
+
 Clicking or tapping the speaker icon opens the audio controls below it.
 The panel contains the soundtrack volume slider and the master mute button.
 Click outside the panel, press Escape, or use the speaker icon again to close
@@ -13566,7 +13598,8 @@ not raw keyboard events. Current action types are:
 - `move` - one requested grid movement, including movement into an enemy
   (attack), an NPC (interaction), or an otherwise non-walkable destination;
   movement with Auto-Forage enabled also carries the automatic search intent
-  (see §48);
+  (see §48). Each auto-fight swing records an ordinary `move`; the active
+  sequence, stop controls and presentation pacing do not enter the save or tape;
 - `shoot` - a successful Short Bow firing action, recorded against one enemy ID
   and its tile at the time of firing;
 - `inspect` - inspect / surroundings action;

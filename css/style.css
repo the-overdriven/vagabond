@@ -1684,7 +1684,7 @@ body.hint-collapsed #hint .panel-toggle {
   color: var(--t5);
 }
 
-#mobileInfoPanel {
+#mobileInspection {
   display: none;
 }
 
@@ -2236,7 +2236,7 @@ body:has(#raceOverlay.show) #hud .stat:not(.stat-actions) {
     box-sizing: border-box;
   }
 
-  body.overlay-open #mobileInfoPanel {
+  body.overlay-open #mobileInspection {
     display: none;
   }
 
@@ -2373,6 +2373,41 @@ body:has(#raceOverlay.show) #hud .stat:not(.stat-actions) {
     min-width: 0;
     overflow-y: auto;
     overflow-wrap: anywhere;
+  }
+
+  #mobileInspection {
+    display: block;
+    position: relative;
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  #btnMobileAutoFight.slbtn {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+  }
+
+  #btnMobileAutoFight svg {
+    display: block;
+    width: 22px;
+    height: 22px;
+    fill: currentColor;
+  }
+
+  #btnMobileAutoFight .auto-fight-stop,
+  #btnMobileAutoFight.is-fighting .auto-fight-sword { display: none; }
+  #btnMobileAutoFight.is-fighting .auto-fight-stop { display: block; }
+
+  #btnMobileAutoFight.slbtn[hidden] { display: none; }
+
+  #mobileInspection:has(#btnMobileAutoFight:not([hidden])) #mobileInfoPanel :is(.nm, .nm + *) {
+    padding-right: 36px;
   }
 
   #mobileInfoPanel img {

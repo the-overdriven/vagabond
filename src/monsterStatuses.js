@@ -61,21 +61,23 @@ function tryEnemyGazeOrWail(e) {
   if (enemyHasAbility(e, 'petrifyingGaze') && distance <= 3 &&
       turnCount >= e.gazeReadyTurn && chance(0.25)) {
     WanderingTravellers.escortPlayerAttacked()
+    noteNewAutoFightAttacker(e)
     e.gazeReadyTurn = turnCount + 6
     if (ArtifactOmens.reflect(e,'gazeTurns',3)) return true
     player.gazeTurns = 3
-    clearAutoPath()
+    interruptAutoPathFromEnemyAttack(e)
     log(`The ${e.name}'s petrifying gaze stiffens your limbs! (−3 SPD, −3 GRACE)`, 'bad')
     spawnDamageNumber(player.x, player.y, 'Petrified!', '#b8b8b8')
     return true
   }
   if (enemyHasAbility(e, 'wail') && distance <= 4 && turnCount >= e.wailReadyTurn && chance(0.25)) {
     WanderingTravellers.escortPlayerAttacked()
+    noteNewAutoFightAttacker(e)
     e.wailReadyTurn = turnCount + 8
     if (ArtifactOmens.reflect(e,'confusionTurns',5)) return true
     player.confusionTurns = 5
     player.confusionSourceId = e.id
-    clearAutoPath()
+    interruptAutoPathFromEnemyAttack(e)
     log(`The ${e.name} unleashes a piercing wail! You are confused!`, 'bad')
     spawnDamageNumber(player.x, player.y, 'Confused!', '#dba3fa')
     return true

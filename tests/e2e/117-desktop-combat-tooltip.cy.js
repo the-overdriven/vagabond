@@ -132,9 +132,11 @@ describe('Desktop combat enemy tooltip', () => {
         check(desktopCombatTooltipEnemy===null,'movement clears pinned target')
         check(tooltip.dataset.autoCombat!=='true' && tooltip.style.display==='none','movement hides pinned tooltip')
 
-        // A distant enemy now uses the existing auto-path, while its final
-        // occupied tile still resolves through ordinary melee/replay logic.
+        // Clicking a distant enemy approaches it, then auto-fights from the
+        // first adjacent tile using the normal melee resolver.
         const distant=makeEnemy('Goblin',43,41)
+        distant.aggro=3
+        enemyTurn=()=>{turnCount++}
         const rect=canvas.getBoundingClientRect()
         const clientX=rect.left+(distant.x-camX+0.5)*TILE_PX*rect.width/canvas.width
         const clientY=rect.top+(distant.y-camY+0.5)*TILE_PX*rect.height/canvas.height
@@ -158,14 +160,17 @@ describe('Desktop combat enemy tooltip', () => {
         await new Promise((resolve,reject)=>{
           const deadline=Date.now()+5000
           const wait=()=>{
-            if(distant.hp<100) resolve()
-            else if(Date.now()>deadline) reject(new Error('auto-path did not reach and attack the distant enemy'))
+            if(distant.hp<=96 && autoFight?.target===distant) resolve()
+            else if(Date.now()>deadline) reject(new Error('auto-path did not start repeated attacks against the distant enemy'))
             else setTimeout(wait,20)
           }
           wait()
         })
-        check(autoPath===null,'attacking the target ends the route')
+        check(autoPath===null,'auto-fight takes over the finished route')
+        check(Math.max(Math.abs(distant.x-player.x),Math.abs(distant.y-player.y))===1,
+          'the player stays adjacent to the target')
       } finally {
+        stopAutoFight()
         chance=oldChance;damageRoll=oldDamage;enemyTurn=oldEnemyTurn;npcTurn=oldNpcTurn
       }
     })()`))

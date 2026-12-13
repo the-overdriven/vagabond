@@ -550,6 +550,11 @@ function requestSaveDownload(json, filename) {
 }
 
 function saveGame() {
+  stopAutoFight()
+  if (autoFightExchangePending) {
+    log('Finish the current attack before saving.', 'info')
+    return
+  }
   if (replayPlaying) {
     log('Cannot save while watching a replay.', 'info')
     return
@@ -601,6 +606,8 @@ function saveGame() {
 }
 
 function loadGameFromObject(data, opts = {}) {
+  if (autoFightExchangePending) throw new Error('Finish the current attack before loading.')
+  stopAutoFight()
   WanderingTravellers.resetDebugCycle()
   toggleTrade(false)
   serviceNpc = null

@@ -5,8 +5,6 @@ highest prio: deeper dungeons for endgame
 !1 [text] 📝 "dwarven remains. Dwarven remains lie amid the abandoned settlement."
 !1 [text] 📝 old dwarven remains -> too generic sometimes
 !2 [graphics] 🎨 there are no tiles for fortifications (ruined defensive positions) and broken-down door on floor
-!2 [worldgen] 🌍 dwarven columns on surface should remove tree tiles if they are rendered over them
-!3 [combat] ⚔️ "it's not too late to retreat!" -> actually it is too late, they should get alarmed in next turn when it happens
 !3 [monsters] 👹 add silk slug
 !3 [ui] 🖥️ bestiary sort by name,strength,amount + show amount on mobile
 
@@ -630,7 +628,15 @@ more difficult:
     </div>
   </div>
   <div id="logpanel"></div>
-  <div id="mobileInfoPanel">Tap an enemy or NPC to inspect it.</div>
+  <div id="mobileInspection">
+    <div id="mobileInfoPanel">Tap an enemy or NPC to inspect it.</div>
+    <button id="btnMobileAutoFight" class="slbtn" type="button" aria-label="Auto-fight" hidden disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path class="auto-fight-sword" d="M12 2.5 15 6v8h2.5v2H13v3.5h1.5v2h-5v-2H11V16H6.5v-2H9V6z"/>
+        <rect class="auto-fight-stop" x="6" y="6" width="12" height="12" rx="1"/>
+      </svg>
+    </button>
+  </div>
   <div id="mobilePortraitOverlay" aria-hidden="true">
     <img alt="Expanded portrait">
   </div>
@@ -4742,9 +4748,13 @@ more difficult:
     equip: {weapon: null, shield: null, armor: null, blackkey: null},
     inventory: [],
   }
+  function playerHpIsLow(hp, maxHp) {
+    return hp > 0 && hp < maxHp * 0.20
+  }
+
   // Observe health changes at rule resolution, never from animation callbacks.
   function checkPlayerHealthWarning() {
-    const low = player.hp > 0 && player.hp < playerMaxHp() * 0.20
+    const low = playerHpIsLow(player.hp, playerMaxHp())
     if (low && !player.lowHpWarningActive) log("You're hurt badly.", 'bad')
     player.lowHpWarningActive = low
   }
@@ -7229,7 +7239,8 @@ more difficult:
     WanderingTravellers.escortPlayerAttacked()
     AdaptivePlayerTrolling.onCombatAttack(turnCount)
     revealEnemyInvisibility(e)
-    clearAutoPath()
+    interruptAutoPathFromEnemyAttack(e)
+    noteNewAutoFightAttacker(e)
     const enemyWeapon = e.humanoid && isWeaponItem(e.equipment)
       ? e.equipment : null
     const weaponText = enemyWeapon ? ` with their ${enemyWeapon.base}` : ''
@@ -7288,7 +7299,9 @@ more difficult:
     dmg = intervention.damage
     if (player.equip.shield) trainCombatSkill('shielding', e)
     const maxHpBeforeHit = playerMaxHp()
+    const hpBeforeHit = player.hp
     const effectiveDamage = artifactLosePlayerHp(dmg,{directHit:true})
+    recordAutoFightHealthImpact(hpBeforeHit, maxHpBeforeHit, effectiveDamage, attackPresentation.start + 100)
     const braveryFromStronger = effectiveDamage > 0 && playerHasArtifactAbility('bulwark_bravery') && artifactStrongEnemy(e)
     if ((blocked || glancing) && playerHasArtifactAbility('riposte')) player.artifactRiposteReady = true
     if (blocked && artifactEquippedInSlot('shield','vengeful_precision') &&
@@ -7637,13 +7650,14 @@ more difficult:
     if (!projectilePath) return false
     if (!spellAttack && switchEnemyShooterMode(e, 'ranged')) return false
     AdaptivePlayerTrolling.onCombatAttack(turnCount)
-    clearAutoPath()
+    interruptAutoPathFromEnemyAttack(e)
     if (!spellAttack) e.shotsRemaining = Math.max(0, e.shotsRemaining - 1)
     const projectile = shot.projectile
     const possessive = `${e.name}'s ${shot.label || projectile}`
     const animationDelay = spellAttack ? shot.animationMs : RANGED_CONFIG.projectileAnimationMs
     const diverted=ArtifactWayfaring.divert(e,shot.range || effectiveAggroRange(e),true,false)
     if(diverted){ArtifactWayfaring.attackPhantomRanged(e,diverted,projectile,animationDelay,!spellAttack);return false}
+    noteNewAutoFightAttacker(e)
     WanderingTravellers.escortPlayerAttacked()
     if (!spellAttack && ArtifactCraftwork.orbitingShields().length) {
       const presentation = queueEnemyAttackPresentation(animationDelay,true)
@@ -7705,9 +7719,11 @@ more difficult:
     const critical=fate.critical
     dmg = intervention.damage
     const maxHpBeforeHit = playerMaxHp()
+    const hpBeforeHit = player.hp
     const effectiveDamage = artifactLosePlayerHp(dmg,{directHit:true})
 
     const presentation = queueEnemyAttackPresentation(animationDelay, !spellAttack)
+    recordAutoFightHealthImpact(hpBeforeHit, maxHpBeforeHit, effectiveDamage, presentation.start + animationDelay)
     spawnProjectileAnim(projectilePath, projectile, animationDelay, presentation.delay)
     if (critical) spawnDamageNumber(player.x, player.y, 'Crit!', RENDER_STYLE.damage.critical, presentation.delay + animationDelay)
     spawnDamageNumber(player.x, player.y, dmg, RENDER_STYLE.damage.playerHit, presentation.delay + animationDelay + (critical ? 120 : 0))
@@ -8193,6 +8209,7 @@ more difficult:
 
   function die(killer = null, cause = 'environment', impactDelay = 0) {
     if (deathTransition) return
+    stopAutoFight()
     WanderingTravellers.endEscort('death')
     playLootSound('playerDeath', impactDelay)
     ArtifactCunning.reset()
@@ -12743,7 +12760,22 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     // Do not consume a route step while tryMove would only buffer it again.
     if (!replayAnimationsDisabled && (cameraAnimating || attackAnim || chargeAnimationPending() || enemyAttackPresentationPending())) return
     if (showEscortThanksWhenReady()) return
-    if (autoPathTargetEnemy) refreshAutoChasePath()
+    const chaseTarget = autoPathTargetEnemy
+    if (chaseTarget) {
+      // The click selects the creature. It may enter melee range before the
+      // original route is exhausted or from a different direction.
+      if (equippedShortBow()) {
+        clearAutoPath()
+        render(undefined, null, false)
+        return
+      }
+      if (autoFightTargetReachable(chaseTarget) && enemyIsVisibleOnMainView(chaseTarget)) {
+        clearAutoPath()
+        if (!startAutoFight(chaseTarget)) render(undefined, null, false)
+        return
+      }
+      refreshAutoChasePath()
+    }
     if (autoPath && autoPath.length) {
       // Water endurance may have changed since the route was planned (for
       // example by waiting in water or ice breaking). Never follow a stale,
@@ -12772,9 +12804,134 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     tryMove(next.dx, next.dy, next.autoTravel)
   }
 
+  // Auto-fight is transient input, like auto-path. Each swing records the same
+  // move as a manual bump. Delays affect when we submit the next input and draw
+  // the reply, never when the already-committed enemy phase resolves.
+  const AUTO_FIGHT_REPLY_GAP_MS = 180
+  const AUTO_FIGHT_NEXT_SWING_MS = 240
+  let autoFight = null
+  let autoFightExchangePending = false
+  const autoFightHealthImpacts = []
+
+  function recordAutoFightHealthImpact(hp, maxHp, lost, impactAt) {
+    if (autoFightExchangePending && lost > 0 && !gameCanvasLost && !document.hidden &&
+        !replayAnimationsDisabled && impactAt > performance.now())
+      autoFightHealthImpacts.push({hp, maxHp, impactAt})
+  }
+
+  function stopAutoFight() {
+    if (!autoFight) return false
+    clearTimeout(autoFight.timer)
+    autoFight = null
+    updateMobileAutoFightButton()
+    return true
+  }
+
+  function autoFightTargetEligible(e) {
+    return !!e?.alive && enemies.includes(e) && presentOnCurrentLevel(e) &&
+      enemyCanBeSeen(e) && undergroundTileVisible(e.x, e.y) &&
+      !ArtifactSpirits.isCommanded(e) && !ArtifactWayfaring.truce(e) &&
+      !ArtifactCraftwork.weaponAt(e.x, e.y)
+  }
+
+  function autoFightTargetReachable(e) {
+    return autoFightTargetEligible(e) && Math.max(Math.abs(e.x - player.x), Math.abs(e.y - player.y)) === 1
+  }
+
+  function autoFightInputAllowed() {
+    return player.hp > 0 && forageInputAllowed() && !document.hidden &&
+      !equippedShortBow() && !playerInsideSanctuary()
+  }
+
+  function shouldStopAutoFight(fight) {
+    return playerHpIsLow(player.hp, playerMaxHp()) || fight.target.hp <= 0 ||
+      fight.z !== currentZ || fight.x !== player.x || fight.y !== player.y ||
+      !autoFightTargetReachable(fight.target) || player.berserkTurns > 0 || !autoFightInputAllowed()
+  }
+
+  function autoFightOtherEnemy(fight, e) {
+    return e !== fight.target && e.alive && presentOnCurrentLevel(e) &&
+      !enemyIsPassive(e) && !ArtifactSpirits.isCommanded(e) && !ArtifactWayfaring.truce(e)
+  }
+
+  // Some abilities and attacks resolve before the regular awareness branch.
+  // An enemy directly targeting the player counts even if its flag stays unset.
+  function noteNewAutoFightAttacker(e) {
+    if (autoFight?.alreadyAggroed && !autoFight.alreadyAggroed.has(e) && autoFightOtherEnemy(autoFight, e))
+      autoFight.newAttacker ??= e
+  }
+
+  function autoFightHasNewAggro(fight) {
+    return !!fight.newAttacker || enemies.some(e => e.aware &&
+      !fight.alreadyAggroed.has(e) && autoFightOtherEnemy(fight, e))
+  }
+
+  function scheduleAutoFight(fight, delay) {
+    fight.timer = setTimeout(() => void advanceAutoFight(fight), delay)
+  }
+
+  async function advanceAutoFight(fight) {
+    if (fight !== autoFight) return
+    if (!autoFightInputAllowed()) { stopAutoFight(); render(undefined, null, false); return }
+    if (cameraAnimating || attackAnim || chargeAnimationPending() || enemyAttackPresentationPending()) {
+      scheduleAutoFight(fight, 50)
+      return
+    }
+    if (shouldStopAutoFight(fight)) { stopAutoFight(); render(undefined, null, false); return }
+
+    const target = fight.target
+    const turn = turnCount
+    fight.alreadyAggroed = new Set(enemies.filter(e => e.aware && autoFightOtherEnemy(fight, e)))
+    fight.newAttacker = null
+    autoFightExchangePending = true
+    try {
+      await tryMove(target.x - player.x, target.y - player.y, false, undefined, false, target)
+    } catch (error) {
+      recoverAnimationFailure('auto-fight', error)
+    } finally {
+      autoFightExchangePending = false
+    }
+    if (fight !== autoFight) {
+      flushPendingMove()
+      return
+    }
+
+    if (shouldStopAutoFight(fight) || autoFightHasNewAggro(fight) || turnCount === turn) {
+      stopAutoFight()
+      render(undefined, null, false)
+      flushPendingMove()
+      return
+    }
+    scheduleAutoFight(fight, Math.max(0, enemyAttackVisualEnd - performance.now()) + AUTO_FIGHT_NEXT_SWING_MS)
+  }
+
+  function startAutoFight(target) {
+    if (autoFight?.target === target) {
+      stopAutoFight()
+      render(undefined, null, false)
+      return true
+    }
+    if (!autoFightInputAllowed() || autoFightExchangePending || cameraAnimating || attackAnim ||
+        chargeAnimationPending() || enemyAttackPresentationPending() || !autoFightTargetReachable(target)) return false
+    stopAutoFight()
+    const fight = {target, x:player.x, y:player.y, z:currentZ}
+    if (shouldStopAutoFight(fight)) return false
+    clearAutoPath()
+    pendingMove = null
+    hoveredAutoPath = null
+    autoFight = fight
+    updateMobileAutoFightButton()
+    void advanceAutoFight(fight)
+    return true
+  }
+
   function clearAutoPath() {
     autoPath = null
     autoPathTargetEnemy = null
+  }
+
+  function interruptAutoPathFromEnemyAttack(enemy) {
+    if (autoPathTargetEnemy !== enemy) clearAutoPath()
   }
 
   function clearHoveredAutoPath() {
@@ -12927,6 +13084,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   function startPlannedAutoPath(path, targetEnemy = null) {
+    stopAutoFight()
     if (gameCanvasLost || ArtifactProfanum.prone(player) || player.wayfaring.rush || !path?.length) return false
     clearAutoPath()
     autoPath = path
@@ -13120,7 +13278,11 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     maybeSpawnForestAmbush(nx, ny)
     consecutiveWaitTurns = 0
     hideDesktopCombatTooltip()
-    if (mobileInfoPanel) mobileInfoPanel.innerHTML = 'Tap an enemy or NPC to inspect it.'
+    if (mobileInfoPanel) {
+      mobileInfoPanel.innerHTML = 'Tap an enemy or NPC to inspect it.'
+      mobileInfoPanel._inspectedEnemy = null
+      updateMobileAutoFightButton()
+    }
     return true
   }
 
@@ -13150,15 +13312,20 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   async function tryMove(dx, dy, autoTravel = false, autoForage = autoForageEnabled && !replayPlaying && !replaySimulationMode,
-      blockWeaponRecall = autoTravel) {
+      blockWeaponRecall = autoTravel, autoFightStrike = null) {
+    if (!autoFightStrike && stopAutoFight()) render(undefined, null, false)
     if (gameCanvasLost && !replayPlaying && !replaySimulationMode && !replayAnimationsDisabled) return false
     if (player.wayfaring.rush) return ArtifactWayfaring.rushStep(dx,dy)
     if (fireballAim || holeJumpOpen) return false
     if (campOpen || craftingOpen || mapOpen || invOpen || tradeOpen || npcMenuOpen || raceOpen || onlineRecordsBlockActions() || deathTransition) return
     if (!replayAnimationsDisabled && (cameraAnimating || attackAnim || chargeAnimationPending() || enemyAttackPresentationPending())) {
-      pendingMove = {dx: dx, dy: dy, autoTravel}
+      if (!autoFightStrike) pendingMove = {dx: dx, dy: dy, autoTravel}
       return
     }
+    // A repeat may only attack its selected actor, even if a different
+    // occupant takes precedence at the same coordinates.
+    if (autoFightStrike && enemies.find(e => e.alive && presentOnCurrentLevel(e) &&
+        e.x === player.x + dx && e.y === player.y + dy) !== autoFightStrike) return
     if (ArtifactProfanum.prone(player)) return autoTravel ? false : skipTurn()
     // Bumping an NPC opens the same zero-turn menu as clicking. While confused,
     // rooted or in an active frenzy, retain the ordinary movement/status rules.
@@ -13218,6 +13385,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       const invisibleAttack = playerHiddenFromEnemy(target)
       const targetHp = target.hp
       const hit = await playerAttackEnemy(target)
+      if (autoFightStrike && !replayAnimationsDisabled && !replaySimulationMode && !document.hidden && !gameCanvasLost)
+        enemyAttackVisualEnd = Math.max(enemyAttackVisualEnd, performance.now()) + AUTO_FIGHT_REPLY_GAP_MS
       const fromPos={x:player.x,y:player.y}
       const evaded = artifactFinishMartialEvasion()
       if (invisibleAttack && target.alive && hit) reactToInvisibleAttack(target, Math.max(0, targetHp - target.hp))
@@ -13228,7 +13397,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       else {render(); runAnimationLoop()}
       updateHud()
       updateTooltip()
-      flushPendingMove()
+      if (!autoFightStrike) flushPendingMove()
       return
     }
     if (player.rootTurns > 0 && (dx !== 0 || dy !== 0) && map[ny]?.[nx] !== 'dwarvengasvalve') {
@@ -15845,6 +16014,10 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   function clearEnemyAnims(keepAftershock = false) {
     enemyAttackVisualEnd = 0
+    if (autoFightHealthImpacts.length) {
+      autoFightHealthImpacts.length = 0
+      updateHealthHud()
+    }
     flyingWeaponAnims.clear()
     if (!keepAftershock) aftershockShakeAnims = []
     shooterVolleyTurn = -1
@@ -15901,6 +16074,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         if (surfaceCatchupBusy) { animLoopFrame = requestAnimationFrame(step); return }
         render(now)
         if (gameCanvasLost) return
+        if (autoFightHealthImpacts[0]?.impactAt <= now) updateHealthHud(now)
         if (cameraAnimating && !moveAnim && !chargeAnimationPending() && !enemyAttackPresentationPending()) {
           // Keep the input lock through a charge following the player's own step.
           // Only presentation waits; the monster's turn was resolved immediately.
@@ -15974,6 +16148,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   // partially resolved gameplay action in response to a rendering failure.
   function recoverAnimationFailure(source, error) {
     recordCrashDiagnostic(source, error)
+    stopAutoFight()
     if (animLoopFrame !== null) cancelAnimationFrame(animLoopFrame)
     animLoopFrame = null
     stopCameraAnimation()
@@ -15997,6 +16172,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       if (!gameCanvasLost && shieldOrbitAnchor && shieldOrbitFrame === null) animateShieldOrbit(performance.now())
       return
     }
+    const stoppedAutoFight = stopAutoFight()
     stopShieldOrbit()
     stopAttackAnimation()
     const hadCamera = cameraAnimating || moveAnim
@@ -16005,8 +16181,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       snapCameraToPlayer()
     }
     clearEnemyAnims()
-    if (hadCamera) {
-      try { render() } catch (error) { recoverAnimationFailure('background render', error) }
+    if (hadCamera || stoppedAutoFight) {
+      try { render(undefined, null, false) } catch (error) { recoverAnimationFailure('background render', error) }
     }
   })
 
@@ -17840,6 +18016,15 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     } else if (hoveredEnemy && hoveredEnemy.alive && undergroundTileVisible(hoveredEnemy.x, hoveredEnemy.y)) {
       drawEnemyRangeOverlay(hoveredEnemy)
     }
+    const fightTarget = autoFight?.target
+    if (!vision && fightTarget && presentOnCurrentLevel(fightTarget) && enemyIsVisibleOnMainView(fightTarget)) {
+      ctx.save()
+      ctx.strokeStyle = '#f5cb79'
+      ctx.lineWidth = 2
+      ctx.strokeRect(Math.round((fightTarget.x - camX) * TILE_PX) + 2,
+        Math.round((fightTarget.y - camY) * TILE_PX) + 2, TILE_PX - 4, TILE_PX - 4)
+      ctx.restore()
+    }
     ArtifactProfanum.drawTripwire()
     drawFireballPresentation(now)
     // Damage and healing feedback is screen-facing: render it after sprites,
@@ -18412,6 +18597,12 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     }
     tooltip.classList.toggle('mini', info.mini)
     setInspectionMarkup(tooltip, info)
+    if (e && autoFightInputAllowed() && autoFightTargetReachable(e)) {
+      const hint = document.createElement('div')
+      hint.className = 'pfx'
+      hint.textContent = autoFight?.target === e ? 'Left-click to stop auto-fight' : 'Left-click to auto-fight'
+      tooltip.appendChild(hint)
+    }
     tooltip.style.display = 'block'
     delete tooltip.dataset.autoCombat
     const stage = document.getElementById('stage')
@@ -18519,7 +18710,27 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     log(messages.join(' '), 'info')
   }
 
+  function interruptAutoFightOnMap(mx, my) {
+    const target = autoFight?.target
+    if (!target) return false
+    stopAutoFight()
+    render(undefined, null, false)
+    if (target.x === mx && target.y === my) return true
+    if (attackAnim || enemyAttackPresentationPending() || cameraAnimating) {
+      if (map[my]?.[mx] && undergroundTileVisible(mx, my) && playerPathCanTraverse(mx, my) &&
+          !occupied.has(keyXY(mx, my)) && (currentZ !== 0 || !npcs.some(n => n.x === mx && n.y === my)))
+        startAutoPath(mx, my)
+      return true
+    }
+    return false
+  }
+
   function handleCanvasTap(clientX, clientY) {
+    if (autoFight) {
+      const p = canvasEventToBufferXY(clientX, clientY)
+      const {mx, my} = canvasWorldTile(p.px, p.py)
+      if (interruptAutoFightOnMap(mx, my)) return
+    }
     if (holeJumpOpen || campOpen || craftingOpen || mapOpen || invOpen || tradeOpen || npcMenuOpen || raceOpen || attackAnim || enemyAttackPresentationPending() || replayPlaying) return
     const p = canvasEventToBufferXY(clientX, clientY)
     const {mx, my} = canvasWorldTile(p.px, p.py)
@@ -18614,6 +18825,12 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   canvas.addEventListener('click', (ev) => {
+    if (ev.button !== 0) return
+    if (autoFight) {
+      const p = canvasEventToBufferXY(ev.clientX, ev.clientY)
+      const {mx, my} = canvasWorldTile(p.px, p.py)
+      if (interruptAutoFightOnMap(mx, my)) return
+    }
     if (player.wayfaring.rush || fireballAim) { handleCanvasTap(ev.clientX, ev.clientY); return }
     if (!window.matchMedia('(pointer: coarse)').matches && !campOpen && !craftingOpen && !mapOpen && !invOpen && !tradeOpen && !npcMenuOpen && !raceOpen && !cameraAnimating && !attackAnim && !enemyAttackPresentationPending() && !replayPlaying) {
       const p = canvasEventToBufferXY(ev.clientX, ev.clientY)
@@ -18623,7 +18840,10 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       if (e) {
         clearAutoPath()
         if (equippedShortBow()) shootEnemy(e)
-        else if (enemyIsDesktopClickAttackable(e)) tryMove(e.x - player.x, e.y - player.y)
+        else if (enemyIsDesktopClickAttackable(e)) {
+          if (autoFightTargetReachable(e) && autoFightInputAllowed()) startAutoFight(e)
+          else void tryMove(e.x - player.x, e.y - player.y)
+        }
         else startAutoPath(e.x, e.y, e)
         return
       }
@@ -18751,15 +18971,48 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   // sidebar/hint (see #mobileInfoPanel, shown only under pointer:coarse).
   const mobileInfoPanel = document.getElementById('mobileInfoPanel')
 
+  const mobileAutoFightButton = document.getElementById('btnMobileAutoFight')
+
+  function updateMobileAutoFightButton() {
+    const enemy = mobileInfoPanel._inspectedEnemy
+    const reason = autoFight ? '' :
+      !enemy?.alive ? 'Tap a monster' :
+      equippedShortBow() ? 'Melee only' :
+      playerHpIsLow(player.hp, playerMaxHp()) ? 'Low HP' :
+      !autoFightInputAllowed() || !autoFightTargetEligible(enemy) || !enemyIsVisibleOnMainView(enemy) ? 'Unavailable' : ''
+    const label = autoFight ? 'Stop auto-fight' : reason ? `Auto-fight · ${reason}` :
+      autoFightTargetReachable(enemy) ? 'Auto-fight' : 'Approach and auto-fight'
+    mobileAutoFightButton.hidden = !autoFight && !enemy?.alive
+    mobileAutoFightButton.disabled = !!reason
+    mobileAutoFightButton.classList.toggle('is-fighting', !!autoFight)
+    mobileAutoFightButton.setAttribute('aria-label', label)
+    mobileAutoFightButton.title = label
+  }
+
+  function handleMobileAutoFight() {
+    if (autoFight) {
+      stopAutoFight()
+      render(undefined, null, false)
+      return
+    }
+    const enemy = mobileInfoPanel._inspectedEnemy
+    if (!autoFightInputAllowed() || !autoFightTargetEligible(enemy) ||
+        !enemyIsVisibleOnMainView(enemy) || playerHpIsLow(player.hp, playerMaxHp())) return
+    if (autoFightTargetReachable(enemy)) startAutoFight(enemy)
+    else startAutoPath(enemy.x, enemy.y, enemy)
+  }
+
+  mobileAutoFightButton.addEventListener('click', handleMobileAutoFight)
+
   function updateMobileInfoPanel(mx, my) {
     if (!mobileInfoPanel) return
     const info = tileInspectInfo(mx, my)
-    if (!info) {
+    if (info) setInspectionMarkup(mobileInfoPanel, info)
+    else {
       mobileInfoPanel.innerHTML = 'Tap an enemy or NPC to inspect it.'
       mobileInfoPanel._inspectedEnemy = null
-      return
     }
-    setInspectionMarkup(mobileInfoPanel, info)
+    updateMobileAutoFightButton()
   }
 
   function refreshEnemyHealingInspection(e) {
@@ -19440,17 +19693,26 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (text.textContent !== (label || '')) text.textContent = label || ''
   }
 
+  function updateHealthHud(now = performance.now()) {
+    // In auto-fight, show pre-impact HP until the hit reaches the player.
+    // The real HP already drives cutoff, death, saves and replay.
+    while (autoFightHealthImpacts[0]?.impactAt <= now) autoFightHealthImpacts.shift()
+    const hp = autoFightHealthImpacts[0]?.hp ?? player.hp
+    const maxHp = autoFightHealthImpacts[0]?.maxHp ?? playerMaxHp()
+    const hpRatio = maxHp > 0 ? hp / maxHp : 0
+    document.getElementById('hpbar').style.width = Math.max(0, hpRatio * 100) + '%'
+    document.getElementById('hpbarwrap').classList.toggle('low-hp', playerHpIsLow(hp, maxHp))
+    document.getElementById('hptext').textContent = hp + ' / ' + maxHp
+  }
+
   function updateHud() {
     ArtifactOmens.syncSigns()
     document.getElementById('hLvl').textContent = player.lvl
-    const maxHp = playerMaxHp()
-    player.hp = Math.min(player.hp, maxHp)
+    player.hp = Math.min(player.hp, playerMaxHp())
     artifactAlchemistClamp()
     checkPlayerHealthWarning()
-    const hpRatio = maxHp > 0 ? player.hp / maxHp : 0
-    document.getElementById('hpbar').style.width = Math.max(0, hpRatio * 100) + '%'
-    document.getElementById('hpbarwrap').classList.toggle('low-hp', player.hp > 0 && hpRatio < 0.2)
-    document.getElementById('hptext').textContent = player.hp + ' / ' + maxHp
+    updateHealthHud()
+    updateMobileAutoFightButton()
     const xpNeeded = xpToNext(player.lvl)
     document.getElementById('xpbar').style.width = Math.max(0, player.xp / xpNeeded * 100) + '%'
     document.getElementById('hAtk').textContent = playerAtk()
@@ -22054,7 +22316,26 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         Math.max(Math.abs(b.x-player.x),Math.abs(b.y-player.y)) || String(a.id).localeCompare(String(b.id)))
   }
 
+  function guardAutoFightPointerAction(ev) {
+    if (ev.target.closest?.('#game, #btnMobileAutoFight')) return
+    if (stopAutoFight()) render(undefined, null, false)
+    // A committed strike still owes its normal enemy phase. Direction inputs
+    // can queue a move or bump, but other actions must wait for that boundary.
+    if (autoFightExchangePending && !ev.target.closest?.('.dpad button[data-dx]')) {
+      ev.preventDefault()
+      ev.stopImmediatePropagation()
+    }
+  }
+  document.addEventListener('click', guardAutoFightPointerAction, true)
+  document.addEventListener('touchstart', guardAutoFightPointerAction, {capture:true, passive:false})
+
   window.addEventListener('keydown', (ev) => {
+    if (ev.target?.closest?.('#btnMobileAutoFight') && ['Enter', ' '].includes(ev.key)) return
+    if (autoFight && !['Control', 'Alt', 'Shift', 'Meta'].includes(ev.key)) {
+      stopAutoFight()
+      render(undefined, null, false)
+      if (ev.key === 'Escape') { ev.preventDefault(); return }
+    }
     if (ev.target?.closest?.('.npc-question-form') && !['Escape', 'Tab'].includes(ev.key)) return
     if (ev.target?.id === 'musicVolume') return
     if (['btnSound', 'btnMute'].includes(ev.target?.id) && ['Enter', ' ', 'Spacebar'].includes(ev.key)) return
@@ -22101,6 +22382,10 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
     }
     const key = k.length === 1 ? k.toLowerCase() : k
+    if (autoFightExchangePending && !moves[key]) {
+      if (!ev.ctrlKey && !ev.metaKey && !ev.altKey) ev.preventDefault()
+      return
+    }
     // Sprint uses the ordinary movement input; other actions must wait until
     // the single multi-step turn is committed or cancelled.
     if (player.wayfaring.rush && (!moves[key] || ev.repeat)) {
@@ -22269,6 +22554,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     refreshRangeVisibility()
   })
   window.addEventListener('blur', () => {
+    if (stopAutoFight()) render(undefined, null, false)
     rangesHeld = false
     refreshRangeVisibility()
   })
