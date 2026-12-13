@@ -9390,10 +9390,10 @@ When an event yields several items, an artifact takes priority over exceptional
 gear and ordinary +6–10 ATK, DEF, SPD or MF prefixes, followed by rare loot
 under the existing below-10% rules. Ordinary equipment and dedicated item cues
 take priority over gold and the fallback in a mixed reward. When an enemy
-drops ordinary equipment, it plays the gear-drop cue. Opening a chest
-or picking up ordinary equipment uses the gear pickup cue. Bow and
-higher-rarity cues keep their usual priority. The cue
-reveals no artifact powers or identification outcome. Offscreen enemy deaths,
+drops ordinary equipment, it plays the gear-drop cue. When gear is collected
+from the ground, it uses the usual pickup sound for equipment or bows regardless
+of rarity. Rarity and artifact cues play for enemy drops and chest rewards.
+The cue reveals no artifact powers or identification outcome. Offscreen enemy deaths,
 including hidden Mimic rewards, stay silent. Loot from visible enemy deaths,
 including Mimics, sounds one third of a second after the death cue. For
 projectiles, this offset starts at impact. Loot is awarded immediately.
@@ -9766,8 +9766,8 @@ already fixed contents.
 
 ## Chest loot selection
 
-A Dwarven Ruins Library rolls one loose spell scroll on an eligible tile.
-Identification retains its 5% chance within the library roll.
+A Dwarven Ruins Library has a 90% chance to place one loose spell scroll if a
+suitable tile is free. The first 5 percentage points yield Identification.
 
 Ordinary physical chests first roll for an artifact using their source tier:
 

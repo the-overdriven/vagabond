@@ -6499,9 +6499,9 @@ more difficult:
     return rare ? 2 : 0
   }
 
-  function lootCue(item, sourceTier = 0, rare = false, {monsterDrop = false} = {}) {
+  function lootCue(item, sourceTier = 0, rare = false, {monsterDrop = false, chest = false} = {}) {
     const quality = lootSoundPriority(item, sourceTier, rare)
-    if (quality > 1) return quality
+    if (quality > 1 && (monsterDrop || chest)) return quality
     if (item.rangedAtk) return 'bow'
     if (quality) return monsterDrop ? quality : 'gearPickup'
     const {kind} = item
@@ -11861,7 +11861,7 @@ more difficult:
       lastLootHighlights = itemLogHighlight(item)
       if (!suppressLootLog) lootLog(`You open a chest and find a ${item.name}.`, item)
       if (!maybeAutoEquipWeapon(item, true)) carryItem(item)
-      return lootCue(item, chestTier)
+      return lootCue(item, chestTier, false, {chest:true})
     },
     chitin: (chestTier, mf, entry) => {
       const count = randInt(entry.countMin, entry.countMax)
@@ -11884,7 +11884,7 @@ more difficult:
       if (!(item.kind === 'weapon' && maybeAutoEquipWeapon(item, true))) {
         carryItem(item)
       }
-      return lootCue(item)
+      return lootCue(item, 0, false, {chest:true})
     },
     potion: () => {
       addInventoryItem('potion')
@@ -11956,7 +11956,7 @@ more difficult:
           lastLootHighlights=itemLogHighlight(item,name)
           if(!suppressLootLog)lootLog(`You open the labyrinth chest: ${name}, ${gold} gold, and ${bonuses.join(' and ')}.`,item,name)
           if(!(item.kind==='weapon'&&maybeAutoEquipWeapon(item,true)))carryItem(item)
-          playLootSound(lootCue(item))
+          playLootSound(lootCue(item, 0, false, {chest:true}))
           spawnPickupAnim(g)
           groundItems.splice(i,1)
           continue
@@ -11987,7 +11987,7 @@ more difficult:
           lastLootHighlights = itemLogHighlight(item,name)
           if (!suppressLootLog) lootLog(`You open the royal treasury chest and find ${name} and ${gold} gold!`,item,name)
           if (!(item.kind === 'weapon' && maybeAutoEquipWeapon(item,true))) carryItem(item)
-          playLootSound(lootCue(item))
+          playLootSound(lootCue(item, 0, false, {chest:true}))
           Campfires.findFlint(0.005)
           spawnPickupAnim(g)
           groundItems.splice(i,1)
@@ -11999,7 +11999,7 @@ more difficult:
           lastLootResult = `${artifactDisplayName(art)}.`
           lastLootHighlights = itemLogHighlight(art, artifactDisplayName(art))
           if (!suppressLootLog) lootLog(`You open the chest. Inside rests ${artifactDisplayName(art)}.`, art, artifactDisplayName(art))
-          playLootSound(lootCue(art))
+          playLootSound(lootCue(art, 0, false, {chest:true}))
           Campfires.findFlint(0.005)
           spawnPickupAnim(g)
           groundItems.splice(i, 1)
@@ -12015,7 +12015,7 @@ more difficult:
           lastLootHighlights = itemLogHighlight(item, label)
           if (!suppressLootLog) lootLog(`You open a chest and find ${label}.`, item, label)
           spawnRareDropAnim(g)
-          rewardCue = lootCue(item)
+          rewardCue = lootCue(item, 0, false, {chest:true})
         } else if (SpellScrolls.isKind(reward.result)) {
           rewardCue = grantChestConsumable(reward.result)
         } else {

@@ -222,7 +222,14 @@ test('real loot and tool actions request the appropriate cues', async () => {
     } finally {rollOrdinaryChestMainReward=rewardRoll;makeWeaponItem=weaponRoll}`)
   assert.equal(run('cueList()'),'["gearPickup","gearPickup"]')
   assert.equal(run('lootCue(plainGear,1,false,{monsterDrop:true})'),1)
-  assert.equal(run('lootCue({...plainGear,mod:"atk",modAmt:7})'),3)
+  run(`for (const item of [{...plainGear,mod:'atk',modAmt:7},
+      {kind:'artifact',artifactSlot:'armor',base:'Robe',identified:false}]) {
+      groundItems=[ground('droppeditem',{item})];lootSkeletonOrForage()
+    }
+    groundItems=[ground('chest',{tier:3,artifactGuaranteed:true})];checkGroundAt(40,40)`)
+  assert.equal(run('cueList()'),'["gearPickup","gearPickup",4]')
+  assert.equal(run('lootCue({...plainGear,mod:"atk",modAmt:7},1,false,{chest:true})'),3)
+  assert.equal(run('lootCue({...plainGear,mod:"atk",modAmt:7},1,false,{monsterDrop:true})'),3)
   assert.equal(run('LootAudio.preferred("arrows", "bow")'),'bow','the bow cue wins when a bow and arrows are looted together')
   assert.equal(run('LootAudio.preferred("bow", 2)'),2,'rare loot keeps priority')
   run(`player.inventory=[createItem('waterskin')];
