@@ -132,8 +132,8 @@ describe('Desktop combat enemy tooltip', () => {
         check(desktopCombatTooltipEnemy===null,'movement clears pinned target')
         check(tooltip.dataset.autoCombat!=='true' && tooltip.style.display==='none','movement hides pinned tooltip')
 
-        // Clicking a distant enemy approaches it, then auto-fights from the
-        // first adjacent tile using the normal melee resolver.
+        // A distant click approaches the enemy. Combat needs a separate click
+        // after the player reaches melee range.
         const distant=makeEnemy('Goblin',43,41)
         distant.aggro=3
         enemyTurn=()=>{turnCount++}
@@ -148,27 +148,28 @@ describe('Desktop combat enemy tooltip', () => {
           [Math.floor(camX+lastMousePx/TILE_PX),Math.floor(camY+lastMousePy/TILE_PX)]+')')
         canvas.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX,clientY}))
         check(canvas.style.cursor.includes(desktopSwordCursor || imageSrc(DESKTOP_ENEMY_CURSOR_IMAGE)),'distant monster also uses sword cursor')
-        check(hoveredAutoPath?.at(-1)?.x===distant.x && hoveredAutoPath.at(-1).y===distant.y,
-          'hover shows a route to the occupied enemy tile')
+        const adjacentToDistant=p=>p && Math.max(Math.abs(p.x-distant.x),Math.abs(p.y-distant.y))===1
+        check(adjacentToDistant(hoveredAutoPath?.at(-1)),
+          'hover shows a route to a free tile beside the enemy')
         const clearY=rect.top+(42-camY+0.5)*TILE_PX*rect.height/canvas.height
         canvas.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:rect.left+(40-camX+0.5)*TILE_PX*rect.width/canvas.width,clientY:clearY}))
         check(canvas.style.cursor==='', 'empty tile restores normal cursor')
         canvas.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX,clientY}))
         canvas.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX,clientY,button:0}))
-        check(autoPath?.at(-1)?.x===distant.x && autoPath.at(-1).y===distant.y,
-          'clicking a distant enemy starts a route to it')
-        await new Promise((resolve,reject)=>{
-          const deadline=Date.now()+5000
-          const wait=()=>{
-            if(distant.hp<=96 && autoFight?.target===distant) resolve()
-            else if(Date.now()>deadline) reject(new Error('auto-path did not start repeated attacks against the distant enemy'))
-            else setTimeout(wait,20)
-          }
-          wait()
-        })
-        check(autoPath===null,'auto-fight takes over the finished route')
-        check(Math.max(Math.abs(distant.x-player.x),Math.abs(distant.y-player.y))===1,
-          'the player stays adjacent to the target')
+        check(autoPathTargetEnemy===distant && adjacentToDistant(autoPath?.at(-1)),
+          'clicking a distant enemy starts a route to melee range')
+        // The fixture disables camera animation, so advance movement through
+        // the same queue callback that normally runs at each animation end.
+        const remainingSteps=autoPath.length
+        for(let i=0;i<=remainingSteps && autoPath;i++) flushPendingMove()
+        check(adjacentToDistant(player),'approach reaches melee range')
+        check(autoPathTargetEnemy===null && autoFight===null && distant.hp===100,
+          'approaching stops beside the enemy without starting combat')
+        const arrivedCamX=camX,arrivedCamY=camY
+        canvas.dispatchEvent(new MouseEvent('click',{bubbles:true,button:0,
+          clientX:rect.left+(distant.x-arrivedCamX+0.5)*TILE_PX*rect.width/canvas.width,
+          clientY:rect.top+(distant.y-arrivedCamY+0.5)*TILE_PX*rect.height/canvas.height}))
+        check(autoFight?.target===distant,'a separate adjacent click starts auto-fight')
       } finally {
         stopAutoFight()
         chance=oldChance;damageRoll=oldDamage;enemyTurn=oldEnemyTurn;npcTurn=oldNpcTurn

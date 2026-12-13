@@ -1134,6 +1134,7 @@ function placeGeomancyStoneObstacles() {
       (!trapBlocked || dwarvenStoneHasSafeDetour(terrain,x,y,trapBlocked,range))
   }
   const place = (terrain, localMasks, z, range, floorFilter, rubble = false, trapBlocked = null, guardSlots = null) => {
+    const traps = trapBlocked ? deepLevels[chainDepthForZ(z) - 2].traps || [] : []
     const desired = randInt(range[0],range[1]), candidates=[]
     for (let y=2;y<MAP_H-2;y++) for (let x=2;x<MAP_W-2;x++) {
       if (!floorTile.has(terrain[y]?.[x]) ||
@@ -1149,6 +1150,11 @@ function placeGeomancyStoneObstacles() {
       if (guardSlots?.has(keyXY(x,y)) || !safety(terrain,x,y,z,rubble,trapBlocked)) continue
       const underlay=terrain[y][x],to=rubble?'dwarvenrubble':'boulder'
       terrain[y][x]=to
+      if (traps.some(({trigger}) => Math.max(Math.abs(x-trigger.x),Math.abs(y-trigger.y)) <= 3 &&
+          !DungeonTraps.usefulThroughRoute(terrain,trigger.x,trigger.y))) {
+        terrain[y][x]=underlay
+        continue
+      }
       for (const local of localMasks || []) if (local !== terrain && local[y]?.[x] === underlay)
         local[y][x]=to
       tileUnderlays[tileUnderlayKey(x,y,z)]=underlay
@@ -1185,8 +1191,11 @@ function placeGeomancyStoneObstacles() {
     const throneHall = level.rooms?.find(room => room.landmark === 'throneHall')
     const guardSlots = new Set(Object.values(throneHall?.tacticalSlots || {}).flat()
       .map(({x,y}) => keyXY(x,y)))
-    place(level.map,level.caveMaps,z,range,(x,y)=>!reserved.has(keyXY(x,y)),false,trapBlocked,guardSlots)
-    if (mine) place(level.map,level.caveMaps,z,cfg.mineRubble,()=>true,true)
+    const cage = mine ? level.mineCagePad : null
+    const clearOfCage = (x,y) => !cage || Math.max(Math.abs(x-cage.x),Math.abs(y-cage.y)) > 1
+    place(level.map,level.caveMaps,z,range,(x,y)=>clearOfCage(x,y) && !reserved.has(keyXY(x,y)),
+      false,trapBlocked,guardSlots)
+    if (mine) place(level.map,level.caveMaps,z,cfg.mineRubble,clearOfCage,true)
   }
   return true
 }

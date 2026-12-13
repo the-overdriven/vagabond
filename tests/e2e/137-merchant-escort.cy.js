@@ -90,7 +90,7 @@ describe('Wandering merchant escorts', () => {
       WanderingTravellers.recordDeath({id: 'credited-kill'}, true)
       WanderingTravellers.recordDeath({id: 'later-kill'}, true)
     })()`))
-    cy.contains('#logpanel .region-cleared', 'the roads of this land are safe once more')
+    cy.contains('#logpanel .region-cleared', 'the roads of this land are safer')
       .should('have.css', 'color', 'rgb(255, 255, 255)')
     cy.window().then(win => {
       expect(win.eval('WanderingTravellers.reputationPoints()')).to.equal(3)

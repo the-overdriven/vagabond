@@ -152,7 +152,7 @@ describe('One-time monster theft', () => {
         player.inventory=[{kind:'weapon',name:'New blade',atk:9,grace:4}];tryEnemyTheft(e)
         theftCheck(e.equipment===original && !e.stolenItemEquipped && e.atk===atk,'existing gear kept')
         theftCheck(!messages.includes('Imp has equipped New blade.'),'no false equipment log')
-        chance=()=>false;killEnemy(e)
+        chance=()=>false;killEnemy(e,true,'melee')
         theftCheck(player.inventory.includes(original) && groundItems.some(g=>g.kind==='stolenloot' && g.item.name==='New blade'),'existing gear and stolen loot separate')
         resetTheftArena();chance=()=>true;const killer=makeThief()
         player.inventory=[{kind:'shield',name:'Stolen shield',base:'Shield',def:2,tier:1}]
@@ -161,7 +161,7 @@ describe('One-time monster theft', () => {
         player.equip.armor={kind:'armor',name:'Corpse armor',base:'Robe',def:1,tier:4}
         createPermadeathBody(killer)
         theftCheck(!killer.stolenItemEquipped && killer.equipment.name==='Death blade','permadeath replacement relinquishes stolen gear')
-        chance=()=>false;killEnemy(killer)
+        chance=()=>false;killEnemy(killer,true,'melee')
         theftCheck(player.inventory.some(i=>i.name==='Death blade') &&
           groundItems.some(g=>g.kind==='stolenloot' && g.item.name==='Stolen shield'),'replacement drops normally while stolen shield remains recoverable')
 
@@ -256,6 +256,10 @@ describe('One-time monster theft', () => {
         theftCheck(bags.length===1 && JSON.stringify(bags[0].item)===stolen,'one exact loot drop')
         const groundSave=JSON.parse(JSON.stringify(buildSaveObject()));loadGameFromObject(groundSave,{isReplayInit:true})
         const bag=groundItems.find(g=>g.kind==='stolenloot');player.x=bag.x;player.y=bag.y
+        lootSkeletonOrForage()
+        theftCheck(!groundItems.some(g=>g.kind==='droppeditem' && g.item.kind==='arrows'),
+          'ordinary ground loot is collected first')
+        theftCheck(groundItems.includes(bag),'stolen loot stays in the bag until searched')
         lootSkeletonOrForage()
         theftCheck(!groundItems.some(g=>g.kind==='stolenloot'),'bag collected')
         theftCheck(player.inventory.some(i=>JSON.stringify(i)===stolen),'exact item recovered')

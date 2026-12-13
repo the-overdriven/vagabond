@@ -47,14 +47,31 @@ const Mimics = (() => {
           !DungeonTraps.safeSpawn(x,y,z)) continue
       candidates.push({x,y})
     }
-    for (let n=0;n<FORT_CHEST_COUNT;n++) {
-      const possible = candidates.filter(p => groundItems.every(g =>
-        g.level!==z || g.kind!=='chest' || Math.max(Math.abs(p.x-g.x),Math.abs(p.y-g.y))>=5))
-      if (!possible.length) throw new Error('Dwarven Fort has too few safe, spaced chest locations')
-      const p = pick(possible)
-      groundItems.push({...p,kind:'chest',opened:false,tier:Math.min(4,2+n%3),
-        level:z,levelKind:'chain',caveIndex:dwarvenRuin.caveIndex})
+    const spaced = (a,b) => Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y)) >= 5
+    const existing = groundItems.filter(g => g.level===z && g.kind==='chest')
+    const eligible = candidates.filter(p => existing.every(g => spaced(p,g)))
+    let selected = [], remaining = eligible
+    while (selected.length < FORT_CHEST_COUNT && remaining.length) {
+      const p = pick(remaining)
+      selected.push(p)
+      remaining = remaining.filter(other => spaced(p,other))
     }
+    // A greedy choice can strand the last chest even on a valid layout.
+    // Search the original eligible sites before rejecting the populated world.
+    function findSpacedSites(sites, count) {
+      if (count === 0) return []
+      for (let i=0;i<=sites.length-count;i++) {
+        const p = sites[i]
+        const rest = findSpacedSites(sites.slice(i+1).filter(other => spaced(p,other)), count-1)
+        if (rest) return [p,...rest]
+      }
+      return null
+    }
+    if (selected.length < FORT_CHEST_COUNT) selected = findSpacedSites(eligible,FORT_CHEST_COUNT)
+    if (!selected) return false
+    selected.forEach((p,n) => groundItems.push({...p,kind:'chest',opened:false,tier:Math.min(4,2+n%3),
+      level:z,levelKind:'chain',caveIndex:dwarvenRuin.caveIndex}))
+    return true
   }
 
   // This is the same normal-chest loot table/gear factory, resolved at world
@@ -89,7 +106,7 @@ const Mimics = (() => {
   }
   function initialize() {
     lastLevel=null
-    addFortChests()
+    if (!addFortChests()) return false
     const choices=groundItems.filter(g=>!protectedChest(g) && g.levelKind==='chain' &&
       g.level<=-3 && g.level>=-(3+dungeonPackageLevels('dwarvenRuins').length))
     // 10% of entire Dwarven complex has none; otherwise one guaranteed.
@@ -110,6 +127,7 @@ const Mimics = (() => {
     const labyrinth=groundItems.find(g=>g.towerMazeMimic && g.level===-1)
     if (!labyrinth) throw new Error('First Tower labyrinth level has no mimic chest')
     mark(labyrinth,'mimic_labyrinth_1')
+    return true
   }
 
   function shift(chest,visible) {

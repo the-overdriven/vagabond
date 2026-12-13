@@ -1144,11 +1144,13 @@ crypt rubble exposes `crypt2floor`. The authoritative map and its matching cave 
 wherever those masks exist. Other locations on the same shared Z-level stay
 untouched. Crypt 2's legacy standalone map remains the exception and must not
 modify the ordinary grotto at the same depth. Removed underlay records are
-discarded. Saves and replays preserve cleared passages as ordinary terrain, with
-in-progress strike counts saved separately; no random excavation roll occurs. Dungeon generation
-treats uncleared rubble as solid when verifying paths to mandatory locations;
-optional rubble cannot replace stairs or required progression tiles. Crypt
-stairs, mausoleum stairs, trap coffins, and the sarcophagus use existing
+discarded. Saves and replays preserve cleared passages as ordinary terrain and
+store in-progress strike counts separately. Excavation takes no random roll.
+Generation treats uncleared rubble as solid when checking mandatory routes.
+Generated boulders and rubble leave progression tiles and the eight tiles around
+each mine shaft clear, and preserve the through-routes of Ruins trap triggers.
+
+Crypt stairs, mausoleum stairs, trap coffins, and the sarcophagus use existing
 transition or coffin images over the appropriate floor. The regular coffin
 already uses `specialTiles.coffin`. Underground Dwarven columns use
 `img/tiles/dwarven-column-indoor.png`; the two surface Fort entrance columns
@@ -9715,8 +9717,10 @@ Some special chests guarantee artifacts (i.e. one chest in dwarven fort ruins).
 
 The Dwarven Fort entrance level (z:−3) has **four additional ordinary chests**
 placed on safe reachable marble, away from the entrance, occupants, and other
-chests. After Fort and Ruins chests have been placed, one seeded roll chooses
-the total number of Mimics across **all Fort and Ruins levels combined**:
+chests. If the Fort cannot fit all four chests under these rules, world
+generation rejects the layout and tries another. After Fort and Ruins chests
+have been placed, one seeded roll chooses the total number of Mimics across
+**all Fort and Ruins levels combined**:
 
 | Mimics | Probability |
 |---:|---:|

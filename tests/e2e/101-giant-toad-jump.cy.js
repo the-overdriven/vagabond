@@ -3,6 +3,8 @@ describe('Giant Toad generic Jump',()=>{
     cy.visit('/')
     cy.get('#raceName').clear().type('Toad Jump Tester')
     cy.get('#worldSizeSelect').select('XS')
+    // This seed used to fail before the test could reach the Jump fixture.
+    cy.window().then(win=>win.eval('WORLD_SEED=1889158544;rngState=WORLD_SEED'))
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay',{timeout:60000}).should('not.be.visible')
     cy.window().then(win=>win.eval(`(()=>{

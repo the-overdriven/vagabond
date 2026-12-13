@@ -259,7 +259,7 @@ describe('Dwarven Ruins encounter progression', () => {
           enemies.filter(e=>e.adaptiveEventId==='oculus').length===1,
           'stair re-entry does not duplicate the encounter')
         check(saved.adaptivePlayerTrolling.completed.includes('oculus') &&
-          saved.adaptivePlayerTrolling.oculusTargetIds.length===3,
+          saved.adaptivePlayerTrolling.oculusTargetIds.length===4,
           'completion and distinct fight targets are serialized')
       } finally {chance=originalChance;loadGameFromObject(before)}
     })()`))
@@ -324,11 +324,12 @@ describe('Dwarven Ruins encounter progression', () => {
             // hall from the independently rolled Champion family.
             const hallChampion = defenders.find(e => e.dungeonRole === 'champion')
             const themed = defenders.filter(e => e.dungeonRole !== 'royalGuard' &&
-              e.dungeonRole !== 'champion' &&
+              e.dungeonRole !== 'champion' && e.dungeonRole !== 'throneLich' &&
               !(hallChampion && e.dungeonRole === 'group' &&
                 e.encounterFamily === hallChampion.encounterFamily &&
                 e.baseName === hallChampion.baseName))
-            check(themed.every(e => e.encounterFamily === hall.encounterFamily) &&
+            check(defenders.filter(e => e.dungeonRole === 'throneLich' && e.baseName === 'Lich').length === 1 &&
+              themed.every(e => e.encounterFamily === hall.encounterFamily) &&
               defenders.filter(e => e.dungeonRole === 'royalGuard')
                 .every(e => e.encounterFamily === null && e.tier === 4) &&
               (!hallChampion || defenders.some(e => e !== hallChampion &&
@@ -376,8 +377,14 @@ describe('Dwarven Ruins encounter progression', () => {
             if (Number.isFinite(tmpl.homeRadius)) check(enemy.homeRadius === tmpl.homeRadius,
               'Ruins encounters preserve the species home radius')
             check(DungeonTraps.safeSpawn(enemy.x, enemy.y, z), 'enemy spawn stays clear of trap danger')
-            const minDepth = Number(cfg.minDepthByTier[String(enemy.tier)])
-            check(Number.isFinite(minDepth) && Math.abs(z) >= minDepth, 'enemy satisfies tier depth gate')
+            if (enemy.dungeonRole === 'throneLich') {
+              check(i === ruins.length-1 && enemy.baseName === 'Lich' && enemy.tier === 5,
+                'the authored tier-5 Lich appears only in the final-floor encounter')
+            } else {
+              const minDepth = Number(cfg.minDepthByTier[String(enemy.tier)])
+              check(Number.isFinite(minDepth) && Math.abs(z) >= minDepth,
+                'generated enemy satisfies its tier depth gate')
+            }
             check(level.caves[0].entrances.every(p =>
               Math.max(Math.abs(p.x - enemy.x), Math.abs(p.y - enemy.y)) >
                 (['prisonShooter','gallery0','gallery1'].includes(enemy.dungeonRole) ? 1 : cfg.entranceClearance)),
@@ -660,7 +667,7 @@ describe('Dwarven Ruins encounter progression', () => {
         AdaptivePlayerTrolling.reset()
         for(let i=0;i<10;i++) AdaptivePlayerTrolling.onVenomAttempt({
           id:'dual-event-prey-'+i,alive:true,hp:50,maxHp:50,family:'living'})
-        for(let i=0;i<3;i++) {
+        for(let i=0;i<4;i++) {
           const turn=100+6*i
           AdaptivePlayerTrolling.onCombatAttack(turn)
           AdaptivePlayerTrolling.onPlayerInvisibleHit({id:'invisible-prey-'+i},turn)
@@ -714,7 +721,7 @@ describe('Dwarven Ruins encounter progression', () => {
         AdaptivePlayerTrolling.reset()
         for(let i=0;i<10;i++)AdaptivePlayerTrolling.onVenomAttempt({
           id:'single-event-prey-'+i,alive:true,hp:30,family:'living'})
-        for(let i=0;i<3;i++) {
+        for(let i=0;i<4;i++) {
           const turn=100+6*i
           AdaptivePlayerTrolling.onCombatAttack(turn)
           AdaptivePlayerTrolling.onPlayerInvisibleHit({id:'other-prey-'+i},turn)

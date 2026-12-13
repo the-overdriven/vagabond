@@ -167,7 +167,7 @@ describe('Turn and idle rendering performance regressions', () => {
     })
   })
 
-  it('indexes player route blockers only for the current search and preserves destinations', () => {
+  it('indexes player route blockers only for the current search and rejects occupied destinations', () => {
     cy.window().then(win => {
       expect(win.eval(`(() => {
         const saved={map,groundItems,occupied,npcs,currentZ,x:player.x,y:player.y,god:player.godMode}
@@ -190,6 +190,8 @@ describe('Turn and idle rendering performance regressions', () => {
           occupied.add(keyXY(31,30))
           if(findPlayerPath(34,30)!==null)return false
           occupied.clear();occupied.add(keyXY(34,30))
+          if(findPlayerPath(34,30)!==null)return false
+          occupied.clear()
           if(findPlayerPath(34,30)?.length!==4)return false
           stove.level=0
           if(findPlayerPath(34,30)!==null || isWalkableForPlayer(31,30))return false

@@ -22,7 +22,7 @@ describe('Swimming-aware auto-pathing', () => {
       const previous = {map, discovered, currentZ, enemies, npcs, occupied,
         x: player.x, y: player.y, race: player.race, swimming: player.swimming,
         swimTurns: player.swimTurns, godMode: player.godMode, inventory: player.inventory.slice(), autoPath,
-        autoPathTargetEnemy, surfaceCatchupBusy}
+        autoPathTargetEnemy, autoPathDiscoveredOnly, surfaceCatchupBusy}
       const startingRng = rngState
       const testMap = () => {
         map = Array.from({length: MAP_H}, () => Array(MAP_W).fill('mountain'))
@@ -30,7 +30,7 @@ describe('Swimming-aware auto-pathing', () => {
         currentZ = 0; enemies = []; npcs = []; occupied = new Set()
         player.x = 50; player.y = 50; player.race = 'human'
         player.swimming = 5; player.swimTurns = 0; player.godMode = false
-        autoPath = null; autoPathTargetEnemy = null; surfaceCatchupBusy = false
+        clearAutoPath(); surfaceCatchupBusy = false
       }
       const put = (x, y, terrain) => {map[y][x] = terrain; discovered[y][x] = true}
       const row = (end, waterX) => {
@@ -136,11 +136,22 @@ describe('Swimming-aware auto-pathing', () => {
           'God Mode also refuses automatic travel into boulders')
         player.godMode = false
         const stepsBefore = turnCount, miningBefore = JSON.stringify(miningSurfaceProgress)
+        const move = tryMove, submitted = []
+        try {
+          tryMove = (dx, dy, automatic) => submitted.push([dx,dy,automatic])
+          autoPath = [{x:51,y:50}, {x:52,y:50}]
+          flushPendingMove()
+          check(JSON.stringify(submitted) === '[[1,-1,true]]' &&
+            autoPath.at(-1).x === 52 && autoPath.at(-1).y === 50,
+            'outdated auto-path replans around a boulder and keeps its destination')
+        } finally {tryMove = move}
+        // With the detour removed, the next blocked route must be cancelled.
+        put(51, 49, 'mountain'); put(52, 49, 'mountain')
         autoPath = [{x:51,y:50}, {x:52,y:50}]
         flushPendingMove()
         check(autoPath === null && player.x === 50 && player.y === 50 &&
           turnCount === stepsBefore && JSON.stringify(miningSurfaceProgress) === miningBefore,
-          'outdated auto-path cancels before mining a newly blocked step')
+          'outdated auto-path cancels without a detour or a mining attempt')
         check(rngState === startingRng, 'planning routes consumes no gameplay RNG')
       } finally {
         ({map, discovered, currentZ, enemies, npcs, occupied,
@@ -148,7 +159,7 @@ describe('Swimming-aware auto-pathing', () => {
         player.x = previous.x; player.y = previous.y; player.race = previous.race
         player.swimming = previous.swimming; player.swimTurns = previous.swimTurns
         player.godMode = previous.godMode; player.inventory = previous.inventory
-        autoPath = previous.autoPath; autoPathTargetEnemy = previous.autoPathTargetEnemy
+        autoPath = previous.autoPath; autoPathTargetEnemy = previous.autoPathTargetEnemy; autoPathDiscoveredOnly = previous.autoPathDiscoveredOnly
         render()
       }
       return true
