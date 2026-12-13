@@ -3,6 +3,7 @@ describe('Use-based combat proficiency', () => {
     cy.visit('/')
     cy.get('#raceName').clear().type('Proficiency Tester')
     cy.get('#worldSizeSelect').select('XS')
+    cy.window().then(win => win.eval('WORLD_SEED=12345; rngState=WORLD_SEED'))
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay', {timeout:60000}).should('not.be.visible')
     cy.window().then(win => win.eval(`(async () => {
@@ -26,6 +27,11 @@ describe('Use-based combat proficiency', () => {
       try {
         chance=()=>false;damageRoll=()=>2
         player.equip.weapon={kind:'weapon',base:'Scimitar',name:'Scimitar',atk:4,grace:4,twoHanded:false}
+        const healthBeforeMiss=e.hp
+        chance=()=>true
+        await playerAttackEnemy(e,true)
+        check(e.hp===healthBeforeMiss&&player.combatSkillXp.oneHanded>0,'a melee miss trains proficiency')
+        chance=()=>false
         for(let i=0;i<5;i++)await playerAttackEnemy(e,true)
         check(player.combatSkills.oneHanded>0 && player.combatSkills.twoHanded===0,
           'one-handed hits train their category alone')
@@ -35,6 +41,11 @@ describe('Use-based combat proficiency', () => {
         player.equip.weapon=makeShortBowItem()
         player.inventory=[{kind:'arrows',name:'Arrows',count:20}]
         enemyTurn=()=>{};npcTurn=()=>{}
+        const healthBeforeShot=e.hp
+        chance=()=>true
+        check(shootEnemy(e)&&e.hp===healthBeforeShot&&player.combatSkillXp.marksmanship>0,
+          'a missed bow shot trains Marksmanship')
+        chance=()=>false
         for(let i=0;i<5;i++)check(shootEnemy(e),'short bow can shoot the visible adjacent target')
         check(player.combatSkills.marksmanship>0,'bow hits develop Marksmanship')
         check(e.combatSkillXp?.twoHanded>0 && e.combatSkillXp?.marksmanship>0,
@@ -100,7 +111,7 @@ describe('Use-based combat proficiency', () => {
           expect($row).not.to.have.class('expanded')
         }
       })
-      .find('.combat-skill-detail').should('contain', 'Train by damaging enemies with one-handed melee weapons')
+      .find('.combat-skill-detail').should('contain', 'Train by attacking enemies with one-handed melee weapons')
     cy.get('.combat-skill-row[data-skill="oneHanded"]').then($row => {
       if (!$row[0].ownerDocument.defaultView.matchMedia('(hover: hover) and (pointer: fine)').matches) return
       const tooltip = $row[0].querySelector('.combat-skill-detail')

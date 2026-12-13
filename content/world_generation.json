@@ -820,10 +820,10 @@
           "royalTreasury": {
             "rewardTier": 5,
             "gearMinTier": 4,
-            "artifactChance": 0.3,
+            "artifactChance": 0.4,
             "goldRange": [
-              300,
-              600
+              450,
+              900
             ],
             "guardCountRange": [
               2,

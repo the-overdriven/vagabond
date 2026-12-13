@@ -33,11 +33,11 @@ function combatSkillDescription(key) {
   const details = {
     oneHanded: [
       `Your one-handed melee attacks have ${percent(skill * 0.05)} fewer percentage points of miss chance (up to 5).`,
-      'Train by damaging enemies with one-handed melee weapons. Unarmed attacks and bows do not count.'
+      'Train by attacking enemies with one-handed melee weapons, even when you miss. Unarmed attacks and bows do not count.'
     ],
     twoHanded: [
       `Your two-handed melee attacks ignore ${percent(skill * 0.25)}% of enemy DEF (up to 25%).`,
-      'Train by damaging enemies with two-handed melee weapons. Bows do not count.'
+      'Train by attacking enemies with two-handed melee weapons, even when you miss. Bows do not count.'
     ],
     shielding: [
       `With a shield equipped, you have a ${percent(skill * 0.2)}% chance to block a landed melee hit (up to 20%). Blocks cut damage to one-third and prevent critical damage.`,
@@ -45,7 +45,7 @@ function combatSkillDescription(key) {
     ],
     marksmanship: [
       `Your bows have ${percent(skill * 0.25)}% fewer misses compared with an untrained archer (up to 25%).`,
-      'Train by damaging enemies with arrows from any bow.'
+      'Train by shooting at enemies with any bow, even when you miss.'
     ]
   }
   return [...details[key]].join('\n')
@@ -89,8 +89,8 @@ function combatTrainingMinTier() {
   return Math.max(1, Math.min(5, Math.floor(player.lvl / 5)))
 }
 
-function trainCombatSkill(key, e, damage = 1) {
-  if (!Object.hasOwn(COMBAT_SKILL_NAMES, key) || !e?.alive || e.soulVesselGhost || damage <= 0 ||
+function trainCombatSkill(key, e) {
+  if (!Object.hasOwn(COMBAT_SKILL_NAMES, key) || !e?.alive || e.soulVesselGhost ||
       player.godMode || combatSkillValue(key) >= COMBAT_SKILL_MAX) return false
   const tier = Number(e.tier) || 1
   const minimumTier = combatTrainingMinTier()

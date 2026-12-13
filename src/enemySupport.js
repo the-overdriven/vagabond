@@ -29,15 +29,20 @@ function blindPursuitHesitates(e, distance) {
   return true
 }
 
+function championRetreating(e) {
+  return e.fearTurns > 0 || e.rareFleeTurns > 0 || e.fleeingHoly ||
+    enemyIsFleeing(e) || enemyShellRetreating(e) || !!e.collectiveMindRetreat
+}
+
 function inspiringChampionFor(e) {
   if (!e || !e.alive || e.hp <= 0 || e.prefix === 'Champion' || !presentOnCurrentLevel(e)) return null
   return enemies.find(leader => leader !== e && leader.alive && leader.hp > 0 &&
-    leader.prefix === 'Champion' && presentOnCurrentLevel(leader) &&
+    leader.prefix === 'Champion' && !championRetreating(leader) && presentOnCurrentLevel(leader) &&
     Math.max(Math.abs(leader.x-e.x), Math.abs(leader.y-e.y)) <= INSPIRED_RADIUS) || null
 }
 
 function inspiredAllyCount(leader) {
-  if (!leader || !leader.alive || leader.hp <= 0 || leader.prefix !== 'Champion' || !presentOnCurrentLevel(leader)) return 0
+  if (!leader || !leader.alive || leader.hp <= 0 || leader.prefix !== 'Champion' || championRetreating(leader) || !presentOnCurrentLevel(leader)) return 0
   return enemies.filter(other => other !== leader && other.alive && other.hp > 0 &&
     other.prefix !== 'Champion' && presentOnCurrentLevel(other) &&
     Math.max(Math.abs(leader.x-other.x),Math.abs(leader.y-other.y)) <= INSPIRED_RADIUS).length

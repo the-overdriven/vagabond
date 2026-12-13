@@ -1727,7 +1727,7 @@ const AdaptivePlayerTrolling = (() => {
   // one leader cannot also credit another: overlapping packs are one group.
   function onLeaderKilledFirst(enemy) {
     if (!active() || unavailable('hidden_leader') || !enemy?.alive ||
-        enemy.prefix !== 'Champion' || enemy.adaptiveEventId ||
+        enemy.prefix !== 'Champion' || championRetreating(enemy) || enemy.adaptiveEventId ||
         !enemy.id || !presentOnCurrentLevel(enemy)) return false
     const cfg=config.events.hidden_leader
     if (state.hiddenLeaderKills.length>=cfg.minLeaderFirstKills ||

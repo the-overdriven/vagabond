@@ -1051,6 +1051,9 @@ test('Batch 3: lethal Blood Pact still kills its target, prevents GRACE follow-u
 
 test('Batch 3: two strikes charge one Rhythm Guard and do not re-charge from AoE or missed strikes', async () => {
   await ready();setupArtifactCombat('riposte')
+  run(`globalThis.rhythmPresentation={spawnDamageNumber,replayAnimationsDisabled,popups:[]}
+    replayAnimationsDisabled=false
+    spawnDamageNumber=(x,y,label)=>rhythmPresentation.popups.push(label)`)
   try {
     run(`(() => {player.equip.armor={kind:'artifact',artifactSlot:'armor',
       base:'Robe',def:0,abilityId:'rhythm_guard',identified:true}})()`)
@@ -1060,12 +1063,16 @@ test('Batch 3: two strikes charge one Rhythm Guard and do not re-charge from AoE
     assert.equal(run('player.artifactRhythmGuardReady'),true)
     run('artifactOnPlayerAttack()')
     assert.equal(run('player.artifactRhythmGuardReady'),true,'ready guard stays active across actions')
-    run('chance=()=>false')
+    run('artifactOnDirectPlayerHit();artifactOnDirectPlayerHit();chance=()=>false')
     assert.equal(run('artifactIncomingHit(12).damage'),6)
+    assert.deepEqual(clone(run('rhythmPresentation.popups')),['Rhythm Guard'])
     assert.equal(run('artifactIncomingHit(12).damage'),12)
     run('artifactOnDirectPlayerHit()')
     assert.equal(run('player.artifactRhythmGuardReady'),false)
-  } finally {restoreArtifactCombat()}
+  } finally {
+    run('({spawnDamageNumber,replayAnimationsDisabled}=rhythmPresentation)')
+    restoreArtifactCombat()
+  }
 })
 
 test('Batch 4: Executioner fires only on the first threshold crossing and Flurry excludes its extra hit', async () => {
@@ -2454,6 +2461,33 @@ test('ordinary chest artifact chances and reward categories', async () => {
   })()`)
 })
 
+
+test('royal treasury awards prefixed gear or an artifact and its full gold range', async () => {
+  await ready()
+  run(`(() => {
+    const old={rng,log,chance,randInt,pick}
+    try {
+      log=()=>{}
+      chance=probability=>rng()<probability
+      randInt=(min,max)=>min+Math.floor(rng()*(max-min+1))
+      pick=items=>items[randInt(0,items.length-1)]
+      const cfg=WORLD_GEN_CONFIG.dungeons.dwarvenRuins.landmarks.throneHall.royalTreasury
+      for (const [firstDraw,artifact] of [[cfg.artifactChance-0.01,true],[cfg.artifactChance,false]]) {
+        let rolls=0
+        rng=()=>rolls++===0 ? firstDraw : .999
+        player.inventory=[];player.equip.weapon=null
+        const startGold=player.gold
+        groundItems=[{kind:'chest',royalThroneChest:true,tier:5,x:player.x,y:player.y,level:currentZ}]
+        checkGroundAt(player.x,player.y)
+        const item=player.inventory[0] || player.equip.weapon
+        if (!item || (item.kind==='artifact')!==artifact || (!artifact && (!item.mod || item.tier<4)))
+          throw Error('royal treasury gear quality: '+JSON.stringify({artifact,item}))
+        if (player.gold-startGold!==Math.round(900*WORLD_GEN_CONFIG.lootRules.worldGoldMultiplier))
+          throw Error('royal treasury gold')
+      }
+    } finally {({rng,log,chance,randInt,pick}=old)}
+  })()`)
+})
 
 test('ordinary chest reward is deterministic across saved starting state and replay RNG', async () => {
   await ready()

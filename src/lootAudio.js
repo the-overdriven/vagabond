@@ -47,7 +47,10 @@ const LootAudio = (() => {
     ['enemyDeath', ['universfield-character-fall-impact-352287.mp3', 'universfield-fatal-body-fall-thud-352716.mp3']],
     ['playerDeath', ['tommasomotteran-game-over-orchestral-stinger-cartoon-defeat-546515.mp3']],
   ])
-  const allFiles = [...files.values()].flat()
+  const lootCues = new Set([1, 2, 3, 4, 'gearPickup', 'gold', 'paper', 'fallback',
+    'arrows', 'bow', 'potion', 'key', 'gem', 'plants', 'corpseLoot'])
+  const allFiles = [...files].flatMap(([cue, names]) =>
+    names.map(name => [name, lootCues.has(cue) ? `audio/sounds/loot/${name}` : `audio/sounds/${name}`]))
   const actionCues = new Set([
     'bowDrop', 'crateBreak', 'pickaxe', 'waterFill',
     'doorClose', 'doorBash', 'doorBreach', 'doorUnlock', 'doorOpen', 'doorLocked', 'corpseLoot'
@@ -137,10 +140,10 @@ const LootAudio = (() => {
       nextLoadAt = Infinity
       // Begin on the first gesture. Back off before retrying missing files so
       // offline games do not issue a new request for each missing clip per move.
-      Promise.all(allFiles.map(async name => {
+      Promise.all(allFiles.map(async ([name, path]) => {
         if (buffers.has(name)) return
         try {
-          const response = await fetch(`audio/loot/${name}`)
+          const response = await fetch(path)
           if (response.ok) buffers.set(name, await context.decodeAudioData(await response.arrayBuffer()))
         } catch { /* Audio failures must never interrupt the game. */ }
       })).finally(() => { nextLoadAt = Date.now() + 15_000 })

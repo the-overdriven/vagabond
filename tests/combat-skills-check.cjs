@@ -95,8 +95,13 @@ context.enemy = {alive:true,tier:4}
 assert.equal(run("trainCombatSkill('marksmanship',enemy)"), false,
   'high-level characters do not train on substantially weaker enemies')
 context.enemy = {alive:true,tier:5}
-assert.equal(run("trainCombatSkill('marksmanship',enemy,0)"), false,
-  'zero damage gives no offensive training')
+assert.equal(run("trainCombatSkill('marksmanship',enemy)"), true,
+  'attempt-based training needs no damage')
+assert.deepEqual([0,25,50,75].map(skill=>{
+  context.player.combatSkills.marksmanship=skill
+  return run("combatSkillCost('marksmanship')")
+}),[3,6,9,12])
+context.player.combatSkills.marksmanship=0
 context.player.godMode = true
 assert.equal(run("trainCombatSkill('marksmanship',enemy)"), false,
   'God Mode does not train combat')

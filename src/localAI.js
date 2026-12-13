@@ -70,7 +70,16 @@ const LocalAI = (() => {
       }
       const id = ++sequence
       const {systemPrompt, ...generationOptions} = options
-      const messages = Array.isArray(prompt) ? prompt : [...(systemPrompt ? [{role:'system',content:systemPrompt}] : []), {role:'user',content:prompt}]
+      const messages = Array.isArray(prompt) ? [...prompt] : [...(systemPrompt ? [{role:'system',content:systemPrompt}] : []), {role:'user',content:prompt}]
+      const reputation = WanderingTravellers.reputationPoints()
+      if (reputation >= 5) {
+        const standing = reputation > 10
+          ? 'The traveler is famous and well liked in these lands.'
+          : 'The traveler is well liked in these lands.'
+        const guidance = standing + ' Let their standing shape your tone without inventing their deeds.'
+        const system = messages[0]?.role === 'system' ? messages.shift() : null
+        messages.unshift({role:'system',content:system ? system.content + '\n\n' + guidance : guidance})
+      }
       const payload = {id, model, messages, options:generationOptions, authorized:consent === true}
       pending = {id, progress, done, payload}
       progress(status)

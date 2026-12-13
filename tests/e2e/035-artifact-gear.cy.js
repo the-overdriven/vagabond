@@ -306,6 +306,13 @@ describe('Gear bases on procedural artifacts', () => {
       check(playerMf()===mf+22,'Drifter copies stack')
       const turn=turnCount,rng=rngState
       useHomecomingScroll(2);check(turnCount===turn&&rngState===rng&&player.inventory[2].kind==='homecomingscroll','blocked scroll is not consumed')
+      const beforeSanctuary={x:player.x,y:player.y}
+      Object.assign(player,spawnPoint)
+      player.inventory=[createItem('homecomingscroll',{count:2})]
+      useHomecomingScroll(0)
+      check(player.inventory.length===1&&player.inventory[0].count===2&&turnCount===turn&&rngState===rng,
+        'sanctuary blocks Homecoming without generating an anchor or spending resources')
+      Object.assign(player,beforeSanctuary)
       player.inventory=[];player.hp=100;map[40][40]='grass';carryItem(sample('troglodyte'))
       check(playerMaxHp()===80&&player.hp===80,'Troglodyte acquisition clamps HP')
       currentZ=-4;markPlayerPositionChanged();check(playerMaxHp()===100&&player.hp===80,'depth does not heal')
@@ -1340,8 +1347,13 @@ describe('Gear bases on procedural artifacts', () => {
         {op:'load',scrollReplayId:homeScroll.replayId}),
         'Homecoming may load into a different Cairn')
       const stored=JSON.stringify(cairnA.geomancyCairn[0].destination)
+      Object.assign(player,spawnPoint)
+      check(!await ArtifactGeomancy.activate(player.inventory.indexOf(cairnB),{op:'release'}) &&
+        cairnB.geomancyCairn[0]?.kind==='homecomingscroll','sanctuary keeps Homecoming in its Cairn')
+      player.x=spawnPoint.x+FLEE_DISTANCE+1
+      map[player.y][player.x]='grass'
       check(await ArtifactGeomancy.activate(player.inventory.indexOf(cairnB),{op:'release'}),
-        'second Cairn releases Homecoming')
+        'second Cairn releases Homecoming outside sanctuary')
       check(JSON.stringify(cairnA.geomancyCairn[0].destination)===stored,
         'Homecoming must not rewrite Wayfaring stored elsewhere')
       check(player.inventory.filter(i=>i.kind==='wayfaringscroll').length===0,

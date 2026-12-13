@@ -205,7 +205,7 @@ Answer: Common tongue, mostly. Though I reckon you could use a few lessons yours
       if (/\b(?:artifact|rare treasure|Scroll of|quest|reward)\b/i.test(text)) return 80
       if (/time stood still|borrowed time demanded/i.test(text)) return 75
       if (/poison|venom/i.test(text)) return 70
-      if (/\b(?:slain|slew)\b|spotted me/i.test(text)) return 50
+      if (/\b(?:slain|slew)\b|spotted me|broke away from/i.test(text)) return 50
       if (/(?:finds?|found) no food/i.test(text)) return 0
       if (/brushwood|berries|undergrowth/i.test(text)) return 10
       return 30

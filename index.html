@@ -3185,7 +3185,7 @@ more difficult:
     log(source ? named : hidden, tone, power ? [power] : [])
     // The normal damage-text animator is presentation only; it neither rolls
     // RNG nor advances combat time, and concealed powers remain unnamed.
-    if (!ARTIFACT_ABILITIES.abilities[id]?.logOnly && !replayAnimationsDisabled && !replaySimulationMode)
+    if (popupDelay !== null && !ARTIFACT_ABILITIES.abilities[id]?.logOnly && !replayAnimationsDisabled && !replaySimulationMode)
       spawnDamageNumber(player.x, player.y,
         source ? (ARTIFACT_ABILITIES.abilities[id]?.name || 'Magic!') : 'Magic!',
         tone === 'bad' ? '#e48b86' : '#e3c589', popupDelay, 1050)
@@ -3451,7 +3451,7 @@ more difficult:
   }
 
   function detachEnemyEquipment(e, item) {
-    const converted = enemyGearArtifactEligible(e, item) &&
+    if (enemyGearArtifactEligible(e, item))
       tryEnemyGearArtifactConversion(e, item, ArtifactOmens.markedLootStrength(e, monsterLootStrength(enemyPermanentStats(e))), playerMf())
     removeEnemyEquipmentBonuses(e)
     e.maxHp = Math.max(1,e.maxHp)
@@ -3460,7 +3460,6 @@ more difficult:
     e.gearBonuses = null
     if (e.stolenItemEquipped || e.stolenItem === item) e.stolenItem = e.stolenExtraItems?.shift() || null
     e.stolenItemEquipped = false
-    return converted
   }
 
   function dropEnemyEquipment(e, item) {
@@ -3470,8 +3469,6 @@ more difficult:
       (currentZ !== 0 || !npcs.some(n=>n.x===pos.x&&n.y===pos.y)))
     const spot = spaces.length ? pick(spaces) : {x:e.x,y:e.y}
     placeEnemyLootOnGround({...e,x:spot.x,y:spot.y},item)
-    return spot
-
   }
 
   function artifactDisarmEnemy(e, cruelPower = null) {
@@ -3480,7 +3477,7 @@ more difficult:
     if (!candidates.length || !ArtifactOmens.proc('disarm',ArtifactOmens.weaponProcChance('disarm',cruelPower))) return false
     const chosen = candidates.length === 1 ? candidates[0] : pick(candidates)
     const item = chosen.item || makeBowItem('Short Bow',0,e.tier || 1,true)
-    const converted = !chosen.modeledBow && detachEnemyEquipment(e, item)
+    if (!chosen.modeledBow) detachEnemyEquipment(e, item)
     // Losing a shield or melee weapon must not magically disable the
     // separately modeled archer bow. Losing the bow must disable shooting.
     if (chosen.modeledBow || item.rangedAtk) {
@@ -3488,13 +3485,10 @@ more difficult:
       e.shooterMode = 'melee'
     }
     e.artifactDisarmed = true
-    const spot = dropEnemyEquipment(e,item)
+    dropEnemyEquipment(e,item)
     if (enemyIsVisibleOnMainView(e)) {
       log(`You knock the ${item.base || item.name} from the ${e.name}'s grip!`, 'good')
       spawnDamageNumber(e.x,e.y,'Disarmed!','#d8bd92')
-      if (converted) spawnRareDropAnim({...e,x:spot.x,y:spot.y})
-      if (presentOnCurrentLevel(e) && undergroundTileVisible(spot.x, spot.y))
-        playLootSound(lootSoundPriority(item, e.tier))
     }
     return true
   }
@@ -3906,7 +3900,7 @@ more difficult:
       if (rhythm) {
         player.artifactRhythmGuardReady = false
         artifactAbilityMessage('rhythm_guard', 'Rhythm Guard absorbs part of the impact!',
-          'A prepared guard absorbs part of the impact!')
+          'A prepared guard absorbs part of the impact!', 'good', null)
       }
       if (tide && beforeTide(value)>0) ArtifactOmens.spendTideDamage(true)
     }
@@ -3949,7 +3943,7 @@ more difficult:
   function artifactOnDirectPlayerHit() {
     if (!playerHasArtifactAbility('rhythm_guard')) return
     player.artifactRhythmHitsThisAction = (player.artifactRhythmHitsThisAction || 0) + 1
-    if (player.artifactRhythmHitsThisAction === 2) {
+    if (player.artifactRhythmHitsThisAction === 2 && !player.artifactRhythmGuardReady) {
       player.artifactRhythmGuardReady = true
       artifactAbilityMessage('rhythm_guard', 'Rhythm Guard is ready!',
         'Your rhythm prepares a guard!')
@@ -6197,23 +6191,38 @@ more difficult:
   const logQueue = []
   // Presentation history is independent of animation and replay log waiters.
   let newsHistory = []
+  let newsFoughtBeasts = new Set()
   let newsSerial = 0
   let newsReadByNpc = Object.create(null)
   function resetNewsMemory() {
     newsHistory = []
+    newsFoughtBeasts.clear()
     newsSerial = 0
     newsReadByNpc = Object.create(null)
   }
   function snapshotNewsMemory() {
-    return {serial:newsSerial, history:newsHistory.map(e => ({...e})), read:{...newsReadByNpc}}
+    return {serial:newsSerial, history:newsHistory.map(e => ({...e})), read:{...newsReadByNpc},
+      ...(newsFoughtBeasts.size ? {foughtBeasts:[...newsFoughtBeasts]} : {})}
   }
   function restoreNewsMemory(memory) {
     resetNewsMemory()
     if (!memory) return
+    newsFoughtBeasts = new Set(memory.foughtBeasts)
     newsSerial = memory.serial
     newsHistory = memory.history.map(e => ({...e}))
     newsReadByNpc = Object.assign(Object.create(null), memory.read)
   }
+  function rememberNewsFight(e) {
+    if (replayPlaying || replaySimulationMode || !e.alive || !e.id || e.soulVesselGhost || e.artifactBound) return
+    const template = enemyTemplateForSavedEnemy(e)
+    if (template?.family === 'living' && !template.humanoid) newsFoughtBeasts.add(e.id)
+  }
+
+  function recordNewsDisengagement(e) {
+    if (!replayPlaying && !replaySimulationMode && e.alive && e.hp > 0 && newsFoughtBeasts.delete(e.id))
+      log(`You broke away from the ${e.name} without slaying it.`, 'info')
+  }
+
   let npcNewsContext = ""
   function npcKnownTravelerName(npc) { return npc.name === "Old Hunter" && oldHunterQuest ? player.name : "" }
   let isTyping = false
@@ -6997,6 +7006,7 @@ more difficult:
     const isExtraAttack = extraAttackKind !== null && extraAttackKind !== false
     ArtifactProfanum.clearBait(e)
     if (e.nightDormant || ArtifactGeomancy.buried(e) || rareFleeBlocksAttack(e)) return false
+    rememberNewsFight(e)
     ArtifactProfanum.endPlayingDead()
     ArtifactProfanum.endDisguise()
     const juggled = !isExtraAttack && !strike.single && !strike.forced && ArtifactProfanum.rotateWeapon()
@@ -7044,8 +7054,10 @@ more difficult:
       return false
     }
     const strikeWeapon = isBreachWeapon(player.equip.weapon) ? player.equip.weapon : null
+    const trainedMeleeSkill = meleeCombatSkill(player.equip.weapon)
     const masterwork = !!strikeWeapon && !isExtraAttack && !strike.single && !strike.forced && masterworkOpening(e)
     if (!masterwork && tryEvadePlayerAttack(e,strike.dodgeMultiplier ?? 1)) {
+      if (trainedMeleeSkill) trainCombatSkill(trainedMeleeSkill, e)
       playLootSound('combatMiss')
       ArtifactOmens.missed(e,'evaded',extraAttackKind)
       artifactClearGrowingMalice()
@@ -7055,6 +7067,7 @@ more difficult:
     const trainedMiss = Math.max(0, missChance(playerSpd(), enemySpd(e)) - oneHandedMissReduction()) * (strike.dodgeMultiplier ?? 1)
     const miss = targetWasInvisible ? Math.max(MONSTER_INVISIBILITY_MISS_CHANCE, trainedMiss) : trainedMiss
     if (!masterwork && ArtifactOmens.playerMiss(Waterskins.adjustMiss(miss-(juggled?artifactRule('juggler','hitBonus'):0)))) {
+      if (trainedMeleeSkill) trainCombatSkill(trainedMeleeSkill, e)
       playLootSound('combatMiss')
       ArtifactOmens.missed(e,'ordinary',extraAttackKind)
       artifactClearGrowingMalice()
@@ -7127,8 +7140,7 @@ more difficult:
     if (effectiveDamage > 0) artifactOnDirectPlayerHit()
     if (consumeBulwarkBravery) player.artifactBraveryCharge = false
     reserveMeleeHitXp(e, dmg)
-    const trainedMeleeSkill = meleeCombatSkill(player.equip.weapon)
-    if (trainedMeleeSkill) trainCombatSkill(trainedMeleeSkill, e, dmg)
+    if (trainedMeleeSkill) trainCombatSkill(trainedMeleeSkill, e)
     if (targetWasInvisible) revealEnemyInvisibility(e)
     absorbEnemyFatalHit(e)
     const executeFollowUp = artifactOnLandedMeleeStrike(e, beforeHitHp, effectiveDamage, cruelPower,strike.single)
@@ -7468,6 +7480,7 @@ more difficult:
     const rareBlocked = rareFleeBlocksAttack(e)
     const luck=rareBlocked?0:ArtifactOmens.beginAttempt()
     if (!rareBlocked) {
+      rememberNewsFight(e)
       e.aware = true
       e.forestConcealX = null; e.forestConcealY = null
       alarmEnemy(e)
@@ -7483,11 +7496,13 @@ more difficult:
       log(`Your arrow passes harmlessly through the ${e.name}!`, 'bad')
       spawnDamageNumber(e.x, e.y, 'Immune!', RENDER_STYLE.damage.miss, deathFxDelay)
     } else if (!masterwork && tryEvadePlayerAttack(e)) {
+      trainCombatSkill('marksmanship', e)
       playLootSound('combatMiss', deathFxDelay)
       ArtifactOmens.missed(e,'evaded')
       log(`Your arrow misses the dodging ${e.name}.`, 'info')
     } else if (!masterwork && ArtifactOmens.playerMiss(Waterskins.adjustMiss(marksmanshipMissChance(missChance(playerSpd(), enemySpd(e))) -
         (playerHasArtifactAbility('deadeye') && playerHeldPosition() ? artifactRule('deadeye','hitBonus') : 0)))) {
+      trainCombatSkill('marksmanship', e)
       playLootSound('combatMiss', deathFxDelay)
       ArtifactOmens.missed(e,'ordinary')
       log(`You shoot at the ${e.name} but miss.`, 'info')
@@ -7527,7 +7542,7 @@ more difficult:
       const cue = lost > 0 ? 'arrowHit' : shield?.absorbed ? 'combatBlock' : glancing ? 'combatGlance' : 'combatHit'
       playLootSound(cue, deathFxDelay)
       if (directDamage > 0) artifactOnDirectPlayerHit()
-      trainCombatSkill('marksmanship', e, dmg)
+      trainCombatSkill('marksmanship', e)
       if (targetWasInvisible) revealEnemyInvisibility(e)
       if (dmg > 0) breakEnemyFear(e)
       if (scrollInvisibleShot) AdaptivePlayerTrolling.onPlayerInvisibleHit(e, turnCount)
@@ -7799,6 +7814,7 @@ more difficult:
   function killEnemy(e, playerCredit = true, cause = 'trap', deathFxDelay = 0, cruelPower = null,
       {onKillPowers = true} = {}) {
     if (!e.alive) return
+    newsFoughtBeasts.delete(e.id)
     const vesselGhost=e.soulVesselGhost
     if (vesselGhost) playerCredit=false
     ArtifactSpirits.forgetEnemy(e)
@@ -7808,7 +7824,7 @@ more difficult:
     const indirectSpiritDeath=['soul_link','command','command_link','player_rupture'].includes(cause)
     const hiddenLinkedDeath=indirectSpiritDeath && !ArtifactSpirits.knownEndpoint(e)
     const visibleAtDeath = !hiddenLinkedDeath && presentOnCurrentLevel(e) && enemyIsVisibleOnMainView(e)
-    const inspiredNearby = e.prefix === 'Champion' && enemies.some(other => other !== e && other.alive && other.hp > 0 && other.prefix !== 'Champion' && presentOnCurrentLevel(other) && presentOnCurrentLevel(e) && Math.max(Math.abs(other.x-e.x), Math.abs(other.y-e.y)) <= INSPIRED_RADIUS)
+    const inspiredNearby = e.prefix === 'Champion' && !championRetreating(e) && enemies.some(other => other !== e && other.alive && other.hp > 0 && other.prefix !== 'Champion' && presentOnCurrentLevel(other) && presentOnCurrentLevel(e) && Math.max(Math.abs(other.x-e.x), Math.abs(other.y-e.y)) <= INSPIRED_RADIUS)
     if (!e.alive) {ArtifactOmens.forgetEnemy(e);return}
     const permanentStats = playerCredit || enemyArtifactLootEligible(e) ? enemyPermanentStats(e) : null
     const baseStrength = permanentStats ? monsterLootStrength(permanentStats) : 0
@@ -10382,6 +10398,7 @@ more difficult:
       if (e.miningInvestigation && (hiddenFromEnemy || (!e.aware && !enemyHasSight(e))) &&
           Mining.investigate(e)) continue
       if (hiddenFromEnemy) {
+        if (playerMovement && playerInsideSanctuary()) recordNewsDisengagement(e)
         if (!ArtifactProfanum.hidesFrom(e) && (e.aware || e.alarmed) && ArtifactWayfaring.distractPursuer(e)) continue
         // Invisible attackers provoke only their target's immediate reaction;
         // other monsters still wander, but never pursue the hidden player.
@@ -10540,6 +10557,7 @@ more difficult:
         if (playerMovement && !bowShotAt && e.aware && !e.alarmed && dist === aggroRange && chance(OUTER_AGGRO_GIVE_UP_CHANCE)) {
           e.aware = false
           log(`The ${e.name} gives up the chase.`, 'info')
+          recordNewsDisengagement(e)
           continue
         }
         // Ordinary spotting sets Alarmed. Excluding that status made speed
@@ -10553,6 +10571,7 @@ more difficult:
           if (enemyIsVisibleOnMainView(e)) log(justEvaded
             ? `The ${e.name} hesitates after its dodge, giving you a moment to act.`
             : `The ${e.name} loses interest in the chase.`, 'info')
+          recordNewsDisengagement(e)
           continue
         }
         if (tryEnemyRush(e)) {
@@ -10603,6 +10622,7 @@ more difficult:
       } else {
         if ((e.aware || e.alarmed) && dist > ATTACK_RANGE && ArtifactWayfaring.distractPursuer(e)) continue
         e.aware = false
+        if (playerMovement && dist > aggroRange) recordNewsDisengagement(e)
         // A wander step can carry the enemy into its own aggro range, so re-check
         // straight away instead of leaving it oblivious until the next turn.
         if ((enemyWanderMode(e) === 'far' || enemyIsOnScreen(e)) && enemyWander(e) && e.alive && map === turnMap && !deathTransition) {
@@ -10682,7 +10702,7 @@ more difficult:
       const item = player.inventory[idx]
       const frenzyEligible = FRENZY_ITEM_ACTIONS.has(action) && item &&
         (action !== 'drinkWaterskin' || Waterskins.canDrink(item)) &&
-        !(action === 'homecomingscroll' && ArtifactWayfaring.homecomingBlocker()) &&
+        !(action === 'homecomingscroll' && (playerInsideSanctuary() || ArtifactWayfaring.homecomingBlocker())) &&
         canUseItemsWhileSwimming() && player.berserkTurns > 0 && frenzyTargets().length > 0 &&
         !(action === 'scrollOfDeathShield' && player.deathShieldReady) &&
         (action !== 'wayfaringPower' || ArtifactWayfaring.canActivate(idx)) &&
@@ -11956,7 +11976,7 @@ more difficult:
             else item = {kind:'armor',base:base.name,name:base.name,def:base.def,tier:base.tier,
               baseValue:base.baseValue,speedPenalty:base.speedPenalty||0,
               ...(base.gracePenalty ? {gracePenalty:base.gracePenalty} : {})}
-            item = rollModifier(base.name,item,mf,base.tier)
+            item = applyGearModifier(base.name,item,pick(MODIFIERS),mf,base.tier)
           }
           const gold = Math.max(1,Math.round(randInt(...royalCfg.goldRange) *
             WORLD_GEN_CONFIG.lootRules.worldGoldMultiplier))
@@ -14345,6 +14365,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   function enemyPrefixVisual(e) {
+    if (e.prefix === 'Champion' && championRetreating(e)) return null
     return e.adaptiveEventId === 'forest_spirit' ? 'ForestSpirit' : e.prefix
   }
 
@@ -21285,6 +21306,10 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if(surfaceCatchupBusy)return
     const it=player.inventory[idx]
     if(!it || it.kind!=='homecomingscroll')return
+    if (playerInsideSanctuary()) {
+      log('The Scroll of Homecoming cannot be read on sacred ground.', 'info')
+      return
+    }
     const blocker=ArtifactWayfaring.homecomingBlocker()
     if(blocker) {
       log(`${playerKnowsArtifactAbility(blocker) ? ARTIFACT_ABILITIES.abilities[blocker].name : 'A strange power'} prevents you from reading the Scroll of Homecoming.`, 'info')

@@ -947,7 +947,7 @@ const ArtifactGeomancy = (() => {
   function validateCairnEffect(payload) {
     if(!payload)return false
     if(payload.kind==='homecomingscroll')return !surfaceCatchupBusy &&
-      !ArtifactWayfaring.homecomingBlocker() && canUseItemsWhileSwimming()
+      !playerInsideSanctuary() && !ArtifactWayfaring.homecomingBlocker() && canUseItemsWhileSwimming()
     if(payload.kind==='wayfaringscroll') {
       if(surfaceCatchupBusy || !canUseItemsWhileSwimming())return false
       const target=wayfaringDestination(payload)

@@ -18,13 +18,13 @@ const WanderingTravellers = (() => {
   }
   // Private synchronous stream: stock uses ordinary item factories without
   // consuming world, combat, debug or replay RNG.
-  function generateStock(seed) {
+  function generateStock(seed, regional = false) {
     let state=(Math.imul(seed ^ 0x51ed270b,0x85ebca6b)) >>> 0
     const previous=travellerStockRandom
     travellerStockRandom=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296}
     try {
       const wealth=pickWeighted([
-        {id:'poor',weight:15,min:100,max:250}, {id:'modest',weight:30,min:250,max:500},
+        {id:'poor',weight:regional ? 5 : 15,min:100,max:250}, {id:'modest',weight:regional ? 40 : 30,min:250,max:500},
         {id:'average',weight:35,min:500,max:900}, {id:'wealthy',weight:15,min:900,max:1500},
         {id:'rich',weight:5,min:1500,max:2500}
       ], w=>w.weight)
@@ -279,7 +279,7 @@ const WanderingTravellers = (() => {
     const wasCleared = regionCleared(r)
     r.killed++
     if (!wasCleared && regionCleared(r)) {
-      log('Thanks to you, the roads of this land are safe once more. Traveling merchants may return, and the realm may yet prosper.', 'region-cleared')
+      log('Thanks to you, the roads of this land are safer. Traveling merchants may return, and the realm may yet prosper.', 'region-cleared')
       gainReputation(1)
     }
   }
@@ -377,7 +377,7 @@ const WanderingTravellers = (() => {
       let portraitSeed=randomInt(0,2147483647)
       while(portraitSeed===excludeSeed||npcs.some(n=>n.traveller&&n.portraitSeed===portraitSeed)||
           pendingEscortReplacements.some(n=>n.portraitSeed===portraitSeed))portraitSeed=(portraitSeed+1)%2147483648
-      const goods=generateStock(portraitSeed)
+      const goods=generateStock(portraitSeed, region !== null)
       for(const item of goods.stock)if(item.abilityId==='soul_vessel')ArtifactSpirits.initVessel(item)
       return {traveller:true,name:randomPick(names),portraitSeed,...identity(portraitSeed),...goods,lines:[greeting],free:true,static:false,x:start.x,y:start.y,homeX:start.x,homeY:start.y,travelTarget:target,travelArrived:false,travelPath:path,talkFreezeTurns:0}
     })

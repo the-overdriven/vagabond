@@ -70,7 +70,11 @@ test('loot audio unlock, priority, mute, background and persistent preference', 
   assert.equal(sources[2].stopped,true)
   run('LootAudio.play(4)');assert.equal(sources.length,3)
   document.hidden=false;listeners.visibilitychange()
-  const contents = name => fs.readFileSync(path.join(root,'audio','loot',name))
+  const soundRoot = path.join(root,'audio','sounds')
+  const lootRoot = path.join(soundRoot,'loot')
+  const lootNames = fs.readdirSync(lootRoot)
+  const soundNames = fs.readdirSync(soundRoot).filter(name=>name!=='loot')
+  const contents = name => fs.readFileSync(path.join(lootNames.includes(name) ? lootRoot : soundRoot,name))
   const theftClip = contents('lesiakower-coin-collect-retro-8-bit-sound-effect-145251.mp3')
   run('LootAudio.play(4); LootAudio.play("pickaxe"); LootAudio.play("theft")')
   const [artifact, pickaxe, theft] = sources.slice(-3)
@@ -93,7 +97,7 @@ test('loot audio unlock, priority, mute, background and persistent preference', 
     ['crateBreak',/crate-break-1|box-crash-/,2],
     ['enemyDeath',/character-fall-impact|fatal-body-fall-thud/,2]
   ]) {
-    const candidates=fs.readdirSync(path.join(root,'audio','loot')).filter(name=>pattern.test(name)).map(contents)
+    const candidates=[...lootNames,...soundNames].filter(name=>pattern.test(name)).map(contents)
     assert.equal(candidates.length,count)
     let last
     for (let i=0;i<8;i++) {
@@ -557,7 +561,7 @@ test('worker serves the regional soundtrack fallbacks and loot cues without a ne
   ctx.html=fs.readFileSync(path.join(root,'index.html'),'utf8')
   for (const name of sourceFiles) assert.ok(vm.runInContext('requiredFiles(html)',ctx).includes('./src/'+name))
   assert.equal(assets.length,44)
-  assert.equal(assets.filter(asset => asset.startsWith('./audio/loot/')).length,42)
+  assert.equal(assets.filter(asset => asset.startsWith('./audio/sounds/')).length,42)
   assert.ok(assets.includes('./audio/music/rpg_ambience_-_exploration.mp3'))
   assert.ok(assets.includes('./audio/music/dark-fantasy-gothic-dungeon.mp3'))
   for(const asset of assets){
