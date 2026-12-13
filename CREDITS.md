@@ -128,6 +128,6 @@ The game uses the Freesound MP3 preview as `audio/loot/620354_13732472-lq.mp3`.
 by heyheytheree is used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 The game uses the Freesound MP3 preview as `audio/loot/872675_19311584-lq.mp3`.
 
-| Pixabay uploader | Arrow impact in `audio/loot/` |
+| Pixabay uploader | Arrow impact and projectile miss (file paths) |
 | --- | --- |
-| DJArtMusic | `djartmusic-arrow-twang_01-306041.mp3` |
+| DJArtMusic | `audio/loot/djartmusic-arrow-twang_01-306041.mp3`, `audio/sounds/djartmusic-arrow-swish_03-306040.mp3` |
