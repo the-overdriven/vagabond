@@ -14733,11 +14733,13 @@ Dropping, selling, or otherwise losing the last scroll resets the possession
 streak. **Reading any scroll at any point permanently disqualifies the player
 from this reaction** (even if more scrolls are collected afterwards). A
 failed or cancelled spell targeting action does not count as reading. On a
-qualifying ruins floor, the note appears as a normal reachable, off-screen
-ground item, clear of stairs, with the inscription *“I wish I could read.”*
-The player must pick it up and choose Read to see the message. It is a one-time
-reaction and does not consume an optional monster-threat slot. The streak and
-completion are saved and replayed, with no RNG consumed during turn counting.
+qualifying fort or ruins floor, the note appears as an off-screen ground item
+clear of stairs. The floor tile and its route from the player must be walkable,
+so barrels and workshops also block placement beyond them if no route goes
+around. If there is no suitable tile, a later floor entry can try again. The
+player must pick up the note and choose Read to see *“I wish I could read.”*
+This one-time reaction uses no optional monster-threat slot. The streak and
+completion are saved and replayed. Counting turns does not use gameplay RNG.
 
 **The Previous Owner — a named dwarf's artifact:** In Cursed World, merely
 **possessing a non-cursed artifact named after a dwarf that was not originally

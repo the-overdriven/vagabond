@@ -557,6 +557,42 @@ describe('Adaptive Player Trolling', () => {
         check(enemies.filter(e=>e.adaptiveEventId==='unused_scroll_ambush').length===3 &&
           enemies.filter(e=>e.adaptiveEventId==='unused_scroll_ambush').every(e=>e.baseName==='Skink'),
           'three Skinks use their own species template and gangPower')
+
+        // An unread-scroll note needs a walkable tile and a walkable route to it.
+        AdaptivePlayerTrolling.reset()
+        currentZ=-3;currentCave=-1
+        const fort=deepLevels[1]
+        fort.dungeonPackage='dwarvenRuins';fort.dungeonFloor=0;fort.floorCount=4
+        map=fort.map;undergroundDiscovered=fort.discovered
+        map.forEach(row=>row.fill('dwarvenwall'))
+        undergroundDiscovered.forEach(row=>row.fill(true))
+        const x=player.x=25,y=player.y=25
+        for(let xx=x-10;xx<=x+11;xx++) map[y][xx]='marble'
+        for(let yy=y;yy<=y+10;yy++) map[yy][x]='marble'
+        undergroundDiscovered[y][x+10]=false
+        undergroundDiscovered[y][x+11]=false
+        undergroundDiscovered[y+10][x]=false
+        caveDecorations=[
+          {kind:'alcohol-barrel',x:x+10,y,level:-3,levelKind:'chain'},
+          {kind:'workshop',x,y:y+10,level:-3,levelKind:'chain'},
+          {kind:'alcohol-barrel',x:x-10,y,level:-4,levelKind:'chain'}
+        ]
+        enemies=[];groundItems=[];occupied=new Set()
+        player.inventory=[{kind:'scrollOfInvisibility',count:1}]
+        for(let i=0;i<500;i++){turnCount++;AdaptivePlayerTrolling.onWorldTurn()}
+        AdaptivePlayerTrolling.onFloorChanged()
+        check(!groundItems.some(g=>g.adaptiveEventId==='unread_scrolls') &&
+          !AdaptivePlayerTrolling.completed('unread_scrolls'),
+          'solid props and floor beyond them cannot receive the note')
+        undergroundDiscovered[y][x-10]=false
+        AdaptivePlayerTrolling.onFloorChanged()
+        const note=groundItems.find(g=>g.adaptiveEventId==='unread_scrolls')
+        check(note?.item?.inscription==='I wish I could read.' && note.level===-3 &&
+          note.x===x-10 && note.y===y && isWalkable(note.x,note.y),
+          'the note appears on open fort floor even with a barrel at that x/y on another depth')
+        AdaptivePlayerTrolling.onFloorChanged()
+        check(groundItems.filter(g=>g.adaptiveEventId==='unread_scrolls').length===1,
+          'returning to the fort does not place another note')
       } finally {chance=originalChance;loadGameFromObject(before)}
     })()`))
   })

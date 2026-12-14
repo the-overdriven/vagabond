@@ -2100,7 +2100,7 @@ const AdaptivePlayerTrolling = (() => {
     const queue=[{x:player.x,y:player.y}], visited=new Set([keyXY(player.x,player.y)])
     const candidates=[]
     invalidateUndergroundFov()
-    const passable=(x,y)=> !!TILE[map[y]?.[x]]?.walk && !Mining.blocksPathAt(x,y) &&
+    const passable=(x,y)=> isWalkable(x,y) && !Mining.blocksPathAt(x,y) &&
       !CAVE_TRANSITION_TILES.has(map[y]?.[x])
     for (let i=0; i<queue.length; i++) {
       const {x,y}=queue[i]
