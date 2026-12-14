@@ -12,7 +12,7 @@ async function omensReflectionChecks(fixture) {
     for(let y=30;y<=50;y++)for(let x=30;x<=50;x++){map[y][x]='grass';grasslandTrees.delete(keyXY(x,y));foragedTiles.delete(keyXY(x,y))}
     resetSwimming();invalidateUndergroundFov();snapCameraToPlayer();discoverPlayerSight('arrival')
   }
-  const foe=(name,ability,x=41,y=40,extra={})=>{const e=addEnemy({...ENEMY_TEMPLATE_BY_NAME[name],baseName:name,x,y,level:0,levelKind:'surface',alive:true,hp:100,maxHp:100,aware:true,sleeping:false,alarmed:false,equipment:null,abilities:[ability],...extra});occupied.add(keyXY(x,y));return e}
+  const foe=(name,ability,x=41,y=40,extra={})=>{const e=addEnemy({...ENEMY_TEMPLATE_BY_NAME[name],baseName:name,x,y,level:0,levelKind:'surface',alive:true,hp:100,maxHp:100,aware:true,sleeping:false,alarmed:false,equipment:null,abilities:[ability],...extra}, {presentAtSpawn:true});occupied.add(keyXY(x,y));return e}
   try {
     reset();check(ArtifactOmens.reflectionChance()===.4,'base reflection chance')
     player.inventory.push(sample('troglodyte'),sample('blessing_in_disguise'))

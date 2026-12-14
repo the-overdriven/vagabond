@@ -35,7 +35,7 @@ async function spiritsChecks(fixture) {
     player.inventory.push(sample('endurance','Feather'));player.hp=50;player.wayfaring.enduranceSteps=artifactRule('endurance','steps')-1;ArtifactWayfaring.ordinaryStep();ArtifactWayfaring.finishTurn();check(player.hp===50+Math.floor(playerMaxHp()*artifactRule('endurance','healFraction'))+2,'Endurance uses enhanced troll pulse')
     player.inventory=[ancestral]
     player.race='merling';const permanent=playerDef(true);map[40][40]='water';const before=playerDef();player.inventory=[];check(before-playerDef()===3,'merling swimming defense');player.inventory=[ancestral];check(playerDef(true)===permanent,'swimming defense excluded from highscores');player.hp=80;ArtifactSpirits.tickRegeneration();check(player.hp===81,'merling swimming regeneration');map[40][40]='ice';check(ArtifactSpirits.swimDefense()===0,'ice is not swimming')
-    reset();const ghost=addEnemy({...ENEMY_TEMPLATE_BY_NAME.Ghost,baseName:'Ghost',x:41,y:40,level:0,alive:true,hp:500,maxHp:500,aware:true,sleeping:false})
+    reset();const ghost=addEnemy({...ENEMY_TEMPLATE_BY_NAME.Ghost,baseName:'Ghost',x:41,y:40,level:0,alive:true,hp:500,maxHp:500,aware:true,sleeping:false}, {presentAtSpawn:true})
     check(!enemyCanReceivePlayerFear(ghost)&&!applyEnemyFear(ghost,6),'normal undead fear immunity')
     check(ArtifactSpirits.etherealBlocksWeapon(ghost,null)&&ArtifactSpirits.etherealBlocksWeapon(ghost,{kind:'weapon'}),'mundane attacks blocked')
     player.inventory=[sample('exorcism')];player.inventory[0].identified=false
@@ -166,7 +166,7 @@ async function spiritsChecks(fixture) {
     // Soul Link: valid activation does not sample UI visibility, and invalid
     // activation must be entirely free (even with an invisible shimmer).
     reset();const linkItem=sample('soul_link');linkItem.identified=true;player.inventory=[linkItem]
-    const linkedEnemy=(name,x,y,extra={})=>addEnemy({...ENEMY_TEMPLATE_BY_NAME[name],baseName:name,x,y,level:0,levelKind:'surface',alive:true,hp:100,maxHp:100,aware:true,sleeping:false,...extra})
+    const linkedEnemy=(name,x,y,extra={})=>addEnemy({...ENEMY_TEMPLATE_BY_NAME[name],baseName:name,x,y,level:0,levelKind:'surface',alive:true,hp:100,maxHp:100,aware:true,sleeping:false,...extra}, {presentAtSpawn:true})
     const a=linkedEnemy('Boar',41,40),b=linkedEnemy('Ghost',42,40,{invisibleUntilTurn:turnCount+4})
     const invalidLink={rng:rngState,turn:turnCount}
     check(!ArtifactSpirits.activate(0)&&rngState===invalidLink.rng&&turnCount===invalidLink.turn&&!ArtifactSpirits.link(),'invisible enemy excluded; invalid link spends no RNG or turn')

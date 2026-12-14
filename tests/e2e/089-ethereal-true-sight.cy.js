@@ -28,7 +28,7 @@ describe('Ethereal Ghosts and Oculus true sight', () => {
         const t=ENEMY_TEMPLATE_BY_NAME[name]
         const e=addEnemy({...t,baseName:name,x,y,homeX:x,homeY:y,homeTileType:'grass',
           hp:100,maxHp:100,alive:true,level:currentZ,levelKind:currentZ<0?'chain':null,
-          prefix:null,equipment:null})
+          prefix:null,equipment:null}, {presentAtSpawn:true})
         occupied.add(keyXY(x,y));return e
       }
     })()`))
