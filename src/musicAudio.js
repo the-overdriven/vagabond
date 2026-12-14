@@ -2,7 +2,7 @@
 // Tracks beyond the service worker's offline warmup are fetched on demand.
 const MusicAudio = (() => {
   const audio = typeof window.Audio === 'function' ? new window.Audio() : null
-  if (!audio) return {sync() {}, syncLevel() {}, suspend() {}, setVolume() {}, useContext() {}}
+  if (!audio) return {sync() {}, syncPlaylist() {}, suspend() {}, setVolume() {}, useContext() {}}
   const overworld = createPlaylist([
     "012_Sirens_in_Darkness.mp3",
     "RPG - Misty Mountains.mp3",
@@ -11,6 +11,12 @@ const MusicAudio = (() => {
     "RPG The Lost Town.mp3",
     "rpg_ambience_-_exploration.mp3",
     "sunset_plains.mp3"
+  ])
+  const overworldNight = createPlaylist([
+    "rising-moon.mp3",
+    "midnight-creeping-in-the-alchemy-lab.mp3",
+    "midnight-creeping.mp3",
+    "exploration-theme.mp3"
   ])
   const underworld = createPlaylist([
     "A Darkness Opus.mp3",
@@ -73,8 +79,9 @@ const MusicAudio = (() => {
     }
   }
 
-  function playlistForLevel() {
-    return currentZ < 0 ? underworld : overworld
+  function currentPlaylist() {
+    if (currentZ < 0) return underworld
+    return worldIsNight() ? overworldNight : overworld
   }
 
   function allowed() {
@@ -107,14 +114,14 @@ const MusicAudio = (() => {
     sync(enabled)
   }
 
-  function syncLevel() {
-    if (playlist !== playlistForLevel()) sync(enabled)
+  function syncPlaylist() {
+    if (playlist !== currentPlaylist()) sync(enabled)
   }
 
   function sync(soundEnabled, gesture = false) {
     enabled = soundEnabled
     if (gesture) unlocked = true
-    const nextPlaylist = playlistForLevel()
+    const nextPlaylist = currentPlaylist()
     if (playlist !== nextPlaylist) {
       suspend()
       playlist = nextPlaylist
@@ -151,5 +158,5 @@ const MusicAudio = (() => {
 
   audio.addEventListener('ended', () => advance())
   audio.addEventListener('error', () => advance(true))
-  return {sync, syncLevel, suspend, setVolume, useContext}
+  return {sync, syncPlaylist, suspend, setVolume, useContext}
 })()

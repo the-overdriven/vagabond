@@ -12686,10 +12686,11 @@ stops active effects, clears queued effects, pauses music and costs no turn.
 
 Background music begins after the first user interaction and plays complete
 tracks at low volume, starting the next track immediately when one ends.
-The overworld playlist plays at Z ≥ 0, including the tower. The underworld
-playlist plays at Z < 0, including the crypt. Crossing between them stops
-the outgoing track immediately. Each playlist remembers its place in the
-shuffle, and an interrupted track starts from the beginning on return.
+At Z ≥ 0, including the tower, the overworld soundtrack switches playlists
+at sunset and dawn according to the world clock. At Z < 0, including the
+crypt, the underworld playlist plays at any time of day. A playlist change
+stops the outgoing track immediately. Each playlist remembers its place in
+the shuffle, and an interrupted track starts from the beginning on return.
 Each playlist shuffles on page load and after each round, attempting every
 track once per round and avoiding immediate repeats between rounds.
 Music pauses when muted, in a hidden tab or during replay and resumes when

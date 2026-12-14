@@ -41,6 +41,37 @@
 - License: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 - File: `audio/music/Kokopelli's Labyrinth Theme ~ Full.mp3`
 
+[Exploration Theme](https://opengameart.org/content/exploration-theme)
+
+- Artist: [Cleyton Kauffman](https://soundcloud.com/cleytonkauffman)
+- License: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+- File: `audio/music/exploration-theme.mp3` (converted from Ogg Vorbis)
+
+### RandomMind
+
+[Fantasy: Rising Moon](https://opengameart.org/content/fantasy-rising-moon)
+
+- Artist: [RandomMind](https://opengameart.org/users/randommind)
+- License: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+- File: `audio/music/rising-moon.mp3`
+
+### Jonathan Shaw (InspectorJ)
+
+[Midnight Creeping](https://opengameart.org/content/midnight-creeping-rpg-orchestral-essentials-stealth-music)
+
+- “Midnight Creeping” composed by Jonathan Shaw ([www.jshaw.co.uk](https://www.jshaw.co.uk/))
+- License: [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- File: `audio/music/midnight-creeping.mp3`
+
+### glitchart, Jonathan Shaw and tcarisland
+
+[Midnight Creeping in the Alchemy Lab](https://opengameart.org/content/midnight-creeping-in-the-alchemy-lab-jonathan-shaw-tcarisland)
+
+- Remix by [glitchart](https://opengameart.org/users/glitchart)
+- Sources: [Midnight Creeping by Jonathan Shaw](https://opengameart.org/content/midnight-creeping-rpg-orchestral-essentials-stealth-music) ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)) and [Alchemy Lab by tcarisland](https://opengameart.org/content/alchemy-lab) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))
+- License: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- File: `audio/music/midnight-creeping-in-the-alchemy-lab.mp3` (converted from Ogg Vorbis)
+
 ### The Cynic Project (cynicmusic)
 
 [Artist](https://cynicmusic.com/) · [Pixelsphere](https://pixelsphere.org/) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)

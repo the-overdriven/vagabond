@@ -394,7 +394,7 @@ test('soundtrack waits for interaction, advances immediately and shares mute', a
   }
   const ctx=vm.createContext({document,window:{Audio:MockAudio},
     localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},
-    currentZ:0,replayPlaying:false,replaySimulationMode:false,replayAnimationsDisabled:false,
+    currentZ:0,night:false,worldIsNight:()=>ctx.night,replayPlaying:false,replaySimulationMode:false,replayAnimationsDisabled:false,
     Date:{now:()=>now},setTimeout:(fn,ms)=>{timers.set(++timerId,{fn,at:now+ms});return timerId},
     clearTimeout:id=>timers.delete(id)})
   const run=code=>vm.runInContext(code,ctx)
@@ -442,33 +442,47 @@ test('soundtrack waits for interaction, advances immediately and shares mute', a
   for(let i=1;i<7;i++){ audio.fail(); await settle() }
   assert.equal(audio.plays,14)
   assert.equal(timers.size,1)
-  run('currentZ=-1; MusicAudio.syncLevel()'); await settle()
+  run('currentZ=-1; MusicAudio.syncPlaylist()'); await settle()
   assert.equal(audio.plays,15,'the overworld backoff does not delay underworld music')
   assert.equal(timers.size,0,'the outgoing retry timer was cancelled')
   const undergroundTrack = audio.file
-  run('currentZ=-2; MusicAudio.syncLevel()'); await settle()
+  run('currentZ=-2; MusicAudio.syncPlaylist()'); await settle()
   assert.equal(audio.plays,15,'changing depth in the underworld leaves the track playing')
   audio.fail(); await settle()
   assert.notEqual(audio.file,undergroundTrack)
   assert.equal(audio.plays,16,'the underworld retries its own tracks')
-  run('currentZ=0; MusicAudio.syncLevel()')
+  run('currentZ=0; MusicAudio.syncPlaylist()')
   assert.equal(audio.paused,true,'a crossing pauses the outgoing track even during backoff')
   assert.equal(timers.size,1)
   await advance(119999); assert.equal(audio.plays,16)
   await advance(1); assert.equal(audio.plays,17)
   const surfaceTrack = audio.file
-  run('currentZ=1; MusicAudio.syncLevel()'); await settle()
+  run('currentZ=1; MusicAudio.syncPlaylist()'); await settle()
   assert.equal(audio.plays,17,'tower uses the overworld playlist')
   audio.currentTime = 42
   muteEvents.click()
-  run('currentZ=-1; MusicAudio.syncLevel()')
+  run('currentZ=-1; MusicAudio.syncPlaylist()')
   assert.equal(audio.file,surfaceTrack,'crossing while muted does not request a track')
   muteEvents.click(); await settle()
   assert.equal(audio.plays,18)
   assert.notEqual(audio.file,surfaceTrack)
-  run('currentZ=0; MusicAudio.syncLevel()'); await settle()
+  run('currentZ=0; MusicAudio.syncPlaylist()'); await settle()
   assert.equal(audio.file,surfaceTrack,'returning keeps the same place in the shuffle')
   assert.equal(audio.currentTime,0,'the interrupted track restarts')
+
+  run('night=true; MusicAudio.syncPlaylist()'); await settle()
+  const nightTrack = audio.file
+  assert.notEqual(nightTrack,surfaceTrack,'sunset changes tracks at the same depth')
+  assert.equal(audio.paused,false)
+  run('currentZ=-1; MusicAudio.syncPlaylist()'); await settle()
+  const caveTrack = audio.file
+  run('night=false; MusicAudio.syncPlaylist()'); await settle()
+  assert.equal(audio.file,caveTrack,'dawn below ground preserves the track')
+  run('night=true; currentZ=0; MusicAudio.syncPlaylist()'); await settle()
+  assert.equal(audio.file,nightTrack,'surfacing at night restores the night playlist')
+  run('night=false; MusicAudio.syncPlaylist()'); await settle()
+  assert.equal(audio.file,surfaceTrack,'dawn changes tracks at the same depth')
+  assert.equal(audio.paused,false)
 })
 
 test('each regional playlist shuffles separately and plays only its assigned tracks', async () => {
@@ -482,6 +496,12 @@ test('each regional playlist shuffles separately and plays only its assigned tra
       "RPG The Lost Town.mp3",
       "rpg_ambience_-_exploration.mp3",
       "sunset_plains.mp3"
+    ]},
+    {z: 0, night: true, filenames: [
+      "rising-moon.mp3",
+      "midnight-creeping-in-the-alchemy-lab.mp3",
+      "midnight-creeping.mp3",
+      "exploration-theme.mp3"
     ]},
     {z: -1, filenames: [
       "A Darkness Opus.mp3",
@@ -497,11 +517,11 @@ test('each regional playlist shuffles separately and plays only its assigned tra
     ]}
   ]
   const credits = fs.readFileSync(path.join(root,'CREDITS.md'),'utf8')
-  for (const {z, filenames} of playlists) {
+  for (const {z, night = false, filenames} of playlists) {
     const expected = filenames.map(file => 'audio/music/'+encodeURIComponent(file))
     for (const file of filenames) assert.ok(credits.includes('`'+file+'`') ||
       credits.includes('`audio/music/'+file+'`'),`missing music credit: ${file}`)
-    const ctx = vm.createContext({document:{hidden:false},window:{},currentZ:z,
+    const ctx = vm.createContext({document:{hidden:false},window:{},currentZ:z,worldIsNight:()=>night,
       replayPlaying:false,replaySimulationMode:false,replayAnimationsDisabled:false})
     const run = code => vm.runInContext(code,ctx)
     run(`
@@ -575,7 +595,8 @@ test('worker serves the regional soundtrack fallbacks and loot cues without a ne
   const sourceFiles = ['musicAudio.js','lootAudio.js']
   ctx.html=fs.readFileSync(path.join(root,'index.html'),'utf8')
   for (const name of sourceFiles) assert.ok(vm.runInContext('requiredFiles(html)',ctx).includes('./src/'+name))
-  assert.equal(assets.length,46)
+  assert.equal(assets.length,47)
+  assert.ok(assets.includes('./audio/music/midnight-creeping.mp3'))
   assert.equal(assets.filter(asset => asset.startsWith('./audio/sounds/')).length,44)
   assert.ok(assets.includes('./audio/music/rpg_ambience_-_exploration.mp3'))
   assert.ok(assets.includes('./audio/music/dark-fantasy-gothic-dungeon.mp3'))

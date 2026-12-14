@@ -16494,7 +16494,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   function render(now, terrainCells = null, refreshAlarms = true) {
-    MusicAudio.syncLevel()
+    MusicAudio.syncPlaylist()
     if (surfaceCatchupBusy) return
     if (now === undefined) updatePlayerStatuses()
     if (!gameCanvasLost && ctx?.isContextLost?.()) handleGameCanvasLoss()

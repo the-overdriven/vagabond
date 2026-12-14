@@ -94,6 +94,20 @@ describe('Compact HUD buttons', () => {
       win.eval('currentZ = 0; render(performance.now())')
       expect(soundtrack.src).to.equal(surfaceTrack)
       expect(soundtrack.paused).to.equal(false)
+
+      const oldTurn = win.eval('turnCount')
+      try {
+        win.eval('turnCount = worldCycleStartTurn + NIGHT_TURN; render(performance.now())')
+        expect(soundtrack.src).to.match(
+          /audio\/music\/(rising-moon|midnight-creeping(?:-in-the-alchemy-lab)?|exploration-theme)\.mp3$/
+        )
+        expect(soundtrack.paused).to.equal(false)
+        win.eval('turnCount = worldCycleStartTurn + DAY_CYCLE_TURNS; render(performance.now())')
+        expect(soundtrack.src).to.equal(surfaceTrack)
+        expect(soundtrack.paused).to.equal(false)
+      } finally {
+        win.eval('turnCount = ' + oldTurn)
+      }
     })
     cy.get('#btnSound').click()
     cy.get('#musicVolume').invoke('val', 17).trigger('input')

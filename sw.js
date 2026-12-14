@@ -3,7 +3,7 @@
 const CACHE_PREFIX = 'vagabond-';
 const RELEASE = new URL(self.location.href).searchParams.get('release');
 const RELEASE_ID = /^[a-f0-9]{40}$/i.test(RELEASE || '') ? RELEASE : null;
-const CACHE_REVISION = 184;
+const CACHE_REVISION = 185;
 const CACHE_VERSION = CACHE_PREFIX + (RELEASE_ID || 'local-' + CACHE_REVISION);
 const PRECACHE = CACHE_VERSION + '-precache';
 const RUNTIME = CACHE_VERSION + '-runtime';
@@ -40,6 +40,7 @@ const PRECACHE_URLS = [
   './img/tiles/dwarven-gas-vent.png',
   './audio/music/dark-fantasy-gothic-dungeon.mp3',
   './audio/music/rpg_ambience_-_exploration.mp3',
+  './audio/music/midnight-creeping.mp3',
   './audio/sounds/loot/gear-drop.wav',
   './audio/sounds/loot/872675_19311584-lq.mp3',
   './audio/sounds/loot/rare-drop.wav',
