@@ -3,7 +3,7 @@
 const CACHE_PREFIX = 'vagabond-';
 const RELEASE = new URL(self.location.href).searchParams.get('release');
 const RELEASE_ID = /^[a-f0-9]{40}$/i.test(RELEASE || '') ? RELEASE : null;
-const CACHE_REVISION = 189;
+const CACHE_REVISION = 190;
 const CACHE_VERSION = CACHE_PREFIX + (RELEASE_ID || 'local-' + CACHE_REVISION);
 const PRECACHE = CACHE_VERSION + '-precache';
 const RUNTIME = CACHE_VERSION + '-runtime';
@@ -86,6 +86,7 @@ const PRECACHE_URLS = [
   './audio/sounds/733887_6703998-lq.mp3',
   './audio/sounds/574821_10771194-lq.mp3',
   './audio/sounds/dragon-studio-violent-sword-slice-393839.mp3',
+  './audio/sounds/435238_5523662-hq.mp3',
   './audio/sounds/universfield-impact-cinematic-boom-02-487858.mp3',
   './audio/sounds/dragon-studio-bone-breaking-effect-393836.mp3',
   './audio/sounds/khoamthanh-punch-knuckle-blunt-medium-503895.mp3',

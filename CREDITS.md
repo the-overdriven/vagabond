@@ -199,3 +199,4 @@ The following Freesound MP3 previews are used in `audio/sounds/`.
 | [Sword Stab Body Hit](https://freesound.org/people/-GeorgeDiamond-/sounds/718259/) | -GeorgeDiamond- | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `718259_5670014-lq.mp3` |
 | [Sword Impact](https://freesound.org/people/velcronator/sounds/733887/) | velcronator | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | `733887_6703998-lq.mp3` |
 | [Slash1.ogg](https://freesound.org/people/Wenpire/sounds/574821/) | Wenpire | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | `574821_10771194-lq.mp3` |
+| [Nasty Knife Stab](https://freesound.org/people/Aris621/sounds/435238/) | Aris621 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `435238_5523662-hq.mp3` |

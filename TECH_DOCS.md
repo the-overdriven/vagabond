@@ -9429,11 +9429,12 @@ to completion. Combat and death cues can play alongside loot. Impact timing
 follows attack presentation where applicable and never delays the game rules.
 
 Ordinary player melee hits use three impact variants for fists or blunt
-weapons and four for slashing weapons. The weapon's base type determines
-which sound plays, including for enchanted gear and artifacts. Slashing
-critical hits choose between the shared critical impact and a sword slice
-reserved for that outcome. Glancing blows and successful disarms have
-distinct cues. Shield blocks select from six variants without immediate
+weapons, four for slashing weapons, and one stab sound for piercing weapons.
+The weapon's base type determines which sound plays, including for enchanted
+gear and artifacts. Slashing critical hits choose between the shared 
+critical impact and a sword slice reserved for that outcome.
+Glancing blows and successful disarms have distinct cues. 
+Shield blocks select from six variants without immediate
 repeats and play at lower gain than ordinary combat effects. Drinking
 potions, water or ale shares one cue. Eating any food or herb shares another.
 These cues play when the item is consumed, so opening the inventory or

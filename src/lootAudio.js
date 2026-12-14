@@ -49,6 +49,7 @@ const LootAudio = (() => {
     ['projectileMiss', ['djartmusic-arrow-swish_03-306040.mp3']],
     ['arrowHit', ['djartmusic-arrow-twang_01-306041.mp3']],
     ['combatGlance', ['54427377-sword-slash-476148.mp3']],
+    ['combatPierce', ['435238_5523662-hq.mp3']],
     ['combatSlash', [
       'freesound_community-slash1-94367.mp3',
       '718259_5670014-lq.mp3',
@@ -93,7 +94,7 @@ const LootAudio = (() => {
   ])
   const lastVariant = new Map()
   const combatCues = new Set([
-    'combatHit', 'combatBlunt', 'combatSlash', 'combatGlance', 'combatBlock',
+    'combatHit', 'combatBlunt', 'combatPierce', 'combatSlash', 'combatGlance', 'combatBlock',
     'combatCritical', 'combatSlashCritical', 'disarm', 'combatMiss',
     'arrowHit', 'projectileMiss', 'fireball', 'geomancy', 'magic'
   ])

@@ -388,7 +388,7 @@ test('real loot and tool actions request the appropriate cues', async () => {
     }
   })()`)
   assert.deepEqual(JSON.parse(run('cueList()')).filter(cue=>typeof cue==='string' && /combat|Death|arrowHit|projectileMiss/.test(cue)),
-    ['combatMiss','combatBlunt','combatBlunt','combatBlunt','combatHit','combatGlance','combatCritical','combatSlashCritical','combatSlash','combatBlock','projectileMiss','arrowHit','arrowHit','projectileMiss','projectileMiss','projectileMiss','enemyDeath','playerDeath'])
+    ['combatMiss','combatBlunt','combatBlunt','combatBlunt','combatPierce','combatGlance','combatCritical','combatSlashCritical','combatSlash','combatBlock','projectileMiss','arrowHit','arrowHit','projectileMiss','projectileMiss','projectileMiss','enemyDeath','playerDeath'])
   assert.deepEqual(JSON.parse(run('JSON.stringify(cueDelays.slice(0,2))')),
     [['enemyDeath',180],[1,180 + 1000 / 3]])
   run(`cueDelays.length=0;
@@ -650,9 +650,9 @@ test('worker serves the regional soundtrack fallbacks and loot cues without a ne
   const sourceFiles = ['musicAudio.js','lootAudio.js']
   ctx.html=fs.readFileSync(path.join(root,'index.html'),'utf8')
   for (const name of sourceFiles) assert.ok(vm.runInContext('requiredFiles(html)',ctx).includes('./src/'+name))
-  assert.equal(assets.length,70)
+  assert.equal(assets.length,71)
   assert.ok(assets.includes('./audio/music/midnight-creeping.mp3'))
-  assert.equal(assets.filter(asset => asset.startsWith('./audio/sounds/')).length,67)
+  assert.equal(assets.filter(asset => asset.startsWith('./audio/sounds/')).length,68)
   assert.ok(assets.includes('./audio/music/rpg_ambience_-_exploration.mp3'))
   assert.ok(assets.includes('./audio/music/dark-fantasy-gothic-dungeon.mp3'))
   for(const asset of assets){

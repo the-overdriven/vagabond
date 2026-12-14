@@ -7136,7 +7136,8 @@ more difficult:
     const weapon = player.equip.weapon
     const damageType = weapon ? WEAPONS.find(base => base.name === weapon.base)?.dmgType : 'blunt'
     const hitCue = damageType === 'slashing' ? 'combatSlash' :
-      damageType === 'blunt' ? 'combatBlunt' : 'combatHit'
+      damageType === 'blunt' ? 'combatBlunt' :
+      damageType === 'piercing' ? 'combatPierce' : 'combatHit'
     const criticalCue = damageType === 'slashing' ? 'combatSlashCritical' : 'combatCritical'
     playLootSound(critical ? criticalCue : glancing ? 'combatGlance' : hitCue)
     const pactFatal = player.hp <= 0
