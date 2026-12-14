@@ -12869,7 +12869,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   function shouldStopAutoFight(fight) {
     return playerHpIsLow(player.hp, playerMaxHp()) || fight.target.hp <= 0 ||
       fight.z !== currentZ || fight.x !== player.x || fight.y !== player.y ||
-      !autoFightTargetReachable(fight.target) || player.berserkTurns > 0 || !autoFightInputAllowed()
+      !autoFightTargetReachable(fight.target) || !autoFightInputAllowed()
   }
 
   function autoFightOtherEnemy(fight, e) {
@@ -13355,8 +13355,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (autoFightStrike && enemies.find(e => e.alive && presentOnCurrentLevel(e) &&
         e.x === player.x + dx && e.y === player.y + dy) !== autoFightStrike) return
     if (ArtifactProfanum.prone(player)) return autoTravel ? false : skipTurn()
-    if (autoTravel && (autoTravelBlocked(player.x+dx,player.y+dy) ||
-        (player.berserkTurns > 0 && frenzyTargets().length > 0))) {
+    if (autoTravel && autoTravelBlocked(player.x+dx,player.y+dy)) {
       clearAutoPath()
       return false
     }

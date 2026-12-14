@@ -292,7 +292,41 @@ async function main() {
   assert.equal(run('turnCount'),obstructionTurn+1,'an occupied next step reroutes instead of opening dialogue')
   run('clearAutoPath()')
 
-  console.log('PASS auto-fight pacing, replay, low HP, aggro, melee-only input, pursuit under fire, and safe chase completion')
+  run(`
+    clearEnemyAnims(); stopCameraAnimation(); stopAttackAnimation()
+    enemies=[]; npcs=[]; occupied=new Set(); player.x=50; player.y=50
+    const crab=makeAutoFightEnemy(51,49)
+    crab.name=crab.baseName='Giant Crab'
+    rebuildActiveLevelOccupancy()
+    player.hp=playerMaxHp(); player.berserkTurns=2
+    const beforeFrenzyChance = chance
+    let forceFrenzy = false
+    chance = odds => odds === 0.25 ? forceFrenzy : beforeFrenzyChance(odds)
+  `)
+  const beforeBerserk = run('turnCount')
+  assert.equal(run('startAutoFight(crab)'),true,'Berserk allows auto-fight against an adjacent crab')
+  await finishExchange()
+  assert.equal(run('turnCount'),beforeBerserk+1)
+  assert.equal(run('autoFight?.target===crab'),true,'ordinary Berserk attack keeps fighting')
+  run('forceFrenzy=true')
+  await nextSwing()
+  assert.equal(run('turnCount'),beforeBerserk+2,'Frenzy spends one ordinary turn')
+  assert.equal(run('autoFight'),null,'Frenzy stops further automatic swings')
+  run(`
+    clearEnemyAnims(); stopCameraAnimation(); stopAttackAnimation()
+    forceFrenzy=false
+    autoPath=[{x:50,y:49},{x:49,y:49}]
+  `)
+  await run('tryMove(0,-1,true)')
+  assert.equal(run('player.y'),49,'auto-path may move past an adjacent enemy during Berserk')
+  assert.ok(run('autoPath'),'an ordinary step retains the route')
+  run('stopCameraAnimation(); clearEnemyAnims(); forceFrenzy=true')
+  await run('tryMove(-1,0,true)')
+  assert.equal(run('player.x'),50,'Frenzy attacks instead of stepping')
+  assert.equal(run('autoPath'),null,'Frenzy clears the planned route')
+  run('chance=beforeFrenzyChance')
+
+  console.log('PASS auto-fight pacing, replay, low HP, aggro, Berserk and Frenzy, pursuit and safe chase completion')
 }
 
 main().catch(error => { console.error(error.stack); process.exitCode = 1 })

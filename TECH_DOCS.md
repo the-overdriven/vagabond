@@ -612,7 +612,8 @@ directly still starts the normal attack or auto-fight. The low-HP cutoff
 applies before the first auto-fight swing. The selected creature's
 attacks and targeted spells do not interrupt the route. An attack
 from another creature, forced movement, or a status that blocks or redirects
-walking can still end the pursuit. The pursuit also ends if the target dies,
+walking can still end the pursuit. Berserk permits auto-travel, but a Frenzy
+attack cancels the route before the step. The pursuit also ends if the target dies,
 becomes unseen, leaves the screen or level, or cannot be reached. Clicking empty ground still targets a fixed tile.
 Unreachable targets do not start a route. Coarse-pointer/mobile input does not
 use this cursor or desktop monster-click behavior. Both sword and bow SVGs are
@@ -6226,7 +6227,8 @@ as the blinking health bar. Another hostile creature interrupts when it newly
 acquires or directly targets the player. A creature that simply comes into view
 or passes nearby does not interrupt. Damage, poison, roots and misses do not
 interrupt by themselves. The sequence also ends if the target is defeated or
-unavailable, the player is displaced, or frenzy takes over target selection.
+unavailable, the player is displaced, or Frenzy takes over target selection.
+Berserk allows auto-fight while attacks still follow the selected target.
 Manual melee remains available at low HP.
 
 An auto-fight swing uses ordinary combat rules, including follow-up strikes,

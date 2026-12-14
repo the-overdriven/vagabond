@@ -175,6 +175,7 @@ async function performBerserkFrenzy() {
   const targets = frenzyTargets()
   if (!targets.length) return false
   const target = pick(targets)
+  stopAutoFight()
   clearAutoPath()
   consecutiveWaitTurns = 0
   log(`Berserk rage overwhelms you! You lash out at the ${target.name}!`, 'bad')

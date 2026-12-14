@@ -53,9 +53,14 @@ function clickTarget() {
 describe('Auto-fight controls', () => {
   afterEach(() => cy.then(() => cdpTouch(false)))
 
-  it('repeats a clicked melee attack and lets a movement key take control', () => {
+  it('repeats a clicked melee attack during Berserk and lets a movement key take control', () => {
     cy.viewport(1440, 900)
     loadFight()
+    cy.window().then(win => win.eval(`
+      player.berserkTurns = 2
+      const ordinaryChance = chance
+      chance = odds => odds === 0.25 ? false : ordinaryChance(odds)
+    `))
     clickTarget()
     cy.get('#autoFightHud').should('not.exist')
     cy.window().should(win => expect(win.eval('replayData.actions.length')).to.be.at.least(2))
