@@ -513,7 +513,12 @@ test('each regional playlist shuffles separately and plays only its assigned tra
       "RPG - Dungeon Exploration Music (The Black Temple).mp3",
       "RPG - The Cave (Ambient).mp3",
       "RPG_Lost_In_Time.mp3",
-      "Temple%20of%20the%20Manes.mp3"
+      "Temple%20of%20the%20Manes.mp3",
+      "below-1.mp3",
+      "dungeon-1.mp3",
+      "dungeon-2.mp3",
+      "dungeon-3.mp3",
+      "exploration-theme.mp3",
     ]}
   ]
   const credits = fs.readFileSync(path.join(root,'CREDITS.md'),'utf8')

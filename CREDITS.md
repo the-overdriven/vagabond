@@ -46,6 +46,23 @@
 - Artist: [Cleyton Kauffman](https://soundcloud.com/cleytonkauffman)
 - License: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 - File: `audio/music/exploration-theme.mp3` (converted from Ogg Vorbis)
+- Playlists: overworld night and underworld
+
+### Fossergrim ambient music
+
+[Below](https://opengameart.org/content/below)
+
+- Artist: Fossergrim ambient music
+- License: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- File: `audio/music/below-1.mp3` (user-supplied edit of the album audio)
+
+### Aureolus_Omicron
+
+[3 Dungeon Tracks](https://opengameart.org/content/3-dungeon-tracks)
+
+- Artist: Aureolus_Omicron
+- License: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Files (converted from Ogg Vorbis): `dungeon-1.mp3`, `dungeon-2.mp3`, and `dungeon-3.mp3` in `audio/music/`
 
 ### RandomMind
 

@@ -12688,7 +12688,8 @@ Background music begins after the first user interaction and plays complete
 tracks at low volume, starting the next track immediately when one ends.
 At Z ≥ 0, including the tower, the overworld soundtrack switches playlists
 at sunset and dawn according to the world clock. At Z < 0, including the
-crypt, the underworld playlist plays at any time of day. A playlist change
+crypt, the underworld playlist plays at any time of day. Exploration Theme
+is shared by the overworld night and underworld playlists. A playlist change
 stops the outgoing track immediately. Each playlist remembers its place in
 the shuffle, and an interrupted track starts from the beginning on return.
 Each playlist shuffles on page load and after each round, attempting every

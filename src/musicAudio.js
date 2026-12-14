@@ -10,13 +10,13 @@ const MusicAudio = (() => {
     "RPG - The Great Collapse.mp3",
     "RPG The Lost Town.mp3",
     "rpg_ambience_-_exploration.mp3",
-    "sunset_plains.mp3"
+    "sunset_plains.mp3",
   ])
   const overworldNight = createPlaylist([
     "rising-moon.mp3",
     "midnight-creeping-in-the-alchemy-lab.mp3",
     "midnight-creeping.mp3",
-    "exploration-theme.mp3"
+    "exploration-theme.mp3",
   ])
   const underworld = createPlaylist([
     "A Darkness Opus.mp3",
@@ -28,7 +28,12 @@ const MusicAudio = (() => {
     "RPG - Dungeon Exploration Music (The Black Temple).mp3",
     "RPG - The Cave (Ambient).mp3",
     "RPG_Lost_In_Time.mp3",
-    "Temple%20of%20the%20Manes.mp3"
+    "Temple%20of%20the%20Manes.mp3",
+    "below-1.mp3",
+    "dungeon-1.mp3",
+    "dungeon-2.mp3",
+    "dungeon-3.mp3",
+    "exploration-theme.mp3",
   ])
   const failureRetryMs = 120_000
   let playlist = null, loadedTrack = null, timer = null
