@@ -9426,10 +9426,12 @@ to completion. Combat and death cues can play alongside loot. Impact timing
 follows attack presentation where applicable and never delays the game rules.
 
 Landed critical hits and successful disarms have distinct cues. Shield
-blocks select from five variants without immediate repeats. Their playback
+blocks select from six variants without immediate repeats. Their playback
 gain is lower than ordinary combat effects. Drinking potions, water or ale
 shares one cue. Eating any food or herb shares another. These cues play
 when the item is consumed, so opening the inventory or cancelling is silent.
+Equipping or removing armor uses a gear rustle. Weapons and shields share a
+draw sound. A swap within one slot plays one cue after the change succeeds.
 
 Fireball uses one of two impact sounds per blast, including runic Fireball.
 Committed Geomancy powers use an earth cue. Other spell effects and activated

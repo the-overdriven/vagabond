@@ -96,7 +96,7 @@ test('loot audio unlock, priority, mute, background and persistent preference', 
     ['doorOpen',/door-opening-|opening-door-/,2],
     ['crateBreak',/crate-break-1|box-crash-(?!.*-orig\.mp3$)/,2],
     ['enemyDeath',/character-fall-impact|fatal-body-fall-thud/,2],
-    ['combatBlock',/metal-shield-impact|armor-impact-from-sword|sword-clashhit|sword-breaking-sound|sword-block-the-ballad/,5],
+    ['combatBlock',/metal-shield-impact|armor-impact-from-sword|sword-clashhit|sword-breaking-sound|sword-block-the-ballad|shield_impact-6-382409/,6],
     ['fireball',/dragon-studio-(fire|flame)-spell-impact/,2]
   ]) {
     const candidates=[...lootNames,...soundNames].filter(name=>pattern.test(name)).map(contents)
@@ -391,11 +391,22 @@ test('real loot and tool actions request the appropriate cues', async () => {
     player.inventory=[createItem('scrollOfInvisibility')];useInvisibilityScroll(0);
     player.inventory=[{kind:'artifact',artifactSlot:'trinket',abilityId:'grounding',identified:true}];
     ArtifactGeomancy.activate(0);ArtifactGeomancy.activate(0);
-    resolveFireballEffect({x:43,y:40,includePlayer:false,cross:false,aftershock:false});
   `)
   assert.deepEqual(JSON.parse(run('cueList()')),
-    ['drink','drink','drink','eat','eat','magic','geomancy','fireball'])
+    ['drink','drink','drink','eat','eat','magic','geomancy'])
+  run(`player.equip={weapon:null,shield:null,armor:null,blackkey:null};
+    const swapGear=item=>{player.inventory=[item];equipItem(0);unequipItem(equipmentSlot(item))};
+    swapGear(makeArmorItem(1));swapGear(makeShieldItem(1));swapGear(makeImprovisedWeapon('Club'));
+    equipItem(-1);unequipItem('weapon');
+    player.inventory=[makeShortBowItem()];equipItem(0);`)
+  assert.deepEqual(JSON.parse(run('cueList()')),
+    ['armorChange','armorChange','weaponChange','weaponChange','weaponChange','weaponChange'])
+
+  run(`resolveFireballEffect({x:43,y:40,includePlayer:false,cross:false,aftershock:false})`)
+  assert.equal(run('cueList()'),'["fireball"]')
   assert.ok(run('cueDelays.at(-1)[1] >= FIREBALL_FLIGHT_MS'), 'Fireball sounds at blast impact')
+
+
 })
 
 test('soundtrack waits for interaction, advances immediately and shares mute', async () => {
@@ -624,9 +635,9 @@ test('worker serves the regional soundtrack fallbacks and loot cues without a ne
   const sourceFiles = ['musicAudio.js','lootAudio.js']
   ctx.html=fs.readFileSync(path.join(root,'index.html'),'utf8')
   for (const name of sourceFiles) assert.ok(vm.runInContext('requiredFiles(html)',ctx).includes('./src/'+name))
-  assert.equal(assets.length,59)
+  assert.equal(assets.length,62)
   assert.ok(assets.includes('./audio/music/midnight-creeping.mp3'))
-  assert.equal(assets.filter(asset => asset.startsWith('./audio/sounds/')).length,56)
+  assert.equal(assets.filter(asset => asset.startsWith('./audio/sounds/')).length,59)
   assert.ok(assets.includes('./audio/music/rpg_ambience_-_exploration.mp3'))
   assert.ok(assets.includes('./audio/music/dark-fantasy-gothic-dungeon.mp3'))
   for(const asset of assets){

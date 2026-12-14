@@ -51,7 +51,8 @@ const LootAudio = (() => {
       'dragon-studio-armor-impact-from-sword-393843.mp3',
       'dragon-studio-sword-clashhit-393837.mp3',
       'dragon-studio-sword-breaking-sound-effect-393840.mp3',
-      'voicebosch-sword-block-the-ballad-of-blades-257226.mp3'
+      'voicebosch-sword-block-the-ballad-of-blades-257226.mp3',
+      'yodguard-shield_impact-6-382409.mp3'
     ]],
     ['fireball', [
       'dragon-studio-fire-spell-impact-393921.mp3',
@@ -61,6 +62,8 @@ const LootAudio = (() => {
     ['magic', ['freesound_community-magic-strike-5856.mp3']],
     ['drink', ['yodguard-potion-drink-3-540167.mp3']],
     ['eat', ['freesound_community-eating-sound-effect-36186.mp3']],
+    ['armorChange', ['yodguard-inventory-open_close-3-540173.mp3']],
+    ['weaponChange', ['freesound_community-quick-sword-draw-100618.mp3']],
     ['combatMiss', ['universfield-fast-swoosh-383967.mp3']],
     ['enemyDeath', ['universfield-character-fall-impact-352287.mp3', 'universfield-fatal-body-fall-thud-352716.mp3']],
     ['playerDeath', ['tommasomotteran-game-over-orchestral-stinger-cartoon-defeat-546515.mp3']],
@@ -70,7 +73,7 @@ const LootAudio = (() => {
   const allFiles = [...files].flatMap(([cue, names]) =>
     names.map(name => [name, lootCues.has(cue) ? `audio/sounds/loot/${name}` : `audio/sounds/${name}`]))
   const actionCues = new Set([
-    'bowDrop', 'crateBreak', 'pickaxe', 'waterFill', 'drink', 'eat',
+    'bowDrop', 'crateBreak', 'pickaxe', 'waterFill', 'drink', 'eat', 'armorChange', 'weaponChange',
     'doorClose', 'doorBash', 'doorBreach', 'doorUnlock', 'doorOpen', 'doorLocked', 'bellRing', 'corpseLoot'
   ])
   const lastVariant = new Map()

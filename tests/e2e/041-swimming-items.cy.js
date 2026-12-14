@@ -36,10 +36,16 @@ describe('Swimming restrictions and visibility', () => {
         const actions = [usePotion, useInvisibilityScroll, useHomecomingScroll, useSpeedPotion,
           useHerb, useMushroom, useEdibleMushroom, useBerries, useFish, readTombstone]
         actions.forEach((action, index) => action(index))
-        equipItem(10); identifyArtifact(11); openTreasureCasket(); toggleBlackKey()
+        const equipmentCues = [], originalPlay = LootAudio.play
+        LootAudio.play = cue => equipmentCues.push(cue)
+        try {
+          equipItem(10)
+          player.equip.weapon = {kind: 'weapon', name: 'Equipped sword'}
+          unequipItem('weapon')
+        } finally { LootAudio.play = originalPlay }
+        if (equipmentCues.length) throw Error('Blocked equipment changes played a cue')
+        identifyArtifact(11); openTreasureCasket(); toggleBlackKey()
         useWayfaringScroll(15); inspectTreasureMap()
-        player.equip.weapon = {kind: 'weapon', name: 'Equipped sword'}
-        unequipItem('weapon')
         const blocked = JSON.stringify(player.inventory) === before && turnCount === turns &&
           player.equip.weapon.name === 'Equipped sword' && !player.equip.blackkey
         // Drinking advances an enemy turn. Remove unrelated monster attacks so

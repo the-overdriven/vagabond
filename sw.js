@@ -3,7 +3,7 @@
 const CACHE_PREFIX = 'vagabond-';
 const RELEASE = new URL(self.location.href).searchParams.get('release');
 const RELEASE_ID = /^[a-f0-9]{40}$/i.test(RELEASE || '') ? RELEASE : null;
-const CACHE_REVISION = 186;
+const CACHE_REVISION = 187;
 const CACHE_VERSION = CACHE_PREFIX + (RELEASE_ID || 'local-' + CACHE_REVISION);
 const PRECACHE = CACHE_VERSION + '-precache';
 const RUNTIME = CACHE_VERSION + '-runtime';
@@ -86,6 +86,9 @@ const PRECACHE_URLS = [
   './audio/sounds/dragon-studio-sword-clashhit-393837.mp3',
   './audio/sounds/dragon-studio-sword-breaking-sound-effect-393840.mp3',
   './audio/sounds/voicebosch-sword-block-the-ballad-of-blades-257226.mp3',
+  './audio/sounds/yodguard-shield_impact-6-382409.mp3',
+  './audio/sounds/yodguard-inventory-open_close-3-540173.mp3',
+  './audio/sounds/freesound_community-quick-sword-draw-100618.mp3',
   './audio/sounds/dragon-studio-fire-spell-impact-393921.mp3',
   './audio/sounds/dragon-studio-flame-spell-impact-393919.mp3',
   './audio/sounds/dragon-studio-earth-spell-393923.mp3',

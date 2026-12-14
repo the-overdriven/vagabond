@@ -21234,6 +21234,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   function finishEquipmentChange(slot) {
+    playLootSound(slot === 'armor' ? 'armorChange' : 'weaponChange')
     if (slot === 'weapon' && artifactEquippedInSlot('armor', 'weaponmaster')) {
       updateHud()
       render()
