@@ -7133,7 +7133,12 @@ more difficult:
         `Blood Pact consumes ${bloodPactCost} HP and adds ${bloodPactBonus} damage!`,
         `Your weapon draws ${bloodPactCost} HP from you!`)
     }
-    playLootSound(critical ? 'combatCritical' : glancing ? 'combatGlance' : 'combatHit')
+    const weapon = player.equip.weapon
+    const damageType = weapon ? WEAPONS.find(base => base.name === weapon.base)?.dmgType : 'blunt'
+    const hitCue = damageType === 'slashing' ? 'combatSlash' :
+      damageType === 'blunt' ? 'combatBlunt' : 'combatHit'
+    const criticalCue = damageType === 'slashing' ? 'combatSlashCritical' : 'combatCritical'
+    playLootSound(critical ? criticalCue : glancing ? 'combatGlance' : hitCue)
     const pactFatal = player.hp <= 0
     const beforeHitHp = e.hp
     const effectiveDamage = Math.min(Math.max(0,e.hp),dmg)

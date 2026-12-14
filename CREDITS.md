@@ -185,8 +185,17 @@ The game uses the Freesound MP3 preview as `audio/loot/872675_19311584-lq.mp3`.
 
 | Pixabay uploader | Files in `audio/sounds/` |
 | --- | --- |
-| universfield | `universfield-punch-impact-hit-567196.mp3` |
-| dragon-studio | `dragon-studio-sword-clattering-to-the-ground-393838.mp3`, `dragon-studio-armor-impact-from-sword-393843.mp3`, `dragon-studio-sword-clashhit-393837.mp3`, `dragon-studio-sword-breaking-sound-effect-393840.mp3`, `dragon-studio-fire-spell-impact-393921.mp3`, `dragon-studio-flame-spell-impact-393919.mp3`, `dragon-studio-earth-spell-393923.mp3` |
+| universfield | `universfield-punch-impact-hit-567196.mp3`, `universfield-impact-cinematic-boom-02-487858.mp3` |
+| khoamthanh | `khoamthanh-punch-knuckle-blunt-medium-503895.mp3` |
+| dragon-studio | `dragon-studio-sword-clattering-to-the-ground-393838.mp3`, `dragon-studio-armor-impact-from-sword-393843.mp3`, `dragon-studio-sword-clashhit-393837.mp3`, `dragon-studio-sword-breaking-sound-effect-393840.mp3`, `dragon-studio-fire-spell-impact-393921.mp3`, `dragon-studio-flame-spell-impact-393919.mp3`, `dragon-studio-earth-spell-393923.mp3`, `dragon-studio-bone-breaking-effect-393836.mp3`, `dragon-studio-violent-sword-slice-393839.mp3` |
 | voicebosch | `voicebosch-sword-block-the-ballad-of-blades-257226.mp3` |
-| freesound_community | `freesound_community-magic-strike-5856.mp3`, `freesound_community-eating-sound-effect-36186.mp3`, `freesound_community-quick-sword-draw-100618.mp3` |
+| freesound_community | `freesound_community-magic-strike-5856.mp3`, `freesound_community-eating-sound-effect-36186.mp3`, `freesound_community-quick-sword-draw-100618.mp3`, `freesound_community-slash1-94367.mp3` |
 | yodguard | `yodguard-potion-drink-3-540167.mp3`, `yodguard-inventory-open_close-3-540173.mp3`, `yodguard-shield_impact-6-382409.mp3` |
+
+The following Freesound MP3 previews are used in `audio/sounds/`.
+
+| Sound | Author | License | File |
+| --- | --- | --- | --- |
+| [Sword Stab Body Hit](https://freesound.org/people/-GeorgeDiamond-/sounds/718259/) | -GeorgeDiamond- | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `718259_5670014-lq.mp3` |
+| [Sword Impact](https://freesound.org/people/velcronator/sounds/733887/) | velcronator | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | `733887_6703998-lq.mp3` |
+| [Slash1.ogg](https://freesound.org/people/Wenpire/sounds/574821/) | Wenpire | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | `574821_10771194-lq.mp3` |

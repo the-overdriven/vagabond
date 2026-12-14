@@ -33,7 +33,7 @@ const LootAudio = (() => {
     ['waterFill', ['freesound_community-water-drop-3-84577.mp3']],
     ['theft', ['lesiakower-coin-collect-retro-8-bit-sound-effect-145251.mp3']],
     ['doorClose', ['dragon-studio-door-slam-478362.mp3']],
-    ['doorBash', ['soundreality-door-slam-172171-quieter.mp3']],
+    ['doorBash', ['soundreality-door-slam-172171-quieter.mp3', 'universfield-impact-cinematic-boom-02-487858.mp3']],
     ['bellRing', ['freesound_community-old-church-bell-6298.mp3']],
     ['doorBreach', ['universfield-door-slam-229310.mp3']],
     ['doorUnlock', ['freesound_community-unlock-the-door-1-46012.mp3']],
@@ -41,10 +41,25 @@ const LootAudio = (() => {
     ['doorLocked', ['dragon-studio-door-closed-382707.mp3']],
     ['corpseLoot', ['tommasomotteran-item-pickup-game-ui-collect-sfx-553942.mp3']],
     ['combatHit', ['620354_13732472-lq.mp3']],
+    ['combatBlunt', [
+      'dragon-studio-bone-breaking-effect-393836.mp3',
+      'khoamthanh-punch-knuckle-blunt-medium-503895.mp3',
+      'universfield-punch-impact-hit-567196.mp3'
+    ]],
     ['projectileMiss', ['djartmusic-arrow-swish_03-306040.mp3']],
     ['arrowHit', ['djartmusic-arrow-twang_01-306041.mp3']],
     ['combatGlance', ['54427377-sword-slash-476148.mp3']],
+    ['combatSlash', [
+      'freesound_community-slash1-94367.mp3',
+      '718259_5670014-lq.mp3',
+      '733887_6703998-lq.mp3',
+      '574821_10771194-lq.mp3'
+    ]],
     ['combatCritical', ['universfield-punch-impact-hit-567196.mp3']],
+    ['combatSlashCritical', [
+      'universfield-punch-impact-hit-567196.mp3',
+      'dragon-studio-violent-sword-slice-393839.mp3'
+    ]],
     ['disarm', ['dragon-studio-sword-clattering-to-the-ground-393838.mp3']],
     ['combatBlock', [
       'daviddumaisaudio-sword-slash-with-metal-shield-impact-185433.mp3',
@@ -70,15 +85,16 @@ const LootAudio = (() => {
   ])
   const lootCues = new Set([1, 2, 3, 4, 'gearPickup', 'gold', 'paper', 'fallback',
     'arrows', 'bow', 'potion', 'key', 'gem', 'plants', 'corpseLoot'])
-  const allFiles = [...files].flatMap(([cue, names]) =>
-    names.map(name => [name, lootCues.has(cue) ? `audio/sounds/loot/${name}` : `audio/sounds/${name}`]))
+  const allFiles = new Map([...files].flatMap(([cue, names]) =>
+    names.map(name => [name, lootCues.has(cue) ? `audio/sounds/loot/${name}` : `audio/sounds/${name}`])))
   const actionCues = new Set([
     'bowDrop', 'crateBreak', 'pickaxe', 'waterFill', 'drink', 'eat', 'armorChange', 'weaponChange',
     'doorClose', 'doorBash', 'doorBreach', 'doorUnlock', 'doorOpen', 'doorLocked', 'bellRing', 'corpseLoot'
   ])
   const lastVariant = new Map()
   const combatCues = new Set([
-    'combatHit', 'combatGlance', 'combatBlock', 'combatCritical', 'disarm', 'combatMiss',
+    'combatHit', 'combatBlunt', 'combatSlash', 'combatGlance', 'combatBlock',
+    'combatCritical', 'combatSlashCritical', 'disarm', 'combatMiss',
     'arrowHit', 'projectileMiss', 'fireball', 'geomancy', 'magic'
   ])
   const active = new Map()
@@ -160,11 +176,11 @@ const LootAudio = (() => {
       if (!context) context = new AudioContextClass()
       MusicAudio.useContext(context)
       if (context.state !== 'running') context.resume().catch(() => {})
-      if (Date.now() < nextLoadAt || buffers.size === allFiles.length) return
+      if (Date.now() < nextLoadAt || buffers.size === allFiles.size) return
       nextLoadAt = Infinity
       // Begin on the first gesture. Back off before retrying missing files so
       // offline games do not issue a new request for each missing clip per move.
-      Promise.all(allFiles.map(async ([name, path]) => {
+      Promise.all([...allFiles].map(async ([name, path]) => {
         if (buffers.has(name)) return
         try {
           const response = await fetch(path)

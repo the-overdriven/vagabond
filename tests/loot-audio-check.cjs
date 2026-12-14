@@ -97,7 +97,11 @@ test('loot audio unlock, priority, mute, background and persistent preference', 
     ['crateBreak',/crate-break-1|box-crash-(?!.*-orig\.mp3$)/,2],
     ['enemyDeath',/character-fall-impact|fatal-body-fall-thud/,2],
     ['combatBlock',/metal-shield-impact|armor-impact-from-sword|sword-clashhit|sword-breaking-sound|sword-block-the-ballad|shield_impact-6-382409/,6],
-    ['fireball',/dragon-studio-(fire|flame)-spell-impact/,2]
+    ['fireball',/dragon-studio-(fire|flame)-spell-impact/,2],
+    ['doorBash',/door-slam-172171-quieter|impact-cinematic-boom-02-487858/,2],
+    ['combatBlunt',/bone-breaking-effect|punch-knuckle-blunt|punch-impact-hit-567196/,3],
+    ['combatSlash',/slash1-94367|718259_|733887_|574821_/,4],
+    ['combatSlashCritical',/violent-sword-slice|punch-impact-hit-567196/,2]
   ]) {
     const candidates=[...lootNames,...soundNames].filter(name=>pattern.test(name)).map(contents)
     assert.equal(candidates.length,count)
@@ -338,6 +342,13 @@ test('real loot and tool actions request the appropriate cues', async () => {
       await playerAttackEnemy(target,null,{single:true});
       ArtifactOmens.playerMiss=()=>false;chance=()=>false;
       await playerAttackEnemy(target,null,{single:true});
+      player.equip.weapon=null;
+      await playerAttackEnemy(target,null,{single:true});
+      player.equip.weapon={...baseWeaponItem(WEAPONS.find(weapon=>weapon.name==='Mace')),
+        kind:'artifact',artifactSlot:'weapon',name:'Test mace',identified:false};
+      await playerAttackEnemy(target,null,{single:true});
+      player.equip.weapon=baseWeaponItem(WEAPONS.find(weapon=>weapon.name==='Dagger'));
+      await playerAttackEnemy(target,null,{single:true});
       target.equipment=makeArmorItem(1);chance=()=>true;
       await playerAttackEnemy(target,null,{single:true});
       target.equipment=null;
@@ -345,7 +356,11 @@ test('real loot and tool actions request the appropriate cues', async () => {
       try {
         ArtifactOmens.playerCritical=()=>true;
         await playerAttackEnemy(target,null,{single:true});
+        player.equip.weapon=baseWeaponItem(WEAPONS.find(weapon=>weapon.name==='Short Sword'));
+        await playerAttackEnemy(target,null,{single:true});
       } finally {ArtifactOmens.playerCritical=playerCritical}
+      chance=()=>false;
+      await playerAttackEnemy(target,null,{single:true});
       player.equip.shield=makeShieldItem(1);
       ArtifactOmens.defenseRoll=(p,fate,context,kind)=>kind==='block';
       shieldingBlockChance=()=>1;enemyAttackPlayer(target,true);
@@ -373,7 +388,7 @@ test('real loot and tool actions request the appropriate cues', async () => {
     }
   })()`)
   assert.deepEqual(JSON.parse(run('cueList()')).filter(cue=>typeof cue==='string' && /combat|Death|arrowHit|projectileMiss/.test(cue)),
-    ['combatMiss','combatHit','combatGlance','combatCritical','combatBlock','projectileMiss','arrowHit','arrowHit','projectileMiss','projectileMiss','projectileMiss','enemyDeath','playerDeath'])
+    ['combatMiss','combatBlunt','combatBlunt','combatBlunt','combatHit','combatGlance','combatCritical','combatSlashCritical','combatSlash','combatBlock','projectileMiss','arrowHit','arrowHit','projectileMiss','projectileMiss','projectileMiss','enemyDeath','playerDeath'])
   assert.deepEqual(JSON.parse(run('JSON.stringify(cueDelays.slice(0,2))')),
     [['enemyDeath',180],[1,180 + 1000 / 3]])
   run(`cueDelays.length=0;
@@ -635,9 +650,9 @@ test('worker serves the regional soundtrack fallbacks and loot cues without a ne
   const sourceFiles = ['musicAudio.js','lootAudio.js']
   ctx.html=fs.readFileSync(path.join(root,'index.html'),'utf8')
   for (const name of sourceFiles) assert.ok(vm.runInContext('requiredFiles(html)',ctx).includes('./src/'+name))
-  assert.equal(assets.length,62)
+  assert.equal(assets.length,70)
   assert.ok(assets.includes('./audio/music/midnight-creeping.mp3'))
-  assert.equal(assets.filter(asset => asset.startsWith('./audio/sounds/')).length,59)
+  assert.equal(assets.filter(asset => asset.startsWith('./audio/sounds/')).length,67)
   assert.ok(assets.includes('./audio/music/rpg_ambience_-_exploration.mp3'))
   assert.ok(assets.includes('./audio/music/dark-fantasy-gothic-dungeon.mp3'))
   for(const asset of assets){

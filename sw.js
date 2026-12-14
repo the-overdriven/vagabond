@@ -3,7 +3,7 @@
 const CACHE_PREFIX = 'vagabond-';
 const RELEASE = new URL(self.location.href).searchParams.get('release');
 const RELEASE_ID = /^[a-f0-9]{40}$/i.test(RELEASE || '') ? RELEASE : null;
-const CACHE_REVISION = 187;
+const CACHE_REVISION = 189;
 const CACHE_VERSION = CACHE_PREFIX + (RELEASE_ID || 'local-' + CACHE_REVISION);
 const PRECACHE = CACHE_VERSION + '-precache';
 const RUNTIME = CACHE_VERSION + '-runtime';
@@ -81,6 +81,14 @@ const PRECACHE_URLS = [
   './audio/sounds/54427377-sword-slash-476148.mp3',
   './audio/sounds/daviddumaisaudio-sword-slash-with-metal-shield-impact-185433.mp3',
   './audio/sounds/universfield-punch-impact-hit-567196.mp3',
+  './audio/sounds/freesound_community-slash1-94367.mp3',
+  './audio/sounds/718259_5670014-lq.mp3',
+  './audio/sounds/733887_6703998-lq.mp3',
+  './audio/sounds/574821_10771194-lq.mp3',
+  './audio/sounds/dragon-studio-violent-sword-slice-393839.mp3',
+  './audio/sounds/universfield-impact-cinematic-boom-02-487858.mp3',
+  './audio/sounds/dragon-studio-bone-breaking-effect-393836.mp3',
+  './audio/sounds/khoamthanh-punch-knuckle-blunt-medium-503895.mp3',
   './audio/sounds/dragon-studio-sword-clattering-to-the-ground-393838.mp3',
   './audio/sounds/dragon-studio-armor-impact-from-sword-393843.mp3',
   './audio/sounds/dragon-studio-sword-clashhit-393837.mp3',

@@ -9412,8 +9412,9 @@ Door actions have distinct sounds for closing, opening without a key,
 unlocking with a key, and attempting to open a locked door without its key.
 Breachable doors play the locked cue on first contact. A locked progression
 gate plays it each time the player bumps or taps it without the matching key.
-A blow that leaves the door standing sounds different from the blow that
-breaks it open. This also applies to strikes against a sealed chamber door.
+A blow that leaves the door standing uses one of two impact variants. The
+blow that breaks it open has a distinct sound. The same cues apply to strikes
+against a sealed chamber door.
 Unlocked openings alternate between two variants without immediate repeats.
 Visible humanoid openings use the same cue as an unlocked player opening.
 Action and theft sounds can play alongside the loot cue. Melee and projectile
@@ -9427,11 +9428,16 @@ Successive combat cues overlap so both a hit and its counterattack can play
 to completion. Combat and death cues can play alongside loot. Impact timing
 follows attack presentation where applicable and never delays the game rules.
 
-Landed critical hits and successful disarms have distinct cues. Shield
-blocks select from six variants without immediate repeats. Their playback
-gain is lower than ordinary combat effects. Drinking potions, water or ale
-shares one cue. Eating any food or herb shares another. These cues play
-when the item is consumed, so opening the inventory or cancelling is silent.
+Ordinary player melee hits use three impact variants for fists or blunt
+weapons and four for slashing weapons. The weapon's base type determines
+which sound plays, including for enchanted gear and artifacts. Slashing
+critical hits choose between the shared critical impact and a sword slice
+reserved for that outcome. Glancing blows and successful disarms have
+distinct cues. Shield blocks select from six variants without immediate
+repeats and play at lower gain than ordinary combat effects. Drinking
+potions, water or ale shares one cue. Eating any food or herb shares another.
+These cues play when the item is consumed, so opening the inventory or
+cancelling is silent.
 Equipping or removing armor uses a gear rustle. Weapons and shields share a
 draw sound. A swap within one slot plays one cue after the change succeeds.
 
