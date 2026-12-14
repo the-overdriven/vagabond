@@ -44,7 +44,23 @@ const LootAudio = (() => {
     ['projectileMiss', ['djartmusic-arrow-swish_03-306040.mp3']],
     ['arrowHit', ['djartmusic-arrow-twang_01-306041.mp3']],
     ['combatGlance', ['54427377-sword-slash-476148.mp3']],
-    ['combatBlock', ['daviddumaisaudio-sword-slash-with-metal-shield-impact-185433.mp3']],
+    ['combatCritical', ['universfield-punch-impact-hit-567196.mp3']],
+    ['disarm', ['dragon-studio-sword-clattering-to-the-ground-393838.mp3']],
+    ['combatBlock', [
+      'daviddumaisaudio-sword-slash-with-metal-shield-impact-185433.mp3',
+      'dragon-studio-armor-impact-from-sword-393843.mp3',
+      'dragon-studio-sword-clashhit-393837.mp3',
+      'dragon-studio-sword-breaking-sound-effect-393840.mp3',
+      'voicebosch-sword-block-the-ballad-of-blades-257226.mp3'
+    ]],
+    ['fireball', [
+      'dragon-studio-fire-spell-impact-393921.mp3',
+      'dragon-studio-flame-spell-impact-393919.mp3'
+    ]],
+    ['geomancy', ['dragon-studio-earth-spell-393923.mp3']],
+    ['magic', ['freesound_community-magic-strike-5856.mp3']],
+    ['drink', ['yodguard-potion-drink-3-540167.mp3']],
+    ['eat', ['freesound_community-eating-sound-effect-36186.mp3']],
     ['combatMiss', ['universfield-fast-swoosh-383967.mp3']],
     ['enemyDeath', ['universfield-character-fall-impact-352287.mp3', 'universfield-fatal-body-fall-thud-352716.mp3']],
     ['playerDeath', ['tommasomotteran-game-over-orchestral-stinger-cartoon-defeat-546515.mp3']],
@@ -54,11 +70,14 @@ const LootAudio = (() => {
   const allFiles = [...files].flatMap(([cue, names]) =>
     names.map(name => [name, lootCues.has(cue) ? `audio/sounds/loot/${name}` : `audio/sounds/${name}`]))
   const actionCues = new Set([
-    'bowDrop', 'crateBreak', 'pickaxe', 'waterFill',
+    'bowDrop', 'crateBreak', 'pickaxe', 'waterFill', 'drink', 'eat',
     'doorClose', 'doorBash', 'doorBreach', 'doorUnlock', 'doorOpen', 'doorLocked', 'bellRing', 'corpseLoot'
   ])
   const lastVariant = new Map()
-  const combatCues = new Set(['combatHit', 'combatGlance', 'combatBlock', 'combatMiss', 'arrowHit', 'projectileMiss'])
+  const combatCues = new Set([
+    'combatHit', 'combatGlance', 'combatBlock', 'combatCritical', 'disarm', 'combatMiss',
+    'arrowHit', 'projectileMiss', 'fireball', 'geomancy', 'magic'
+  ])
   const active = new Map()
   const activeCombat = new Set()
   const scheduled = new Set()
@@ -193,7 +212,8 @@ const LootAudio = (() => {
       const source = context.createBufferSource()
       const gain = context.createGain()
       source.buffer = buffers.get(name)
-      gain.gain.value = laneGain[lane]
+      // Keep shield impacts roughly 3 dB below other combat cues.
+      gain.gain.value = cue === 'combatBlock' ? laneGain.combat * 0.708 : laneGain[lane]
       source.connect(gain)
       gain.connect(context.destination)
       source.onended = () => {

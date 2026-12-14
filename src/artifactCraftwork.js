@@ -211,6 +211,7 @@ const ArtifactCraftwork = (() => {
       scope.shieldIds = selected.map(shield => shield.replayId)
       if (!ArtifactWayfaring.startCooldown(shieldPower)) return false
       SpellScrolls.consume(item)
+      playLootSound('magic')
       prepareGearAction()
       player.orbitingShields = [...orbitingShields(),...selected]
       for (const shield of selected) player.inventory.splice(player.inventory.indexOf(shield),1)
@@ -428,6 +429,7 @@ const ArtifactCraftwork = (() => {
       scope.weaponIds = items.map(item=>item.replayId)
       if (!ArtifactWayfaring.startCooldown(armsPower)) return false
       SpellScrolls.consume(item)
+      playLootSound('magic')
       prepareGearAction()
       const weapons = player.animatedWeapons ||= []
       for (const {item,x,y,ground} of selected) {

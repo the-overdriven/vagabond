@@ -9425,6 +9425,16 @@ Successive combat cues overlap so both a hit and its counterattack can play
 to completion. Combat and death cues can play alongside loot. Impact timing
 follows attack presentation where applicable and never delays the game rules.
 
+Landed critical hits and successful disarms have distinct cues. Shield
+blocks select from five variants without immediate repeats. Their playback
+gain is lower than ordinary combat effects. Drinking potions, water or ale
+shares one cue. Eating any food or herb shares another. These cues play
+when the item is consumed, so opening the inventory or cancelling is silent.
+
+Fireball uses one of two impact sounds per blast, including runic Fireball.
+Committed Geomancy powers use an earth cue. Other spell effects and activated
+artifact powers share a magic cue when their cast commits.
+
 Audio is presentation only. It consumes no gameplay RNG, changes no
 save data, and stays silent during replay and in background tabs.
 

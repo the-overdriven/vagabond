@@ -3486,6 +3486,7 @@ more difficult:
     }
     e.artifactDisarmed = true
     dropEnemyEquipment(e,item)
+    if (enemyIsVisibleOnMainView(e)) playLootSound('disarm')
     if (enemyIsVisibleOnMainView(e)) {
       log(`You knock the ${item.base || item.name} from the ${e.name}'s grip!`, 'good')
       spawnDamageNumber(e.x,e.y,'Disarmed!','#d8bd92')
@@ -4334,6 +4335,7 @@ more difficult:
     ensureReplayItemIds()
     recordReplayAction({type:'useItem', action:'identifyArtifact', idx, replayId:it.replayId})
     if (!player.godMode) {
+      playLootSound('magic')
       AdaptivePlayerTrolling.onScrollUsed('idscroll')
       scroll.count = (scroll.count || 1) - 1
       if (scroll.count <= 0) {
@@ -5251,6 +5253,7 @@ more difficult:
     const message = (casterTemplate.summonMsg ?? DEFAULT_SUMMON_MSG)
       .replace(/\bappear\b/g, amount === 1 ? 'appears' : 'appear')
       .replace(/<name>/g, enemy.name).replace(/<amount>/g, String(amount)).replace(/<species>/g, species)
+    if (enemyIsVisibleOnMainView(enemy)) playLootSound('magic')
     log(message, 'bad')
     return true
   }
@@ -7130,7 +7133,7 @@ more difficult:
         `Blood Pact consumes ${bloodPactCost} HP and adds ${bloodPactBonus} damage!`,
         `Your weapon draws ${bloodPactCost} HP from you!`)
     }
-    playLootSound(glancing ? 'combatGlance' : 'combatHit')
+    playLootSound(critical ? 'combatCritical' : glancing ? 'combatGlance' : 'combatHit')
     const pactFatal = player.hp <= 0
     const beforeHitHp = e.hp
     const effectiveDamage = Math.min(Math.max(0,e.hp),dmg)
@@ -7304,7 +7307,7 @@ more difficult:
       fate.critical=false
     }
     if (!incoming.absorbed || blocked)
-      playLootSound(blocked ? 'combatBlock' : glancing ? 'combatGlance' : 'combatHit', attackPresentation.delay + 100)
+      playLootSound(blocked ? 'combatBlock' : fate.critical ? 'combatCritical' : glancing ? 'combatGlance' : 'combatHit', attackPresentation.delay + 100)
     const shieldAtBlock=blocked ? player.equip.shield : null
     incoming.commit?.(intervention.rawDamage)
     const critical=fate.critical
@@ -7540,7 +7543,7 @@ more difficult:
       const directDamage = Math.min(Math.max(0,e.hp),dmg)
       const cruelPower=ArtifactOmens.cruelDestinyHit(e,bow,true,directDamage)
       const lost = damageEnemyHp(e,dmg,{playerCredit:true,direct:true})
-      const cue = lost > 0 ? 'arrowHit' : shield?.absorbed ? 'combatBlock' : glancing ? 'combatGlance' : 'combatHit'
+      const cue = lost > 0 ? (critical ? 'combatCritical' : 'arrowHit') : shield?.absorbed ? 'combatBlock' : glancing ? 'combatGlance' : 'combatHit'
       playLootSound(cue, deathFxDelay)
       if (directDamage > 0) artifactOnDirectPlayerHit()
       trainCombatSkill('marksmanship', e)
@@ -7692,7 +7695,7 @@ more difficult:
       spawnProjectileAnim(projectilePath, projectile, animationDelay, presentation.delay)
       spawnPlayerProjectileDodge(e, presentation.start + animationDelay - dodgeLead)
       spawnDamageNumber(player.x, player.y, 'Miss!', RENDER_STYLE.damage.miss, presentation.delay + animationDelay)
-      if (spellAttack !== DEATH_BOLT_CONFIG) playLootSound(spellAttack ? 'combatMiss' : 'projectileMiss', presentation.delay + animationDelay)
+      playLootSound(spellAttack ? 'magic' : 'projectileMiss', presentation.delay + animationDelay)
       log(`You dodge the ${possessive}.`, 'good')
       ArtifactWayfaring.onDodge()
       const impactDelay = presentation.delay + animationDelay
@@ -7713,7 +7716,7 @@ more difficult:
     else dmg = Math.max(1, dmg)
     const incoming = artifactIncomingHit(dmg, e, fate, true, spellAttack ? 'magic' : 'projectile')
     if (incoming.evaded) {
-      if (spellAttack !== DEATH_BOLT_CONFIG) playLootSound(spellAttack ? 'combatMiss' : 'projectileMiss', animationDelay)
+      playLootSound(spellAttack ? 'magic' : 'projectileMiss', animationDelay)
       ArtifactProfanum.catchArrow(projectile, spellAttack)
       ArtifactOmens.finishAttempt(luck)
       return false
@@ -7723,7 +7726,7 @@ more difficult:
       const presentation = queueEnemyAttackPresentation(animationDelay, !spellAttack)
       spawnProjectileAnim(projectilePath, projectile, animationDelay, presentation.delay)
       if (['dodge', 'evade'].includes(intervention.defense)) {
-        if (spellAttack !== DEATH_BOLT_CONFIG) playLootSound(spellAttack ? 'combatMiss' : 'projectileMiss', presentation.delay + animationDelay)
+        playLootSound(spellAttack ? 'magic' : 'projectileMiss', presentation.delay + animationDelay)
         ArtifactProfanum.catchArrow(projectile, spellAttack, presentation.delay + animationDelay)
       }
       ArtifactOmens.finishAttempt(luck); updateHud()
@@ -7745,7 +7748,8 @@ more difficult:
     spawnDamageNumber(player.x, player.y, dmg, RENDER_STYLE.damage.playerHit, presentation.delay + animationDelay + (critical ? 120 : 0))
     const arrowHit = !spellAttack && projectile === 'arrow' && effectiveDamage > 0
     if (arrowHit || !incoming.absorbed)
-      playLootSound(arrowHit ? 'arrowHit' : glancing ? 'combatGlance' : 'combatHit', presentation.delay + animationDelay)
+      playLootSound(spellAttack ? 'magic' : critical && effectiveDamage > 0 ? 'combatCritical' :
+        arrowHit ? 'arrowHit' : glancing ? 'combatGlance' : 'combatHit', presentation.delay + animationDelay)
     if (incoming.absorbed) {
       // Aegis has already logged its activation at impact.
     } else if (glancing) {
@@ -21284,6 +21288,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     ensureReplayItemIds(); recordReplayAction({type:'useItem', action:'potion', idx, replayId:player.inventory[idx]?.replayId})
     it.count = (it.count || 1) - 1
     if (it.count <= 0) player.inventory.splice(idx, 1)
+    playLootSound('drink')
     AdaptivePlayerTrolling.onPotionDrunk()
     if (itemDefinition(it.kind).effect.fullHeal) {
       const nominal = artifactEquippedInSlot('armor','alchemists_vest_hp') ||
@@ -21339,6 +21344,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const scope=recordReplayAction({type:'useItem',action:'homecomingscroll',idx,replayId:it.replayId})
     it.count=(it.count||1)-1
     if(it.count<=0)player.inventory.splice(idx,1)
+    playLootSound('magic')
     AdaptivePlayerTrolling.onScrollUsed('homecomingscroll')
     const finish=()=>{toggleInv(false);consumeItemTurn()}
     const catchup=commitHomecomingEffect(responsive)
@@ -21423,6 +21429,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     ensureReplayItemIds()
     const scope=recordReplayAction({type:'useItem',action:'wayfaringscroll',idx,replayId:it.replayId})
     player.inventory.splice(idx,1)
+    playLootSound('magic')
     AdaptivePlayerTrolling.onScrollUsed('wayfaringscroll')
     const finish=()=>{toggleInv(false);consumeItemTurn()}
     const catchup=commitWayfaringEffect(it,responsive)
@@ -21437,6 +21444,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     recordReplayAction({type:'useItem',action:'strangeGreenPotion',idx,replayId:item.replayId})
     item.count=(item.count||1)-1
     if(item.count<=0)player.inventory.splice(idx,1)
+    playLootSound('drink')
     AdaptivePlayerTrolling.onPotionDrunk()
     if (cureStrangePotionDebuff()) { consumeItemTurn(); return }
     const effect=AdaptivePlayerTrolling.strangePotionEffect()
@@ -21461,6 +21469,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     ensureReplayItemIds(); recordReplayAction({type:'useItem', action:'speedpotion', idx, replayId:player.inventory[idx]?.replayId})
     it.count = (it.count || 1) - 1
     if (it.count <= 0) player.inventory.splice(idx, 1)
+    playLootSound('drink')
     AdaptivePlayerTrolling.onPotionDrunk()
     const effect = itemDefinition('speedpotion').effect
     const baseBoost = effect.baseBonus + Math.round(playerSpd() / effect.speedDivisor)
@@ -21477,6 +21486,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     ensureReplayItemIds(); recordReplayAction({type:'useItem', action:'herb', idx, replayId:player.inventory[idx]?.replayId})
     it.count = (it.count || 1) - 1
     if (it.count <= 0) player.inventory.splice(idx, 1)
+    playLootSound('eat')
     const heal = healingHerbAmount()
     const restored = healWithAlchemist(heal)
     log(`You eat the Healing Herb and recover ${restored} HP.`, 'good')
@@ -21491,6 +21501,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     ensureReplayItemIds(); recordReplayAction({type:'useItem', action:'mushroom', idx, replayId:player.inventory[idx]?.replayId})
     it.count = (it.count || 1) - 1
     if (it.count <= 0) player.inventory.splice(idx, 1)
+    playLootSound('eat')
     const amt = itemHpAmount(it.kind)
     if (chance(1 - WORLD_GEN_CONFIG.environment.mushroomPoisonChance)) {
       const healed = itemEffectPower(it.kind, amt)
@@ -21513,6 +21524,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     ensureReplayItemIds(); recordReplayAction({type:'useItem', action:'ediblemushroom', idx, replayId:player.inventory[idx]?.replayId})
     it.count = (it.count || 1) - 1
     if (it.count <= 0) player.inventory.splice(idx, 1)
+    playLootSound('eat')
     const healed = itemEffectPower(it.kind, itemHpAmount(it.kind))
     const restored = healWithAlchemist(healed)
     log(`You eat the Edible Mushroom and recover ${restored} HP.`, 'good')
@@ -21534,6 +21546,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   function applyBerryRegeneration(food) {
+    playLootSound(food === 'waterskin' ? 'drink' : 'eat')
     if (raceDef()?.id === 'troll') {
       log(food==='waterskin' ? 'You drink water, but it has no effect on you.' : `You eat the ${food}, but they have no effect on you.`, 'info')
       return

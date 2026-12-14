@@ -572,6 +572,7 @@ const ArtifactOmens = (() => {
     const scope=recordReplayAction({type:'useItem',action:'omensPower',idx,replayId:item.replayId})
     try {
       SpellScrolls.consume(item)
+      playLootSound('magic')
       if (id!=='destinys_chosen') ArtifactWayfaring.baselinePosition()
       clearAutoPath();pendingMove=null;bowAimTarget=null;toggleInv(false)
       if (id==='wheel_of_fortune') {

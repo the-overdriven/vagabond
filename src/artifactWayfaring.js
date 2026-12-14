@@ -644,6 +644,7 @@ const ArtifactWayfaring = (() => {
       }
       startCooldown(id)
       SpellScrolls.consume(item)
+      playLootSound('magic')
       const dest=id==='backtrack'||id==='phantom_trail'?targets[0]:pick(targets)
       if(id==='farsight') revealFarsight(dest)
       else if(id==='phantom_trail') state().phantom={...dest,until:turnCount+rule(id,'duration')}
@@ -675,6 +676,7 @@ const ArtifactWayfaring = (() => {
       if(!r.steps) {
         startCooldown('rush')
         SpellScrolls.consume(scroll)
+        playLootSound('magic')
         artifactAbilityMessage('rush','Rush activated!','Magic!')
       }
       r.steps++

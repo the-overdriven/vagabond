@@ -23,6 +23,7 @@ const Waterskins = (() => {
     }
   }
   function drinkAle() {
+    playLootSound('drink')
     const courage=playerHasArtifactAbility('drunken_courage')
     player.drunkTurns+=rules().aleDurationTurns
     player.drunkMode=courage?'courage':'unsteady'

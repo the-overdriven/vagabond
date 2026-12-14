@@ -257,6 +257,7 @@ function resolveScrollEffect(payload, context = {}) {
   } else if (kind==='scrollOfFireball') return {executed:true,blocked:false,
     ...resolveFireballEffect(context)}
   else return {executed:false,blocked:true,reason:'A target is required.'}
+  playLootSound('magic')
   return {executed:true,blocked:false}
 }
 
@@ -272,7 +273,10 @@ function useTacticalConsumable(idx, kind) {
   item.count = (item.count || 1) - 1
   if (item.count <= 0) player.inventory.splice(idx, 1)
   if (kind.startsWith('scrollOf')) AdaptivePlayerTrolling.onScrollUsed(kind)
-  else AdaptivePlayerTrolling.onPotionDrunk()
+  else {
+    playLootSound('drink')
+    AdaptivePlayerTrolling.onPotionDrunk()
+  }
   const effect = itemDefinition(kind).effect
   if (kind.startsWith('scrollOf')) resolveScrollEffect({kind},{source:'read'})
   else {

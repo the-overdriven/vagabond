@@ -133,6 +133,7 @@ function tryEnemySpell(e) {
     spell = pick(ordinary.flatMap(name => Array(name === 'deathBolt' ? ENEMY_DEATH_BOLT_WEIGHT : 1).fill(name)))
   }
   const debuffsPlayer = ['weaken','slow','disarm','dispel'].includes(spell)
+  const visibleCaster = spell !== 'deathBolt' && enemyIsVisibleOnMainView(e)
   if (debuffsPlayer) {
     if (ArtifactWayfaring.divert(e,effectiveAggroRange(e),true)) return true
     noteNewAutoFightAttacker(e)
@@ -216,6 +217,8 @@ function tryEnemySpell(e) {
     log(`The ${e.name} dispels your ${buff.label}!`, 'bad')
     spawnDamageNumber(player.x, player.y, `${buff.label} dispelled!`, '#c7a5f6', 0, SUMMON_ANIM_MS)
   }
+  if (spell === 'disarm') playLootSound('disarm')
+  else if (spell !== 'deathBolt' && (debuffsPlayer || visibleCaster)) playLootSound('magic')
   if (debuffsPlayer || spell === 'deathBolt') interruptAutoPathFromEnemyAttack(e)
   else clearAutoPath()
   checkPlayerHealthWarning()

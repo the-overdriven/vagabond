@@ -268,6 +268,7 @@ function resolveFireballEffect({x,y,source='read',origin={x:player.x,y:player.y}
         cross:!!cross, cornerStones:cross ? fireballCornerStones(x,y) : [], start:presentation.start, mapKey:currentMapViewKey()})
       impactDelay = presentation.delay + FIREBALL_FLIGHT_MS
     }
+    playLootSound('fireball', impactDelay)
     log(read?'You cast a fireball!':'Runic fire erupts!', 'info')
     for (const {enemy:e, damage} of hits) {
       if (!e.alive || e.hp<=0) continue

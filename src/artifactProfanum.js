@@ -692,6 +692,7 @@ const ArtifactProfanum = (() => {
       clearAutoPath(); pendingMove=null; bowAimTarget=null; toggleInv(false)
       if (isSpatial(id)) cancelFireballTargeting()
       SpellScrolls.consume(item)
+      playLootSound('magic')
       if (disguisePowers.has(id)) {
         const until=turnCount+artifactRule(id,'duration')+1
         if (id==='playing_dead') {

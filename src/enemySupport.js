@@ -60,6 +60,7 @@ function tryEnemyHealSelf(e) {
   e.hp += healed
   e.healSelfUsed = true
   e.healSelfReadyTurn = turnCount + 6
+  if (enemyIsVisibleOnMainView(e)) playLootSound('magic')
   log(`The ${e.name} restores ${healed} HP with healing magic!`, 'bad')
   spawnDamageNumber(e.x,e.y,`+${healed} HP`,'#81df98')
   return true
@@ -92,6 +93,7 @@ function tryEnemyConsumableHealing(e) {
   e.hp += healed
   e.consumableHealUsed = true
   const verb = selected.kind === 'potion' ? 'drinks' : 'eats'
+  if (enemyIsVisibleOnMainView(e)) playLootSound(verb === 'drinks' ? 'drink' : 'eat')
   log(`The ${e.name} ${verb} a ${def.name} and recovers ${healed} HP!`,'bad')
   spawnDamageNumber(e.x,e.y,`+${healed} HP`,'#81df98')
   refreshEnemyHealingInspection(e)

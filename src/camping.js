@@ -120,6 +120,7 @@ const Campfires = (() => {
     const amount = foodRecovery(item.kind, true), name = item.name
     consume(item.kind)
     player.berryRegenTurns += amount*5
+    playLootSound('eat')
     log(`You eat ${name}. Food will restore up to ${amount} HP.`, 'good')
     if (player.berryRegenTurns > FOOD_REGEN_SOFT_CAP) log('You are full.', 'info')
     consumeItemTurn()

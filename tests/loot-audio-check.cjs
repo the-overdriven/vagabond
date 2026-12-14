@@ -94,8 +94,10 @@ test('loot audio unlock, priority, mute, background and persistent preference', 
     ['paper',/-paper-/,2],
     ['fallback',/-slime-splatter-/,2],
     ['doorOpen',/door-opening-|opening-door-/,2],
-    ['crateBreak',/crate-break-1|box-crash-/,2],
-    ['enemyDeath',/character-fall-impact|fatal-body-fall-thud/,2]
+    ['crateBreak',/crate-break-1|box-crash-(?!.*-orig\.mp3$)/,2],
+    ['enemyDeath',/character-fall-impact|fatal-body-fall-thud/,2],
+    ['combatBlock',/metal-shield-impact|armor-impact-from-sword|sword-clashhit|sword-breaking-sound|sword-block-the-ballad/,5],
+    ['fireball',/dragon-studio-(fire|flame)-spell-impact/,2]
   ]) {
     const candidates=[...lootNames,...soundNames].filter(name=>pattern.test(name)).map(contents)
     assert.equal(candidates.length,count)
@@ -338,7 +340,13 @@ test('real loot and tool actions request the appropriate cues', async () => {
       await playerAttackEnemy(target,null,{single:true});
       target.equipment=makeArmorItem(1);chance=()=>true;
       await playerAttackEnemy(target,null,{single:true});
-      target.equipment=null;player.equip.shield=makeShieldItem(1);
+      target.equipment=null;
+      const playerCritical=ArtifactOmens.playerCritical;
+      try {
+        ArtifactOmens.playerCritical=()=>true;
+        await playerAttackEnemy(target,null,{single:true});
+      } finally {ArtifactOmens.playerCritical=playerCritical}
+      player.equip.shield=makeShieldItem(1);
       ArtifactOmens.defenseRoll=(p,fate,context,kind)=>kind==='block';
       shieldingBlockChance=()=>1;enemyAttackPlayer(target,true);
       chance=()=>false;
@@ -365,13 +373,29 @@ test('real loot and tool actions request the appropriate cues', async () => {
     }
   })()`)
   assert.deepEqual(JSON.parse(run('cueList()')).filter(cue=>typeof cue==='string' && /combat|Death|arrowHit|projectileMiss/.test(cue)),
-    ['combatMiss','combatHit','combatGlance','combatBlock','projectileMiss','arrowHit','arrowHit','projectileMiss','projectileMiss','projectileMiss','enemyDeath','playerDeath'])
+    ['combatMiss','combatHit','combatGlance','combatCritical','combatBlock','projectileMiss','arrowHit','arrowHit','projectileMiss','projectileMiss','projectileMiss','enemyDeath','playerDeath'])
   assert.deepEqual(JSON.parse(run('JSON.stringify(cueDelays.slice(0,2))')),
     [['enemyDeath',180],[1,180 + 1000 / 3]])
   run(`cueDelays.length=0;
     Mimics.deathLoot({name:'Mimic',mimicLoot:{gold:5,items:[]}},true,75);
     Mimics.deathLoot({name:'Mimic',mimicLoot:{gold:5,items:[]}},false,75);`)
   assert.deepEqual(JSON.parse(run('JSON.stringify(cueDelays)')),[['gold',75 + 1000 / 3]])
+
+  run(`cueList();cueDelays.length=0;deathTransition=null;player.hp=100;player.berryRegenTurns=0;
+    enemies=[];groundItems=[];occupied.clear();
+    player.inventory=[createItem('potion')];usePotion(0);usePotion(0);
+    player.inventory=[createItem('waterskin',{liquid:'water',portions:1})];Waterskins.drink(0);Waterskins.drink(0);
+    player.inventory=[createItem('waterskin',{liquid:'ale',portions:1})];Waterskins.drink(0);
+    player.inventory=[createItem('herb')];useHerb(0);
+    player.inventory=[createItem('roastedMeat')];Campfires.eat(0);
+    player.inventory=[createItem('scrollOfInvisibility')];useInvisibilityScroll(0);
+    player.inventory=[{kind:'artifact',artifactSlot:'trinket',abilityId:'grounding',identified:true}];
+    ArtifactGeomancy.activate(0);ArtifactGeomancy.activate(0);
+    resolveFireballEffect({x:43,y:40,includePlayer:false,cross:false,aftershock:false});
+  `)
+  assert.deepEqual(JSON.parse(run('cueList()')),
+    ['drink','drink','drink','eat','eat','magic','geomancy','fireball'])
+  assert.ok(run('cueDelays.at(-1)[1] >= FIREBALL_FLIGHT_MS'), 'Fireball sounds at blast impact')
 })
 
 test('soundtrack waits for interaction, advances immediately and shares mute', async () => {
@@ -518,7 +542,7 @@ test('each regional playlist shuffles separately and plays only its assigned tra
       "dungeon-1.mp3",
       "dungeon-2.mp3",
       "dungeon-3.mp3",
-      "exploration-theme.mp3",
+      "exploration-theme.mp3"
     ]}
   ]
   const credits = fs.readFileSync(path.join(root,'CREDITS.md'),'utf8')
@@ -600,9 +624,9 @@ test('worker serves the regional soundtrack fallbacks and loot cues without a ne
   const sourceFiles = ['musicAudio.js','lootAudio.js']
   ctx.html=fs.readFileSync(path.join(root,'index.html'),'utf8')
   for (const name of sourceFiles) assert.ok(vm.runInContext('requiredFiles(html)',ctx).includes('./src/'+name))
-  assert.equal(assets.length,47)
+  assert.equal(assets.length,59)
   assert.ok(assets.includes('./audio/music/midnight-creeping.mp3'))
-  assert.equal(assets.filter(asset => asset.startsWith('./audio/sounds/')).length,44)
+  assert.equal(assets.filter(asset => asset.startsWith('./audio/sounds/')).length,56)
   assert.ok(assets.includes('./audio/music/rpg_ambience_-_exploration.mp3'))
   assert.ok(assets.includes('./audio/music/dark-fantasy-gothic-dungeon.mp3'))
   for(const asset of assets){

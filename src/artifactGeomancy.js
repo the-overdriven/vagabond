@@ -1041,6 +1041,7 @@ const ArtifactGeomancy = (() => {
         !ARTIFACT_ABILITIES.abilities[id]?.enabled ||
         !artifactAbilityUsesButton(ARTIFACT_ABILITIES.abilities[id]) ||
         !ArtifactWayfaring.startCooldown(id)) return false
+    playLootSound('geomancy')
     if (playerHasArtifactAbility('resonance')) {
       const reduction = rule('resonance', 'baseReduction') +
         Math.floor(playerDef() / rule('resonance', 'defDivisor'))

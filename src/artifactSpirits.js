@@ -520,6 +520,7 @@ const ArtifactSpirits = (() => {
     try {
       ArtifactWayfaring.baselinePosition();clearAutoPath();pendingMove=null;bowAimTarget=null;toggleInv(false)
       ArtifactWayfaring.startCooldown(`soul:${id}`,def.cooldown)
+      playLootSound('magic')
       if (id==='charge'||id==='web_pull') {
         const line=rushLine(target,id,def)
         return rushAttack(target,id,def,line).then(()=>{
@@ -582,6 +583,7 @@ const ArtifactSpirits = (() => {
         if (ghost) ghost.soulVesselId=null // provenance remains, even without a bond
       }
       item.soulVessel=emptyVessel(item.soulVessel.vesselId)
+      playLootSound('magic')
       feedback(escaped?'You sever the bond with the wandering spirit.':'You release the imprisoned soul.','Soul released!')
       consumeItemTurn();return true
     } finally { finishRecordedReplayAction(scope) }
@@ -704,6 +706,7 @@ const ArtifactSpirits = (() => {
         wakeSleepingEnemy(actor)
         ArtifactWayfaring.startCooldown('command')
         SpellScrolls.consume(active)
+        playLootSound('magic')
         ArtifactWayfaring.baselinePosition();clearAutoPath();pendingMove=null;bowAimTarget=null;toggleInv(false)
         feedback('You bind a creature to your will.','Commanded!','good')
         consumeItemTurn();return true
@@ -720,6 +723,7 @@ const ArtifactSpirits = (() => {
           until:turnCount+artifactRule('soul_link','duration')+1,curseSourceId:cursed?ArtifactOmens.curseSource(active):null,harmAwarded:false}
         ArtifactWayfaring.startCooldown('soul_link')
         SpellScrolls.consume(active)
+        playLootSound('magic')
         ArtifactWayfaring.baselinePosition();clearAutoPath();pendingMove=null;bowAimTarget=null;toggleInv(false)
         feedback(cursed?'A spectral bond ensnares your soul!':'A spectral bond binds two enemies.','Soul Link!',cursed?'bad':'good')
         consumeItemTurn();return true
@@ -732,6 +736,7 @@ const ArtifactSpirits = (() => {
       try {
         ArtifactWayfaring.startCooldown('time_shift')
         SpellScrolls.consume(active)
+        playLootSound('magic')
         timeShift().remainingActions=artifactRule('time_shift','stoppedActions')
         timeShift().curseSourceId=ArtifactOmens.curseSource(active)
         clearAutoPath();pendingMove=null;bowAimTarget=null;toggleInv(false)
@@ -753,6 +758,7 @@ const ArtifactSpirits = (() => {
       target.looted=true
       const result=pick(blessings)
       player.spirits.lastRitesBlessing=result
+      playLootSound('magic')
       log(`You perform the last rites and receive a blessing of ${names[result].toLowerCase()}.`,'good')
       if (!replayAnimationsDisabled && !replaySimulationMode)
         spawnDamageNumber(player.x,player.y,`${names[result]}!`,'#B4D7FF',0,1050)

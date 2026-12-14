@@ -654,7 +654,9 @@ describe('Gear bases on procedural artifacts', () => {
   it('uses one persistent conversion chance across Disarm, save/load and death', () => {
     cy.window().then(win => win.eval(`(() => {
       const check=(ok,msg)=>{if(!ok)throw Error(msg)}
-      const originalChance=chance
+      const originalChance=chance, originalPlay=LootAudio.play
+      const originalVisibility=enemyIsVisibleOnMainView
+      const cues=[]
       try {
         replayAnimationsDisabled=true;currentZ=0;currentCave=-1;map=surfaceMap
         player.x=40;player.y=40;player.baseMf=10;player.inventory=[];oldHunterQuest=null
@@ -670,7 +672,13 @@ describe('Gear bases on procedural artifacts', () => {
         applyEnemyEquipment(target,weapon)
         const probability=enemyGearArtifactChance(monsterLootStrength(enemyPermanentStats(target)),playerMf())
         chance=p=>p===artifactRule('disarm','chance')||p===probability
+        LootAudio.play=cue=>cues.push(cue)
+        enemyIsVisibleOnMainView=enemy=>enemy===target
+        replayAnimationsDisabled=false
         check(artifactDisarmEnemy(target)&&target.gearArtifactConversionChecked,'disarm spent conversion')
+        check(cues.length===1 && cues[0]==='disarm','visible disarm plays exactly one clatter')
+        replayAnimationsDisabled=true
+        enemyIsVisibleOnMainView=originalVisibility
         check(weapon.kind==='artifact'&&weapon.modAmt===20&&weapon.tier===1&&!weapon.identified,'physical conversion')
         check(groundItems.filter(g=>g.item===weapon).length===1,'one physical drop')
         applyEnemyEquipment(target,{kind:'shield',base:'Buckler',name:'Buckler',tier:1,baseValue:30,def:3})
@@ -689,7 +697,11 @@ describe('Gear bases on procedural artifacts', () => {
         check(player.inventory.some(i=>i.kind==='shield'&&i.base==='Buckler'),'replacement shield cannot convert')
         check(player.inventory.some(i=>i.artifactSlot==='trinket'),'independent trinket still rolls')
         check(groundItems.filter(g=>g.item?.base==='Dagger'&&g.item?.kind==='artifact').length===1,'save/death keeps exact disarm drop')
-      } finally {chance=originalChance}
+      } finally {
+        chance=originalChance
+        LootAudio.play=originalPlay
+        enemyIsVisibleOnMainView=originalVisibility
+      }
     })()`))
   })
 

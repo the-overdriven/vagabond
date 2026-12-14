@@ -70,6 +70,7 @@ const ArtifactCunning = (() => {
       ArtifactWayfaring.baselinePosition()
       ArtifactWayfaring.startCooldown(id)
       SpellScrolls.consume(item)
+      playLootSound('magic')
       clearAutoPath(); pendingMove=null; bowAimTarget=null; toggleInv(false)
       const until = turnCount + artifactRule(id,'duration') + 1
       if (id === razor) {

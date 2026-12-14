@@ -179,3 +179,14 @@ The game uses the Freesound MP3 preview as `audio/loot/872675_19311584-lq.mp3`.
 | Pixabay uploader | Arrow impact and projectile miss (file paths) |
 | --- | --- |
 | DJArtMusic | `audio/loot/djartmusic-arrow-twang_01-306041.mp3`, `audio/sounds/djartmusic-arrow-swish_03-306040.mp3` |
+
+
+### Additional combat, spell and consumable sounds
+
+| Pixabay uploader | Files in `audio/sounds/` |
+| --- | --- |
+| universfield | `universfield-punch-impact-hit-567196.mp3` |
+| dragon-studio | `dragon-studio-sword-clattering-to-the-ground-393838.mp3`, `dragon-studio-armor-impact-from-sword-393843.mp3`, `dragon-studio-sword-clashhit-393837.mp3`, `dragon-studio-sword-breaking-sound-effect-393840.mp3`, `dragon-studio-fire-spell-impact-393921.mp3`, `dragon-studio-flame-spell-impact-393919.mp3`, `dragon-studio-earth-spell-393923.mp3` |
+| voicebosch | `voicebosch-sword-block-the-ballad-of-blades-257226.mp3` |
+| freesound_community | `freesound_community-magic-strike-5856.mp3`, `freesound_community-eating-sound-effect-36186.mp3` |
+| yodguard | `yodguard-potion-drink-3-540167.mp3` |

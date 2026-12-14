@@ -3,7 +3,7 @@
 const CACHE_PREFIX = 'vagabond-';
 const RELEASE = new URL(self.location.href).searchParams.get('release');
 const RELEASE_ID = /^[a-f0-9]{40}$/i.test(RELEASE || '') ? RELEASE : null;
-const CACHE_REVISION = 185;
+const CACHE_REVISION = 186;
 const CACHE_VERSION = CACHE_PREFIX + (RELEASE_ID || 'local-' + CACHE_REVISION);
 const PRECACHE = CACHE_VERSION + '-precache';
 const RUNTIME = CACHE_VERSION + '-runtime';
@@ -80,6 +80,18 @@ const PRECACHE_URLS = [
   './audio/sounds/djartmusic-arrow-swish_03-306040.mp3',
   './audio/sounds/54427377-sword-slash-476148.mp3',
   './audio/sounds/daviddumaisaudio-sword-slash-with-metal-shield-impact-185433.mp3',
+  './audio/sounds/universfield-punch-impact-hit-567196.mp3',
+  './audio/sounds/dragon-studio-sword-clattering-to-the-ground-393838.mp3',
+  './audio/sounds/dragon-studio-armor-impact-from-sword-393843.mp3',
+  './audio/sounds/dragon-studio-sword-clashhit-393837.mp3',
+  './audio/sounds/dragon-studio-sword-breaking-sound-effect-393840.mp3',
+  './audio/sounds/voicebosch-sword-block-the-ballad-of-blades-257226.mp3',
+  './audio/sounds/dragon-studio-fire-spell-impact-393921.mp3',
+  './audio/sounds/dragon-studio-flame-spell-impact-393919.mp3',
+  './audio/sounds/dragon-studio-earth-spell-393923.mp3',
+  './audio/sounds/freesound_community-magic-strike-5856.mp3',
+  './audio/sounds/yodguard-potion-drink-3-540167.mp3',
+  './audio/sounds/freesound_community-eating-sound-effect-36186.mp3',
   './audio/sounds/universfield-fast-swoosh-383967.mp3',
   './audio/sounds/universfield-character-fall-impact-352287.mp3',
   './audio/sounds/universfield-fatal-body-fall-thud-352716.mp3',
