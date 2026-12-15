@@ -298,7 +298,15 @@ describe('Animated terrain rendering', () => {
           // when its contents happen to look identical to the surface fixture.
           const undergroundTerrain = map.map(row => row.slice())
           const underground = terrainVisual('water', x, y, undergroundTerrain)
-          const undergroundNoShore = !underground.overlayImages?.length
+          const undergroundNoShore = !underground.overlayImages?.length && !underground.caveBank
+          undergroundTerrain[y-1][x] = 'cavefloor'
+          undergroundTerrain[y][x-1] = 'cavewall'
+          const caveWater = terrainVisual('water',x,y,undergroundTerrain)
+          const caveBank = caveWater.caveBank
+          const caveShore = caveBank?.[1]?.image === ground.cavefloor.image &&
+            !caveBank[3] && caveWater.frames === ground.water.frames &&
+            shorelineAlpha(caveBank,x,y,.5,.5,64) === 0 &&
+            shorelineAlpha(caveBank,x,y,.5,.01,64) === 1
 
           // A real saved frozen-river zigzag must paint water, not only the
           // blue corner wedges. Reproduced from world seed -528562047.
@@ -325,7 +333,7 @@ describe('Animated terrain rendering', () => {
             ctx.putImageData(oldCenter,0,0)
           }
           return {sandBasePreserved,sandBlend,snowBasePreserved,snowBlend,riverBasePreserved,riverDiagonalArms,riverGround,
-            riverHasNoTransparentMain,cornerUsesOneRotatedSprite,undergroundNoShore,
+            riverHasNoTransparentMain,cornerUsesOneRotatedSprite,undergroundNoShore,caveShore,
             mixedJoin,lakeJoin,frozenJoin,ordinaryCorner,landBridge,landBridgePixels,frozenGround,opaqueGround,sharedShoreBiomes,noWhiteCornerPatch,
             frozenZigzag,frozenChannelPainted}
         } finally {
@@ -345,6 +353,7 @@ describe('Animated terrain rendering', () => {
       expect(result.riverHasNoTransparentMain).to.equal(true)
       expect(result.cornerUsesOneRotatedSprite).to.equal(true)
       expect(result.undergroundNoShore).to.equal(true)
+      expect(result.caveShore).to.equal(true)
       expect(result.mixedJoin).to.equal(true)
       expect(result.lakeJoin).to.equal(true)
       expect(result.frozenJoin).to.equal(true)

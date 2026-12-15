@@ -12727,7 +12727,11 @@ once, avoiding recursively stacked, conflicting biome transitions. Visible
 shoreline biomes follow the ground actually drawn under trees and rocks; stale
 forest underlays cannot introduce sand patches. Convex and concave
 grass/snow/sand corners follow the shared ground blend instead of stacking
-incompatible edge strips. Underground water receives no surface-shore overlays.
+incompatible edge strips. Underground water uses the same irregular bank contour
+against cavern floors, with local stone or brown floor artwork instead of surface
+materials. Static banks are cached separately from animated water. Water centers
+and connected interiors remain open; walls and constructed floors do not supply
+cavern bank textures. ASCII rendering is unchanged.
 These visual rules do not change world generation, FOV, saves, replay state or
 gameplay RNG.
 

@@ -15756,6 +15756,58 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     return true
   }
 
+  // Cave banks reuse the surface contour, but only actual cavern floors
+  // contribute land. Cache the static bank separately from animated water.
+  function caveWaterBank(x, y, terrain) {
+    if (currentZ >= 0 || terrain === surfaceMap) return null
+    const floors = []
+    for (let dy=-1; dy<=1; dy++) for (let dx=-1; dx<=1; dx++) {
+      const tx=x+dx, ty=y+dy, tile=terrain?.[ty]?.[tx]
+      floors.push(tile === 'cavefloor' || tile === 'cavefloor2'
+        ? terrainVisual(tile,tx,ty,terrain) : null)
+    }
+    return floors.some(Boolean) ? floors : null
+  }
+
+  function drawCaveWaterBank(px, py, visual) {
+    const floors=visual.caveBank, size=TILE_PX
+    const key=['cave',size,visual.shoreX,visual.shoreY,
+      ...floors.map(f => f ? [f.image,!!f.flipX,!!f.flipY].join(':') : '-')].join(',')
+    let canvas=getSurfaceBlend(surfaceShoreBlendCache,key)
+    if (!canvas) {
+      const sources=floors.map(f => {
+        const image=f && resolveVisualImage(f)
+        return image && terrainPixels(scaledVisualCanvas(image,1))
+      })
+      if (floors.some((f,i) => f && !sources[i])) return
+      canvas=document.createElement('canvas')
+      canvas.width=canvas.height=size
+      const cctx=optionalCanvasContext(canvas,'cave shore blend')
+      if (!cctx) return
+      const pixels=cctx.createImageData(size,size)
+      const enclosed=[1,3,5,7].every(i => floors[i])
+      for (let y=0;y<size;y++) for (let x=0;x<size;x++) {
+        const u=(x+.5)/size,v=(y+.5)/size
+        const alpha=shorelineAlpha(floors,visual.shoreX,visual.shoreY,
+          u,v,size,false,enclosed)
+        if (!alpha) continue
+        let nearest=-1, distance=Infinity
+        for (let i=0;i<9;i++) if (floors[i]) {
+          const d=(u-(i%3-.5))**2+(v-(Math.floor(i/3)-.5))**2
+          if (d<distance) { nearest=i; distance=d }
+        }
+        const f=floors[nearest], source=sources[nearest]
+        const sx=f.flipX ? size-1-x : x, sy=f.flipY ? size-1-y : y
+        const from=(sy*size+sx)*4, to=(y*size+x)*4
+        pixels.data.set(source.subarray(from,from+4),to)
+        pixels.data[to+3]*=alpha
+      }
+      cctx.putImageData(pixels,0,0)
+      rememberSurfaceBlend(surfaceShoreBlendCache,key,canvas)
+    }
+    ctx.drawImage(canvas,px,py)
+  }
+
   function surfaceWaterTile(tileKey) {
     return tileKey === 'river' || tileKey === 'frozenriver' || tileKey === 'water' || isLakeIce(tileKey)
   }
@@ -15992,6 +16044,10 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       const shoreBlend = surfaceBlendBiomes(null,x,y,terrain)
       if (shoreBlend.some(Boolean)) return {...visual,shoreBlend,shoreX:x%8,shoreY:y%8}
     }
+    if (tileKey === 'water') {
+      const caveBank = caveWaterBank(x,y,terrain)
+      if (caveBank) return {...visual,caveBank,shoreX:x%8,shoreY:y%8}
+    }
     const waterEffects = surfaceWaterVisual(tileKey, x, y, terrain)
     if (waterEffects) return {...visual,...waterEffects}
 
@@ -16033,6 +16089,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (!drawn) return false
     if (visual.groundBlend) drawSurfaceGroundBlend(px, py, visual.groundBlend,
       visual.groundX, visual.groundY)
+    if (visual.caveBank) drawCaveWaterBank(px,py,visual)
     if (visual.iceEdge) drawSurfaceShoreBlend(px, py, visual, true)
     if (visual.shoreBlend) drawSurfaceShoreBlend(px, py, visual)
     else if (Array.isArray(visual.overlayImages)) {
