@@ -73,6 +73,26 @@ describe('Gear bases on procedural artifacts', () => {
     })()`))
   })
 
+  it('lures an unaware surface enemy toward a distant False Alarm', () => {
+    cy.window().then(win => win.eval(`(() => {
+      currentZ=0;map=surfaceMap;player.x=40;player.y=40;spawnPoint={x:100,y:100};
+      player.hp=playerMaxHp();player.invisibleTurns=0;replayAnimationsDisabled=true;
+      replayRecording=false;enemies=[];occupied=new Set();npcs=[];groundItems=[];
+      player.wayfaring=ArtifactWayfaring.freshState();
+      for(let y=35;y<=55;y++)for(let x=35;x<=70;x++) {
+        map[y][x]='grass';discovered[y][x]=true;grasslandTrees.delete(keyXY(x,y))
+      }
+      player.inventory=[makeArtifactTrinket('Spoon',ARTIFACT_EFFECTS[0],0,'false_alarm')];
+      const listener=addEnemy({...ENEMY_TEMPLATE_BY_NAME.Goblin,name:'Goblin',baseName:'Goblin',
+        x:58,y:41,level:0,levelKind:'surface',alive:true,hp:100,maxHp:100});
+      if(ArtifactProfanum.targetCells('false_alarm',49,40).length!==4 ||
+          ArtifactProfanum.targetCells('false_alarm',50,40).length || validFireballTarget(49,40))
+        throw Error('False Alarm has its own ten-tile range');
+      if(!ArtifactProfanum.activate(0,{x:49,y:40}) || listener.x>=58 || listener.aware || listener.alarmed)
+        throw Error('unaware listener investigates the sound rather than the player');
+    })()`))
+  })
+
   it('aims Grease and restores a fallen player after saving', () => {
     cy.window().then(win => win.eval(`(async () => {
       currentZ=0;map=surfaceMap;player.x=40;player.y=40;spawnPoint={x:100,y:100};

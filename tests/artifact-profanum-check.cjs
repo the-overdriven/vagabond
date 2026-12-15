@@ -219,6 +219,12 @@ context.fixture = require('./saves/Tester_start.json')
   assert.equal(run('listener.miningInvestigation.size'),2)
   assert.equal(run('tooFar.miningInvestigation ?? null'),null)
   assert.equal(run('!!listener.aware'),false)
+  assert.equal(run('!!listener.alarmed'),false)
+  assert.equal(run("ArtifactProfanum.targetCells('false_alarm',49,40).length"),4)
+  assert.equal(run("ArtifactProfanum.targetCells('false_alarm',50,40).length"),0)
+  assert.equal(run('validFireballTarget(49,40)'),false)
+  run('rng=()=>.9;resolveEnemyPhase(null,null,false,null)')
+  assert.equal(run('listener.x'),57,'surface listener moves toward sound without invisibility')
   run('enemyTurn=originalTurn;npcTurn=originalNpc;rng=originalRng')
 
   run(`player.inventory=[gem('tripwire'),gem('false_alarm')];player.wayfaring=ArtifactWayfaring.freshState();

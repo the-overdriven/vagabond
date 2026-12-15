@@ -8209,7 +8209,7 @@ before identification, and duplicate copies do not stack.
 | Drunken Courage | Drinking dwarven ale while carrying the trinket grants +2 effective ATK and reduces melee and ranged hit chance by 15 percentage points, instead of alcohol-induced movement redirection. The latest drink determines the mode for the whole remaining duration. | 100g |
 | Leaky Quiver | **Active.** All visible arrow and small-stone shooters within Chebyshev distance 5 and direct line of sight lose their remaining ammunition. Arrows fall beneath each shooter; small stones are lost. Large boulders and magical projectiles are unaffected. Cooldown: 300 turns. | 300g |
 | Tripwire | **Active.** Join two visible solid supports with a straight or 45° span across 1–4 empty walkable tiles. The first grounded, corporeal enemy to enter the span trips and loses its next two action opportunities. Cooldown: 100 turns. | 100g |
-| False Alarm | **Active.** Place a sound in a visible 2×2 area within Fireball targeting range. All non-passive enemies within 15 Euclidean tiles of its nearest cell hear it. Cooldown: 100 turns. | 100g |
+| False Alarm | **Active.** Place a sound in a visible 2×2 area within 10 Chebyshev tiles. All non-passive enemies within 15 Euclidean tiles of its nearest cell hear it. Cooldown: 100 turns. | 100g |
 | Playing Dead | Feign death for up to 20 turns. Cooldown: 300 turns. | 300g |
 | Impersonation | **Active.** Choose a previously slain humanoid species from the Bestiary and assume its ordinary appearance for 25 turns. Unalerted members of the same species ignore the player until they recognize the disguise within one tile. Cooldown: 300 turns. | 300g |
 | Chameleon | **Active.** Assume the appearance of a random distinct base item type from the backpack for 25 turns. Unalerted beasts and humanoids overlook the player unless the item type occurs in their base species loot table or they recognize the disguise within two tiles. Cooldown: 300 turns. | 350g |
@@ -8238,8 +8238,10 @@ The wire and remaining knockdown actions persist in the world save.
 False Alarm assigns one investigation per listener. The existing noise AI
 looks for a reachable cell in the square and spends up to 2–6 movement turns
 following the sound. Walls block travel and allow sound to pass. Direct
-pursuit and combat take precedence over investigation. The sound identifies
-a location independently of the player's position.
+pursuit and combat take precedence over investigation. The sound identifies a
+location independently of the player's position. Hearing a false alarm does not
+set the player-directed Alarmed status. Unaware listeners investigate even on
+the surface, unless they can acquire the player within their normal aggro range.
 
 The standard Grease footprint is 5×5 without the four corners. Burst Bending
 changes it to the same cardinal cross as Fireball. Only one Grease area can

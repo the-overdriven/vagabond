@@ -408,7 +408,7 @@ const ArtifactProfanum = (() => {
   function targetCells(id,x,y,anchor=null) {
     if (id === 'false_alarm') {
       const cells = [{x,y},{x:x+1,y},{x,y:y+1},{x:x+1,y:y+1}]
-      return cells.every(p=>validFireballTarget(p.x,p.y)) ? cells : []
+      return cells.every(p=>validFireballTarget(p.x,p.y,artifactRule(id,'range'))) ? cells : []
     }
     if (id === 'grease') return validFireballTarget(x,y)
       ? fireballBlastTiles(x,y).filter(p=>dryFloor(p.x,p.y)) : []

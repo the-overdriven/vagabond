@@ -71,9 +71,9 @@ function fireballClearLine(fromX, fromY, toX, toY) {
   return !fireballOpaque(fromX, fromY)
 }
 
-function validFireballTarget(x, y) {
+function validFireballTarget(x, y, range = itemDefinition('scrollOfFireball').effect.range) {
   return Number.isInteger(x) && Number.isInteger(y) &&
-    Math.max(Math.abs(x - player.x), Math.abs(y - player.y)) <= itemDefinition('scrollOfFireball').effect.range &&
+    Math.max(Math.abs(x - player.x), Math.abs(y - player.y)) <= range &&
     undergroundTileVisible(x, y) && fireballClearLine(player.x, player.y, x, y)
 }
 

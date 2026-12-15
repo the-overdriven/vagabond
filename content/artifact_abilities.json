@@ -1990,6 +1990,7 @@
       "enabled": true,
       "priceBonus": 100,
       "cooldown": 100,
+      "range": 10,
       "hearingRadius": 15,
       "investigationSteps": [2, 6]
     },

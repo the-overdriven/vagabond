@@ -10444,7 +10444,11 @@ more difficult:
       // Mining draws investigators toward the *fixed strike coordinate*.
       // Actual player acquisition, ordinary ability turns and combat outrank
       // this transient goal; invisibility does not erase an audible location.
-      if (e.miningInvestigation && (hiddenFromEnemy || (!e.aware && !enemyHasSight(e))) &&
+      const falseAlarmInvestigation = e.miningInvestigation?.source === 'false_alarm'
+      const canInvestigateNoise = hiddenFromEnemy || (falseAlarmInvestigation
+        ? !e.aware && !(rareDistance <= effectiveAggroRange(e) && enemyHasSight(e))
+        : !e.aware && !enemyHasSight(e))
+      if (e.miningInvestigation && canInvestigateNoise &&
           Mining.investigate(e)) continue
       if (hiddenFromEnemy) {
         if (playerMovement && playerInsideSanctuary()) recordNewsDisengagement(e)

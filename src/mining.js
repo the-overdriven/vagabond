@@ -710,7 +710,8 @@ const Mining = (() => {
       const dx=Math.max(0,x-e.x,e.x-farX), dy=Math.max(0,y-e.y,e.y-farY)
       const distanceSq=dx*dx+dy*dy
       if (distanceSq>radius*radius || (hearing && !chance(hearing(e,Math.sqrt(distanceSq))))) continue
-      alarmEnemy(e)
+      if (source !== 'false_alarm') alarmEnemy(e)
+      else wakeSleepingEnemy(e)
       if (investigationChance !== undefined && !chance(investigationChance)) continue
       e.miningInvestigation={x,y,steps:randInt(...steps),sourceZ:currentZ,announced:false,
         ...(source ? {source} : {}), ...(size>1 ? {size,sourceLevelKind:currentLevelKind()} : {})}
