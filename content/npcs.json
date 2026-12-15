@@ -66,6 +66,14 @@
         "chance": 0.1,
         "line": "We're a tight-knit community, though my brother prefers his nets to our company. He lives far from the village to the {direction}. If you find him, give him my regards."
       }
+    },
+    {
+      "name": "Witch",
+      "lines": [],
+      "free": false,
+      "services": true,
+      "portrait": "witch",
+      "placement": "swamp"
     }
   ],
   "ancientBellLich": {

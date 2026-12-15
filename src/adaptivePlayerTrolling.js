@@ -1027,7 +1027,8 @@ const AdaptivePlayerTrolling = (() => {
   // avoids UI inventory order affecting the RNG candidate index.
   function recoverableRemainsLoot() {
     const items = [...player.inventory, ...['weapon','shield','armor'].map(slot => player.equip?.[slot])]
-      .filter(item => typeof item?.dwarvenRemainsLootId === 'string' && (item.count ?? 1) > 0)
+      .filter(item => typeof item?.dwarvenRemainsLootId === 'string' && (item.count ?? 1) > 0 &&
+        !(item.curse && ['weapon','shield','armor'].some(slot => player.equip?.[slot] === item)))
     return items.sort((a,b) => a.dwarvenRemainsLootId.localeCompare(b.dwarvenRemainsLootId))
   }
 

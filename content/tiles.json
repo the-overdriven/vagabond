@@ -119,6 +119,20 @@
       "walk": true,
       "projectileBlock": true
     },
+    "swamp": {
+      "ch": "♠",
+      "color": "#6b7851",
+      "bg": "#172820",
+      "mini": "#263b32",
+      "walk": true
+    },
+    "swamppool": {
+      "ch": "~",
+      "color": "#728c70",
+      "bg": "#152e2c",
+      "mini": "#28443d",
+      "walk": true
+    },
     "hill": {
       "ch": "∩",
       "color": "#6f6959",
@@ -374,6 +388,14 @@
       "color": "#a6beb4",
       "mini": "#003366",
       "bg": "#241a10",
+      "walk": true,
+      "projectileBlock": true
+    },
+    "witchhut": {
+      "ch": "⌂",
+      "color": "#c5a5bb",
+      "mini": "#764a71",
+      "bg": "#1b2826",
       "walk": true,
       "projectileBlock": true
     },
@@ -806,6 +828,9 @@
     "snowmountain": "M",
     "taiga": "i",
     "ancientForest": "a",
+    "swamp": "X",
+    "swamppool": "Y",
+    "witchhut": "Z",
     "hill": "h",
     "mountain": "m",
     "volcano": "V",
@@ -913,6 +938,9 @@
     "forest": "dense forest",
     "taiga": "a snow-choked taiga, where dark trees claw through the frozen ground",
     "ancientForest": "a dense ancient forest",
+    "swamp": "a dark marsh thick with reeds, mushrooms, and dead trees",
+    "swamppool": "a shallow, murky swamp pool; its soft bottom is still walkable",
+    "witchhut": "a mushroom-shaped witch's house rising from the swamp",
     "hill": "a rugged hill",
     "mountain": "an impassable mountain",
     "volcano": "a smoking volcano, its red throat glowing beneath the ash",
@@ -1009,6 +1037,8 @@
     "hill": -1,
     "forest": -1,
     "ancientForest": -1,
+    "swamp": -2,
+    "swamppool": -3,
     "sand": -1,
     "snow": -1,
     "taiga": -1,

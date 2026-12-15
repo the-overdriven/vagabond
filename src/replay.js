@@ -99,7 +99,7 @@ let replayRngCallers = []
        path (movement/combat/loot/etc.) reproduces the exact same run. */
 // v2 records non-turn NPC service interactions (e.g. opening the Herbalist)
 // because they mutate talkFreezeTurns and therefore affect future RNG consumption.
-const REPLAY_VERSION = 66
+const REPLAY_VERSION = 70
 const REPLAY_ACTION_DELAY_MS = 99
 // const REPLAY_ACTION_DELAY_MS = 169
 
@@ -440,6 +440,18 @@ async function resolveReplayAction(action) {
         if (!npc || !interactOrdinaryNpc(npc))
           return replayDesync(`Replay desynchronized: could not talk to ${action.npc || 'NPC'}.`)
       }
+      break
+    case 'witchGreeting':
+      if (!witchNearby()) return replayDesync('Replay desynchronized: Witch not nearby.')
+      witchGreeting()
+      break
+    case 'witchAle':
+      if (!witchOfferAle(action.replayId))
+        return replayDesync('Replay desynchronized: invalid Witch offering.')
+      break
+    case 'witchService':
+      if (!witchService(action.service,action.location,action.replayId,action.scrollReplayId))
+        return replayDesync('Replay desynchronized: invalid Witch working.')
       break
     case 'debtCollector': {
       ArtifactProfanum.onAction(action)

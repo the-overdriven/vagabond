@@ -252,6 +252,10 @@ function buildSaveObject() {
       orbitingShields: structuredClone(player.orbitingShields),
       animatedWeapons: structuredClone(player.animatedWeapons),
       poisonTurns: player.poisonTurns,
+      witchMet: player.witchMet,
+      witchUnlocked: player.witchUnlocked,
+      witchFreeService: player.witchFreeService,
+      witchWardTurns: player.witchWardTurns,
       lowHpWarningActive: player.lowHpWarningActive,
       swimming: player.swimming,
       mining: player.mining,
@@ -309,6 +313,7 @@ function buildSaveObject() {
       poisonDamageRemaining: e.poisonDamageRemaining,
       poisonDamagePerTurn: e.poisonDamagePerTurn,
       poisonAppliedTurn: e.poisonAppliedTurn,
+      poisonStrength: e.poisonStrength || null,
       omensRootUntil: e.omensRootUntil,
       omensCurseUntil: e.omensCurseUntil,
       omensWeakenUntil: e.omensWeakenUntil,
@@ -634,6 +639,18 @@ function loadGameFromObject(data, opts = {}) {
        !Array.isArray(n.stock) || n.stock.some(it=>!it || typeof it.kind!=='string'))))
     throw new Error('Invalid wandering merchant stock')
   ArtifactSpirits.validate(data.player?.spirits,data.player?.inventory,data.player.omens,data)
+  if (typeof data.player.witchMet !== 'boolean' ||
+      typeof data.player.witchUnlocked !== 'boolean' ||
+      typeof data.player.witchFreeService !== 'boolean' ||
+      !Number.isSafeInteger(data.player.witchWardTurns) ||
+      data.player.witchWardTurns < 0 || data.player.witchWardTurns > 100 ||
+      (data.player.witchUnlocked && !data.player.witchMet) ||
+      (data.player.witchFreeService && !data.player.witchUnlocked))
+    throw new Error('Invalid saved Witch state')
+  if (!Array.isArray(data.enemies) ||
+      data.enemies.some(enemy => !enemy ||
+        ![null,'ordinary','witch'].includes(enemy.poisonStrength)))
+    throw new Error('Invalid saved venom strength')
   if (!Array.isArray(data.player.curseDebuffs) || data.player.curseDebuffs.some(d=>
       !Number.isSafeInteger(d.curseSourceId) || d.curseSourceId<=0 || d.curseSourceId>data.player.omens.curseSourceSerial))
     throw new Error('Invalid saved artifact curse provenance')
@@ -1254,6 +1271,7 @@ function loadGameFromObject(data, opts = {}) {
       poisonDamageRemaining: e.poisonDamageRemaining,
       poisonDamagePerTurn: e.poisonDamagePerTurn,
       poisonAppliedTurn: e.poisonAppliedTurn,
+      poisonStrength: e.poisonStrength,
       omensRootUntil: e.omensRootUntil,
       omensCurseUntil: e.omensCurseUntil,
       omensWeakenUntil: e.omensWeakenUntil,

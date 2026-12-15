@@ -77,6 +77,19 @@ describe('Sealed Dwarven gas chambers', () => {
         throw Error('ethereal gas immunity or physical gas damage broken')
     })()`))
   })
+  it('lets the Witch ward block player gas damage without stopping the chamber', () => {
+    cy.window().then(win => win.eval(`(() => {
+      const h=deepLevels[3].hazards[0],hp=player.hp
+      h.state='active';h.stateEnteredTurn=0;h.localTurn=2
+      player.witchWardTurns=3
+      turnCount++;DungeonHazards.onPlayerTurnConsumed(turnCount)
+      if(player.hp!==hp||h.remainingTurns!==14||h.state!=='active')
+        throw Error('ward must block only player exposure, not the chamber timer')
+      player.witchWardTurns=0
+      turnCount++;DungeonHazards.onPlayerTurnConsumed(turnCount)
+      if(player.hp>=hp||h.remainingTurns!==13)throw Error('gas must resume after ward ends')
+    })()`))
+  })
   it('shares two-hit seal progress, handles occupied leaves and expires after 15 turns', () => {
     cy.window().then(win => win.eval(`(async () => {
       const check=(ok,msg)=>{if(!ok)throw Error(msg)}

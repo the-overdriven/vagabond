@@ -743,7 +743,9 @@ has a **2.5%** chance to yield one reusable Flint Stone; individual strikes and
 mineral deposits do not roll for flint. Breaking a summoned boulder grants no
 Mining XP, mineral, or Flint. Both natural and summoned boulders restore their
 exact underlying tile, including underground cave or marble floors, even after
-save/load. Both minimaps immediately reflect the cleared tile, as does the
+save/load. On the surface, a natural boulder bordering the swamp reveals
+swamp rather than its old grass, forest or sand underlay when cleared or moved.
+Both minimaps immediately reflect the cleared tile, as does the
 full-world map when opened.
 
 Mining level determines the number of strikes and the ability to **recognize**
@@ -1036,6 +1038,7 @@ Current terrain includes:
 - forest
 - taiga
 - ancient forest
+- swamp and shallow swamp pools
 - hill
 - snow
 - sand
@@ -1117,8 +1120,10 @@ Grassland tree decoration:
 Underground terrain includes cave floors, walls, entrances, stairs/passages,
 marble, dwarven walls, rubble, and dwarven structures.
 
-Water and river tiles clip grounded creatures to their upper half on every
-level, including underground. Flying creatures retain their flight rendering.
+Water, river and shallow swamp-pool tiles visually submerge grounded creatures
+and ground items at the waterline, including on underground levels where
+applicable. Flying creatures retain their full-height rendering. Deep-water
+chests bob; river and swamp-pool contents remain still.
 
 In tile-image mode, `content/rendering.json` maps ordinary cave floors
 (`cavefloor`, `cavefloor2`) to `img/tiles/cave-floor.png`; one generic z:-2
@@ -1231,6 +1236,8 @@ Current terrain speed effects:
 | Hill | -1 |
 | Forest | -1 |
 | Ancient Forest | -1 |
+| Swamp | -2 |
+| Shallow swamp pool | -3 |
 | Sand | -1 |
 | Snow | -1 |
 | Taiga | -1 |
@@ -1774,6 +1781,42 @@ their normal opacity. Hovering the visible player or a grounded enemy beneath
 a forest, taiga or Ancient Forest tree temporarily reduces that canopy to
 **32% opacity**. The full canopy returns when the pointer leaves; hidden
 enemies stay hidden. Touch and ASCII modes do not have hover transparency.
+
+</details>
+
+## Dark Swamp
+<details>
+  <summary>Details</summary>
+
+Each world has exactly one connected swamp on the shared surface map.
+Its seeded land area varies between **3.9 and 5.2 times the generated Ancient
+Forest**. Fully enclosed lakes become connected shallow pools, including
+shores with boulders showing swamp beneath them. Their area never makes the
+swamp larger than the snow biome. The entire swamp and its single mushroom house 
+stay reachable from the Temple by ordinary surface travel; 
+world generation rejects an attempt that cannot preserve those routes 
+and required entrances. The house has safe, traversable cardinal neighbours. 
+Shallow swamp pools are walkable, not separate water levels or vertical connections.
+
+In tile-image mode, swamp ground blends into surrounding land along uneven
+edges and forms a dark, irregular shoreline against water. Transparent hills
+and boulders bordering the swamp show swamp ground rather than grassy
+underlays. Shallow pools have uneven banks; diagonally touching pools share
+a visible channel without changing the intervening ground tiles. Their
+**−3 SPD** penalty does not make them deep water or require swimming.
+Swamp ground and pools have distinct dark tile art. Dead trees reuse
+the **grassland dead-tree sprites**, never Ancient Forest tree art, and
+also appear on shallow pools. Reeds and fungi add sparse visual variety;
+fungi cover about 10.5% of eligible swamp and shallow-pool tiles.
+Hero and merchant portraits use five coordinate-selected swamp backdrops
+on swamp ground, shallow pools and the mushroom house. The selection is
+cosmetic and does not advance gameplay RNG.
+Roughly a third of swamp tiles and a quarter of shallow pools display
+a dead tree; the artwork is less crowded around the mushroom house.
+These decorations are coordinate-deterministic and cosmetic: they do not
+change collision, sight or pathfinding, and do not spend gameplay RNG.
+The house surroundings remain clear for its resident and approaches.
+Snakes, Giant Spiders and Dreadlings can spawn in the swamp.
 
 </details>
 
@@ -4173,14 +4216,21 @@ area. This preserves roughly the former density of:
 120 enemies across ~31,250 eligible tiles in a 260 × 180 world
 ```
 
+The normal surface spawn pool also excludes tiles within **15 tiles
+Chebyshev distance** of the Witch's mushroom house; the first eligible
+ring is at distance 16. This applies to ordinary groups, escorts, migration
+groups and Lich top-ups drawn from that pool. Later movement into the area,
+scripted encounters and summons are unaffected.
+
 The target scales with actual eligible land on each generated world, not just
 its dimensions. Guaranteed Liches and other special spawns are additional.
 
-Surface night creatures such as Gravehounds, Ghouls, Vampires and Giant Bats count toward the normal
-population even while dormant. The Vampire's natural surface spawn weight is
-**0.02** before world modifiers. Its underground weight and guaranteed
-underground encounter use the ordinary underground rules. Prefixed individuals
-inherit nocturnal behavior from their species.
+Surface night creatures such as Gravehounds, Ghouls, Vampires and Giant Bats
+count toward the normal population even while dormant. The Vampire's
+natural surface spawn weight is **0.02** before world modifiers. Its
+underground weight and guaranteed underground encounter use the ordinary
+underground rules. Prefixed individuals inherit nocturnal behavior from
+their species.
 
 Ordinary tier-1 surface spawns have a **10%** chance to form a group of two
 or three of the same species; tier-2 spawns have a **7%** chance. Companions
@@ -5299,18 +5349,26 @@ HP at application:
 
 `damage per turn = min(4, max(2, ceil(maxHP × 0.015)))`
 
+Witch venom uses the same coating, hit and immunity rules, but comes in a
+portable single-dose vial. Its budget is `max(30, floor(maxHP × 0.30))`,
+with a fresh seeded roll of **3–6 damage per turn** (capped by the remaining
+budget). A weaker gland or artifact application cannot replace an active
+Witch poison. Another Witch application refreshes its budget.
+
 The last tick deals only the remaining budget. For example, a 43-HP Orc
 takes up to 20 poison damage over 10 turns (2 per turn); a 125-HP enemy
 takes 25 damage over 13 turns (twelve ticks of 2, then 1). This is **potential**
 damage: a monster that dies sooner takes fewer poison ticks. An application
 replaces the remaining budget and duration rather than stacking; poison ignores
 DEF, is displayed on the enemy's inspection panel with its rate and remaining
-budget, and shows green damage feedback. The first tick occurs on the
-*following* consumed player action, not the application action. Ticks happen
-on the active floor, even while the enemy is out of sight; inactive floors do
-not advance monster effects. Poison can kill monsters, awarding normal XP,
-kill credit and loot. The budget and tick damage are fixed at application,
-independently of subsequent maximum-HP changes.
+budget, and shows green damage feedback. Witch venom displays its 3–6 range
+and an upper bound on turns rather than predicting individual rolls. The first
+tick occurs on the *following* consumed player action, not the application
+action. Ticks happen on the active floor, even while the enemy is out of sight;
+inactive floors do not advance monster effects. Poison can kill monsters,
+awarding normal XP, kill credit and loot. The budget is fixed at application
+independently of subsequent maximum-HP changes; ordinary venom also fixes
+its tick damage.
 
 Scorpion, Manticore, Wyvern, Alacran and Xibal have the `poison` ability. Each
 melee hit dealing positive non-glancing damage has a 30% seeded chance to poison
@@ -5334,6 +5392,13 @@ or after changing levels. Entering Temple ground cures it. It can kill; death is
 recorded as poison and clears the status without crediting a monster victory.
 The application itself causes no immediate poison damage.
 
+The Witch's Venom Ward lasts **100 spent world turns**, costs **2 effective
+DEF** while active, and prevents new player poisoning. It also prevents
+damage from poisonous mushrooms and direct player exposure to the Dwarven
+gas chamber. It does not cure poison already present or stop its ticks,
+turn a poisonous mushroom into a healing one, or interrupt gas machinery
+and its effects on monsters.
+
 Healing Herb and Life Potion logs describe the consumed item and healing first,
 then confirm that poison leaves the body. Poison application and refresh logs
 omit duration; the active-status counter still shows remaining turns. Eating a
@@ -5347,8 +5412,9 @@ its cure.
 The player's remaining poison turns and each monster's remaining damage
 budget, per-turn damage, derived turn counter and application turn persist in
 current saves and replay initial states. Coated weapons persist as equipment
-state. All rolls and ticks resolve in game rules, independently of animation
-timing.
+state, including Witch venom strength on coated gear and poisoned enemies.
+The ward counter and its defence effect are restored with the character.
+All rolls and ticks resolve in game rules, independently of animation timing.
 
 ## Humanoid
 
@@ -7397,6 +7463,21 @@ identification reveals the retained modifier through its numeric stat bonus,
 alongside the item tier, power and curse. Ability-specific bonuses or penalties
 still apply normally.
 
+Witch enchantment uses the same physical conversion and power effects, but
+starts identified and never rolls a removable periodic curse. A power's
+intrinsic drawback remains possible. An ordinary unprefixed weapon, shield
+or armor can be enchanted, not an existing artifact. A paid working uses
+**1 Chitin, 1 Spider Silk, one scroll, and permanent maximum HP equal to
+`ceil(5% × pre-working base maximum HP)`**, never reducing base maximum HP
+below 1. Current HP is clamped to the new effective maximum. A scroll with
+a spell domain selects that domain; a domainless spell scroll chooses
+uniformly among all 12 artifact domains. From the selected domain, the
+Witch chooses an enabled passive power without normal equipment-category
+or item-domain restrictions. Some such powers are conditional and may have
+no effect until their other requirements are met. Homecoming, Wayfaring and
+Identification scrolls cannot be offered. The chosen domain is retained on
+the item for its identified display and persistence.
+
 These natural-effect percentages apply only after a source has already rolled an
 artifact drop. They do not describe the chance of getting an artifact in the
 first place. Once the drop happens, the effect tier is selected uniformly from
@@ -9203,6 +9284,16 @@ lasting 3–6 turns
 
 The artifact maintains a curse timer.
 
+An equipped item with a removable periodic curse is bound to its slot:
+the player cannot take it off, replace it, or remove a cursed shield by
+equipping a two-handed weapon. Disarm chooses only other eligible slots;
+the Debt Collector cannot demand bound equipment and falls back to its
+normal gold demand if a pending item becomes bound. Intrinsic power
+drawbacks alone do not bind equipment. The Witch can remove the item's
+periodic curse for **1 Seashell and 1 Blighted Root**; its active temporary
+stat penalties from that source end immediately. HP or gold already lost
+is not restored.
+
 When its interval is reached, a curse effect triggers. Only an equipped
 weapon, shield or armor artifact—or an unequipped passive trinket—advances a
 curse timer. Putting equippable cursed gear into the backpack suspends its
@@ -10633,6 +10724,7 @@ Current named NPCs:
 - Drunk
 - Merchant
 - Herbalist
+- Witch
 - Fisherman Hermit
 - Ancient Lich
 
@@ -10640,10 +10732,14 @@ NPCs generally provide dialogue/exploration interactions.
 
 Clicking/tapping an adjacent NPC or attempting to move into their tile opens a
 shared compact conversation menu with their portrait, spoken line, and relevant
-choices. Opening and dismissing it spend no turns or RNG. For most NPCs this
-is presentation-only. Opening the Herbalist conversation also opens her
+choices. Opening and dismissing normally spend no turns or RNG. For most NPCs
+this is presentation-only. Opening the Herbalist conversation also opens her
 services, freezes her wandering, grants her first-visit gift if applicable and
 starts an eligible Cursed World mushroom-cleaning visit.
+Opening the Witch conversation records a gameplay action: her first and
+repeat greetings are sampled once per visit from separate equally likely
+dialogue pools. The line after the ale offering is sampled once from a
+third equally likely pool. Redrawing the menu never rerolls the line.
 Selecting an action invokes the existing deterministic gameplay handler and records its replay action. Dialogue is shown in the menu
 and the log. The menu is not saved or replayed; no NPC can wander while it is
 open because turns do not advance. Goodbye, Escape, and clicking outside close
@@ -10671,20 +10767,25 @@ current generated locations. Topics are recorded as `npcTopic` replay actions;
 their selected RNG and any first-gift effects are replayed without menu timing.
 The existing quest generation, rewards, shop inventories, prices, and service
 rules are independent of the conversation layout. Movement and other gameplay
-controls remain blocked while the conversation is open, and loading a game, replay startup, or starting
-a new character closes it.
+controls remain blocked while the conversation is open, and loading a game,
+replay startup or starting a new character closes it.
 
 At new-world generation, every named village NPC except the Drunk spawns within
-**5 NPC-walkable steps of the Temple**. Distance is measured with an 8-direction
-breadth-first search, so walls and other blocked terrain count properly rather
-than using straight-line distance. NPC path distance also treats forest and
-river/water tiles as unavailable, matching their wandering restrictions. The
-Drunk keeps the wider random Temple-area placement. Village NPCs and the
-Fisherman Hermit never spawn on grassland-tree tiles; neighboring tree artwork
-does not exclude other tiles. Village NPC wandering never enters forest, river, or
-water tiles, or grass tiles with grassland-tree artwork. The restriction also
-applies when a mined surface boulder reveals one of these tiles. An NPC with no
-eligible adjacent terrain waits rather than walking into the forest.
+**5 NPC-walkable steps of the Temple**. The Witch and Fisherman Hermit are
+remote-location exceptions: the Witch starts beside the mushroom house in
+the swamp, on the same surface map. She wanders within one tile of her starting
+position under ordinary NPC movement rules, as the Hermit does near his hut.
+Distance uses an 8-direction breadth-first search, so walls and other blocked
+terrain count properly rather than using straight-line distance. NPC path
+distance treats forest, river, water and shallow swamp pools as unavailable,
+matching their wandering restrictions. The Drunk keeps the wider random
+Temple-area placement. Village NPCs and the Fisherman Hermit never spawn on
+grassland-tree tiles; neighboring tree artwork does not exclude other tiles.
+Village NPC wandering avoids shallow swamp pools, forest, rivers, water and
+grass tiles with grassland-tree artwork. Wandering travellers also avoid
+shallow swamp pools. These restrictions apply when a
+mined surface boulder reveals forbidden terrain. With no eligible adjacent
+terrain, an NPC waits rather than walking into the forest.
 Village NPCs wander only while the player is on the surface: turns spent in
 caves, mines, ruins, or the tower neither advance their wandering nor consume
 NPC movement RNG. This also ensures underground floor tiles cannot be mistaken
@@ -10692,7 +10793,7 @@ for valid surface terrain when deciding an NPC's next step.
 
 Named NPC tile artwork is configured by exact NPC name in `content/rendering.json`
 under `npc.characters`, with `image` and `scale` per character. Drunk,
-Herbalist, Ancient Lich, Merchant, Old Hunter and Fisherman use transparent
+Herbalist, Witch, Ancient Lich, Merchant, Old Hunter and Fisherman use transparent
 `img/tiles/npc-*.png` sprites at scale 1.0. These sources are larger than 40x40
 and use chunky pixel shapes; the shared nearest-neighbor sprite cache renders
 them at the current tile size, including zoom. Both initial visual loading and
@@ -10702,7 +10803,7 @@ is absent or tile images are disabled with P. Gravedigger retains that fallback
 until his standalone sprite is supplied; the supplied composite preview is not
 used as a tile. Swimming clipping, movement interpolation and the Old Hunter's
 quest marker remain in the existing NPC draw pass. NPC dialogue portraits are
-separate and unchanged. These visuals consume no RNG and change no NPC behavior,
+separate. These visuals consume no RNG and change no NPC behavior,
 quest state, balance, save format or replay state.
 
 The Merchant's Trade choice opens his trading interface; Herbalist services
@@ -10712,6 +10813,18 @@ and displays her gift greeting. No dialogue or service selection is required.
 The one-time gift flag is saved, restored, and replayed so repeated visits never
 duplicate it. Selecting a topic or service replaces the greeting with the
 corresponding response.
+
+The Witch initially refuses her services. The offering appears only while
+carrying Dwarven Ale in a Waterskin. Giving her the **entire nonempty
+Waterskin** permanently unlocks services for that character. The player
+keeps neither the skin nor its remaining ale and does not become drunk.
+The first successful working after that offering is free, waiving all
+ingredients, scrolls and permanent HP. The gift is not tied to a particular
+dialogue line; failed or invalid attempts do not consume it. Later workings
+include curse lifting and enchantment as described under artifact rules,
+and two preparations: **1 Venom Gland + 1 ale portion** for a portable
+venom vial, or **1 Shed Skin + 1 ale portion** for Venom Ward. This
+specialist does not sell the Herbalist's healing potions.
 
 The Ancient Lich addresses the player by their selected race in its dialogue.
 This is flavor only and does not branch quests or rewards.
@@ -10943,7 +11056,8 @@ recorded gameplay action. Presentation timing does not control movement or payme
 
 ## Fisherman Hermit / Empty Nets
 
-The static, invulnerable Hermit is a separate surface NPC, not a village NPC.
+The invulnerable Hermit is a separate surface NPC, not a village NPC. He
+wanders within one tile of his starting position under normal NPC rules.
 His template lives in `content/npcs.json`, using shoreline placement rather than
 the village placement pass. `src/npcFisherman.js` owns his placement and quest;
 portrait preloading and save restoration use the shared NPC templates.
@@ -12461,6 +12575,9 @@ Every persistent feature must cover initialization, current-save serialization
 and restoration, replay starting state, and character-reset behavior. Existing
 map identity remains authoritative: `levelKind` distinguishes the Crypt from
 chain maps sharing a numeric depth, and current z:-3 fort enemies stay on z:-3.
+The Witch's encounter, ale unlock, unused free working and ward duration
+belong to the character; the prepared venom and selected enchantment domain
+belong to their items. All persist in the current snapshot.
 
 ---
 
@@ -12516,20 +12633,22 @@ moving; flying creatures remain visible above them. Rocky terrain overrides any
 stale forest underlay; rocks and trees are never composited on the same
 background tile. Per-tile desaturation filters are deliberately omitted to keep
 movement responsive. Terrain transition rendering is cosmetic and deterministic.
-Grass, sand and snow boundaries use shared cell-center biome weights, sharpened
-to retain distinct textures with a soft edge. Neighboring tiles agree on the
-same contour at convex and concave corners. The resulting opaque ground is
-cached by local biome layout and zoom, with a bounded cache. Water contributes
-no land-biome weight; remaining grass/sand/snow weights are normalized
-consistently on both sides of shoreline junctions. Water and surface ice keep
-their full base texture. A continuous contour interpolates the neighboring land
-and water cells. Small world-coordinate variations break up straight banks,
-while each water tile keeps its center and mixed shores use the shared ground
-textures. A blend never exposes an ASCII background color through a missing
-ground layer. Where lake ice meets open water, the ice texture follows an uneven
-contour into adjacent water tiles while their centers remain open. A single water
-or ice tile enclosed by land on all four sides retains a broad, rounded center,
-including along snowy banks. These contours affect only the tile artwork.
+Grass, sand, snow and swamp boundaries use shared cell-center biome weights,
+sharpened to retain distinct textures with a soft edge. Swamp boundaries
+follow uneven, continuous contours rather than straight tile edges.
+Neighboring tiles agree on the same contour at convex and concave corners.
+The resulting opaque ground is cached by local biome layout and zoom, with a
+bounded cache. Water contributes no land-biome weight; remaining land weights
+are normalized consistently on both sides of shoreline junctions. Water and
+surface ice keep their full base texture. A continuous contour interpolates
+neighboring land and water cells. Small world-coordinate variations break up
+straight banks, while each water tile keeps its center and mixed shores use
+the shared ground textures. A blend never exposes an ASCII background color
+through a missing ground layer. Where lake ice meets open water, the ice
+texture follows an uneven contour into adjacent water tiles while their
+centers remain open. A single water or ice tile enclosed by land on all four
+sides retains a broad, rounded center, including along snowy banks. These
+contours affect only the tile artwork.
 
 A river's actual map tiles never change just to improve its appearance. Surface
 lava pools use the same irregular bank contour along grass, sand, snow and the
@@ -12558,22 +12677,22 @@ Hills, boulders and mountains each use their own regular and snow-covered sprite
 families. Hills retain single/left/middle/right variants; boulders retain
 left/middle/right variants, using the middle image for isolated clusters.
 Connectivity selects the shape independently from snow coverage, including mixed
-rows at biome edges. Transparent sprites show grass or snow beneath them, and
+rows at biome edges. Transparent sprites show grass, swamp or snow beneath them, and
 that same visible ground selection determines their artwork. Hills and boulders
-prefer their recorded underlay when available; without one, nearby snow
-determines both their ground and artwork. Mountains likewise use the existing
-ground selection so a mountain rendered over snow appears snow-covered even if
-its stored terrain is `mountain`. These artwork choices do not change terrain
-IDs, collision, FOV or ASCII glyphs, nor any saved world data. The surface and
-tower views use the same selection at the same X/Y coordinates. On enclosed
-upper floors (`z:+1` through `z:+3`), a 50% black overlay covers only the
-outside surface, including its monsters. The summit (`z:+4`) leaves this view
-undarkened. Tower walls, interiors, actors and items are never darkened by this
-overlay. Rendering uses a small number of simple rectangles rather than
-expensive per-tile canvas filters. Tile and ASCII modes follow the same
-isolation rules. Minimap/floor selection shows the playable tower map, with
-stairs marked red and separate discovery per floor. Stair changes retain
-coordinates and map viewport settings.
+prefer snow underlays and otherwise use swamp ground when bordering it; away
+from the swamp, recorded ground or nearby snow determines their artwork.
+Mountains likewise use the existing ground selection so a mountain rendered
+over snow appears snow-covered even if its stored terrain is `mountain`.
+These artwork choices do not change terrain IDs, collision, FOV or ASCII
+glyphs, nor any saved world data. The surface and tower views use the same
+selection at the same X/Y coordinates. On enclosed upper floors (`z:+1` through
+`z:+3`), a 50% black overlay covers only the outside surface, including its
+monsters. The summit (`z:+4`) leaves this view undarkened. Tower walls,
+interiors, actors and items are never darkened by this overlay. Rendering uses
+a small number of simple rectangles rather than expensive per-tile canvas
+filters. Tile and ASCII modes follow the same isolation rules. Minimap/floor
+selection shows the playable tower map, with stairs marked red and separate
+discovery per floor. Stair changes retain coordinates and map viewport settings.
 
 
 The game stores discovered tiles separately from the actual maps.
@@ -13676,6 +13795,12 @@ consuming its wandering RNG. Persisting it is required when a recorded run is
 saved/loaded or when the pre-replay live snapshot is restored; otherwise
 continuing the recording after a replay can append actions from a different NPC
 RNG state than a full replay reconstructs.
+
+Witch greetings, the ale offering and successful workings are recorded as
+separate deterministic actions. They consume gameplay RNG only when drawing
+a greeting, an enchantment domain or power, or the post-ale line; repainting
+the dialogue does not draw again. Target and scroll item identities are
+recorded so duplicate equipment or scrolls remain distinguishable.
 
 The save also stores `herbalistGiftGiven`. Opening the Herbalist conversation
 records the zero-turn service interaction, including the first gift, NPC
@@ -15635,4 +15760,3 @@ small maps should be exercised across many seeds before treating balance or
 generation success as stable. Drought can remove safe forage while arming a
 larger share of humanoids; its exclusions prevent the strongest resource
 contradictions, but other dangerous combinations remain possible.
-

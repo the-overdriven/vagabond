@@ -526,11 +526,16 @@ const DungeonHazards = (() => {
         // On the chest-opening action no exposure is dealt.
         const damageFor = actor => Math.max(1,Math.ceil(ArtifactOmens.enemyMaxHp(actor) * (gasConfig().damageMaxHpFraction||.08)))
         if (exposed(hazard,player.x,player.y)) {
-          const damage=player.godMode?0:Math.max(1,Math.ceil(playerMaxHp()*(gasConfig().damageMaxHpFraction||.08)))
-          artifactLosePlayerHp(damage,{trap:true});absorbPlayerFatalDamage();checkPlayerHealthWarning()
-          log(`Poison gas burns your lungs for ${damage} HP!`, 'bad')
-          spawnDamageNumber(player.x,player.y,damage||'Immune!',RENDER_STYLE.damage.playerHit)
-          if (player.hp<=0) {die(null,'poison gas');return}
+          if (player.witchWardTurns > 0) {
+            log("The witch's ward shields you from the poison gas.", 'good')
+            spawnDamageNumber(player.x,player.y,'Immune!',RENDER_STYLE.damage.playerHit)
+          } else {
+            const damage=player.godMode?0:Math.max(1,Math.ceil(playerMaxHp()*(gasConfig().damageMaxHpFraction||.08)))
+            artifactLosePlayerHp(damage,{trap:true});absorbPlayerFatalDamage();checkPlayerHealthWarning()
+            log(`Poison gas burns your lungs for ${damage} HP!`, 'bad')
+            spawnDamageNumber(player.x,player.y,damage||'Immune!',RENDER_STYLE.damage.playerHit)
+            if (player.hp<=0) {die(null,'poison gas');return}
+          }
         }
         for(const e of [...enemies]) {
           if (!e.alive || !presentOnCurrentLevel(e) || !exposed(hazard,e.x,e.y) || enemyHasAbility(e, 'ethereal') || enemyImmunityActive(e)) continue

@@ -105,7 +105,7 @@ const WanderingTravellers = (() => {
   const portraits = new WeakMap()
   const distance = (a,b) => Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))
   const nearPlayer = p => distance(p,player) <= 50
-  const excludedTerrain = new Set(['water', 'lava', 'temple', 'village', 'belltower', 'ruinedchapel'])
+  const excludedTerrain = new Set(['water', 'swamppool', 'lava', 'temple', 'village', 'belltower', 'ruinedchapel'])
   function walk(x,y) {
     const tile = map[y]?.[x]
     return !!tile && !excludedTerrain.has(tile) && !CAVE_TRANSITION_TILES.has(tile) &&

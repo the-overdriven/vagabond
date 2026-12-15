@@ -15,7 +15,7 @@ const ArtifactGeomancy = (() => {
   let cairnReleaseBusy = false // transient lock during asynchronous world travel
   const activePowers = new Set(['stonemaker', 'stone_circle', 'stonepress', 'cragbowl',
     'sounding_stone', 'grounding', 'earthmaw', 'runic_fuse', 'runebound_aegis', 'spell_cairn'])
-  const floorTiles = new Set(['grass','forest','taiga','snow','sand','hill',
+  const floorTiles = new Set(['grass','forest','taiga','snow','sand','swamp','hill',
     'cavefloor','cavefloor2','marble','cryptfloor','crypt2floor'])
   const atCurrentLevel = stone => stone.z === currentZ && stone.levelKind === currentLevelKind()
   const here = (x,y) => ({x,y,z:currentZ,levelKind:currentLevelKind()})
@@ -448,7 +448,10 @@ const ArtifactGeomancy = (() => {
     direction.every(v=>Number.isInteger(v) && Math.abs(v)<=1) &&
     (direction[0]!==0 || direction[1]!==0)
 
-  function naturalUnderlay(x,y) { return tileUnderlays[tileUnderlayKey(x,y,currentZ)] }
+  function naturalUnderlay(x,y) {
+    return currentZ===0 && surfaceSwampRockAt(x,y)
+      ? 'swamp' : tileUnderlays[tileUnderlayKey(x,y,currentZ)]
+  }
   const stoneProgressKey = (x,y) => currentZ===0 ? keyXY(x,y) :
     `${currentZ}:${keyXY(x,y)}`
   function stoneUnderlay(x,y) { return temporaryAt(x,y)?.underlay ?? naturalUnderlay(x,y) }
@@ -562,6 +565,7 @@ const ArtifactGeomancy = (() => {
       mutateGeomancyTile(source,underlay,'boulder')
       return false
     }
+    if (currentZ===0 && underlay==='swamp') grasslandTrees.delete(keyXY(fromX,fromY))
     const transient=temporaryAt(fromX,fromY)
     if (transient) {
       transient.x=toX;transient.y=toY;transient.underlay=destination
@@ -582,6 +586,7 @@ const ArtifactGeomancy = (() => {
     if (!floorTiles.has(underlay) ||
         !mutateGeomancyTile(here(x,y),'boulder',underlay)) return false
     delete tileUnderlays[tileUnderlayKey(x,y,currentZ)]
+    if (currentZ===0 && underlay==='swamp') grasslandTrees.delete(keyXY(x,y))
     delete miningSurfaceProgress[stoneProgressKey(x,y)]
     return true
   }

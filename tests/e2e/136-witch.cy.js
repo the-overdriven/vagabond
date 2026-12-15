@@ -1,0 +1,101 @@
+describe('Witch conversations and workings', () => {
+  beforeEach(() => {
+    cy.visit('/')
+    cy.get('#loadingOverlay',{timeout:60000}).should('not.be.visible')
+    cy.readFile('tests/saves/Tester_start.json').then(save => cy.window().then(win => {
+      win.__witchFixture = save
+      win.eval(`loadGameFromObject(window.__witchFixture,{isReplayInit:true});
+        closeRaceSelect();replayRecording=false;replayPlaying=false;
+        currentZ=0;map=surfaceMap;player.x=40;player.y=40;
+        map[40][40]='grass';map[40][41]='swamp';map[40][42]='witchhut';
+        map[41][41]='swamppool';
+        player.inventory=[createItem('waterskin',{liquid:'ale',portions:2})];
+        player.witchMet=false;player.witchUnlocked=false;player.witchFreeService=false;
+        player.witchWardTurns=0;player.hp=player.maxHp=100;
+        npcs=[{name:'Witch',portrait:'witch',x:41,y:40,homeX:41,homeY:40,free:false}];
+        replayAnimationsDisabled=true;`)
+      delete win.__witchFixture
+    }))
+  })
+
+  for (const width of [1440,390]) {
+    it(`shows a deterministic ale gate and waives the first ritual at ${width}px`, () => {
+      cy.viewport(width,900)
+      cy.window().then(win => win.eval(`(() => {
+        window.witchOpeningRng=rngState;
+        const grass=playerTerrainSpeed('grass');
+        if(playerTerrainSpeed('swamp')!==grass-2||
+           playerTerrainSpeed('swamppool')!==grass-3)
+          throw Error('Swamp terrain speed penalties are wrong');
+        if(npcCanTraverseSurface(41,41))
+          throw Error('NPC can enter a shallow swamp pool');
+        const backgrounds=PLAYER_TERRAIN_BACKGROUNDS.swamp;
+        if(backgrounds.length!==5 || !['swamp','swamppool','witchhut'].every(tile=>{
+          const x=tile==='witchhut'?42:41,y=tile==='swamppool'?41:40;
+          return backgrounds.includes(playerTerrainBackgroundPath(x,y));
+        }))
+          throw Error('Swamp portrait background is missing');
+        if(!openNpcMenu(npcs[0]))throw Error('Witch menu did not open');
+        if(!WITCH_LINES.first.includes(document.getElementById('npcSpeech').textContent))
+          throw Error('first conversation line is not from its pool');
+      })()`))
+      cy.get('#npcChoices').contains('button','Offer a drink').click()
+      cy.window().should(win => {
+        expect(win.eval('player.witchUnlocked && player.witchFreeService')).to.equal(true)
+        expect(win.eval("player.inventory.some(item=>item.kind==='waterskin')")).to.equal(false)
+        expect(win.eval('WITCH_LINES.ale.includes(document.getElementById("npcSpeech").textContent)')).to.equal(true)
+        expect(win.eval('player.drunkTurns')).to.equal(0)
+      })
+      cy.get('#npcChoices').contains('button','Ward against poison').click()
+      cy.get('#npcChoices').contains('button','Hand ingredients').click()
+      cy.window().should(win => {
+        expect(win.eval('player.witchWardTurns')).to.equal(100)
+        expect(win.eval('player.witchFreeService')).to.equal(false)
+        expect(win.eval('playerDef()')).to.equal(win.eval('(() => {const t=player.witchWardTurns;player.witchWardTurns=0;const def=playerDef();player.witchWardTurns=t;return def-2})()'))
+      })
+      cy.window().then(win => win.eval(`(() => {
+        const saved=buildSaveObject(),rng=rngState;
+        loadGameFromObject(saved,{isReplayInit:true});
+        if(rngState!==rng||!player.witchUnlocked||player.witchFreeService||player.witchWardTurns!==100)
+          throw Error('Witch state or RNG did not survive load');
+      })()`))
+    })
+  }
+
+  it('only offers a drink while carrying Dwarven Ale', () => {
+    cy.window().then(win => win.eval(`player.inventory=[];
+      if(!openNpcMenu(npcs[0]))throw Error('Witch menu did not open')`))
+    cy.get('#npcChoices').contains('button','Offer a drink').should('not.exist')
+    cy.window().then(win => win.eval(`player.inventory.push(createItem('waterskin',{liquid:'ale',portions:1}));
+      renderNpcMenu()`))
+    cy.get('#npcChoices').contains('button','Offer a drink').should('be.visible')
+  })
+
+  it('excludes initial surface enemies up to 15 tiles from the house', () => {
+    cy.window().then(win => win.eval(`(() => {
+      const saved={map,surfaceMap,spawnPoint,enemies,occupied,grasslandTrees,
+        templates:ENEMY_TEMPLATES,config:WORLD_GEN_CONFIG,tilesPerEnemy:SURFACE_TILES_PER_ENEMY,
+        bigBellPos}
+      try {
+        const x=Math.floor(MAP_W/2),y=Math.floor(MAP_H/2)
+        map=Array.from({length:MAP_H},()=>Array(MAP_W).fill('water'))
+        surfaceMap=map;map[y][x]='witchhut';map[y-1][x]='swamp'
+        map[y][x+15]='swamp';map[y][x+16]='swamp'
+        spawnPoint={x:2,y:2};enemies=[];occupied=new Set();grasslandTrees=new Set()
+        bigBellPos=null;ENEMY_TEMPLATES=[saved.templates.find(t=>t.name==='Snake')]
+        SURFACE_TILES_PER_ENEMY=1
+        WORLD_GEN_CONFIG={...saved.config,surfaceEnemies:{...saved.config.surfaceEnemies,
+          tierWeights:[1],groupChanceByTier:{},prefixChance:0}}
+        reserveWitchSpawn();spawnEnemies()
+        if(WORLD_GEN_CONFIG.swamp.enemyClearance!==15 || enemies.length!==1 ||
+          enemies[0].x!==x+16 || enemies[0].y!==y)
+          throw Error('Initial surface spawn must exclude the 15-tile ring')
+      } finally {
+        map=saved.map;surfaceMap=saved.surfaceMap;spawnPoint=saved.spawnPoint
+        enemies=saved.enemies;occupied=saved.occupied;grasslandTrees=saved.grasslandTrees
+        ENEMY_TEMPLATES=saved.templates;WORLD_GEN_CONFIG=saved.config
+        SURFACE_TILES_PER_ENEMY=saved.tilesPerEnemy;bigBellPos=saved.bigBellPos
+      }
+    })()`))
+  })
+})

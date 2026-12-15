@@ -31,7 +31,7 @@ function playerDispelTargets() {
 }
 
 function playerDisarmSlots() {
-  return ['weapon', 'shield', 'armor'].filter(slot => player.equip[slot])
+  return ['weapon', 'shield', 'armor'].filter(slot => player.equip[slot] && !player.equip[slot].curse)
 }
 
 // Teleport only to reachable, unoccupied floor connected to the caster's

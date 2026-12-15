@@ -151,6 +151,24 @@
         "img/tiles/grassland-tree-dead-3.png"
       ]
     },
+    "swampDeadTree": {
+      "image": "img/tiles/grassland-tree-dead-1.png",
+      "variants": [
+        "img/tiles/grassland-tree-dead-1.png",
+        "img/tiles/grassland-tree-dead-2.png",
+        "img/tiles/grassland-tree-dead-3.png"
+      ],
+      "scale": 1,
+      "mirrorX": true
+    },
+    "swampReeds": {
+      "image": "img/tiles/swamp-reeds.png",
+      "scale": 1
+    },
+    "swampFungi": {
+      "image": "img/tiles/swamp-fungi.png",
+      "scale": 1
+    },
     "foragedForest": {
       "color": "#554f2a",
       "image": "img/tiles/forest-tree.png",
@@ -842,6 +860,10 @@
         "image": "img/tiles/npc-fisherman.png",
         "scale": 1.0
       },
+      "Witch": {
+        "image": "img/tiles/npc-witch.png",
+        "scale": 1.0
+      },
       "Gravedigger": {
         "image": "img/tiles/npc-gravedigger.png",
         "scale": 1.0
@@ -1314,6 +1336,19 @@
     },
     "ancientForest": {
       "image": "img/tiles/ancient-forest-tree.png",
+      "scale": 1
+    },
+    "swamp": {
+      "image": "img/tiles/swamp-ground.png",
+      "scale": 1
+    },
+    "swamppool": {
+      "image": "img/tiles/swamp-pool.png",
+      "scale": 1
+    },
+    "witchhut": {
+      "image": "img/tiles/witch-mushroom-hut.png",
+      "baseTileKey": "swamp",
       "scale": 1
     },
     "taiga": {
@@ -1817,4 +1852,3 @@
     }
   }
 }
-

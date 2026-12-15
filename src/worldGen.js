@@ -859,6 +859,8 @@ function generateMap() {
           throw new Error('Could not generate the required second-level cave layouts.')
         if (!isBigBellReachableFromTemple())
           throw new Error('Cave generation left the Big Bell unreachable from the Temple.')
+        if (!placeSwamp())
+          throw new Error('Could not place a connected, Temple-reachable swamp.')
         // Cave generation stamps entrances onto `map`; keep the canonical
         // surface copy in sync even when this is the final fallback world.
         surfaceMap = map.map(row => row.slice())
@@ -876,19 +878,21 @@ function generateMap() {
     surfaceMap = map.map(row => row.slice())
     // Cave/fort entrance stamping can also change the surface; do not accept a
     // world in which that later work cut off the bell's walking approach.
-    if (cavesValid && isBigBellReachableFromTemple()) {
+    if (cavesValid && isBigBellReachableFromTemple() && placeSwamp()) {
+      surfaceMap = map.map(row => row.slice())
       break
     }
     if (attempt === worldAttempts) {
       throw new Error(`World generation failed cave/fort or Big Bell reachability validation in ${worldAttempts} attempts.`)
     }
-    reportWorldGenerationRejection(`Discarding world ${attempt}: invalid cave/fort placement or inaccessible Big Bell. Generating a new world.`)
+    reportWorldGenerationRejection(`Discarding world ${attempt}: invalid cave/fort, inaccessible Big Bell, or no connected swamp site. Generating a new world.`)
   }
   placeTreasureMapSpot()
   // Validate mandatory walking routes while lakes are still impassable.
   // Fragile ice must never be required to reach a landmark or entrance.
   freezeSurfaceLakes()
   meltSurroundedLakeIce()
+  reserveWitchSpawn()
 }
 
 // Picks the sand tile the treasure map's X marks. Chosen once per world so
@@ -919,6 +923,186 @@ function surfaceReachableFromTemple() {
     }
   }
   return seen
+}
+
+function surfaceSwampRockAt(x, y, terrain = surfaceMap, selected = null) {
+  if (!['hill', 'boulder'].includes(terrain?.[y]?.[x])) return false
+  const underlay = tileUnderlays[keyXY(x, y)]
+  if (['snow', 'taiga', 'snowmountain'].includes(underlay)) return false
+  if (underlay === 'swamp') return true
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    if (!dx && !dy) continue
+    const nx = x + dx, ny = y + dy
+    if (selected ? selected.has(keyXY(nx, ny)) :
+        ['swamp', 'swamppool', 'witchhut'].includes(terrain?.[ny]?.[nx])) return true
+  }
+  return false
+}
+
+function enclosedSwampLakes(cells, selected) {
+  const seen = new Set()
+  const enclosed = []
+  for (const p of cells) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const x = p.x + dx, y = p.y + dy
+    if (map[y]?.[x] !== 'water' || seen.has(keyXY(x, y))) continue
+    const lake = [{x, y}]
+    seen.add(keyXY(x, y))
+    let surrounded = true
+    for (let i = 0; i < lake.length; i++) {
+      const {x: lx, y: ly} = lake[i]
+      for (let ay = -1; ay <= 1; ay++) for (let ax = -1; ax <= 1; ax++) {
+        if (!ax && !ay) continue
+        const nx = lx + ax, ny = ly + ay, tile = map[ny]?.[nx]
+        if (tile === 'water') {
+          const key = keyXY(nx, ny)
+          if (!seen.has(key)) {
+            seen.add(key)
+            lake.push({x: nx, y: ny})
+          }
+        } else if (!selected.has(keyXY(nx, ny)) &&
+            !surfaceSwampRockAt(nx, ny, map, selected)) surrounded = false
+      }
+    }
+    if (surrounded) {
+      const waterKeys = new Set(lake.map(p => keyXY(p.x, p.y)))
+      const connected = new Set()
+      const reachable = []
+      for (const p of lake) {
+        if (![[0,-1],[1,0],[0,1],[-1,0]].some(([dx, dy]) =>
+            selected.has(keyXY(p.x + dx, p.y + dy)))) continue
+        connected.add(keyXY(p.x, p.y))
+        reachable.push(p)
+      }
+      for (let i = 0; i < reachable.length; i++) {
+        const p = reachable[i]
+        for (const [dx, dy] of [[0,-1],[1,0],[0,1],[-1,0]]) {
+          const x = p.x + dx, y = p.y + dy, key = keyXY(x, y)
+          if (!waterKeys.has(key) || connected.has(key)) continue
+          connected.add(key)
+          reachable.push({x, y})
+        }
+      }
+      if (connected.size === lake.length) enclosed.push(...lake)
+    }
+  }
+  return enclosed
+}
+
+function placeSwamp() {
+  const cfg = WORLD_GEN_CONFIG.swamp
+  const ancientSize = map.reduce((total, row) =>
+    total + row.filter(tile => tile === 'ancientForest').length, 0)
+  const snowSize = map.reduce((total, row) =>
+    total + row.filter(tile => tile === 'snow' || tile === 'taiga').length, 0)
+  const [minMultiplier, maxMultiplier] = cfg.sizeMultiplierRange
+  const sizeMultiplier = minMultiplier +
+    worldDecorationRoll(0, 0, 604) * (maxMultiplier - minMultiplier)
+  const target = Math.round(ancientSize * cfg.ancientForestAreaRatio * sizeMultiplier)
+  if (!ancientSize || target >= snowSize) return false
+
+  const reachable = surfaceReachableFromTemple()
+  const protectedArea = Array.from({length: MAP_H}, () => new Uint8Array(MAP_W))
+  for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
+    const tile = map[y][x]
+    if (['grass', 'forest', 'sand', 'hill', 'water', 'river', 'snow', 'taiga',
+      'mountain', 'snowmountain', 'boulder'].includes(tile)) continue
+    const radius = tile === 'ancientForest' ? cfg.ancientForestClearance : cfg.landmarkClearance
+    for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) {
+      if (protectedArea[y + dy]?.[x + dx] !== undefined) protectedArea[y + dy][x + dx] = 1
+    }
+  }
+  const allowed = Array.from({length: MAP_H}, () => new Uint8Array(MAP_W))
+  const sites = []
+  for (let y = cfg.edgeMargin; y < MAP_H - cfg.edgeMargin; y++) {
+    for (let x = cfg.edgeMargin; x < MAP_W - cfg.edgeMargin; x++) {
+      const tile = map[y][x]
+      if (!['grass', 'forest', 'sand'].includes(tile) ||
+          !reachable.has(keyXY(x, y)) ||
+          Math.max(Math.abs(x - spawnPoint.x), Math.abs(y - spawnPoint.y)) < cfg.minTempleDistance ||
+          protectedArea[y][x]) continue
+      allowed[y][x] = 1
+      sites.push({x, y})
+    }
+  }
+  if (sites.length < target) return false
+  const directions = [[0,-1],[1,0],[0,1],[-1,0]]
+  const visited = Array.from({length: MAP_H}, () => new Uint8Array(MAP_W))
+  const candidates = []
+  for (const site of sites) {
+    if (visited[site.y][site.x]) continue
+    const component = [site]
+    visited[site.y][site.x] = 1
+    for (let i = 0; i < component.length; i++) {
+      const p = component[i]
+      for (const [dx, dy] of directions) {
+        const x = p.x + dx, y = p.y + dy
+        if (!allowed[y]?.[x] || visited[y][x]) continue
+        visited[y][x] = 1
+        component.push({x, y})
+      }
+    }
+    if (component.length < target) continue
+    const componentSet = new Set(component.map(p => keyXY(p.x, p.y)))
+    for (const p of component) {
+      if (directions.some(([dx, dy]) => !componentSet.has(keyXY(p.x + dx, p.y + dy)))) continue
+      let wet = 0
+      for (let dy = -cfg.waterSearchRadius; dy <= cfg.waterSearchRadius; dy++)
+        for (let dx = -cfg.waterSearchRadius; dx <= cfg.waterSearchRadius; dx++)
+          if (['water', 'river'].includes(map[p.y + dy]?.[p.x + dx])) wet++
+      candidates.push({...p, componentSet, score: wet * cfg.waterPreference +
+        (map[p.y][p.x] === 'forest' ? cfg.forestPreference : 0) +
+        worldDecorationRoll(p.x, p.y, 601)})
+    }
+  }
+  candidates.sort((a, b) => b.score - a.score || a.y - b.y || a.x - b.x)
+  for (const origin of candidates.slice(0, cfg.seedAttempts)) {
+    const selected = new Set([keyXY(origin.x, origin.y)])
+    const cells = [{x: origin.x, y: origin.y}]
+    const frontier = new Map()
+    const add = (x, y) => {
+      const key = keyXY(x, y)
+      if (origin.componentSet.has(key) && !selected.has(key)) frontier.set(key, {x, y})
+    }
+    for (const [dx, dy] of directions) add(origin.x + dx, origin.y + dy)
+    while (cells.length < target && frontier.size) {
+      let best = null, bestScore = -Infinity
+      for (const p of frontier.values()) {
+        const neighbors = directions.reduce((sum, [dx, dy]) =>
+          sum + (selected.has(keyXY(p.x + dx, p.y + dy)) ? 1 : 0), 0)
+        const score = neighbors * cfg.compactness -
+          Math.hypot(p.x - origin.x, p.y - origin.y) +
+          worldDecorationRoll(p.x, p.y, 602) * cfg.edgeVariation
+        if (score > bestScore || (score === bestScore &&
+            (p.y < best.y || (p.y === best.y && p.x < best.x)))) {
+          best = p
+          bestScore = score
+        }
+      }
+      frontier.delete(keyXY(best.x, best.y))
+      selected.add(keyXY(best.x, best.y))
+      cells.push(best)
+      for (const [dx, dy] of directions) add(best.x + dx, best.y + dy)
+    }
+    if (cells.length !== target) continue
+    const lakeCells = enclosedSwampLakes(cells, selected)
+    if (target + lakeCells.length >= snowSize) continue
+    const huts = cells.filter(p => directions.every(([dx, dy]) =>
+      selected.has(keyXY(p.x + dx, p.y + dy))))
+    if (!huts.length) continue
+    huts.sort((a, b) => Math.hypot(a.x - origin.x, a.y - origin.y) -
+      Math.hypot(b.x - origin.x, b.y - origin.y) || a.y - b.y || a.x - b.x)
+    const hut = huts[0]
+    for (const p of cells) {
+      const key = keyXY(p.x, p.y)
+      grasslandTrees.delete(key)
+      map[p.y][p.x] = p === hut ? 'witchhut' :
+        ((p.x === hut.x && p.y === hut.y - 1) ||
+        worldDecorationRoll(p.x, p.y, 603) >= cfg.poolFraction) ? 'swamp' : 'swamppool'
+    }
+    for (const p of lakeCells) map[p.y][p.x] = 'swamppool'
+    return true
+  }
+  return false
 }
 
 function isSurfacePointReachableFromTemple(x, y) {
@@ -5496,9 +5680,33 @@ function surfaceSpawnEligible(tmpl) {
     enemyBiomes(tmpl).some(biome => !/^z-\d+$/.test(biome))
 }
 
+function witchSpawnSpot() {
+  const hutY = map.findIndex(row => row.includes('witchhut'))
+  if (hutY < 0) return null
+  const hutX = map[hutY].indexOf('witchhut')
+  for (const [dx, dy] of [[0,-1],[1,0],[0,1],[-1,0]]) {
+    const x = hutX + dx, y = hutY + dy
+    if (map[y]?.[x] !== 'swamp' ||
+        !TILE[map[y][x]]?.walk || grasslandTrees.has(keyXY(x, y))) continue
+    return {x, y, hutX, hutY}
+  }
+  return null
+}
+
+function reserveWitchSpawn() {
+  const spot = witchSpawnSpot()
+  if (!spot || occupied.has(keyXY(spot.x, spot.y)))
+    throw new Error('No safe swamp neighbour to reserve for the Witch.')
+  occupied.add(keyXY(spot.x, spot.y))
+  return spot
+}
+
 function spawnEnemies() {
   const cfg = WORLD_GEN_CONFIG.surfaceEnemies
   const weights = cfg.tierWeights // tier 1..5
+  const witchSpot = witchSpawnSpot()
+  if (!witchSpot || !occupied.has(keyXY(witchSpot.x, witchSpot.y)))
+    throw new Error('The Witch spawn must be reserved before spawning enemies.')
 
   // Index every legal spawn tile by terrain once. Rejection-sampling the whole map
   // would almost never land a Mummy on sand or a Lich on snow, so restricted
@@ -5509,6 +5717,7 @@ function spawnEnemies() {
     for (let x = cfg.spawnEdgeMargin; x < MAP_W - cfg.spawnEdgeMargin; x++) {
       const tile = map[y][x]
       if (tile === 'temple' || tile === 'belltower' || tile === 'ancientForest' || tile === 'caveentrance' || !isWalkable(x, y)) continue
+      if (Math.max(Math.abs(x - witchSpot.hutX), Math.abs(y - witchSpot.hutY)) <= WORLD_GEN_CONFIG.swamp.enemyClearance) continue
       if (Math.abs(x - spawnPoint.x) + Math.abs(y - spawnPoint.y) < cfg.minTempleManhattanDistance) continue
       // Keep the bell's vicinity free of random spawns - the guard pair
       // should be the only threat there.
@@ -8004,6 +8213,11 @@ function validateDwarvenRuinsStratum() {
 }
 
 
+function nearWitchHut(x, y) {
+  return map[y]?.[x] === 'witchhut' ||
+    DIRS8.some(([dx, dy]) => map[y + dy]?.[x + dx] === 'witchhut')
+}
+
 function guardedChestSpots(e, used, accept = () => true) {
   const edgeMargin = WORLD_GEN_CONFIG.surfaceLoot.placementEdgeMargin
   const spots = []
@@ -8011,7 +8225,8 @@ function guardedChestSpots(e, used, accept = () => true) {
   for (let dy = -aggroRange; dy <= aggroRange; dy++) for (let dx = -aggroRange; dx <= aggroRange; dx++) {
     const x = e.x + dx, y = e.y + dy
     if (x < edgeMargin || y < edgeMargin || x >= MAP_W - edgeMargin || y >= MAP_H - edgeMargin || !accept(x, y)) continue
-    if (!isWalkable(x, y) || map[y][x] === 'temple' || map[y][x] === 'belltower' || map[y][x] === 'caveentrance') continue
+    if (!isWalkable(x, y) || map[y][x] === 'temple' || map[y][x] === 'belltower' || map[y][x] === 'caveentrance' ||
+        nearWitchHut(x, y)) continue
     if (occupied.has(keyXY(x, y)) || used.has(keyXY(x, y))) continue
     spots.push({x, y})
   }
@@ -8181,7 +8396,8 @@ function spawnOrdinarySurfaceChests() {
   const spots = []
   for (let y = cfg.placementEdgeMargin; y < MAP_H - cfg.placementEdgeMargin; y++) for (let x = cfg.placementEdgeMargin; x < MAP_W - cfg.placementEdgeMargin; x++) {
     const tile = map[y][x]
-    if (isWalkable(x, y) && tile !== 'temple' && tile !== 'belltower' && tile !== 'caveentrance' && !usedChests.has(keyXY(x, y))) {
+    if (isWalkable(x, y) && tile !== 'temple' && tile !== 'belltower' && tile !== 'caveentrance' &&
+        !nearWitchHut(x, y) && !usedChests.has(keyXY(x, y))) {
       spots.push({x, y})
     }
   }
@@ -8223,7 +8439,8 @@ function spawnGroundStuff() {
   const spots = []
   for (let y = cfg.placementEdgeMargin; y < MAP_H - cfg.placementEdgeMargin; y++) {
     for (let x = cfg.placementEdgeMargin; x < MAP_W - cfg.placementEdgeMargin; x++) {
-      if (!isWalkable(x,y) || ['temple','belltower','caveentrance'].includes(map[y][x]) || used.has(keyXY(x,y))) continue
+      if (!isWalkable(x,y) || ['temple','belltower','caveentrance'].includes(map[y][x]) ||
+          nearWitchHut(x, y) || used.has(keyXY(x,y))) continue
       spots.push({x,y})
     }
   }
@@ -8446,7 +8663,8 @@ function clearGroundItemsUnderMerchant() {
 function npcCanTraverseSurface(x, y) {
   if (!isWalkable(x, y)) return false
   const tile = map[y][x]
-  return tile !== 'river' && tile !== 'water' && !isLakeIce(tile) && tile !== 'forest'
+  return tile !== 'river' && tile !== 'water' && tile !== 'swamppool' &&
+    !isLakeIce(tile) && tile !== 'forest'
 }
 
 function templeNpcCandidates(maxDistance) {
@@ -8479,7 +8697,19 @@ function spawnNpcs() {
   for (const tmpl of NPC_TEMPLATES) {
     if (tmpl.placement === 'shoreline') continue
     let x, y
-    if (tmpl.name === 'Drunk') {
+    if (tmpl.placement === 'swamp') {
+      const spot = witchSpawnSpot()
+      if (tmpl.name !== 'Witch' || !spot ||
+          !occupied.has(keyXY(spot.x, spot.y)) ||
+          !npcCanTraverseSurface(spot.x, spot.y) ||
+          !surfaceReachableFromTemple().has(keyXY(spot.x, spot.y)) ||
+          enemies.some(e => e.alive && (e.level ?? 0) === 0 && e.x === spot.x && e.y === spot.y) ||
+          groundItems.some(g => (g.level ?? 0) === 0 && g.x === spot.x && g.y === spot.y) ||
+          npcs.some(n => n.x === spot.x && n.y === spot.y))
+        throw new Error('The Witch cannot occupy her reserved swamp neighbour.')
+      x = spot.x
+      y = spot.y
+    } else if (tmpl.name === 'Drunk') {
       let tries = 0
       do {
         x = randInt(Math.max(cfg.edgeMargin, spawnPoint.x - cfg.drunkSpread), Math.min(MAP_W - cfg.edgeMargin - 1, spawnPoint.x + cfg.drunkSpread))

@@ -662,10 +662,12 @@ const Mining = (() => {
           log('You break apart the summoned boulder.', 'good')
         } else if (naturalStone) {
           const underlayKey=tileUnderlayKey(x,y,currentZ)
-          const underlay=tileUnderlays[underlayKey]
+          const underlay=currentZ===0 && surfaceSwampRockAt(x,y)
+            ? 'swamp' : tileUnderlays[underlayKey]
           if (!TILE[underlay]?.walk || !mutateGeomancyTile(
               {x,y,z:currentZ,levelKind:currentLevelKind()},'boulder',underlay)) return 'warn'
           delete tileUnderlays[underlayKey]
+          if (currentZ===0 && underlay==='swamp') grasslandTrees.delete(key(x,y))
           delete miningSurfaceProgress[surfaceKey]
           grantXp(0,true)
           log('You clear the boulder.', 'good')
@@ -898,4 +900,3 @@ const Mining = (() => {
 
 let miningSurfaceProgress = {}
 let miningLastEchoTurn = -100000
-

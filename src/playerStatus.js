@@ -170,6 +170,9 @@ function activePlayerStatuses() {
     statuses.push({id: 'poison', icon: '☠', label: 'Poisoned', counter: `${player.poisonTurns}t`,
       detail: `Poison: ${turns(player.poisonTurns)} remaining. Lose 1 HP each turn. A Healing Herb or Life Potion cures it.`})
   }
+  if (player.witchWardTurns > 0) statuses.push({id:'witch-ward',icon:'◈',label:'Venom Ward',
+    counter:`${player.witchWardTurns}t`,tone:'up',
+    detail:`Prevents new poisoning and poisonous mushroom or gas damage, not existing poison; DEF −2. ${turns(player.witchWardTurns)} remaining.`})
   if (Campfires.warm()) statuses.push({id:'warmth',icon:'♨',label:'Warm',counter:'',tone:'up',
     detail:'The nearby fireplace protects against environmental freezing.'})
   if (player.berryRegenTurns > 0) {

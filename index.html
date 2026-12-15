@@ -1276,7 +1276,9 @@ more difficult:
     if (hut) return stableBackgroundVariant(PLAYER_HUT_BACKGROUNDS, x, y)
 
     const tile = map?.[y]?.[x]
-    const paths = PLAYER_TERRAIN_BACKGROUNDS[isLakeIce(tile) ? 'frozenriver' : tile]
+    const terrain = isLakeIce(tile) ? 'frozenriver' :
+      (tile === 'swamppool' || tile === 'witchhut' ? 'swamp' : tile)
+    const paths = PLAYER_TERRAIN_BACKGROUNDS[terrain]
     return stableBackgroundVariant(paths, x, y)
   }
 
@@ -2961,7 +2963,8 @@ more difficult:
       ? (item.rangedAtk ? 'bow' : 'meleeWeapon') : item.artifactSlot
     // Per-base domains augment the generic slot domains; neither gets rolled
     // first. Selection always uses the union of all eligible ability IDs.
-    return [...new Set([...(ARTIFACT_ABILITIES?.itemDomains?.[key] || []),
+    return [...new Set([...(item.witchDomain ? [item.witchDomain] : []),
+      ...(ARTIFACT_ABILITIES?.itemDomains?.[key] || []),
       ...(ARTIFACT_ABILITIES?.baseDomains?.[item.base || item.noun] || [])])]
   }
 
@@ -4085,10 +4088,10 @@ more difficult:
     return {name, possessor, ownerLore, curse}
   }
 
-  function initializeArtifactAbility(item, testAbilityId = null) {
+  function initializeArtifactAbility(item, testAbilityId = null, forcedAbilityId = null) {
     if (testAbilityId !== null && !artifactAbilityPool(item,true).includes(testAbilityId))
       throw new Error('Ineligible test artifact ability: ' + testAbilityId)
-    item.abilityId = testAbilityId ?? rollArtifactAbility(item)
+    item.abilityId = testAbilityId ?? forcedAbilityId ?? rollArtifactAbility(item)
     if (testAbilityId!==null) item.godTestArtifact=true
     if (item.abilityId==='soul_vessel' && !travellerStockRandom) ArtifactSpirits.initVessel(item)
     if(item.abilityId==='spell_cairn')item.geomancyCairn=[]
@@ -4205,18 +4208,26 @@ more difficult:
   // Call only after the owning enemy's conversion chance succeeds. Mutate the
   // original instance atomically, so the physical item and its replay ID survive.
   // Ownership, quest exclusions and the once-per-enemy roll belong to the caller.
-  function convertEquipmentToArtifact(item, mf = 0, {testAbilityId = null} = {}) {
+  function convertEquipmentToArtifact(item, mf = 0, {testAbilityId = null, witchAbilityId = null, witchDomain = null} = {}) {
     if (!isConvertibleArtifactEquipment(item)) return null
     const noun = item.base, slot = item.kind
     const converted = {...item, kind:'artifact', artifactSlot:slot, noun,
       effectId:CONVERTED_GEAR_EFFECT.id, originalGearName:item.name,
       identified:false, bonuses:{}, maxHpPct:0, curseTimer:0}
     const pool = artifactAbilityPool(converted)
-    if (!pool.length) {
+    if (!pool.length && witchAbilityId === null) {
       console.error('Cannot convert equipment without an enabled artifact ability: ' + noun)
       return null
     }
-    if (testAbilityId !== null) {
+    if (witchAbilityId !== null) {
+      const ability = ARTIFACT_ABILITIES.abilities[witchAbilityId]
+      if (!witchDomain || !ARTIFACT_ABILITIES.domains[witchDomain]?.includes(witchAbilityId) ||
+          ability?.enabled !== true || ability.passive !== true || ability.workshop)
+        throw new Error('Invalid Witch enchantment power')
+      Object.assign(converted, {name:`${noun} of ${ability.name}`, identified:true,
+        curse:null, possessor:null, ownerLore:null, witchDomain,
+        description:`${noun} enchanted by the witch bears ${ability.name}.`})
+    } else if (testAbilityId !== null) {
       if (!pool.includes(testAbilityId))
         throw new Error('Ineligible test artifact ability: ' + testAbilityId)
       const ability = ARTIFACT_ABILITIES.abilities[testAbilityId]
@@ -4228,9 +4239,9 @@ more difficult:
       const identity = rollArtifactIdentity(noun, slot, mf)
       Object.assign(converted, identity)
     }
-    const lore = testAbilityId === null ? rollArtifactDescription(noun, converted.name,
+    const lore = testAbilityId === null && witchAbilityId === null ? rollArtifactDescription(noun, converted.name,
       CONVERTED_GEAR_EFFECT, converted.curse, converted.possessor, converted.ownerLore) : null
-    initializeArtifactAbility(converted, testAbilityId)
+    initializeArtifactAbility(converted, testAbilityId, witchAbilityId)
     if (lore) converted.description = generateArtifactDescription(converted, lore)
     // No natural-effect bonus, tier boost, equipment reroll or replacement copy.
     return Object.assign(item, converted)
@@ -4708,6 +4719,7 @@ more difficult:
     campRestProgress: 0,
     crafting: null,
     poisonTurns: 0,
+    witchMet: false, witchUnlocked: false, witchFreeService: false, witchWardTurns: 0,
     lowHpWarningActive: false,
     swimming: 0,
     mining: 0, miningXpUnits: 0, minedSurfaceStones: 0, miningArmedTarget: null,
@@ -4817,7 +4829,7 @@ more difficult:
       d += ArtifactOmens.defianceBonus() + ArtifactSpirits.lastRitesBonus('def')
       if (!ignoreTerrain) d += ArtifactSpirits.swimDefense()
     }
-    return d
+    return d - (!permanent && player.witchWardTurns > 0 ? 2 : 0)
   }
 
   function playerTerrainSpeed(tile = map[player.y]?.[player.x]) {
@@ -6152,9 +6164,7 @@ more difficult:
           const nx = n.x + dx, ny = n.y + dy
           if (leash && Math.max(Math.abs(nx - n.homeX), Math.abs(ny - n.homeY)) > ENEMY_WANDER_RADIUS) continue
           if (nx === player.x && ny === player.y) continue
-          if (!isWalkable(nx, ny)) continue
-          if (map[ny][nx] === 'forest' || map[ny][nx] === 'river' || map[ny][nx] === 'water' || isLakeIce(map[ny][nx]) ||
-              (currentZ === 0 && grasslandTrees.has(keyXY(nx, ny)))) continue
+          if (!npcCanTraverseSurface(nx, ny) || grasslandTrees.has(keyXY(nx, ny))) continue
           if (occupied.has(keyXY(nx, ny))) continue
           options.push({x: nx, y: ny})
         }
@@ -7198,8 +7208,10 @@ more difficult:
     ArtifactOmens.finishAttempt(luck)
     // The bow holds a prepared arrow, never venom on its melee striking surface.
     if (!glancing && player.equip.weapon?.venomCoated && !equippedShortBow()) {
+      const strength = player.equip.weapon.venomStrength || 'ordinary'
       player.equip.weapon.venomCoated = false
-      applyPlayerVenomToEnemy(e)
+      delete player.equip.weapon.venomStrength
+      applyPlayerVenomToEnemy(e,strength)
     }
     if (extraAttackKind === 'grace') anvilEcho(e, dmg)
     if (dmg > 0 && e.hp > 0 && (strike.knockback || (critical && (playerHasArtifactAbility('knockback') || ArtifactSpirits.hasSoulPower('knockback'))))) pushEnemyFromPlayer(e,strike.knockback?'charge':'critical strike')
@@ -7466,7 +7478,7 @@ more difficult:
     return candidates.length > 1 ? pick(candidates) : candidates[0]
   }
 
-  function resolvePlayerBowShot(e, bow, {primary, venomArrow, focusedPair = false, impactAt}) {
+  function resolvePlayerBowShot(e, bow, {primary, venomArrow, venomStrength, focusedPair = false, impactAt}) {
     const distance = Math.max(Math.abs(e.x - player.x), Math.abs(e.y - player.y))
     AdaptivePlayerTrolling.onPlayerInitiatedStrongFight(e)
     const phantomOpening=ArtifactWayfaring.takeSurprise(e)
@@ -7575,7 +7587,7 @@ more difficult:
       })
       if (shield?.broken) spawnDamageNumber(e.x,e.y,'BREAK!', '#f2c17c', deathFxDelay)
       ArtifactCraftwork.offensiveHit(bow,e,directDamage)
-      if (venomArrow && !glancing) applyPlayerVenomToEnemy(e)
+      if (venomArrow && !glancing) applyPlayerVenomToEnemy(e,venomStrength)
       if (dmg > 0 && e.alive && e.hp > 0 && playerHasArtifactAbility('crippling_shot') &&
           ArtifactOmens.proc('crippling_shot',ArtifactOmens.weaponProcChance('crippling_shot',cruelPower))) applyArtifactSlow(e,'arrow')
       logEnemyEnrageTransition(e, wasEnraged)
@@ -7622,7 +7634,11 @@ more difficult:
       if (forked) artifactAbilityMessage('forked_shot', 'Forked Shot looses two arrows!', 'You loose two arrows!')
       // Venom belongs to the primary arrow and is consumed even on a miss.
       const venomArrow = bow.venomCoated === true
-      if (venomArrow) bow.venomCoated = false
+      const venomStrength = bow.venomStrength || 'ordinary'
+      if (venomArrow) {
+        bow.venomCoated = false
+        delete bow.venomStrength
+      }
       AdaptivePlayerTrolling.onCombatAttack(turnCount)
       let impactAt = 0
       if (!replayAnimationsDisabled && !replaySimulationMode) {
@@ -7633,7 +7649,7 @@ more difficult:
         impactAt = start + duration
       }
       const first = resolvePlayerBowShot(e, bow, {
-        primary:true, venomArrow, focusedPair:forked && !secondary, impactAt,
+        primary:true, venomArrow, venomStrength, focusedPair:forked && !secondary, impactAt,
       })
       const threatened = first.threatened ? [e] : []
       if (secondary?.enemy.alive && secondary.enemy.hp > 0 && presentOnCurrentLevel(secondary.enemy) &&
@@ -8166,6 +8182,7 @@ more difficult:
       campRestProgress: 0,
       crafting: null,
       poisonTurns: 0,
+      witchMet: false, witchUnlocked: false, witchFreeService: false, witchWardTurns: 0,
       lowHpWarningActive: false,
       swimming: 0,
       mining: 0, miningXpUnits: 0, minedSurfaceStones: 0, miningArmedTarget: null,
@@ -8287,6 +8304,7 @@ more difficult:
     player.artifactAlchemistGuardUntilTurn = 0
     player.groundingArmed = false
     clearPlayerMonsterStatus('poisonTurns')
+    player.witchWardTurns = 0
     player.berryRegenTurns = 0
     player.campRestProgress = 0
     Campfires.close()
@@ -9965,7 +9983,7 @@ more difficult:
     return Math.min(4, Math.max(2, Math.ceil(maxHp * 0.015)))
   }
 
-  function applyPlayerVenomToEnemy(enemy) {
+  function applyPlayerVenomToEnemy(enemy, strength = 'ordinary') {
     if (enemy.hp <= 0 || !enemy.alive) return false
     const reaction = AdaptivePlayerTrolling.onVenomAttempt(enemy)
     if (reaction?.immune) {
@@ -9981,8 +9999,10 @@ more difficult:
       if (enemyIsVisibleOnMainView(enemy)) spawnDamageNumber(enemy.x, enemy.y, 'Immune!', '#87c69a')
       return false
     }
+    if (enemy.poisonTurns > 0 && enemy.poisonStrength === 'witch' && strength !== 'witch')
+      return false
     const refreshed = enemy.poisonTurns > 0
-    setEnemyPoisonBudget(enemy)
+    setEnemyPoisonBudget(enemy,strength)
     log(refreshed ? `Your venom renews the poison on the ${enemy.name}.` : `Your venom poisons the ${enemy.name}!`, 'good')
     if (enemyIsVisibleOnMainView(enemy)) spawnDamageNumber(enemy.x, enemy.y, 'Poisoned!', '#52d778')
     updateMobileInfoPanel(enemy.x, enemy.y)
@@ -9990,10 +10010,12 @@ more difficult:
     return true
   }
 
-  function setEnemyPoisonBudget(enemy) {
+  function setEnemyPoisonBudget(enemy, strength = 'ordinary') {
     const maxHp=ArtifactOmens.enemyMaxHp(enemy)
-    enemy.poisonDamageRemaining = monsterPoisonBudget(maxHp)
-    enemy.poisonDamagePerTurn = monsterPoisonDamagePerTurn(maxHp)
+    enemy.poisonStrength = strength
+    enemy.poisonDamageRemaining = strength === 'witch'
+      ? Math.max(30,Math.floor(maxHp * 0.30)) : monsterPoisonBudget(maxHp)
+    enemy.poisonDamagePerTurn = strength === 'witch' ? 3 : monsterPoisonDamagePerTurn(maxHp)
     enemy.poisonTurns = Math.ceil(enemy.poisonDamageRemaining / enemy.poisonDamagePerTurn)
     enemy.poisonAppliedTurn = turnCount
   }
@@ -10004,9 +10026,11 @@ more difficult:
       if (!enemy.alive || enemy.hp<=0 || !presentOnCurrentLevel(enemy) || enemy.poisonTurns <= 0 ||
           enemyImmunityActive(enemy) || ArtifactGeomancy.buried(enemy) ||
           turnCount <= enemy.poisonAppliedTurn + 1) continue
-      const damage = Math.min(enemy.poisonDamagePerTurn, enemy.poisonDamageRemaining)
+      const damage = Math.min(enemy.poisonStrength === 'witch' ? randInt(3,6) :
+        enemy.poisonDamagePerTurn, enemy.poisonDamageRemaining)
       enemy.poisonDamageRemaining -= damage
       enemy.poisonTurns = Math.ceil(enemy.poisonDamageRemaining / enemy.poisonDamagePerTurn)
+      if (!enemy.poisonTurns) enemy.poisonStrength = null
       damageEnemyHp(enemy,damage,{playerCredit:true,periodic:true})
       enemy.hp=Math.max(0,enemy.hp)
       absorbEnemyFatalHit(enemy)
@@ -10027,6 +10051,10 @@ more difficult:
   function applyEnemyPoison(enemy) {
     if (!enemyHasAbility(enemy, 'poison') ||
         (!playerHasArtifactAbility('plague_mail') && !chance(0.30))) return
+    if (player.witchWardTurns > 0) {
+      log("The witch's ward repels the venom.", 'good')
+      return
+    }
     if (ArtifactOmens.reflect(enemy,'poisonTurns',0) || ArtifactCraftwork.resists('poison')) return
     const refreshed = player.poisonTurns > 0
     player.poisonTurns = rollPoisonDuration(playerMaxHp())
@@ -10192,6 +10220,7 @@ more difficult:
       AdaptivePlayerTrolling.finishHarbingerTurn()
       ArtifactOmens.syncSigns()
       WanderingTravellers.debugTurn()
+      if (player.witchWardTurns > 0) player.witchWardTurns--
     }
   }
 
@@ -10684,6 +10713,7 @@ more difficult:
     tauntingNote: idx => readTauntingNote(idx),
     echoBlightHorn: idx => useEchoBlightHorn(idx),
     venomGland: idx => useVenomGland(idx),
+    witchVenom: idx => useVenomGland(idx, 'witch'),
     blackKey: () => toggleBlackKey(),
     openCasket: () => openTreasureCasket(),
     treasuremap: () => inspectTreasureMap(),
@@ -10707,7 +10737,7 @@ more difficult:
 
   const FRENZY_ITEM_ACTIONS = new Set(['wayfaringPower','potion','speedpotion','strangeGreenPotion','scrollOfFear','scrollOfDeathShield',
     'scrollOfChaos','stoneSkinPotion','berserkPotion','herb','mushroom','ediblemushroom',
-    'berries','fish','cookedFood','drinkWaterskin','scrollOfInvisibility','homecomingscroll','wayfaringscroll','echoBlightHorn','venomGland'])
+    'berries','fish','cookedFood','drinkWaterskin','scrollOfInvisibility','homecomingscroll','wayfaringscroll','echoBlightHorn','venomGland','witchVenom'])
   const ITEM_ACTION_HANDLERS = Object.fromEntries(Object.entries(ITEM_ACTION_HANDLERS_BASE).map(([action, fn]) => [action,
     async (idx, ...args) => {
       if (ArtifactProfanum.prone(player)) return false
@@ -10718,7 +10748,7 @@ more difficult:
         canUseItemsWhileSwimming() && player.berserkTurns > 0 && frenzyTargets().length > 0 &&
         !(action === 'scrollOfDeathShield' && player.deathShieldReady) &&
         (action !== 'wayfaringPower' || ArtifactWayfaring.canActivate(idx)) &&
-        (action !== 'venomGland' || (player.equip.weapon && !player.equip.weapon.venomCoated &&
+        (!['venomGland','witchVenom'].includes(action) || (player.equip.weapon && !player.equip.weapon.venomCoated &&
           (!equippedShortBow() || player.inventory.some(entry => entry.kind === 'arrows' && entry.count > 0))))
       let preScope
       try {
@@ -12110,6 +12140,12 @@ more difficult:
       if (npcMenuNpc === npc && npcEscortOfferDirection) options.push({id:'acceptEscort',label:'Accept escort'})
       return options
     }
+    if (npc.name === 'Witch') return player.witchUnlocked
+      ? [{id:'witchCleanse',label:'Lift a curse',service:true},
+        {id:'witchEnchant',label:'Enchant equipment',service:true},
+        {id:'witchPoison',label:'Brew venom',service:true},
+        {id:'witchWard',label:'Ward against poison',service:true}]
+      : witchAleSkin() ? [{id:'witchAle',label:'Offer a drink',service:true}] : []
     if (npc.name === 'Old Hunter') {
       const options = [{id:'talk',label:'Talk'},{id:'gossip',label:'Gossip'},{id:'news',label:'Share news'}]
       const ready = hunterQuestReadyToTurnIn(oldHunterQuest)
@@ -12270,6 +12306,7 @@ more difficult:
     let speech = npc.traveller ? 'A fellow traveller.' : 'What would you like to discuss?'
     if (thanks) speech = thanks.speech
     else if (npcEscortOfferDirection) speech = `I'm headed ${npcEscortOfferDirection}. Will you see me safely through?`
+    else if (npc.name === 'Witch') speech = witchGreeting()
     document.getElementById('npcSpeech').textContent = speech
     if (npc.traveller && !thanks) log(`${npc.name} says: ${speech}`, 'info')
     // Entering the Herbalist conversation opens all her services, including
@@ -12620,6 +12657,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       else if (action === 'buyPotion') buyHerbalistPotion()
       else if (action === 'makePotion') makeHerbalistPotion()
       else if (action === 'makeAllPotions') makeHerbalistPotion(true)
+      else if (action === 'witchAle') witchOfferAle()
+      else if (npc.name === 'Witch') witchChooseService(action)
       positionNpcMenu()
       return
     }
@@ -12647,6 +12686,216 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     renderNpcMenu()
     positionNpcMenu()
     document.querySelector('#npcChoices button')?.focus()
+  }
+
+  const WITCH_LINES = Object.freeze({
+    first: [
+      'Begone. My throat dried up long ago, and my patience went with it. Return when you have something to say... or something to pour.',
+      'You reek of blood, iron and fear. None of it warms old bones. Leave.',
+      "I see your death. It looks dull. I won't waste words on it, and certainly not the voice I mean to wet."
+    ],
+    repeat: [
+      "Bring me something with mountain in it, and fire, and a little lie. Then we'll talk.",
+      'Old witches do not speak with dry throats. It is not stubbornness. It is law.'
+    ],
+    ale: [
+      '...Dwarven malt. Roasted in forges, aged in darkness, with a bitter tail like a memory. Hm. You survived long enough to bring me this? Sit. Ask. But only while the cup has a bottom.',
+      "I taste anvils in it, and the shadow of an old king. Good. Now I'll listen, traveler. Say what you seek before I drain the cup.",
+      "You carried this through the dark, past things that would've eaten you, just for a crabby old crone? Foolish. Admirable. Come, tell me what ails you. The first remedy is on the house."
+    ]
+  })
+
+  function witchGreeting() {
+    const scope = recordReplayAction({type:'witchGreeting'})
+    try {
+      const line = player.witchUnlocked ? 'Speak, traveler. I am listening.' :
+        pick(player.witchMet ? WITCH_LINES.repeat : WITCH_LINES.first)
+      player.witchMet = true
+      return line
+    } finally { finishRecordedReplayAction(scope) }
+  }
+
+  function witchNearby() {
+    return currentZ === 0 && npcs.some(npc => npc.name === 'Witch' &&
+      Math.max(Math.abs(npc.x - player.x),Math.abs(npc.y - player.y)) <= 1)
+  }
+
+  function witchAleSkin(replayId = null) {
+    return player.inventory.find(item => Waterskins.isSkin(item) &&
+      item.liquid === 'ale' && item.portions > 0 &&
+      (replayId === null || item.replayId === replayId))
+  }
+
+  function witchOfferAle(replayId = null) {
+    if (!witchNearby() || player.witchUnlocked || !player.witchMet) return false
+    const skin = witchAleSkin(replayId)
+    if (!skin) {
+      log('The witch turns away from your offering.', 'info')
+      return false
+    }
+    ensureReplayItemIds()
+    const scope = recordReplayAction({type:'witchAle',replayId:skin.replayId})
+    try {
+      witchConsume(skin)
+      player.witchUnlocked = true
+      player.witchFreeService = true
+      const line = pick(WITCH_LINES.ale)
+      if (npcMenuOpen && npcMenuNpc?.name === 'Witch') {
+        document.getElementById('npcSpeech').textContent = line
+        renderNpcMenu()
+      }
+      log(line, 'good')
+      updateHud()
+      renderInventory()
+      return true
+    } finally { finishRecordedReplayAction(scope) }
+  }
+
+  function witchScrollDomain(item) {
+    if (!item || !/^scrollOf[A-Z]/.test(item.kind) || !itemDefinition(item.kind))
+      return null
+    const power = SpellScrolls.power(item)
+    if (!power) return ''
+    return Object.keys(ARTIFACT_ABILITIES.domains)
+      .find(domain => ARTIFACT_ABILITIES.domains[domain].includes(power)) || null
+  }
+
+  function witchIngredient(kind) {
+    return player.inventory.find(item => item.kind === kind && (item.count || 1) > 0)
+  }
+
+  function witchConsume(item) {
+    const idx = player.inventory.indexOf(item)
+    if (idx < 0) throw new Error('Witch ingredient is no longer in the inventory')
+    takeInventoryDropUnit(idx)
+    finishInventoryDrop(item)
+  }
+
+  function witchService(service, location = null, replayId = null, scrollReplayId = null) {
+    if (!witchNearby() || !player.witchUnlocked ||
+        !['witchCleanse','witchEnchant','witchPoison','witchWard'].includes(service))
+      return false
+    const target = location === 'inventory' ? player.inventory.find(item => item.replayId === replayId) :
+      ['weapon','armor','shield'].includes(location) ? player.equip[location] : null
+    if (location !== null && target?.replayId !== replayId) return false
+    if (service === 'witchCleanse' && (!target?.curse ||
+        !['weapon','shield','armor'].includes(equipmentSlot(target)))) return false
+    if (service === 'witchEnchant' && !isConvertibleArtifactEquipment(target)) return false
+    if (['witchWard','witchPoison'].includes(service) && location !== null) return false
+    const free = player.witchFreeService
+    const recipes = {
+      witchCleanse:['seashell','blightedRoot'],
+      witchEnchant:['chitin','spiderSilk'],
+      witchPoison:['venomGland'],
+      witchWard:['shedSkin']
+    }
+    const ingredients = free ? [] : recipes[service].map(witchIngredient)
+    const skin = !free && ['witchPoison','witchWard'].includes(service) ? witchAleSkin() : null
+    const scroll = !free && service === 'witchEnchant'
+      ? player.inventory.find(item => item.replayId === scrollReplayId) : null
+    const scrollDomain = scroll ? witchScrollDomain(scroll) : null
+    if (ingredients.some(item => !item) ||
+        (!free && ['witchPoison','witchWard'].includes(service) && !skin) ||
+        (!free && service === 'witchEnchant' && scrollDomain === null) ||
+        (free && scrollReplayId !== null)) {
+      log('The witch lacks what she needs for this working.', 'info')
+      return false
+    }
+    ensureReplayItemIds()
+    const scope = recordReplayAction({type:'witchService',service,location,
+      replayId:target?.replayId || null,scrollReplayId:scroll?.replayId || null})
+    try {
+      if (service === 'witchCleanse') {
+        const source = target.curseSourceId
+        target.curse = null
+        target.curseTimer = 0
+        if (source) player.curseDebuffs = player.curseDebuffs.filter(debuff => debuff.curseSourceId !== source)
+        log(`The witch lifts the curse from ${target.name}.`, 'good')
+      } else if (service === 'witchEnchant') {
+        const domain = free || !scrollDomain ? pick(Object.keys(ARTIFACT_ABILITIES.domains)) : scrollDomain
+        const powers = ARTIFACT_ABILITIES.domains[domain].filter(id => {
+          const ability = ARTIFACT_ABILITIES.abilities[id]
+          return ability?.enabled === true && ability.passive === true && !ability.workshop
+        })
+        if (!powers.length) throw new Error('Witch domain has no passive power: ' + domain)
+        const power = pick(powers)
+        if (!convertEquipmentToArtifact(target, 0, {witchAbilityId:power,witchDomain:domain}))
+          throw new Error('Witch equipment conversion failed')
+        if (!free) {
+          const life = Math.min(player.maxHp - 1, Math.ceil(player.maxHp * 0.05))
+          player.maxHp -= life
+          player.hp = Math.min(player.hp, playerMaxHp())
+          log(`The witch enchants ${target.name}. Your maximum health falls by ${life}.`, 'good')
+        } else log(`The witch enchants ${target.name}.`, 'good')
+      } else if (service === 'witchPoison') {
+        addInventoryItem('witchVenom')
+        log("The witch gives you a vial of concentrated venom.", 'good')
+      } else {
+        player.witchWardTurns = 100
+        log('The witch wards you against poison, at a cost to your defence.', 'good')
+      }
+      for (const ingredient of ingredients) witchConsume(ingredient)
+      if (skin && --skin.portions === 0) skin.liquid = 'empty'
+      if (scroll) {
+        if (SpellScrolls.power(scroll)) SpellScrolls.consume(scroll)
+        else witchConsume(scroll)
+      }
+      player.witchFreeService = false
+      if (npcMenuOpen && npcMenuNpc?.name === 'Witch') {
+        document.getElementById('npcSpeech').textContent = 'It is done.'
+        renderNpcMenu()
+      }
+      updateHud()
+      return true
+    } finally { finishRecordedReplayAction(scope) }
+  }
+
+  function witchChooseService(service, target = null) {
+    const speech = {
+      witchCleanse:"Root to ground the curse in earth, shell to wash it away with the tide. Bring me both, and I'll set you free.",
+      witchEnchant:"Chitin to hold, silk to bind, a scroll to call the power, and what answers is for the spell's domain to decide.",
+      witchPoison:'The gland gives the bite, the ale gives it a body to walk in. Together they make a poison that smiles as it kills.',
+      witchWard:'Skin for the slither, ale for the grit. Poison will find you a poor meal.'
+    }
+    document.getElementById('npcSpeech').textContent = speech[service] +
+      (player.witchFreeService ? ' Your first working costs nothing.' : '')
+    const choices = document.getElementById('npcChoices')
+    choices.replaceChildren()
+    const button = (label, action) => {
+      const el = document.createElement('button')
+      el.className = 'npc-dialogue-choice'
+      el.type = 'button'
+      el.textContent = label
+      el.addEventListener('click', action)
+      choices.appendChild(el)
+    }
+    if (service === 'witchPoison' || service === 'witchWard') {
+      button('Hand ingredients', () => witchService(service))
+    } else if (service === 'witchEnchant' && target && !player.witchFreeService) {
+      ensureReplayItemIds()
+      const scrolls = player.inventory.filter(item => witchScrollDomain(item) !== null)
+      for (const scroll of scrolls)
+        button(`${scroll.name} (${witchScrollDomain(scroll) || 'any domain'})`, () =>
+          witchService(service,target.location,target.item.replayId,scroll.replayId))
+    } else {
+      ensureReplayItemIds()
+      const targets = [
+        ...['weapon','shield','armor'].filter(slot => player.equip[slot])
+          .map(slot => ({item:player.equip[slot],location:slot})),
+        ...player.inventory.map(item => ({item,location:'inventory'}))
+      ].filter(({item}) => service === 'witchCleanse'
+        ? item.curse && ['weapon','shield','armor'].includes(equipmentSlot(item))
+        : isConvertibleArtifactEquipment(item))
+      for (const entry of targets)
+        button(`${entry.item.name}${entry.location === 'inventory' ? '' : ' (equipped)'}`, () =>
+          service === 'witchEnchant' && !player.witchFreeService ? witchChooseService(service,entry) :
+            witchService(service,entry.location,entry.item.replayId))
+    }
+    button('Back', () => {
+      document.getElementById('npcSpeech').textContent = 'Speak, traveler. I am listening.'
+      renderNpcMenu()
+    })
+    positionNpcMenu()
   }
 
   document.getElementById('btnNpcClose').addEventListener('click', () => { if (!npcEscortThanking) closeNpcMenu() })
@@ -14723,6 +14972,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   function surfaceRockGroundAt(x, y, terrain = map) {
     const saved = tileUnderlays[keyXY(x,y)]
     if (['snow','taiga','snowmountain'].includes(saved)) return 'snow'
+    if (saved === 'swamp' || (terrain === surfaceMap &&
+        surfaceSwampRockAt(x,y,terrain))) return 'swamp'
     if (['grass','forest','ancientForest','sand'].includes(saved)) return 'grass'
     // No ground record exists for ordinary generated hills/boulders. Keep
     // the established snow adjacency rule shared by the sprite and its ground.
@@ -14755,7 +15006,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (isLakeIce(tileKey)) return null
     // Opaque ground is already its own base. Recursing into a guessed biome
     // stacks competing transitions and can cover the corner of a river join.
-    if (['grass','sand','snow','water','river','frozenriver','lava'].includes(tileKey)) return null
+    if (['grass','sand','snow','swamp','swamppool','water','river','frozenriver','lava'].includes(tileKey)) return null
 
     // Rubble and columns are transparent on every level. Render the terrain
     // that was at this exact coordinate before the prop replaced the map cell.
@@ -14810,7 +15061,9 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (currentZ !== 0 && terrain !== surfaceMap) return null
     const tileKey = terrain?.[ty]?.[tx]
     if (!tileKey || tileKey === 'lava') return null
-    if (tileKey === 'water' || tileKey === 'river' || tileKey === 'frozenriver' || isLakeIce(tileKey)) return null
+    if (tileKey === 'water' || tileKey === 'river' || tileKey === 'frozenriver' ||
+        tileKey === 'swamppool' || isLakeIce(tileKey)) return null
+    if (tileKey === 'swamp' || tileKey === 'witchhut') return 'swamp'
     if (['forest','ancientForest'].includes(tileKey)) return 'grass'
     if (tileKey === 'taiga') return 'snow'
     if (tileKey === 'hill' || tileKey === 'boulder') return surfaceRockGroundAt(tx, ty, terrain)
@@ -14944,18 +15197,20 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   function surfaceGroundBlend(tileKey,x,y,terrain=map) {
-    if (terrain !== surfaceMap || !['grass','sand','snow'].includes(tileKey)) return null
+    if (terrain !== surfaceMap || !['grass','sand','snow','swamp'].includes(tileKey)) return null
     const biomes=surfaceBlendBiomes(tileKey,x,y,terrain)
     // Water contributes no land biome, rather than borrowing the current
     // cell's biome differently on either side of the same shoreline vertex.
     return biomes.some(b => b && b !== tileKey) ? biomes : null
   }
 
-  function surfaceGroundBlendCanvas(biomes) {
-    const size=TILE_PX, key=size+'|'+biomes.join(',')
+  function surfaceGroundBlendCanvas(biomes, groundX = 0, groundY = 0) {
+    const size=TILE_PX
+    const uneven=biomes.includes('swamp') && biomes.some(b => b && b !== 'swamp')
+    const key=size+'|'+(uneven ? groundX+','+groundY+'|' : '')+biomes.join(',')
     let canvas=getSurfaceBlend(surfaceGroundBlendCache, key)
     if (!canvas) {
-      const names=['grass','sand','snow'], textures=[]
+      const names=['grass','sand','snow','swamp'], textures=[]
       for (const name of names) {
         const image=resolveVisualImage(RENDER_STYLE.terrainTiles[name])
         if (!image) return null
@@ -14969,25 +15224,32 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       const pixels=cctx.createImageData(size,size)
       // Shared cell-center weights give both sides of every boundary the same
       // contour. Sharpening retains distinct ground textures with a soft edge.
-      // Resolve neighbourhood biome indexes once per texture. Reuse three
+      // Resolve neighbourhood biome indexes once per texture. Reuse four
       // scalar accumulators instead of allocating arrays/callbacks per pixel.
       const biomeIndexes = biomes.map(biome => names.indexOf(biome))
-      const weights = [0,0,0]
+      const weights = [0,0,0,0]
       for (let y=0;y<size;y++) for (let x=0;x<size;x++) {
-        const gx=(x+0.5)/size+0.5, gy=(y+0.5)/size+0.5
+        let gx=(x+0.5)/size+0.5, gy=(y+0.5)/size+0.5
+        if (uneven) {
+          const wx=(groundX+(x+0.5)/size)*Math.PI/4
+          const wy=(groundY+(y+0.5)/size)*Math.PI/4
+          gx+=0.11*Math.sin(3*wx+5*wy)+0.045*Math.sin(7*wx-4*wy)
+          gy+=0.09*Math.cos(5*wx-3*wy)+0.04*Math.cos(4*wx+7*wy)
+        }
         const ix=Math.floor(gx), iy=Math.floor(gy), fx=gx-ix, fy=gy-iy
         const base=iy*3+ix
         const b00=biomeIndexes[base], b10=biomeIndexes[base+1]
         const b01=biomeIndexes[base+3], b11=biomeIndexes[base+4]
-        weights[0]=weights[1]=weights[2]=0
+        weights[0]=weights[1]=weights[2]=weights[3]=0
         if (b00>=0) weights[b00]+=(1-fx)*(1-fy)
         if (b10>=0) weights[b10]+=fx*(1-fy)
         if (b01>=0) weights[b01]+=(1-fx)*fy
         if (b11>=0) weights[b11]+=fx*fy
-        const p0=weights[0]**12,p1=weights[1]**12,p2=weights[2]**12
-        const total=p0+p1+p2,i=(y*size+x)*4
+        const p0=weights[0]**12,p1=weights[1]**12,p2=weights[2]**12,p3=weights[3]**12
+        const total=p0+p1+p2+p3,i=(y*size+x)*4
         if (!total) continue
-        for(let c=0;c<3;c++)pixels.data[i+c]=Math.round((p0*textures[0][i+c]+p1*textures[1][i+c]+p2*textures[2][i+c])/total)
+        for(let c=0;c<3;c++)pixels.data[i+c]=Math.round((p0*textures[0][i+c]+p1*textures[1][i+c]+
+          p2*textures[2][i+c]+p3*textures[3][i+c])/total)
         pixels.data[i+3]=255
       }
       cctx.putImageData(pixels,0,0)
@@ -14996,8 +15258,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     return canvas
   }
 
-  function drawSurfaceGroundBlend(px,py,biomes) {
-    const canvas=surfaceGroundBlendCanvas(biomes)
+  function drawSurfaceGroundBlend(px,py,biomes,groundX,groundY) {
+    const canvas=surfaceGroundBlendCanvas(biomes,groundX,groundY)
     if (!canvas) return false
     ctx.drawImage(canvas,px,py)
     return true
@@ -15007,7 +15269,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   // Sample one continuous bank contour in world coordinates. The threshold
   // varies below tile scale while neighboring tiles share the same field.
-  function shorelineAlpha(biomes, x, y, u, v, size, riverBank = false, enclosed = false) {
+  function shorelineAlpha(biomes, x, y, u, v, size, riverBank = false,
+      enclosed = false, poolBank = false) {
     if (riverBank) {
       // Taper displacement to zero at tile boundaries so river mouths meet lakes.
       const weight = Math.sin(Math.PI*u)**2 * Math.sin(Math.PI*v)**2
@@ -15026,7 +15289,11 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       0.021*Math.sin(7*wx-4*wy) + 0.011*Math.sin(13*wx+11*wy)
     let coverage = land - threshold
     if (enclosed) {
-      const radius = 0.42 + (threshold - 0.185) * 0.5
+      const angle = Math.atan2(v - 0.5, u - 0.5)
+      const radius = (poolBank ? 0.395 +
+        0.035*Math.sin(5*angle + 3*x*Math.PI/4 + 2*y*Math.PI/4) +
+        0.015*Math.cos(3*angle - 2*x*Math.PI/4 + 3*y*Math.PI/4) : 0.42) +
+        (threshold - 0.185) * 0.5
       coverage = Math.min(coverage, Math.hypot(u - 0.5, v - 0.5) - radius)
     }
     return Math.max(0, Math.min(1, coverage * size + 0.5))
@@ -15035,11 +15302,13 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   function drawSurfaceShoreBlend(px, py, visual, iceEdge = false) {
     const size = TILE_PX, biomes = iceEdge ? visual.iceEdge : visual.shoreBlend
     const {shoreX, shoreY} = visual
-    const key = [size, shoreX, shoreY, visual.riverBank, iceEdge, !!visual.enclosedBank, ...biomes].join(',')
+    const key = [size, shoreX, shoreY, visual.riverBank, iceEdge,
+      !!visual.enclosedBank, !!visual.poolBank, ...biomes].join(',')
     let canvas = getSurfaceBlend(surfaceShoreBlendCache, key)
     if (!canvas) {
       const ice = iceEdge && resolveVisualImage(RENDER_STYLE.terrainTiles.ice)
-      const ground = iceEdge ? (ice && scaledVisualCanvas(ice, 1)) : surfaceGroundBlendCanvas(biomes)
+      const ground = iceEdge ? (ice && scaledVisualCanvas(ice, 1)) :
+        surfaceGroundBlendCanvas(biomes,shoreX,shoreY)
       const groundPixels = terrainPixels(ground)
       if (!groundPixels) return false
       canvas = document.createElement('canvas')
@@ -15050,7 +15319,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       pixels.data.set(groundPixels)
       for (let y=0; y<size; y++) for (let x=0; x<size; x++) {
         pixels.data[(y*size+x)*4+3] *= shorelineAlpha(biomes,shoreX,shoreY,
-          (x+0.5)/size,(y+0.5)/size,size,visual.riverBank,visual.enclosedBank)
+          (x+0.5)/size,(y+0.5)/size,size,visual.riverBank,visual.enclosedBank,
+          visual.poolBank)
       }
       cctx.putImageData(pixels,0,0)
       rememberSurfaceBlend(surfaceShoreBlendCache, key, canvas)
@@ -15070,15 +15340,18 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   // Preserve exposed diagonal joins even where the same tile also feeds a
   // cardinal channel. Corners already connected through either side need no arm.
   function diagonalRiverArms(tileKey, x, y, terrain = map) {
-    if ((currentZ !== 0 && terrain !== surfaceMap) || !surfaceWaterTile(tileKey)) return 0
-    const wet = (dx, dy) => surfaceWaterTile(terrain?.[y + dy]?.[x + dx])
+    if ((currentZ !== 0 && terrain !== surfaceMap) ||
+        (!surfaceWaterTile(tileKey) && tileKey !== 'swamppool')) return 0
+    const wet = (dx, dy) => tileKey === 'swamppool'
+      ? terrain?.[y + dy]?.[x + dx] === 'swamppool'
+      : surfaceWaterTile(terrain?.[y + dy]?.[x + dx])
     return [[-1,-1,1],[1,-1,2],[1,1,4],[-1,1,8]].reduce((mask, [dx,dy,bit]) =>
       wet(dx,dy) && !wet(dx,0) && !wet(0,dy) ? mask | bit : mask, 0)
   }
 
   function diagonalRiverGround(x, y, terrain = map) {
     if (terrain?.[y]?.[x] === 'frozenriver' || tileUnderlays[keyXY(x,y)] === 'snow') return 'snow'
-    const counts = {grass: 0, sand: 0, snow: 0}
+    const counts = {grass: 0, sand: 0, snow: 0, swamp: 0}
     for (const [dx, dy] of [[0,-1],[1,0],[0,1],[-1,0]]) {
       const biome = visibleSurfaceTransitionBiomeAt(x + dx, y + dy, terrain)
       if (biome && counts[biome] !== undefined) counts[biome]++
@@ -15164,10 +15437,16 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         neighbors.push(isLakeIce(terrain[y + dy]?.[x + dx]))
       if (neighbors.includes(true)) iceEdge = neighbors
     }
-    const shoreBlend = transitionLayers.length ? surfaceBlendBiomes(null, x, y, terrain) : null
-    if (transitionLayers.length || riverArms || iceEdge) return {
+    const bank = tileKey === 'water' || tileKey === 'river' ||
+      tileKey === 'frozenriver' || tileKey === 'swamppool'
+    const shoreBiomes = transitionLayers.length || bank
+      ? surfaceBlendBiomes(null, x, y, terrain) : null
+    const shoreBlend = shoreBiomes?.some(Boolean) ? shoreBiomes : null
+    if (transitionLayers.length || riverArms || iceEdge || shoreBlend) return {
       overlayImages: transitionLayers, iceEdge, shoreBlend,
-      enclosedBank: shoreBlend && [1, 3, 5, 7].every(i => shoreBlend[i]),
+      enclosedBank: shoreBlend && [1, 3, 5, 7].every(i => shoreBlend[i]) &&
+        (tileKey !== 'swamppool' || [0, 2, 6, 8].every(i => shoreBlend[i])),
+      poolBank: tileKey === 'swamppool',
       riverX:x, riverY:y, riverBank: tileKey === 'river' || tileKey === 'frozenriver',
       shoreX: x % 8, shoreY: y % 8,
       diagonalRiverJoinArms: riverArms
@@ -15176,13 +15455,18 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   function diagonalWaterLandCorners(x, y, terrain = map) {
-    if ((currentZ !== 0 && terrain !== surfaceMap) || surfaceWaterTile(terrain?.[y]?.[x])) return []
+    if ((currentZ !== 0 && terrain !== surfaceMap) ||
+        surfaceWaterTile(terrain?.[y]?.[x]) || terrain?.[y]?.[x] === 'swamppool') return []
     const corners = []
     for (const [dx,dy,turns] of [[-1,-1,0],[1,-1,1],[1,1,2],[-1,1,3]]) {
       const a = terrain?.[y]?.[x+dx], b = terrain?.[y+dy]?.[x]
-      if (!surfaceWaterTile(a) || !surfaceWaterTile(b) || surfaceWaterTile(terrain?.[y+dy]?.[x+dx])) continue
+      const poolPair = a === 'swamppool' && b === 'swamppool'
+      const diagonal = terrain?.[y+dy]?.[x+dx]
+      if ((!poolPair && (!surfaceWaterTile(a) || !surfaceWaterTile(b))) ||
+          surfaceWaterTile(diagonal) || diagonal === 'swamppool') continue
       // Both banks use the same family for mixed joins, independent of draw order.
-      const family = [a,b].includes('river') ? 'river' : [a,b].includes('frozenriver') ? 'frozenriver' : 'water'
+      const family = poolPair ? 'swamppool' : [a,b].includes('river') ? 'river' :
+        [a,b].includes('frozenriver') ? 'frozenriver' : 'water'
       corners.push({visual:RENDER_STYLE.terrainTiles[family], ax:dy<0?x:x+dx, ay:dy<0?y-1:y, dx:dy<0?dx:-dx})
     }
     return corners
@@ -15276,7 +15560,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     // Surface and elevated tower backdrops share the same shoreline, diagonal
     // river and mixed-biome rules; only the source terrain grid differs.
     const groundBlend = surfaceGroundBlend(tileKey,x,y,terrain)
-    if (groundBlend) return {...visual,groundBlend}
+    if (groundBlend) return {...visual,groundBlend,groundX:x%8,groundY:y%8}
     if (tileKey === 'lava' && terrain === surfaceMap) {
       const shoreBlend = surfaceBlendBiomes(null,x,y,terrain)
       if (shoreBlend.some(Boolean)) return {...visual,shoreBlend,shoreX:x%8,shoreY:y%8}
@@ -15320,7 +15604,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       ? drawDiagonalRiverChannel(px, py, visual)
       : drawImageVisual(px, py, visual, visual.opacity)
     if (!drawn) return false
-    if (visual.groundBlend) drawSurfaceGroundBlend(px, py, visual.groundBlend)
+    if (visual.groundBlend) drawSurfaceGroundBlend(px, py, visual.groundBlend,
+      visual.groundX, visual.groundY)
     if (visual.iceEdge) drawSurfaceShoreBlend(px, py, visual, true)
     if (visual.shoreBlend) drawSurfaceShoreBlend(px, py, visual)
     else if (Array.isArray(visual.overlayImages)) {
@@ -15363,11 +15648,26 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     return drewBase || drewMain
   }
 
+  function swampSceneryAt(x, y, terrain = surfaceMap) {
+    const tile = terrain?.[y]?.[x]
+    if (tile !== 'swamp' && tile !== 'swamppool') return null
+    if (DIRS8.some(([dx, dy]) => terrain[y + dy]?.[x + dx] === 'witchhut')) return null
+    const roll = worldDecorationRoll(x, y, 701)
+    const treeChance = (tile === 'swamppool' ? 0.38 : 0.52) * 0.7
+    const style = roll < treeChance ? RENDER_STYLE.specialTiles.swampDeadTree :
+      roll < treeChance + 0.18 ? RENDER_STYLE.specialTiles.swampReeds :
+      roll < treeChance + 0.285 ? RENDER_STYLE.specialTiles.swampFungi : null
+    return style ? {visual:coordinateVisualVariant(style, x, y, 73),
+      tree:style === RENDER_STYLE.specialTiles.swampDeadTree} : null
+  }
+
   // The tower's outside surface uses the same canopy as ordinary surface play,
   // even though the active floor map is the tower rather than surfaceMap.
   function surfaceTreeCanopyVisualAt(mx, my, terrain = surfaceMap) {
     const tileKey = terrain?.[my]?.[mx]
     if (tileKey === 'grass' && grasslandTrees.has(keyXY(mx, my))) return towerGrassTreeVisual(mx, my)
+    const swampScenery = swampSceneryAt(mx, my, terrain)
+    if (swampScenery?.tree) return swampScenery.visual
     if (tileKey === 'forest' && foragedTiles.has(keyXY(mx, my))) return coordinateVisualVariant(RENDER_STYLE.specialTiles.foragedForest, mx, my, 53)
     if (tileKey === 'forest' || tileKey === 'taiga' || tileKey === 'ancientForest') return terrainVisual(tileKey, mx, my, terrain)
     return null
@@ -15496,7 +15796,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const tileX = Math.floor((px + TILE_PX / 2) / TILE_PX + camX)
     const tileY = Math.floor((py + TILE_PX / 2) / TILE_PX + camY)
     const tile = terrain[tileY]?.[tileX]
-    if (fullHeight || (tile !== 'water' && tile !== 'river')) {
+    if (fullHeight || (tile !== 'water' && tile !== 'river' && tile !== 'swamppool')) {
       draw()
       return
     }
@@ -17211,27 +17511,30 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         const py = Math.round((my - camY) * TILE_PX)
         const hasBeastTrack = !vision && currentZ === 0 && beastTracks.has(keyXY(mx, my))
         const tree = terrainSource === surfaceMap && tileKey === 'grass' && grasslandTrees.has(keyXY(mx, my))
+        const swampScenery = terrainSource === surfaceMap ? swampSceneryAt(mx, my, terrainSource) : null
         const foraged = tileKey === 'forest' && foragedTiles.has(keyXY(mx, my))
         const glyph = tileKey === 'coffin' ? RENDER_STYLE.specialTiles.coffin.glyph : t.ch
         const treeStyle = tree ? towerGrassTreeStyle(mx, my) : null
-        const color = tileKey === 'coffin' ? RENDER_STYLE.specialTiles.coffin.color : (treeStyle ? treeStyle.color : (foraged ? RENDER_STYLE.specialTiles.foragedForest.color : t.color))
+        const color = tileKey === 'coffin' ? RENDER_STYLE.specialTiles.coffin.color :
+          (treeStyle ? treeStyle.color : (swampScenery?.tree ? '#596658' : (foraged ? RENDER_STYLE.specialTiles.foragedForest.color : t.color)))
         const bg = tileBackground(mx, my, tileKey, terrainSource)
         if (!USE_TILE_IMAGES) {
           // ASCII mode must bypass all image-layer/base-compositing logic.
           // Preserve the original glyph + background renderer exactly.
-          drawTile(px, py, treeStyle ? treeStyle.glyph : glyph, color, bg)
+          drawTile(px, py, treeStyle ? treeStyle.glyph : swampScenery?.tree ?
+            '♣' : glyph, color, bg)
         } else {
           const grassTreeVisual = tree ? towerGrassTreeVisual(mx, my) : null
           const foragedForestVisual = foraged ? {...coordinateVisualVariant(RENDER_STYLE.specialTiles.foragedForest, mx, my, 53), baseTileKey: 'grass'} : null
           const terrainImgVisual = terrainSource === surfaceMap && mountainSpringTiles?.has(keyXY(mx,my))
             ? RENDER_STYLE.caveDecorations['mountain-water']
             : foragedForestVisual || terrainVisual(tileKey, mx, my, terrainSource)
-          const overlayVisual = grassTreeVisual
+          const overlayVisual = grassTreeVisual || swampScenery?.visual
           const visual = overlayVisual || terrainImgVisual
           if (visual?.image || (Array.isArray(visual?.frames) && visual.frames.length)) {
             let drew = false
             if (overlayVisual) {
-              // Grassland trees are transparent sprites over the grass tile.
+              // Tree and plant sprites sit over their original walkable terrain.
               const baseVisual = terrainVisual(tileKey, mx, my, terrainSource)
               if (baseVisual) drew = drawTerrainVisualStack(px, py, tileKey, mx, my, baseVisual, bg, terrainSource)
               if (!drew && bg !== 'transparent') {
@@ -17422,19 +17725,18 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         const glyph = groundGlyph(g)
         if (glyph) drawTile(vx, vy, glyph.ch, glyph.color, tileBackground(g.x, g.y, map[g.y][g.x]))
       }
-      // Keep the waterline anchored to the tile; move only the chest sprite
-      // inside the existing half-submerged clip. Land chests and ASCII stay still.
-      if (g.kind === 'chest') {
-        const bobbing = map[g.y]?.[g.x] === 'water' && !!resolveVisualImage(visual)
-        drawSwimmingCreature(vx, vy, () => {
-          if (!bobbing) { drawGroundItem(); return }
-          const {dx, dy} = submergedChestBobOffset(g.x, g.y, now)
-          ctx.save()
-          ctx.translate(dx, dy)
-          drawGroundItem()
-          ctx.restore()
-        })
-      } else drawGroundItem()
+      // Only deep-water chests bob; the shared clip keeps other submerged
+      // items and shallow-pool contents anchored to their tile.
+      const bobbing = g.kind === 'chest' && map[g.y]?.[g.x] === 'water' &&
+        !!resolveVisualImage(visual)
+      drawSwimmingCreature(vx, vy, () => {
+        if (!bobbing) { drawGroundItem(); return }
+        const {dx, dy} = submergedChestBobOffset(g.x, g.y, now)
+        ctx.save()
+        ctx.translate(dx, dy)
+        drawGroundItem()
+        ctx.restore()
+      })
     }
     // Gas belongs above ground items (including dwarven remains), but under
     // living actors. A saved active chamber has exactly the same visual layer
@@ -17673,12 +17975,16 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     // from busy scenery. ASCII stays fully unchanged.
     if (USE_TILE_IMAGES) for (const {e, vx, vy} of visibleEnemies) {
       if (enemyInvisibleActive(e)) continue
-      ctx.save()
-      ctx.fillStyle = enemyBackingColor(e)
-      ctx.beginPath()
-      ctx.arc(vx + TILE_PX / 2, vy + TILE_PX / 2, TILE_PX * 0.48, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.restore()
+      const drawBacking = () => {
+        ctx.save()
+        ctx.fillStyle = enemyBackingColor(e)
+        ctx.beginPath()
+        ctx.arc(vx + TILE_PX / 2, vy + TILE_PX / 2, TILE_PX * 0.48, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.restore()
+      }
+      if (enemyHasAbility(e, 'fly')) drawBacking()
+      else drawSwimmingCreature(vx, vy, drawBacking)
     }
     const drawVisibleEnemy = ({e, vx, vy}, monochrome = false) => {
       const ink = color => monochrome ? monochromeColor(color) : color
@@ -18387,7 +18693,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       ${e.adaptiveEventId === 'beast_hunter' ? '<div class="pfx">Beast Hunter · tracks you from afar, but can lose the trail</div>' : ''}
       ${e.adaptiveEventId === 'undead_shield_hunter' ? `<div class="pfx" style="color:#c4d7e3">Shield guard · ${e.shieldGuardBroken ? 'broken, vulnerable to arrows' : `${AdaptivePlayerTrolling.shieldHunterRemaining(e)} arrow hits until broken; melee and spells bypass`}</div>` : ''}
       ${e.adaptiveEventId === 'debt_collector' && e.debtDemandState !== 'hostile' ? '<div class="pfx">Demands stolen dwarven loot</div>' : ''}
-      ${e.poisonTurns > 0 ? `<div class="pfx" style="color:#52d778">Poisoned · ${e.poisonTurns} turns (−${Math.round(e.poisonDamagePerTurn)} HP/turn, ${Math.round(e.poisonDamageRemaining)} HP remaining)</div>` : ''}
+      ${e.poisonTurns > 0 ? `<div class="pfx" style="color:#52d778">Poisoned · ${e.poisonStrength === 'witch' ? 'up to ' : ''}${e.poisonTurns} turns (−${e.poisonStrength === 'witch' ? '3–6' : Math.round(e.poisonDamagePerTurn)} HP/turn, ${Math.round(e.poisonDamageRemaining)} HP remaining)</div>` : ''}
       ${ArtifactOmens.enemyRooted(e) ? `<div class="pfx">Rooted · ${e.omensRootUntil-turnCount} turns</div>` : ''}
       ${ArtifactOmens.enemyCursePenalty(e) ? `<div class="pfx">Cursed · ${e.omensCurseUntil-turnCount} turns (−2 ATK)</div>` : ''}
       ${ArtifactOmens.enemyWeakenFraction(e)>0 ? `<div class="pfx">Weakened · ${((e.spiritsWeakenUntil||0)>turnCount?e.spiritsWeakenUntil:e.omensWeakenUntil)-turnCount} turns (−${Math.round(ArtifactOmens.enemyWeakenFraction(e)*100)}% max HP)</div>` : ''}
@@ -19775,17 +20081,19 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (invOpen) renderInventory()
   }
 
-  function venomMarker() {
+  function venomMarker(item) {
     const marker = document.createElement('span')
     marker.className = 'venom-marker'
     marker.textContent = ' 💧︎'
-    marker.title = 'Venom prepared for one non-glancing hit (one shot for bows)'
+    marker.title = `${item?.venomStrength === 'witch' ? "Witch's venom" : 'Venom'} prepared for one non-glancing hit (one shot for bows)`
     return marker
   }
 
   function artifactAbilityDomain(item) {
     if (!item?.identified || !artifactAbilityDefinition(item)) return null
     // Shared powers use the first applicable domain in the item's own pool.
+    if (item.witchDomain && ARTIFACT_ABILITIES.domains[item.witchDomain]?.includes(item.abilityId))
+      return item.witchDomain
     return artifactDomains(item).find(domain => ARTIFACT_ABILITIES.domains[domain]?.includes(item.abilityId)) || null
   }
 
@@ -19819,7 +20127,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const tier = itemColorTier(item)
     element.className = 'val' + (tier !== null ? ' ' + tierColorClass(tier) : '')
     element.textContent = item ? artifactDisplayName(item) : fallback
-    if (item?.venomCoated) element.appendChild(venomMarker())
+    if (item?.venomCoated) element.appendChild(venomMarker(item))
     if(item?.geomancyAegis)element.textContent+=' • Aegis charged'
     const line = item && itemStatLine(item)
     if (line) {
@@ -19959,6 +20267,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         valueEl.appendChild(btn)
       }
       btn.hidden = !item
+      btn.disabled = !!item?.curse
+      btn.title = item?.curse ? 'Bound by a curse' : 'Unequip'
     })
 
     const sg = document.getElementById('statGrid')
@@ -20123,7 +20433,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       const countTag = stackable && it.count > 1 ? (cookedFood ? ' ×' : ' x') + it.count : ''
       const prefix = isBest ? '✅ ' : ''
       nm.textContent = prefix + artifactDisplayName(it)
-      if (it.venomCoated) nm.appendChild(venomMarker())
+      if (it.venomCoated) nm.appendChild(venomMarker(it))
       const suffix = document.createElement('span')
       appendItemStatLine(suffix, it, countTag + (!cookedFood && line ? ' | ' : ''),
         cookedFood ? '' : line, (it.geomancyAegis ? ' | Aegis charged' : '') + visibleItemTierTag(it))
@@ -21122,6 +21432,10 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       log('You cannot equip a shield while wielding a two-handed weapon.', 'bad')
       return
     }
+    if (player.equip[slot]?.curse || (slot === 'weapon' && it.twoHanded && player.equip.shield?.curse)) {
+      log('Cursed equipment will not let go.', 'bad')
+      return
+    }
 
     ensureReplayItemIds(); recordReplayAction({type:'equip', idx, replayId:player.inventory[idx]?.replayId})
 
@@ -21201,6 +21515,11 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const changeWeapon = player.equip.weapon !== weapon
     const changeShield = !!shield && player.equip.shield !== shield
     if (!changeWeapon && !changeShield) return false
+    if ((changeWeapon && (player.equip.weapon?.curse || (weapon.twoHanded && player.equip.shield?.curse))) ||
+        (changeShield && player.equip.shield?.curse)) {
+      log('Cursed equipment will not let go.', 'bad')
+      return false
+    }
     clearAutoPath()
     if (changeWeapon) equipItem(player.inventory.indexOf(weapon))
     // Each actual equipment change costs its ordinary turn. An enemy can
@@ -21215,6 +21534,10 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const item = player.equip[slot]
     if (!item) return
     if (!canUseItemsWhileSwimming()) return
+    if (item.curse) {
+      log('Cursed equipment will not let go.', 'bad')
+      return
+    }
     recordReplayAction({type:'unequip', slot})
     const before = statSnapshot()
     player.equip[slot] = null
@@ -21261,9 +21584,10 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     updateTooltip()
   }
 
-  function useVenomGland(idx) {
+  function useVenomGland(idx, strength = 'ordinary') {
     const gland = player.inventory[idx]
-    if (!gland || gland.kind !== 'venomGland' || !canUseItemsWhileSwimming()) return
+    const kind = strength === 'witch' ? 'witchVenom' : 'venomGland'
+    if (!gland || gland.kind !== kind || !canUseItemsWhileSwimming()) return
     const weapon = player.equip.weapon
     if (!weapon) {
       log('You need to equip a weapon you want to soak in the venom', 'info')
@@ -21278,10 +21602,11 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       return
     }
     ensureReplayItemIds()
-    recordReplayAction({type:'useItem', action:'venomGland', idx, replayId:gland.replayId})
+    recordReplayAction({type:'useItem', action:kind, idx, replayId:gland.replayId})
     gland.count = (gland.count || 1) - 1
     if (gland.count <= 0) player.inventory.splice(idx, 1)
     weapon.venomCoated = true
+    weapon.venomStrength = strength
     log(equippedShortBow() ? 'You soak an arrow in venom and ready it for your bow.' :
       `You soak your ${artifactDisplayName(weapon)} in venom.`, 'good')
     consumeItemTurn()
@@ -21459,6 +21784,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       player.confusionSourceId=null
       log('The green potion clouds your thoughts. You are confused!', 'bad')
       spawnDamageNumber(player.x,player.y,'Confused!','#dba3fa')
+    } else if (player.witchWardTurns > 0) {
+      log("The witch's ward shields you from the potion's venom.", 'good')
     } else if (!ArtifactCraftwork.resists('poison')) {
       player.poisonTurns=rollPoisonDuration(playerMaxHp())
       ArtifactOmens.setEnemyPoison(false)
@@ -21513,6 +21840,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       const healed = itemEffectPower(it.kind, amt)
       const restored = healWithAlchemist(healed)
       log(`You eat the Mushroom. It was edible! You recover ${restored} HP.`, 'good')
+    } else if (player.witchWardTurns > 0) {
+      log('You eat the Mushroom. It was poisonous, but the ward keeps you safe.', 'good')
     } else {
       const actualLoss = artifactLosePlayerHp(amt)
       absorbPlayerFatalDamage()
@@ -22889,6 +23218,10 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       player.race = selectedRaceId
       player.permadeath = document.getElementById('permadeathToggle').checked
       player.characterId = Graveyard.newCharacterId()
+      player.witchMet = false
+      player.witchUnlocked = false
+      player.witchFreeService = false
+      player.witchWardTurns = 0
       player.lastPositionChangeTurn = turnCount
       player.artifactBraveryCharge = false
       player.groundingArmed = false

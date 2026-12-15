@@ -236,6 +236,21 @@
     "description": "Soaks your equipped weapon, or one arrow in a bow, with a single dose of venom.",
     "baseValue": 20
   },
+  "witchVenom": {
+    "name": "Witch Venom",
+    "category": "other",
+    "stackable": true,
+    "icon": "img/icons/venomGland.svg",
+    "sellValue": 25,
+    "actions": [
+      {
+        "label": "Coat weapon",
+        "handler": "witchVenom"
+      }
+    ],
+    "description": "A concentrated venom for one weapon strike or prepared arrow.",
+    "baseValue": 50
+  },
   "spiderSilk": {
     "name": "Spider Silk",
     "category": "other",
@@ -878,4 +893,3 @@
     "droppable": false
   }
 }
-
