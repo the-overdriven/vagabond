@@ -9515,8 +9515,9 @@ combat distinguish landed hits, glances, shield blocks and misses, including
 dodges. Missed physical projectiles (arrows and thrown stones of either size)
 use a separate flight cue, including wall arrows that hit no target. Arrows
 that deal damage use a distinct impact cue, including arrows fired by wall
-traps. Enemy deaths visible on the current level use two variants. Player
-deaths use a separate stinger for both ordinary death and permadeath.
+traps. Enemy deaths visible on the current level use three variants without
+immediate repeats. Player deaths use a separate stinger for both ordinary
+death and permadeath.
 Successive combat cues overlap so both a hit and its counterattack can play
 to completion. Combat and death cues can play alongside loot. Impact timing
 follows attack presentation where applicable and never delays the game rules.
@@ -9537,7 +9538,10 @@ draw sound. A swap within one slot plays one cue after the change succeeds.
 
 Fireball uses one of two impact sounds per blast, including runic Fireball.
 Committed Geomancy powers use an earth cue. Other spell effects and activated
-artifact powers share a magic cue when their cast commits.
+artifact powers share a magic cue when their cast commits. A visible Wolf
+successfully summoning its pack uses a howl instead of the magic cue.
+Completing any Workshop recipe or gear operation plays a completion chime;
+starting, interrupting or cancelling work does not.
 
 Audio is presentation only. It consumes no gameplay RNG, changes no
 save data, and stays silent during replay and in background tabs.

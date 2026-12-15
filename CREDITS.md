@@ -192,6 +192,12 @@ The game uses the Freesound MP3 preview as `audio/loot/872675_19311584-lq.mp3`.
 | freesound_community | `freesound_community-magic-strike-5856.mp3`, `freesound_community-eating-sound-effect-36186.mp3`, `freesound_community-quick-sword-draw-100618.mp3`, `freesound_community-slash1-94367.mp3` |
 | yodguard | `yodguard-potion-drink-3-540167.mp3`, `yodguard-inventory-open_close-3-540173.mp3`, `yodguard-shield_impact-6-382409.mp3` |
 
+| Pixabay uploader | Workshop, summoning and death sounds in `audio/sounds/` |
+| --- | --- |
+| freesound_community | `freesound_community-bing1-91919.mp3` |
+| dragon-studio | `dragon-studio-wolf-howl-2-631469.mp3` |
+| ragecore29 | `ragecore29-htf-flesh-impact-1-480118.mp3` |
+
 The following Freesound MP3 previews are used in `audio/sounds/`.
 
 | Sound | Author | License | File |

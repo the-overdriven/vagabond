@@ -95,8 +95,8 @@ test('loot audio unlock, priority, mute, background and persistent preference', 
     ['fallback',/-slime-splatter-/,2],
     ['doorOpen',/door-opening-|opening-door-/,2],
     ['crateBreak',/crate-break-1|box-crash-(?!.*-orig\.mp3$)/,2],
-    ['enemyDeath',/character-fall-impact|fatal-body-fall-thud/,2],
-    ['combatBlock',/metal-shield-impact|armor-impact-from-sword|sword-clashhit|sword-breaking-sound|sword-block-the-ballad|shield_impact-6-382409/,6],
+    ['enemyDeath',/character-fall-impact|fatal-body-fall-thud|htf-flesh-impact/,3],
+    ['combatBlock',/metal-shield-impact-185433\.mp3|armor-impact-from-sword|sword-clashhit|sword-breaking-sound|sword-block-the-ballad|shield_impact-6-382409/,6],
     ['fireball',/dragon-studio-(fire|flame)-spell-impact/,2],
     ['doorBash',/door-slam-172171-quieter|impact-cinematic-boom-02-487858/,2],
     ['combatBlunt',/bone-breaking-effect|punch-knuckle-blunt|punch-impact-hit-567196/,3],
@@ -115,6 +115,11 @@ test('loot audio unlock, priority, mute, background and persistent preference', 
       last=sample
     }
   }
+  run('LootAudio.play("workshopComplete"); LootAudio.play("wolfHowl"); LootAudio.play("combatHit")')
+  const [chime, howl] = sources.slice(-3,-1)
+  assert.deepEqual(chime.buffer, contents('freesound_community-bing1-91919.mp3'))
+  assert.deepEqual(howl.buffer, contents('dragon-studio-wolf-howl-2-631469.mp3'))
+  assert.ok(!chime.stopped && !howl.stopped, 'combat does not cut off either cue')
   run('LootAudio.play("combatHit"); LootAudio.play("combatHit", 100)')
   assert.equal(impactTimers.size,1,'the counterattack waits for its impact')
   const [impactId, impact] = impactTimers.entries().next().value
@@ -162,6 +167,65 @@ test('live loot classifier and replay guard', async () => {
     lootSoundPriority({kind:'armor',tier:2,mod:'xp',xpBonus:10,modAmt:10}),
     lootSoundPriority({kind:'shield',tier:2,mod:'hp',modAmt:10})
   ])`),'[1,null,1,1]')
+})
+
+test('workshop and summoning cues occur only for completed visible actions', async () => {
+  const runtime = './helpers/node-game-runtime.cjs'
+  delete require.cache[require.resolve(runtime)]
+  const {run, context} = require(runtime)
+  context.fixture = require('./saves/Tester_start.json')
+  await run('loadContent()')
+  run(`loadGameFromObject(structuredClone(fixture),{isReplayInit:true});
+    replayRecording=false;replayPlaying=false;replaySimulationMode=false;replayAnimationsDisabled=false;
+    enemies=[];npcs=[];groundItems=[];occupied=new Set();
+    currentZ=-3;currentCave=-1;map=deepLevels[1].map;undergroundDiscovered=deepLevels[1].discovered;
+    globalThis.station=caveDecorations.find(p=>p.kind==='workshop'&&p.level===-3);
+    const approach=DIRS8.map(([dx,dy])=>({x:station.x+dx,y:station.y+dy}))
+      .find(p=>isWalkableForPlayer(p.x,p.y)&&Mining.lightCanReach(map,station.x,station.y,p.x,p.y,p.x,p.y));
+    player.x=approach.x;player.y=approach.y;player.hp=player.maxHp=1000;player.race='human';
+    player.equip={weapon:null,armor:null,shield:null};player.curseDebuffs=[];player.poisonTurns=0;
+    player.crafting=null;player.inventory=[createItem('shedSkin'),createItem('waspWax')];
+    enemyTurn=()=>{turnCount++};npcTurn=()=>{};log=()=>{};
+    globalThis.cues=[];LootAudio.play=cue=>cues.push(cue);
+    globalThis.work=(id,item,turns)=>{for(let i=0;i<turns;i++){
+      if(!Crafting.perform(station,id,item))throw Error('work failed')
+    }};`)
+  run("work('waterskin',undefined,4);Crafting.cancel()")
+  assert.equal(run('cues.length'),0,'cancelled work is silent')
+  run("work('waterskin',undefined,4)")
+  assert.equal(run('cues.length'),0,'work in progress is silent')
+  run("work('waterskin',undefined,1)")
+  assert.equal(run('JSON.stringify(cues)'),'["workshopComplete"]')
+  run(`const brass={...artifactGearBase('Brass Armor').base,kind:'armor',base:'Brass Armor'};
+    player.inventory.push(brass,makeArtifactTrinket('Mallet',ARTIFACT_EFFECTS[0],0,'salvage'));
+    work('salvage',brass,5)`)
+  assert.equal(run('JSON.stringify(cues)'),'["workshopComplete","workshopComplete"]')
+  run(`currentZ=0;map=surfaceMap;player.x=40;player.y=40;player.inventory=[];
+    for(let y=35;y<=45;y++)for(let x=35;x<=45;x++){
+      map[y][x]='grass';grasslandTrees.delete(keyXY(x,y))
+    }
+    cues.length=0;chance=()=>true;randInt=(low,high)=>low;
+    enemyIsVisibleOnMainView=()=>true;
+    globalThis.summoner=name=>{
+      enemies=[];occupied=new Set()
+      const template=ENEMY_TEMPLATE_BY_NAME[name]
+      const e=addEnemy({...template,baseName:name,x:42,y:40,homeX:42,homeY:40,
+        level:0,levelKind:'surface',alive:true,maxHp:template.hp,aware:true});
+      occupied.add(keyXY(e.x,e.y));return e
+    };`)
+  run(`const wolf=summoner('Wolf');
+    for(const [dx,dy] of DIRS8)map[wolf.y+dy][wolf.x+dx]='mountain';
+    if(tryEnemySummon(wolf))throw Error('blocked summon');
+    for(const [dx,dy] of DIRS8)map[wolf.y+dy][wolf.x+dx]='grass';`)
+  assert.equal(run('cues.length'),0,'blocked summon is silent')
+  assert.equal(run('tryEnemySummon(wolf)'),true)
+  assert.equal(run('tryEnemySummon(wolf)'),false)
+  assert.equal(run('JSON.stringify(cues)'),'["wolfHowl"]')
+  assert.equal(run("tryEnemySummon(summoner('Lich'))"),true)
+  assert.equal(run('JSON.stringify(cues)'),'["wolfHowl","magic"]')
+  run('enemyIsVisibleOnMainView=()=>false')
+  assert.equal(run("tryEnemySummon(summoner('Wolf'))"),true)
+  assert.equal(run('JSON.stringify(cues)'),'["wolfHowl","magic"]','unseen summon stays silent')
 })
 
 test('real loot and tool actions request the appropriate cues', async () => {
@@ -650,9 +714,12 @@ test('worker serves the regional soundtrack fallbacks and loot cues without a ne
   const sourceFiles = ['musicAudio.js','lootAudio.js']
   ctx.html=fs.readFileSync(path.join(root,'index.html'),'utf8')
   for (const name of sourceFiles) assert.ok(vm.runInContext('requiredFiles(html)',ctx).includes('./src/'+name))
-  assert.equal(assets.length,71)
+  assert.equal(assets.length,74)
   assert.ok(assets.includes('./audio/music/midnight-creeping.mp3'))
-  assert.equal(assets.filter(asset => asset.startsWith('./audio/sounds/')).length,68)
+  assert.equal(assets.filter(asset => asset.startsWith('./audio/sounds/')).length,71)
+  for (const name of ['freesound_community-bing1-91919.mp3',
+    'dragon-studio-wolf-howl-2-631469.mp3','ragecore29-htf-flesh-impact-1-480118.mp3'])
+    assert.ok(assets.includes('./audio/sounds/'+name))
   assert.ok(assets.includes('./audio/music/rpg_ambience_-_exploration.mp3'))
   assert.ok(assets.includes('./audio/music/dark-fantasy-gothic-dungeon.mp3'))
   for(const asset of assets){

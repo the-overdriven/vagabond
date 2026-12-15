@@ -3,7 +3,7 @@
 const CACHE_PREFIX = 'vagabond-';
 const RELEASE = new URL(self.location.href).searchParams.get('release');
 const RELEASE_ID = /^[a-f0-9]{40}$/i.test(RELEASE || '') ? RELEASE : null;
-const CACHE_REVISION = 190;
+const CACHE_REVISION = 191;
 const CACHE_VERSION = CACHE_PREFIX + (RELEASE_ID || 'local-' + CACHE_REVISION);
 const PRECACHE = CACHE_VERSION + '-precache';
 const RUNTIME = CACHE_VERSION + '-runtime';
@@ -107,6 +107,9 @@ const PRECACHE_URLS = [
   './audio/sounds/universfield-fast-swoosh-383967.mp3',
   './audio/sounds/universfield-character-fall-impact-352287.mp3',
   './audio/sounds/universfield-fatal-body-fall-thud-352716.mp3',
+  './audio/sounds/ragecore29-htf-flesh-impact-1-480118.mp3',
+  './audio/sounds/freesound_community-bing1-91919.mp3',
+  './audio/sounds/dragon-studio-wolf-howl-2-631469.mp3',
   './audio/sounds/tommasomotteran-game-over-orchestral-stinger-cartoon-defeat-546515.mp3',
   './audio/sounds/freesound_community-box-crash-106687.mp3',
   './img/tiles/boulder-underground-1.png',

@@ -65,7 +65,18 @@ describe('Once-only monster summoning', () => {
           resetSummonArena()
           const caster=makeSummoner(name)
           caster.hp=999; caster.atk=999; caster.def=999; caster.prefix='Champion'
-          summonCheck(tryEnemySummon(caster),'successful summon: '+name)
+          const play=LootAudio.play, visible=enemyIsVisibleOnMainView, sounds=[]
+          try {
+            replayAnimationsDisabled=false
+            LootAudio.play=cue=>sounds.push(cue)
+            enemyIsVisibleOnMainView=()=>true
+            summonCheck(tryEnemySummon(caster),'successful summon: '+name)
+            summonCheck(sounds.length===1 && sounds[0]===(name==='Wolf'?'wolfHowl':'magic'),
+              'visible summoner plays its own cue')
+            summonCheck(!tryEnemySummon(caster) && sounds.length===1,'spent summon is silent')
+          } finally {
+            LootAudio.play=play;enemyIsVisibleOnMainView=visible;replayAnimationsDisabled=true
+          }
           const children=enemies.filter(e=>e!==caster), t=ENEMY_TEMPLATE_BY_NAME[caster.summonSpecies]
           const strength=caster.summonStrength ?? 1
           if (name === 'Wolf') summonCheck(strength === 0.5, 'summoned Wolf uses half strength')

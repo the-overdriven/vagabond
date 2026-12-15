@@ -5269,7 +5269,8 @@ more difficult:
     const message = (casterTemplate.summonMsg ?? DEFAULT_SUMMON_MSG)
       .replace(/\bappear\b/g, amount === 1 ? 'appears' : 'appear')
       .replace(/<name>/g, enemy.name).replace(/<amount>/g, String(amount)).replace(/<species>/g, species)
-    if (enemyIsVisibleOnMainView(enemy)) playLootSound('magic')
+    if (enemyIsVisibleOnMainView(enemy))
+      playLootSound(casterTemplate.name === 'Wolf' ? 'wolfHowl' : 'magic')
     log(message, 'bad')
     return true
   }

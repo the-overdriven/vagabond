@@ -81,7 +81,13 @@ const LootAudio = (() => {
     ['armorChange', ['yodguard-inventory-open_close-3-540173.mp3']],
     ['weaponChange', ['freesound_community-quick-sword-draw-100618.mp3']],
     ['combatMiss', ['universfield-fast-swoosh-383967.mp3']],
-    ['enemyDeath', ['universfield-character-fall-impact-352287.mp3', 'universfield-fatal-body-fall-thud-352716.mp3']],
+    ['workshopComplete', ['freesound_community-bing1-91919.mp3']],
+    ['wolfHowl', ['dragon-studio-wolf-howl-2-631469.mp3']],
+    ['enemyDeath', [
+      'universfield-character-fall-impact-352287.mp3',
+      'universfield-fatal-body-fall-thud-352716.mp3',
+      'ragecore29-htf-flesh-impact-1-480118.mp3'
+    ]],
     ['playerDeath', ['tommasomotteran-game-over-orchestral-stinger-cartoon-defeat-546515.mp3']],
   ])
   const lootCues = new Set([1, 2, 3, 4, 'gearPickup', 'gold', 'paper', 'fallback',
@@ -90,13 +96,14 @@ const LootAudio = (() => {
     names.map(name => [name, lootCues.has(cue) ? `audio/sounds/loot/${name}` : `audio/sounds/${name}`])))
   const actionCues = new Set([
     'bowDrop', 'crateBreak', 'pickaxe', 'waterFill', 'drink', 'eat', 'armorChange', 'weaponChange',
-    'doorClose', 'doorBash', 'doorBreach', 'doorUnlock', 'doorOpen', 'doorLocked', 'bellRing', 'corpseLoot'
+    'doorClose', 'doorBash', 'doorBreach', 'doorUnlock', 'doorOpen', 'doorLocked', 'bellRing', 'corpseLoot',
+    'workshopComplete'
   ])
   const lastVariant = new Map()
   const combatCues = new Set([
     'combatHit', 'combatBlunt', 'combatPierce', 'combatSlash', 'combatGlance', 'combatBlock',
     'combatCritical', 'combatSlashCritical', 'disarm', 'combatMiss',
-    'arrowHit', 'projectileMiss', 'fireball', 'geomancy', 'magic'
+    'arrowHit', 'projectileMiss', 'fireball', 'geomancy', 'magic', 'wolfHowl'
   ])
   const active = new Map()
   const activeCombat = new Set()

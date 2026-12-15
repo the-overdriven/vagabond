@@ -47,13 +47,17 @@ describe('Workshop crafting and Waterskins', () => {
     cy.get('#campOverlay').should('contain.text','Wasp Wax: 0/1')
     cy.contains('#campOverlay button','Craft · 5 turns').should('be.disabled')
     cy.contains('#campOverlay button','Close').click()
-    cy.window().then(win=>win.eval('addInventoryItem("waspWax");lootSkeletonOrForage()'))
+    cy.window().then(win=>win.eval(`addInventoryItem("waspWax");lootSkeletonOrForage();
+      window.workshopSounds=[];window.originalWorkshopPlay=LootAudio.play;
+      LootAudio.play=cue=>workshopSounds.push(cue);replayAnimationsDisabled=false`))
     cy.contains('#campOverlay button','Craft · 5 turns').should('be.enabled').click()
     cy.window().should(win=>{
       expect(win.eval('player.inventory.filter(i=>i.kind==="waterskin").length')).to.eq(1)
       expect(win.eval('turnCount-started')).to.eq(5)
       expect(win.eval('player.inventory.some(i=>i.kind==="shedSkin"||i.kind==="waspWax")')).to.eq(false)
+      expect(win.eval('workshopSounds.filter(cue=>cue==="workshopComplete").length')).to.eq(1)
     })
+    cy.window().then(win=>win.eval('LootAudio.play=originalWorkshopPlay;replayAnimationsDisabled=true'))
   })
   it('shows the result of Salvage before dismantling the selected item', () => {
     cy.window().then(win=>win.eval(`(() => {
@@ -126,8 +130,9 @@ describe('Workshop crafting and Waterskins', () => {
   it('interrupts work without consuming ingredients and forbids cross-floor interaction',()=>{
     cy.window().then(win=>win.eval(`(() => {
       addInventoryItem('waspWax')
-      const originalTurn=enemyTurn,originalNpc=npcTurn
+      const originalTurn=enemyTurn,originalNpc=npcTurn,play=LootAudio.play,sounds=[]
       try{
+        replayAnimationsDisabled=false;LootAudio.play=cue=>sounds.push(cue)
         enemyTurn=()=>{turnCount++};npcTurn=()=>{}
         checkWorkshop(Crafting.perform(testWorkshop,'waterskin'),'work started')
         checkWorkshop(player.crafting.progress===1,'one committed turn')
@@ -137,7 +142,10 @@ describe('Workshop crafting and Waterskins', () => {
           'damage interrupts despite recovery')
         currentZ=-4
         checkWorkshop(!Crafting.perform(testWorkshop,'waterskin'),'same coordinates on another floor are not a workshop')
-      } finally {enemyTurn=originalTurn;npcTurn=originalNpc}
+        checkWorkshop(!sounds.includes('workshopComplete'),'unfinished and invalid work is silent')
+      } finally {
+        enemyTurn=originalTurn;npcTurn=originalNpc;LootAudio.play=play;replayAnimationsDisabled=true
+      }
     })()`))
   })
   it('fills individual skins from rivers and shares the ordinary food recovery cap',()=>{

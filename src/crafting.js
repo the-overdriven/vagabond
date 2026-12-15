@@ -120,6 +120,7 @@ const Crafting = (() => {
         interrupt();log('Crafting is interrupted. Your materials are intact.','info')
       } else if (++job.progress===workTurns(id)) {
         finishJob(job,item)
+        playLootSound('workshopComplete')
         interrupt()
       }
       updateHud();render();runAnimationLoop()
