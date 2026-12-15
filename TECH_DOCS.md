@@ -12673,8 +12673,10 @@ Rocky ground extends several grass tiles from mountains and volcanoes,
 thinning with distance. Smaller patches occur near caves, hills and boulders.
 Open plains have sparse loose stones. Earth and gravel blend into the grass
 beneath individual trees. These details are cosmetic and sit below tracks
-and items. Grass keeps its original palette through dusk. All grass variants
-and mixed shores darken at sunset (turn 500) and brighten at dawn (turn 0).
+and items. Grass and hills keep their original palettes through dusk. All grass
+and hill variants, including snowy hills, darken at sunset (turn 500) and
+restore their daylight palettes at dawn (turn 0). Mixed shores that include
+grass follow the same cycle.
 
 Grass extends over snow and sand, and snow extends over sand. Each boundary
 has a continuous rim followed by intact texture patches across the first

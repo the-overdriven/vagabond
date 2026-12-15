@@ -14802,16 +14802,29 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     }
   }
 
+  function usesNightTerrainPalette(image) {
+    const tiles = RENDER_STYLE?.terrainTiles
+    const grass = tiles?.grass
+    if (grass && (image === preloadedImages.get(grass.image) ||
+        grass.variants?.some(path => image === preloadedImages.get(path)))) return true
+    for (const hill of [tiles?.hill, tiles?.hillSnow]) {
+      if (hill && (image === preloadedImages.get(hill.image) ||
+          image === preloadedImages.get(hill.singleImage) ||
+          image === preloadedImages.get(hill.leftImage) ||
+          image === preloadedImages.get(hill.middleImage) ||
+          image === preloadedImages.get(hill.rightImage))) return true
+    }
+    return false
+  }
+
   function scaledVisualCanvas(image, scale, filter = '', contain = false) {
     let byScale = scaledVisualCache.get(image)
     if (!byScale) {
       byScale = new Map()
       scaledVisualCache.set(image, byScale)
     }
-    const grass = RENDER_STYLE?.terrainTiles?.grass
-    const nightGrass = worldIsNight() && grass && (image === preloadedImages.get(grass.image) ||
-      grass.variants?.some(path => image === preloadedImages.get(path)))
-    const key = TILE_PX + '|' + scale + '|' + filter + '|' + contain + (nightGrass ? '|night' : '')
+    const nightTerrain = worldIsNight() && usesNightTerrainPalette(image)
+    const key = TILE_PX + '|' + scale + '|' + filter + '|' + contain + (nightTerrain ? '|night' : '')
     if (byScale.has(key)) return cachedSpriteCanvas(byScale, key)
 
     const size = Math.max(1, Math.round(TILE_PX * scale))
@@ -14826,7 +14839,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const drawWidth = contain ? Math.max(1, Math.round(size * (image.naturalWidth || image.width) / maxDimension)) : size
     const drawHeight = contain ? Math.max(1, Math.round(size * (image.naturalHeight || image.height) / maxDimension)) : size
     cctx.drawImage(image, Math.round((size - drawWidth) / 2), Math.round((size - drawHeight) / 2), drawWidth, drawHeight)
-    if (nightGrass) {
+    if (nightTerrain) {
       const raster = cctx.getImageData(0, 0, size, size)
       const data = raster.data
       for (let i = 0; i < data.length; i += 4) {

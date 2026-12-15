@@ -87,15 +87,23 @@ describe('Animated terrain rendering', () => {
         const names = ['grass', 'sand', 'snow', 'swamp']
         const savedTurn = turnCount
         try {
-          const image = resolveVisualImage(RENDER_STYLE.terrainTiles.grass)
-          const grassAt = phase => {
-            turnCount = worldCycleStartTurn + phase
-            return terrainPixels(scaledVisualCanvas(image,1))
+          for (const name of ['grass','hill','hillSnow']) {
+            const visual = RENDER_STYLE.terrainTiles[name]
+            const paths = new Set([visual.image,visual.leftImage,visual.middleImage,
+              visual.rightImage].filter(Boolean))
+            for (const path of paths) {
+              const image = resolveVisualImage({image:path})
+              const pixelsAt = phase => {
+                turnCount = worldCycleStartTurn + phase
+                return terrainPixels(scaledVisualCanvas(image,1))
+              }
+              const day = pixelsAt(499), night = pixelsAt(500), dawn = pixelsAt(1000)
+              if (!day.some((value,i) => i%4 === 1 && value > night[i]) ||
+                  !day.every((value,i) => value === dawn[i] &&
+                    (i%4 !== 3 || value === night[i])))
+                throw Error(name + ' palette must follow sunset and dawn and preserve alpha')
+            }
           }
-          const day = grassAt(499), night = grassAt(500), dawn = grassAt(1000)
-          if (!day.some((value,i) => i%4 === 1 && value > night[i]) ||
-              !day.every((value,i) => value === dawn[i]))
-            throw Error('Grass palette must follow sunset and dawn')
         } finally {
           turnCount = savedTurn
         }
