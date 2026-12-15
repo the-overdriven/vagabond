@@ -86,7 +86,7 @@ const MusicAudio = (() => {
 
   function currentPlaylist() {
     if (currentZ < 0) return underworld
-    return worldIsNight() ? overworldNight : overworld
+    return (worldIsNight() || worldIsDawn()) ? overworldNight : overworld
   }
 
   function allowed() {

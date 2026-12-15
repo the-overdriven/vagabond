@@ -659,7 +659,7 @@ test('soundtrack waits for interaction, advances immediately and shares mute', a
   }
   const ctx=vm.createContext({document,window:{Audio:MockAudio},
     localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},
-    currentZ:0,night:false,worldIsNight:()=>ctx.night,replayPlaying:false,replaySimulationMode:false,replayAnimationsDisabled:false,
+    currentZ:0,night:false,dawn:false,worldIsNight:()=>ctx.night,worldIsDawn:()=>ctx.dawn,replayPlaying:false,replaySimulationMode:false,replayAnimationsDisabled:false,
     Date:{now:()=>now},setTimeout:(fn,ms)=>{timers.set(++timerId,{fn,at:now+ms});return timerId},
     clearTimeout:id=>timers.delete(id)})
   const run=code=>vm.runInContext(code,ctx)
@@ -745,8 +745,13 @@ test('soundtrack waits for interaction, advances immediately and shares mute', a
   assert.equal(audio.file,caveTrack,'dawn below ground preserves the track')
   run('night=true; currentZ=0; MusicAudio.syncPlaylist()'); await settle()
   assert.equal(audio.file,nightTrack,'surfacing at night restores the night playlist')
-  run('night=false; MusicAudio.syncPlaylist()'); await settle()
-  assert.equal(audio.file,surfaceTrack,'dawn changes tracks at the same depth')
+  run('night=false; dawn=true; MusicAudio.syncPlaylist()'); await settle()
+  assert.equal(audio.file,nightTrack,'dawn preserves night music')
+  run('currentZ=-1; MusicAudio.syncPlaylist()'); await settle()
+  run('currentZ=0; MusicAudio.syncPlaylist()'); await settle()
+  assert.equal(audio.file,nightTrack,'surfacing during dawn uses night music')
+  run('dawn=false; MusicAudio.syncPlaylist()'); await settle()
+  assert.equal(audio.file,surfaceTrack,'full daylight changes tracks at the same depth')
   assert.equal(audio.paused,false)
 })
 
@@ -791,7 +796,7 @@ test('each regional playlist shuffles separately and plays only its assigned tra
     const expected = filenames.map(file => 'audio/music/'+encodeURIComponent(file))
     for (const file of filenames) assert.ok(credits.includes('`'+file+'`') ||
       credits.includes('`audio/music/'+file+'`'),`missing music credit: ${file}`)
-    const ctx = vm.createContext({document:{hidden:false},window:{},currentZ:z,worldIsNight:()=>night,
+    const ctx = vm.createContext({document:{hidden:false},window:{},currentZ:z,worldIsNight:()=>night,worldIsDawn:()=>false,
       replayPlaying:false,replaySimulationMode:false,replayAnimationsDisabled:false})
     const run = code => vm.runInContext(code,ctx)
     run(`

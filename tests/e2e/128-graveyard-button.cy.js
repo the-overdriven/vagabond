@@ -102,7 +102,12 @@ describe('Compact HUD buttons', () => {
           /audio\/music\/(rising-moon|midnight-creeping(?:-in-the-alchemy-lab)?|exploration-theme)\.mp3$/
         )
         expect(soundtrack.paused).to.equal(false)
+        const nightTrack = soundtrack.src
         win.eval('turnCount = worldCycleStartTurn + DAY_CYCLE_TURNS; render(performance.now())')
+        expect(soundtrack.src).to.equal(nightTrack)
+        win.eval('turnCount += DAWN_SIGHT_TURNS - 1; render(performance.now())')
+        expect(soundtrack.src).to.equal(nightTrack)
+        win.eval('turnCount++; render(performance.now())')
         expect(soundtrack.src).to.equal(surfaceTrack)
         expect(soundtrack.paused).to.equal(false)
       } finally {
