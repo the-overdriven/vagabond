@@ -12669,13 +12669,21 @@ moving; flying creatures remain visible above them. Rocky terrain overrides any
 stale forest underlay; rocks and trees are never composited on the same
 background tile. Per-tile desaturation filters are deliberately omitted to keep
 movement responsive. Terrain transition rendering is cosmetic and deterministic.
-Grass, sand, snow and swamp boundaries use shared cell-center biome weights,
-sharpened to retain distinct textures with a soft edge. Swamp boundaries
-follow uneven, continuous contours rather than straight tile edges.
-Neighboring tiles agree on the same contour at convex and concave corners.
-The resulting opaque ground is cached by local biome layout and zoom, with a
-bounded cache. Water contributes no land-biome weight; remaining land weights
-are normalized consistently on both sides of shoreline junctions. Water and
+Rocky ground extends several grass tiles from mountains and volcanoes,
+thinning with distance. Smaller patches occur near caves, hills and boulders.
+Open plains have sparse loose stones. Earth and gravel blend into the grass
+beneath individual trees. These details are cosmetic and sit below tracks
+and items. Grass keeps its original palette through dusk. All grass variants
+and mixed shores darken at sunset (turn 500) and brighten at dawn (turn 0).
+
+Grass extends over snow and sand, and snow extends over sand. Each boundary
+has a continuous rim followed by intact texture patches across the first
+neighboring tile, fading into the second. Grass stays continuous beneath
+forest edges. Broad patches alternate with smoother stretches along each
+boundary. Their shape follows world coordinates across corners, three-way
+joins and zoom levels. Swamp retains a wider soft transition. Its
+boundary centers share half their weight with adjacent dry materials. Water
+adds no land weight. Mixed banks use the same material field. Water and
 surface ice keep their full base texture. A continuous contour interpolates
 neighboring land and water cells. Small world-coordinate variations break up
 straight banks, while each water tile keeps its center and mixed shores use

@@ -14808,7 +14808,10 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       byScale = new Map()
       scaledVisualCache.set(image, byScale)
     }
-    const key = TILE_PX + '|' + scale + '|' + filter + '|' + contain
+    const grass = RENDER_STYLE?.terrainTiles?.grass
+    const nightGrass = worldIsNight() && grass && (image === preloadedImages.get(grass.image) ||
+      grass.variants?.some(path => image === preloadedImages.get(path)))
+    const key = TILE_PX + '|' + scale + '|' + filter + '|' + contain + (nightGrass ? '|night' : '')
     if (byScale.has(key)) return cachedSpriteCanvas(byScale, key)
 
     const size = Math.max(1, Math.round(TILE_PX * scale))
@@ -14823,6 +14826,18 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const drawWidth = contain ? Math.max(1, Math.round(size * (image.naturalWidth || image.width) / maxDimension)) : size
     const drawHeight = contain ? Math.max(1, Math.round(size * (image.naturalHeight || image.height) / maxDimension)) : size
     cctx.drawImage(image, Math.round((size - drawWidth) / 2), Math.round((size - drawHeight) / 2), drawWidth, drawHeight)
+    if (nightGrass) {
+      const raster = cctx.getImageData(0, 0, size, size)
+      const data = raster.data
+      for (let i = 0; i < data.length; i += 4) {
+        const green = data[i + 1]
+        const moss = Math.max(0, green - data[i + 2])
+        data[i] = data[i] * 0.84 - moss * 0.16
+        data[i + 1] = green * 0.82
+        data[i + 2] = data[i + 2] * 0.86 + moss * 0.19
+      }
+      cctx.putImageData(raster, 0, 0)
+    }
     return rememberSpriteCanvas(byScale, key, cached)
   }
 
@@ -15216,28 +15231,107 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     return pixels
   }
 
+  const surfaceMaterials = ['grass','sand','snow','swamp']
+
+  // Each of the nine centers needs its own immediate neighbors. Read the
+  // outer ring once so adjoining tiles agree on every shared center.
   function surfaceBlendBiomes(center,x,y,terrain=map) {
-    const biomes=[]
-    for (let dy=-1;dy<=1;dy++) for (let dx=-1;dx<=1;dx++)
-      biomes.push(dx || dy ? visibleSurfaceTransitionBiomeAt(x+dx,y+dy,terrain) : center)
+    const grid = []
+    for (let dy=-2;dy<=2;dy++) for (let dx=-2;dx<=2;dx++)
+      grid.push(dx || dy ? visibleSurfaceTransitionBiomeAt(x+dx,y+dy,terrain) : center)
+    const biomes = [6,7,8,11,12,13,16,17,18].map(i => grid[i])
+    biomes.materialMasks = surfaceMaterialMasks(grid,5)
     return biomes
   }
 
+  function surfaceMaterialMasks(grid,width) {
+    const masks = []
+    const start = (width-3)/2
+    for (let y=start;y<start+3;y++) for (let x=start;x<start+3;x++) {
+      let mask = 0
+      if (grid[y*width+x]) {
+        for (let j=Math.max(0,y-1);j<=Math.min(width-1,y+1);j++)
+          for (let i=Math.max(0,x-1);i<=Math.min(width-1,x+1);i++)
+            mask |= 1 << (surfaceMaterials.indexOf(grid[j*width+i])+1)
+      }
+      masks.push(mask & ~1)
+    }
+    return masks
+  }
+
   function surfaceGroundBlend(tileKey,x,y,terrain=map) {
-    if (terrain !== surfaceMap || !['grass','sand','snow','swamp'].includes(tileKey)) return null
+    if (terrain !== surfaceMap || !surfaceMaterials.includes(tileKey)) return null
+    // Skip mask construction in the common case of uninterrupted open ground.
+    let uniform = true
+    for (let j=y-2;j<=y+2 && uniform;j++) {
+      for (let i=x-2;i<=x+2;i++) {
+        if (terrain[j]?.[i] !== tileKey) {
+          uniform = false
+          break
+        }
+      }
+    }
+    if (uniform) return null
     const biomes=surfaceBlendBiomes(tileKey,x,y,terrain)
-    // Water contributes no land biome, rather than borrowing the current
-    // cell's biome differently on either side of the same shoreline vertex.
-    return biomes.some(b => b && b !== tileKey) ? biomes : null
+    if (biomes.some(name => name && name !== tileKey)) return biomes
+    const ownBit = 2 << surfaceMaterials.indexOf(tileKey)
+    return biomes.materialMasks.some(mask => mask & ~ownBit) ? biomes : null
+  }
+
+  // Periodic value noise shares the eight-tile phase used by ground and banks.
+  // Anchor the warp at cell centers so even isolated tiles keep their material.
+  function surfaceSplatNoise(x, y, frequency, smooth = false) {
+    const mask = 8 * frequency - 1
+    const sx = x * frequency, sy = y * frequency
+    const ix = Math.floor(sx), iy = Math.floor(sy)
+    let u = sx - ix, v = sy - iy
+    if (smooth) {
+      u = u*u*(3-2*u)
+      v = v*v*(3-2*v)
+    }
+    const top = splatSample(ix, iy, mask) * (1-u) + splatSample(ix+1, iy, mask) * u
+    const bottom = splatSample(ix, iy+1, mask) * (1-u) + splatSample(ix+1, iy+1, mask) * u
+    return top * (1-v) + bottom * v
+  }
+
+  function splatSample(x, y, mask) {
+    let hash = Math.imul(x & mask, 374761393) ^ Math.imul(y & mask, 668265263)
+    hash = Math.imul(hash ^ (hash >>> 13), 1274126177)
+    return hash / 2147483648
+  }
+
+  function surfaceSplatOffset(x, y) {
+    return 0.18 * surfaceSplatNoise(x, y, 2) +
+      0.09 * surfaceSplatNoise(x, y, 8) + 0.055 * surfaceSplatNoise(x, y, 32)
+  }
+
+  // Vary detail along stretches of the boundary, never per tile.
+  function dryPatchThreshold(x, y) {
+    const detail = .5 + .5*surfaceSplatNoise(x+2,y+5,.5,true)
+    const contour = surfaceSplatNoise(x,y,2,true)
+    const lobes = surfaceSplatNoise(x+1,y+3,4,true)
+    const flecks = surfaceSplatNoise(x,y,8,true)
+    return .5 + .32*contour + detail*(.12*lobes + .05*flecks)
+  }
+
+  function rimCoverage(biomes,base,dx,dy,name) {
+    const distance = Math.min(
+      biomes[base] === name ? Math.max(dx,dy) : 1,
+      biomes[base+1] === name ? Math.max(1-dx,dy) : 1,
+      biomes[base+3] === name ? Math.max(dx,1-dy) : 1,
+      biomes[base+4] === name ? Math.max(1-dx,1-dy) : 1)
+    return Math.min(1,(1-distance)/.38)
   }
 
   function surfaceGroundBlendCanvas(biomes, groundX = 0, groundY = 0) {
     const size=TILE_PX
-    const uneven=biomes.includes('swamp') && biomes.some(b => b && b !== 'swamp')
-    const key=size+'|'+(uneven ? groundX+','+groundY+'|' : '')+biomes.join(',')
+    const masks = biomes.materialMasks || surfaceMaterialMasks(biomes,3)
+    const uneven = masks.some(mask => mask & (mask-1))
+    const key = [size,worldIsNight(),uneven ? groundX : 0,uneven ? groundY : 0,
+      ...biomes,...masks].join('|')
     let canvas=getSurfaceBlend(surfaceGroundBlendCache, key)
     if (!canvas) {
-      const names=['grass','sand','snow','swamp'], textures=[]
+      const names=surfaceMaterials, textures=[]
       for (const name of names) {
         const image=resolveVisualImage(RENDER_STYLE.terrainTiles[name])
         if (!image) return null
@@ -15249,34 +15343,79 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       const cctx=optionalCanvasContext(canvas, 'ground blend')
       if (!cctx) return null
       const pixels=cctx.createImageData(size,size)
-      // Shared cell-center weights give both sides of every boundary the same
-      // contour. Sharpening retains distinct ground textures with a soft edge.
-      // Resolve neighbourhood biome indexes once per texture. Reuse four
-      // scalar accumulators instead of allocating arrays/callbacks per pixel.
-      const biomeIndexes = biomes.map(biome => names.indexOf(biome))
+      const grass = names.indexOf('grass'), sand = names.indexOf('sand')
+      const snow = names.indexOf('snow'), swamp = names.indexOf('swamp')
+      const softBank = masks.some(mask => mask & (2 << swamp))
+      const centers = biomes.map((name,index) => {
+        const own = names.indexOf(name)
+        const weights = [0,0,0,0]
+        if (own < 0) return weights
+        const adjacent = masks[index] & ~(2 << own)
+        const neighbors = names.map((_,k) => k).filter(k => adjacent & (2 << k))
+        if (own === swamp) {
+          weights[swamp] = neighbors.length ? .5 : 1
+          for (const k of neighbors) weights[k] = .5/neighbors.length
+          return weights
+        }
+        weights[swamp] = neighbors.includes(swamp) ? .5 : 0
+        const dry = 1-weights[swamp]
+        const patches = neighbors.filter(k => k === grass || (own === sand && k === snow))
+        weights[own] = patches.length ? dry*.5 : dry
+        for (const k of patches) weights[k] = dry*.5/patches.length
+        return weights
+      })
       const weights = [0,0,0,0]
       for (let y=0;y<size;y++) for (let x=0;x<size;x++) {
-        let gx=(x+0.5)/size+0.5, gy=(y+0.5)/size+0.5
-        if (uneven) {
-          const wx=(groundX+(x+0.5)/size)*Math.PI/4
-          const wy=(groundY+(y+0.5)/size)*Math.PI/4
-          gx+=0.11*Math.sin(3*wx+5*wy)+0.045*Math.sin(7*wx-4*wy)
-          gy+=0.09*Math.cos(5*wx-3*wy)+0.04*Math.cos(4*wx+7*wy)
-        }
-        const ix=Math.floor(gx), iy=Math.floor(gy), fx=gx-ix, fy=gy-iy
+        const u=(x+0.5)/size, v=(y+0.5)/size
+        const ix=Math.floor(u+0.5), iy=Math.floor(v+0.5)
+        let fx=u+0.5-ix, fy=v+0.5-iy
         const base=iy*3+ix
-        const b00=biomeIndexes[base], b10=biomeIndexes[base+1]
-        const b01=biomeIndexes[base+3], b11=biomeIndexes[base+4]
-        weights[0]=weights[1]=weights[2]=weights[3]=0
-        if (b00>=0) weights[b00]+=(1-fx)*(1-fy)
-        if (b10>=0) weights[b10]+=fx*(1-fy)
-        if (b01>=0) weights[b01]+=(1-fx)*fy
-        if (b11>=0) weights[b11]+=fx*fy
-        const p0=weights[0]**12,p1=weights[1]**12,p2=weights[2]**12,p3=weights[3]**12
-        const total=p0+p1+p2+p3,i=(y*size+x)*4
+        if (uneven && softBank && (centers[base][swamp] || centers[base+1][swamp] ||
+            centers[base+3][swamp] || centers[base+4][swamp])) {
+          const wx=groundX+u, wy=groundY+v
+          fx+=3*fx*(1-fx)*surfaceSplatOffset(wx,wy)
+          fy+=3*fy*(1-fy)*surfaceSplatOffset(wy+3,wx+5)
+        }
+        for (let k=0;k<4;k++) {
+          const top = centers[base][k]*(1-fx) + centers[base+1][k]*fx
+          const bottom = centers[base+3][k]*(1-fx) + centers[base+4][k]*fx
+          weights[k] = top*(1-fy) + bottom*fy
+        }
+        // Apply the snow rim first so grass wins at three-way corners.
+        const dx = u+.5-ix, dy = v+.5-iy
+        if (weights[snow] && weights[sand]) {
+          const transfer = weights[sand]*rimCoverage(biomes,base,dx,dy,'snow')
+          weights[sand] -= transfer
+          weights[snow] += transfer
+        }
+        if (weights[grass] && (weights[sand] || weights[snow])) {
+          const cover = rimCoverage(biomes,base,dx,dy,'grass')
+          weights[grass] += (weights[sand]+weights[snow])*cover
+          weights[sand] *= 1-cover
+          weights[snow] *= 1-cover
+        }
+        const dry = weights[0]+weights[1]+weights[2]
+        const wet = weights[swamp]
+        const total = dry+wet
         if (!total) continue
-        for(let c=0;c<3;c++)pixels.data[i+c]=Math.round((p0*textures[0][i+c]+p1*textures[1][i+c]+
-          p2*textures[2][i+c]+p3*textures[3][i+c])/total)
+
+        // Coherent thresholds pick whole patches of the original raster.
+        // Sample in world space so the patches survive zoom and tile seams.
+        let material = 0
+        if (dry && weights[0] !== dry) {
+          if (weights[1] === dry) material = 1
+          else if (weights[2] === dry) material = 2
+          else {
+            const wx = groundX+u, wy = groundY+v
+            const threshold = dryPatchThreshold(wx,wy)
+            const pick = threshold*dry
+            if (pick >= weights[0]) material = pick < weights[0]+weights[1] ? 1 : 2
+          }
+        }
+        const source = textures[material]
+        const i = (y*size+x)*4
+        for (let c=i;c<i+3;c++)
+          pixels.data[c] = wet ? Math.round((dry*source[c]+wet*textures[swamp][c])/total) : source[c]
         pixels.data[i+3]=255
       }
       cctx.putImageData(pixels,0,0)
@@ -15329,8 +15468,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   function drawSurfaceShoreBlend(px, py, visual, iceEdge = false) {
     const size = TILE_PX, biomes = iceEdge ? visual.iceEdge : visual.shoreBlend
     const {shoreX, shoreY} = visual
-    const key = [size, shoreX, shoreY, visual.riverBank, iceEdge,
-      !!visual.enclosedBank, !!visual.poolBank, ...biomes].join(',')
+    const key = [size, worldIsNight(), shoreX, shoreY, visual.riverBank, iceEdge,
+      !!visual.enclosedBank, !!visual.poolBank, ...biomes, ...(biomes.materialMasks || [])].join(',')
     let canvas = getSurfaceBlend(surfaceShoreBlendCache, key)
     if (!canvas) {
       const ice = iceEdge && resolveVisualImage(RENDER_STYLE.terrainTiles.ice)
@@ -15671,8 +15810,129 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     }
     if (depth === 0 && baseTileKey) drawDiagonalWaterLandCorners(px, py, mx, my, terrain)
     const drewMain = drawSurfaceVisualLayer(px, py, visual)
+    if (drewMain && depth === 0 && terrain === surfaceMap && tileKey === 'grass' &&
+        terrain[my]?.[mx] === 'grass')
+      drawScree(px,py,mx,my,terrain)
     if (depth === 0 && !baseTileKey) drawDiagonalWaterLandCorners(px, py, mx, my, terrain)
     return drewBase || drewMain
+  }
+
+  // Tile-sized cosmetic overlays, sampled on a fixed pixel grid at every zoom.
+  const screeCache = new Map()
+  const screeSize = 24
+  const screeInfluence = {
+    mountain: .86, snowmountain: .8, volcano: .84, caveentrance: .57,
+    hill: .42, boulder: .31
+  }
+
+  function screeNoise(x, y, scale, salt) {
+    const ix = Math.floor(x / scale), iy = Math.floor(y / scale)
+    const u = x / scale - ix, v = y / scale - iy
+    const top = (1-u)*worldDecorationRoll(ix,iy,salt) + u*worldDecorationRoll(ix+1,iy,salt)
+    const bottom = (1-u)*worldDecorationRoll(ix,iy+1,salt) + u*worldDecorationRoll(ix+1,iy+1,salt)
+    return top*(1-v) + bottom*v
+  }
+
+  function screeCorner(x, y, terrain) {
+    let rock = 0
+    for (let j=y-1; j<=y; j++) for (let i=x-1; i<=x; i++) {
+      const tile = terrain[j]?.[i]
+      if (tile === 'village' || tile === 'temple') return 0
+      rock = Math.max(rock, screeInfluence[tile] || 0)
+    }
+    // Sample the mountain apron at shared vertices, including beyond the first row.
+    const field = screeNoise(x,y,3,812)
+    let nearest = 16
+    for (let j=y-4; j<=y+3; j++) for (let i=x-4; i<=x+3; i++) {
+      const tile = terrain[j]?.[i]
+      if (tile !== 'mountain' && tile !== 'snowmountain' && tile !== 'volcano') continue
+      nearest = Math.min(nearest, (i+.5-x)**2 + (j+.5-y)**2)
+    }
+    const foothill = .93 + .48*(field-.5) - .245*Math.sqrt(nearest)
+    if (rock >= .57) return Math.max(rock,foothill)
+    if (nearest < 16) return Math.max(0,foothill)
+    if (rock > 0 && field > .67) return rock
+    return 0
+  }
+
+  function paintScreeStone(context, x, y, width, moss) {
+    const height = Math.ceil(width*.6)
+    context.fillStyle = '#211e1ba8'
+    context.fillRect(x,y+height-1,width-1,1)
+    context.fillStyle = '#45433b'
+    context.fillRect(x,y+1,width,height-1)
+    context.fillStyle = moss ? '#656442' : '#736e60'
+    context.fillRect(x+1,y,width-1,height-1)
+    context.fillStyle = moss ? '#79784d' : '#928878'
+    context.fillRect(x+1,y,Math.ceil(width*.4),1)
+  }
+
+  function makeScreeTile(x, y, terrain) {
+    const nw = screeCorner(x,y,terrain), ne = screeCorner(x+1,y,terrain)
+    const sw = screeCorner(x,y+1,terrain), se = screeCorner(x+1,y+1,terrain)
+    const peak = Math.max(nw,ne,sw,se)
+    const scatter = worldDecorationRoll(x,y,815)
+    if (peak <= 0 && (scatter > .012 ||
+        DIRS8.some(([dx,dy]) => terrain[y+dy]?.[x+dx] !== 'grass'))) return null
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = screeSize
+    const brush = optionalCanvasContext(canvas, 'rocky ground')
+    if (!brush) return null
+    const raster = brush.createImageData(screeSize,screeSize)
+    const pixels = raster.data
+    // Fade back into the existing land splat before a different biome begins.
+    const left = terrain[y][x-1] === 'grass', right = terrain[y][x+1] === 'grass'
+    const up = terrain[y-1]?.[x] === 'grass', down = terrain[y+1]?.[x] === 'grass'
+    if (peak > 0) for (let j=0; j<screeSize; j++) for (let i=0; i<screeSize; i++) {
+      const u = (i+.5)/screeSize, v = (j+.5)/screeSize
+      const wx = x*screeSize+i, wy = y*screeSize+j
+      const dx = Math.min(u,1-u)*4, dy = Math.min(v,1-v)*4
+      const diagonal = terrain[y+(v<.5?-1:1)]?.[x+(u<.5?-1:1)]
+      const edge = Math.min((u<.5?left:right) ? 1 : dx, (v<.5?up:down) ? 1 : dy,
+        diagonal === 'grass' ? 1 : Math.max(dx,dy))
+      const base = (nw*(1-u)+ne*u)*(1-v) + (sw*(1-u)+se*u)*v
+      const grain = worldDecorationRoll(wx,wy,816)
+      const ridges = screeNoise(wx,wy,5,817)
+      const amount = base * (.65 + ridges*.7 + (grain-.5)*.42)
+      if (amount <= .12) continue
+      // Translucent earth keeps the grass texture visible between gravel flecks.
+      const chip = grain > .93 - .14*amount
+      const shade = (ridges-.5)*29 + (grain-.5)*21
+      const offset = (j*screeSize+i)*4
+      pixels[offset] = (chip ? 97 : 72) + shade
+      pixels[offset+1] = (chip ? 92 : 56) + shade
+      pixels[offset+2] = (chip ? 80 : 40) + shade
+      pixels[offset+3] = edge*Math.min(chip ? 218 : 166,(amount-.12)*315)
+    }
+    brush.putImageData(raster,0,0)
+    const density = Math.max(0,Math.min(1,(nw+ne+sw+se)/4))
+    if (scatter < .012 + density*.48) {
+      const sx = 3 + Math.floor(worldDecorationRoll(x,y,818)*13)
+      const sy = 4 + Math.floor(worldDecorationRoll(x,y,819)*14)
+      const width = 3 + Math.floor(worldDecorationRoll(x,y,820)*3)
+      paintScreeStone(brush,sx,sy,width,worldDecorationRoll(x,y,821)<.28)
+      if (density > .35) paintScreeStone(brush,sx+width-1,sy-2,2,false)
+    }
+    return canvas
+  }
+
+  let screeMap = null
+  function drawScree(px, py, x, y, terrain) {
+    if (screeMap !== terrain) {
+      screeCache.clear()
+      screeMap = terrain
+    }
+    const key = WORLD_SEED + '|' + x + ',' + y
+    let entry = screeCache.get(key)
+    if (entry) screeCache.delete(key)
+    if (!entry ||
+        DIRS8.some(([dx,dy],i) => terrain[y+dy]?.[x+dx] !== entry.neighbors[i])) {
+      entry = {neighbors:DIRS8.map(([dx,dy]) => terrain[y+dy]?.[x+dx]),
+        canvas:makeScreeTile(x,y,terrain)}
+    }
+    screeCache.set(key,entry)
+    if (screeCache.size > 2048) screeCache.delete(screeCache.keys().next().value)
+    if (entry.canvas) ctx.drawImage(entry.canvas,px,py,TILE_PX,TILE_PX)
   }
 
   function swampSceneryAt(x, y, terrain = surfaceMap) {

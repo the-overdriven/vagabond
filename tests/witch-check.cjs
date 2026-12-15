@@ -309,16 +309,16 @@ test('swamp ground blend uses swamp pixels instead of grass underlay', async () 
       const plains=surfaceGroundBlendCanvas(['grass','grass','sand',
         'grass','grass','sand','grass','grass','sand'])
       const color=(source,x,y)=>Array.from(source.pixels.slice((y*size+x)*4,(y*size+x)*4+3))
-      const boundary=[]
-      for(let y=2;y<size-2;y++){
-        let edge=0
-        while(edge<size*2 && color(edge<size?canvas:next,edge%size,y)[0]<=23)edge++
-        boundary.push(edge)
-      }
-      return {center:color(canvas,Math.floor(size/2),Math.floor(size/2)),
-        border:color(canvas,size-1,Math.floor(size/2)),
-        plains:color(plains,Math.floor(size/2),Math.floor(size/2)),
-        boundary,size}
+      const mixed=surfaceGroundBlendCanvas(['sand','snow','grass',
+        'grass','grass','grass','grass','grass','grass'])
+      const edge=surfaceGroundBlendCanvas(Array(3).fill(['grass','sand','sand']).flat(),5,3)
+      let crossings=0
+      for(let y=0;y<size;y++) for(let x=1;x<size;x++)
+        if(color(edge,x,y)[0]!==color(edge,x-1,y)[0]) crossings++
+      const mid=Math.floor(size/2)
+      return {crossings,size,first:color(canvas,0,mid), last:color(next,size-1,mid),
+        left:color(canvas,size-1,mid), right:color(next,0,mid),
+        plains:color(plains,0,mid), mixed:color(mixed,mid,mid)}
     } finally {
       clearSurfaceBlendCache(surfaceGroundBlendCache)
       resolveVisualImage=oldResolve;scaledVisualCanvas=oldScale
@@ -326,13 +326,13 @@ test('swamp ground blend uses swamp pixels instead of grass underlay', async () 
       optionalCanvasContext=oldContext
     }
   })()`)
-  assert.deepEqual(Array.from(result.center),[12,42,38])
+  assert(result.crossings>0 && result.crossings<2*result.size)
+  assert(result.first[1]>42 && result.first[1]<96)
+  assert(result.last[1]>96 && result.last[1]<150)
+  assert.deepEqual(Array.from(result.left),[24,96,34])
+  assert.deepEqual(Array.from(result.right),Array.from(result.left))
   assert.deepEqual(Array.from(result.plains),[35,150,30])
-  assert(Math.min(...result.boundary)>0 && Math.max(...result.boundary)<result.size*2,
-    'the transition stays inside the neighboring ground cells')
-  assert(new Set(result.boundary).size>=3 &&
-    Math.max(...result.boundary)-Math.min(...result.boundary)>=2,
-    'the bank contour varies along the boundary instead of forming a straight line')
+  assert.deepEqual(Array.from(result.mixed),[35,150,30])
 })
 
 test('isolated swamp pools have irregular banks and diagonal pools share a channel', async () => {

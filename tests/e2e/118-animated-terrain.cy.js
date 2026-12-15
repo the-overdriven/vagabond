@@ -81,6 +81,78 @@ describe('Animated terrain rendering', () => {
       expect(result.after, 'unprepared frames after zoom').to.deep.equal([])
     })
   })
+  it('keeps every land pair opaque and stable across the eight-tile wrap', () => {
+    cy.window().then(win => {
+      const pairs = win.eval(`(() => {
+        const names = ['grass', 'sand', 'snow', 'swamp']
+        const savedTurn = turnCount
+        try {
+          const image = resolveVisualImage(RENDER_STYLE.terrainTiles.grass)
+          const grassAt = phase => {
+            turnCount = worldCycleStartTurn + phase
+            return terrainPixels(scaledVisualCanvas(image,1))
+          }
+          const day = grassAt(499), night = grassAt(500), dawn = grassAt(1000)
+          if (!day.some((value,i) => i%4 === 1 && value > night[i]) ||
+              !day.every((value,i) => value === dawn[i]))
+            throw Error('Grass palette must follow sunset and dawn')
+        } finally {
+          turnCount = savedTurn
+        }
+        const field = Array.from({length:3}, () => Array(3).fill('forest'))
+        field[1][1] = 'grass'
+        if (makeScreeTile(1,1,field)) throw Error('Scree on a wooded clearing without hills')
+        field.forEach(row => row.fill('grass'))
+        if (screeCorner(1,1,field) !== 0) throw Error('Exposed soil on an open plain')
+        const foothills = Array.from({length:9}, () => Array(9).fill('grass'))
+        foothills[1][4] = 'mountain'
+        if (screeCorner(4,4,foothills) <= 0 || screeCorner(4,8,foothills) !== 0)
+          throw Error('Mountain apron must extend beyond one tile and taper off')
+        field[0].fill('mountain')
+        field[1].fill('grass')
+        const before = rngState
+        const first = terrainPixels(makeScreeTile(1,1,field))
+        const again = terrainPixels(makeScreeTile(1,1,field))
+        if (!first.some(value => value) || !first.every((value,i) => value === again[i]) ||
+            before !== rngState) throw Error('Unstable foothill scenery')
+        const strip = Array.from({length:7}, () =>
+          ['grass','grass','grass','grass','sand','sand','sand','sand'])
+        const sample = x => surfaceBlendBiomes(strip[3][x],x,3,strip)
+        const inner = sample(2), border = sample(3)
+        if (inner.materialMasks[4] !== border.materialMasks[3] ||
+            inner.materialMasks[5] !== border.materialMasks[4] ||
+            inner.materialMasks[4] === border.materialMasks[4])
+          throw Error('Adjacent tiles must agree on both centers of a fading transition')
+        let count = 0
+        for (const [i, left] of names.entries()) {
+          for (const right of names.slice(i + 1)) {
+            const layout = Array(3).fill([left, left, right]).flat()
+            const pixels = terrainPixels(surfaceGroundBlendCanvas(layout, 7, 0))
+            if (!pixels.every((value, index) => index % 4 !== 3 || value === 255))
+              throw Error('Transparent ground between ' + left + ' and ' + right)
+            if (right !== 'swamp') {
+              const source = name => terrainPixels(scaledVisualCanvas(
+                resolveVisualImage(RENDER_STYLE.terrainTiles[name]),1))
+              const a = source(left), b = source(right)
+              for (let p=0;p<pixels.length;p+=4) {
+                const matches = data => pixels[p] === data[p] && pixels[p+1] === data[p+1] &&
+                  pixels[p+2] === data[p+2]
+                if (!matches(a) && (left === 'grass' || !matches(b)))
+                  throw Error('Dry terrain patches must retain original texture colors')
+              }
+            }
+            const repeated = terrainPixels(surfaceGroundBlendCanvas(layout, 15, 0))
+            if (!pixels.every((value, index) => value === repeated[index]))
+              throw Error('Unstable terrain pattern')
+            count++
+          }
+        }
+        return count
+      })()`)
+      expect(pairs).to.equal(6)
+    })
+  })
+
   it('keeps ground blends and diagonal rivers connected without replacing terrain textures', () => {
     cy.window().then(win => {
       const result = win.eval(`(() => {
