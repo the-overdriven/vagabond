@@ -70,6 +70,11 @@ describe('Ethereal Ghosts and Oculus true sight', () => {
       placeEnemyLootOnGround(ghost,createItem('arrows',{count:2}))
       senseCheck(groundItems.length===2 && groundItems.every(g=>g.x===40 && g.y===39 && g.level===0),
         'wall loot shares the nearest walkable tile toward the player')
+      for(const tile of ['water','river']) {
+        map[40][41]=tile
+        const pos=enemyLootPosition(ghost)
+        senseCheck(pos.x===41 && pos.y===40 && pos.level===0,'loot stays in '+tile)
+      }
       senseCheck(rngState===state,'loot placement consumes no RNG')
     })()`))
   })

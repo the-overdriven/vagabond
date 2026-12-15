@@ -6462,7 +6462,8 @@ more difficult:
       !caveDecorations.some(g => solidDwarvenDecoration(g) && g.x === x && g.y === y && sameFloor(g)) &&
       (level !== 0 || !npcs.some(n => n.x === x && n.y === y))
     const origin = {x:e.x,y:e.y,level,levelKind,caveIndex:e.caveIndex ?? currentCave}
-    if (!terrain || open(e.x,e.y)) return origin
+    if (!terrain || terrain[e.y]?.[e.x] === 'water' ||
+        terrain[e.y]?.[e.x] === 'river' || open(e.x,e.y)) return origin
     for (let r=1; r<Math.max(terrain.length,terrain[0]?.length || 0); r++) {
       let best = null, bestDistance = Infinity
       for (let y=Math.max(0,e.y-r); y<=Math.min(terrain.length-1,e.y+r); y++) {

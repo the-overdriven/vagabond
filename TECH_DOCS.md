@@ -9715,7 +9715,8 @@ Ground loot from enemies on impassable terrain lands on the nearest walkable
 tile on the same level. Among equally near tiles, prefer the one closest to
 the player, then use a fixed coordinate order without consuming RNG. This
 also applies to recovered stolen property and carried dungeon keys. Ordinary
-drops on walkable terrain and direct inventory rewards remain unchanged.
+drops on walkable terrain and direct inventory rewards remain unchanged. Loot
+from enemies killed in water or rivers stays on the death tile.
 
 When a humanoid with stored equipment dies, the game drops that exact weapon,
 armor or shield, rather than generating replacement gear. A player-credited
