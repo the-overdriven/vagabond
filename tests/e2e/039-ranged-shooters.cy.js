@@ -350,6 +350,13 @@ describe('Ranged shooter monster variants', () => {
           }
           rangedAssert(sounds.join(',')==='projectileMiss,projectileMiss,projectileMiss',
             'dodged arrows, stones and boulders use the projectile miss cue')
+          for (const def of [1000,0]) {
+            resetRangedArena(); const shooter=makeShooter('Kobold',3)
+            player.baseDef=def; player.equip.armor={kind:'armor',name:'Test Armor',base:'Robe',def:0}
+            replayAnimationsDisabled=false; LootAudio.play=cue=>sounds.push(cue)
+            useRolls([0.99,0,0.5,0.99]); enemyRangedAttackPlayer(shooter,clearProjectilePath(shooter))
+            rangedAssert(sounds.at(-1)==='projectileMiss','glancing arrow uses flight cue')
+          }
         } finally { LootAudio.play=originalPlay; replayAnimationsDisabled=true }
         resetRangedArena(); e=makeShooter('Skeleton',3,{shotsRemaining:1})
         before=player.hp; useRolls([0.99,0.5,0.99]); enemyRangedAttackPlayer(e,clearProjectilePath(e))

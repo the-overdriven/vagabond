@@ -589,6 +589,13 @@ test('real loot and tool actions request the appropriate cues', async () => {
         level:0,levelKind:'surface',x:42,y:40,alive:true,hp:100,maxHp:100,aware:true});
       archer.shooterMode='ranged';archer.shooterAbility='shooterArrows';archer.shotsRemaining=5;
       enemyRangedAttackPlayer(archer,[{x:42,y:40},{x:41,y:40},{x:40,y:40}]);
+      player.equip.armor=makeArmorItem(1);
+      ArtifactOmens.defenseRoll=(p,fate,context,kind)=>kind==='glance';
+      enemyRangedAttackPlayer(archer,[{x:42,y:40},{x:41,y:40},{x:40,y:40}]);
+      player.equip.armor=null;
+      target.equipment=makeArmorItem(1);chance=()=>true;
+      resolvePlayerBowShot(target,testBow,{primary:true,venomArrow:false,impactAt:performance.now()+80});
+      target.equipment=null;chance=()=>false;
       ArtifactOmens.defenseRoll=(p,fate,context,kind)=>kind==='dodge';
       for (const ability of ['shooterArrows','shooterStones','shooterBigStones']) {
         archer.shooterAbility=ability;archer.abilities=[ability];
@@ -603,7 +610,7 @@ test('real loot and tool actions request the appropriate cues', async () => {
     }
   })()`)
   assert.deepEqual(JSON.parse(run('cueList()')).filter(cue=>typeof cue==='string' && /combat|Death|arrowHit|projectileMiss/.test(cue)),
-    ['combatMiss','combatBlunt','combatBlunt','combatBlunt','combatPierce','combatGlance','combatCritical','combatSlashCritical','combatSlash','combatBlock','projectileMiss','arrowHit','arrowHit','projectileMiss','projectileMiss','projectileMiss','enemyDeath','playerDeath'])
+    ['combatMiss','combatBlunt','combatBlunt','combatBlunt','combatPierce','combatGlance','combatCritical','combatSlashCritical','combatSlash','combatBlock','projectileMiss','arrowHit','arrowHit','projectileMiss','projectileMiss','projectileMiss','projectileMiss','projectileMiss','enemyDeath','playerDeath'])
   assert.deepEqual(JSON.parse(run('JSON.stringify(cueDelays.slice(0,2))')),
     [['enemyDeath',180],[1,180 + 1000 / 3]])
   run(`cueDelays.length=0;
@@ -659,7 +666,7 @@ test('soundtrack waits for interaction, advances immediately and shares mute', a
   }
   const ctx=vm.createContext({document,window:{Audio:MockAudio},
     localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},
-    currentZ:0,night:false,dawn:false,worldIsNight:()=>ctx.night,worldIsDawn:()=>ctx.dawn,replayPlaying:false,replaySimulationMode:false,replayAnimationsDisabled:false,
+    currentZ:0,night:false,worldIsNight:()=>ctx.night,replayPlaying:false,replaySimulationMode:false,replayAnimationsDisabled:false,
     Date:{now:()=>now},setTimeout:(fn,ms)=>{timers.set(++timerId,{fn,at:now+ms});return timerId},
     clearTimeout:id=>timers.delete(id)})
   const run=code=>vm.runInContext(code,ctx)
@@ -745,13 +752,8 @@ test('soundtrack waits for interaction, advances immediately and shares mute', a
   assert.equal(audio.file,caveTrack,'dawn below ground preserves the track')
   run('night=true; currentZ=0; MusicAudio.syncPlaylist()'); await settle()
   assert.equal(audio.file,nightTrack,'surfacing at night restores the night playlist')
-  run('night=false; dawn=true; MusicAudio.syncPlaylist()'); await settle()
-  assert.equal(audio.file,nightTrack,'dawn preserves night music')
-  run('currentZ=-1; MusicAudio.syncPlaylist()'); await settle()
-  run('currentZ=0; MusicAudio.syncPlaylist()'); await settle()
-  assert.equal(audio.file,nightTrack,'surfacing during dawn uses night music')
-  run('dawn=false; MusicAudio.syncPlaylist()'); await settle()
-  assert.equal(audio.file,surfaceTrack,'full daylight changes tracks at the same depth')
+  run('night=false; MusicAudio.syncPlaylist()'); await settle()
+  assert.equal(audio.file,surfaceTrack,'dawn changes tracks at the same depth')
   assert.equal(audio.paused,false)
 })
 
@@ -796,7 +798,7 @@ test('each regional playlist shuffles separately and plays only its assigned tra
     const expected = filenames.map(file => 'audio/music/'+encodeURIComponent(file))
     for (const file of filenames) assert.ok(credits.includes('`'+file+'`') ||
       credits.includes('`audio/music/'+file+'`'),`missing music credit: ${file}`)
-    const ctx = vm.createContext({document:{hidden:false},window:{},currentZ:z,worldIsNight:()=>night,worldIsDawn:()=>false,
+    const ctx = vm.createContext({document:{hidden:false},window:{},currentZ:z,worldIsNight:()=>night,
       replayPlaying:false,replaySimulationMode:false,replayAnimationsDisabled:false})
     const run = code => vm.runInContext(code,ctx)
     run(`

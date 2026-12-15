@@ -9521,8 +9521,9 @@ Action and theft sounds can play alongside the loot cue. Melee and projectile
 combat distinguish landed hits, glances, shield blocks and misses, including
 dodges. Missed physical projectiles (arrows and thrown stones of either size)
 use a separate flight cue, including wall arrows that hit no target. Arrows
-that deal damage use a distinct impact cue, including arrows fired by wall
-traps. Enemy deaths visible on the current level use three variants without
+that glance off armor use the same flight cue, even if they deal reduced
+damage. Other damaging arrows use a distinct impact cue, including wall
+trap arrows. Enemy deaths visible on the current level use three variants without
 immediate repeats. Player deaths use a separate stinger for both ordinary
 death and permadeath.
 Successive combat cues overlap so both a hit and its counterattack can play

@@ -7603,7 +7603,8 @@ more difficult:
       const directDamage = Math.min(Math.max(0,e.hp),dmg)
       const cruelPower=ArtifactOmens.cruelDestinyHit(e,bow,true,directDamage)
       const lost = damageEnemyHp(e,dmg,{playerCredit:true,direct:true})
-      const cue = lost > 0 ? (critical ? 'combatCritical' : 'arrowHit') : shield?.absorbed ? 'combatBlock' : glancing ? 'combatGlance' : 'combatHit'
+      const cue = glancing && !shield?.absorbed ? 'projectileMiss' :
+        lost > 0 ? (critical ? 'combatCritical' : 'arrowHit') : shield?.absorbed ? 'combatBlock' : 'combatHit'
       playLootSound(cue, deathFxDelay)
       if (directDamage > 0) artifactOnDirectPlayerHit()
       trainCombatSkill('marksmanship', e)
@@ -7814,6 +7815,7 @@ more difficult:
     const arrowHit = !spellAttack && projectile === 'arrow' && effectiveDamage > 0
     if (arrowHit || !incoming.absorbed)
       playLootSound(spellAttack ? 'magic' : critical && effectiveDamage > 0 ? 'combatCritical' :
+        glancing && projectile === 'arrow' && !incoming.absorbed ? 'projectileMiss' :
         arrowHit ? 'arrowHit' : glancing ? 'combatGlance' : 'combatHit', presentation.delay + animationDelay)
     if (incoming.absorbed) {
       // Aegis has already logged its activation at impact.
