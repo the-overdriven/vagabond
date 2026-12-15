@@ -2386,7 +2386,7 @@ more difficult:
     const target = dungeonCrateAt(x, y)
     if (!target || !isWeaponItem(player.equip.weapon)) return null
     const damage = Math.max(1, playerAtk())
-    target.crate.hp = Math.max(0, target.crate.hp - damage)
+    target.crate.hp = Math.max(0, Math.min(target.crate.hp, WORLD_GEN_CONFIG.dungeons.dwarvenRuins.crates.hp) - damage)
     const broken = target.crate.hp === 0
     if (broken) {
       playLootSound('crateBreak')

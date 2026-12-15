@@ -1296,7 +1296,7 @@
       },
       "floorGenerationRetries": 12,
       "crates": {
-        "hp": 8,
+        "hp": 1,
         "alarmNearbyRadius": 5,
         "alarmDistantChance": 0.25,
         "loot": [

@@ -17,29 +17,24 @@ describe('Dwarven crate destruction, loot and persistence', () => {
           player.invisibleTurns=0;player.poisonTurns=0;player.berryRegenTurns=0;player.curseDebuffs=[];
           enemies=[];npcs=[];occupied=new Set();groundItems=[];
           for(let y=96;y<105;y++)for(let x=97;x<107;x++)map[y][x]='marble';
-          map[100][101]='dwarvencrate';crateLevel.crates=[{x:101,y:100,hp:8,lootKind:null}];
+          map[100][101]='dwarvencrate';crateLevel.crates=[{x:101,y:100,hp:1,lootKind:null}];
           turnCount=0;consecutiveWaitTurns=0;`)
       })
     })
   })
-  it('uses configured damage, blocks fists, and preserves partial damage plus empty destruction', () => {
+  it('breaks in one armed strike, blocks fists, and persists empty destruction', () => {
     cy.window().then(win => win.eval(`(async () => {
       const check=(ok,msg)=>{if(!ok)throw Error(msg)}
-      const level=deepLevels[2], damage=Math.max(1,playerAtk())
-      check(WORLD_GEN_CONFIG.dungeons.dwarvenRuins.crates.hp===8,'HP sourced from JSON')
+      const level=deepLevels[2]
+      check(WORLD_GEN_CONFIG.dungeons.dwarvenRuins.crates.hp===1,'HP sourced from JSON')
       check(!isWalkable(101,100) && TILE.dwarvencrate.projectileBlock,'intact crate blocks movement and shots')
       const turn=turnCount
       player.equip.weapon=null
       await tryMove(1,0)
-      check(turnCount===turn && level.crates[0].hp===8,'fists cannot break crate or spend turn')
+      check(turnCount===turn && level.crates[0].hp===1,'fists cannot break crate or spend turn')
       player.equip.weapon={kind:'weapon',name:'Test Pick',atk:1,grace:3}
       await tryMove(1,0)
-      check(level.crates[0].hp===8-damage && turnCount===turn+1,'weapon applies fixed ATK damage once')
-      const saved=JSON.parse(JSON.stringify(buildSaveObject())), rng=rngState
-      loadGameFromObject(saved,{isReplayInit:true})
-      replayAnimationsDisabled=true
-      check(deepLevels[2].crates[0].hp===8-damage && rngState===rng,'partial crate HP survives save/load')
-      for(let i=0;i<8&&map[100][101]==='dwarvencrate';i++)await tryMove(1,0)
+      check(turnCount===turn+1,'weapon breaks crate in one turn')
       check(map[100][101]==='dwarvencratepieces' && isWalkable(101,100),'empty crate leaves walkable debris')
       check(!TILE.dwarvencratepieces.projectileBlock && !TILE.dwarvencratepieces.blocksSight &&
         playerPathCanTraverse(101,100),'debris does not block shots, sight or automatic travel')
@@ -76,12 +71,14 @@ describe('Dwarven crate destruction, loot and persistence', () => {
       check(!enemies[2].alarmed && !enemies[3].alarmed, 'outside the noise radius are initially safe')
       check(!enemies[4].alarmed && !enemies[5].alarmed, 'passive and other-level monsters unaffected')
       check(player.invisibleTurns>0 && !enemies[0].aware, 'noise does not reveal invisible player')
-      check(deepLevels[2].crates[0].hp>0, 'noise occurs even before crate breaks')
+      check(map[100][101]==='dwarvencratepieces', 'noise occurs on destruction')
+      map[100][101]='dwarvencrate';deepLevels[2].crates.push({x:101,y:100,hp:1,lootKind:null})
       config.alarmDistantChance=1
       await tryMove(1,0)
       check(enemies[2].alarmed && !enemies[3].alarmed, 'nearest distant monster alarms first')
+      map[100][101]='dwarvencrate';deepLevels[2].crates.push({x:101,y:100,hp:1,lootKind:null})
       await tryMove(1,0)
-      check(enemies[3].alarmed, 'next blow can alarm another distant monster')
+      check(enemies[3].alarmed, 'another crate can alarm another distant monster')
     })()`))
   })
   it('uses pre-rolled loot and replays breaking and picking up a full crate exactly', () => {

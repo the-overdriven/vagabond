@@ -2814,16 +2814,16 @@ room-specific furniture are forbidden **anywhere inside a Ruins stair room**.
 The additional mechanically clear 3×3 stair landing rule remains unchanged.
 Other rooms may contain their normal furniture, even when they happen to be
 close to a staircase. Dwarven crates remain solid to movement and projectiles
-until destroyed by equipped-weapon strikes. Intact crates have **8 HP** and each
-strike removes `max(1, final ATK)` HP, without hit/miss/critical rolls. **10% of
+until destroyed by equipped-weapon strikes. Intact crates have **1 HP** and break in a single
+weapon strike regardless of ATK, without hit/miss/critical rolls. **10% of
 placed crates start as broken, walkable debris**, without an intact container to
 smash or loot. Bare fists cannot damage crates; weapon strikes cost **1 turn**
 and reuse the player's cosmetic melee lunge. Every successful weapon strike
-against a crate, including the final blow, immediately Alarms all eligible
+against a crate immediately Alarms all eligible
 nonpassive monsters within **5 tiles of the crate** (Chebyshev distance, no
 sight requirement). Each strike independently has a **25% chance** to Alarm the
 nearest eligible, not-yet-Alarmed monster **beyond that radius**, without a
-maximum distance; repeated strikes can alert different monsters. Ties resolve by
+maximum distance. Ties resolve by
 stable enemy ID. These sound effects also apply when the player is invisible:
 Alarmed does not reveal the player or bypass normal visibility and pursuit
 rules. Newly Alarmed monsters visible in the main view log

@@ -45,29 +45,26 @@ async function main() {
     player.x=100;player.y=100;player.baseAtk=1;
     player.equip.weapon={kind:'weapon',name:'Test Pick',atk:1,grace:3};
     for(let y=98;y<103;y++)for(let x=98;x<103;x++)map[y][x]='marble';
-    map[100][101]='dwarvencrate';deepLevels[2].crates=[{x:101,y:100,hp:8,lootKind:null}]`)
-  const damage=run('Math.max(1,playerAtk())'), initial=run('turnCount')
+    map[100][101]='dwarvencrate';deepLevels[2].crates=[{x:101,y:100,hp:1,lootKind:null}]`)
+  const initial=run('turnCount')
   run('player.equip.weapon=null')
   await run('tryMove(1,0)')
   assert.equal(run('turnCount'),initial,'unarmed crate does not advance a turn')
   run("player.equip.weapon={kind:'weapon',name:'Test Pick',atk:1,grace:3}")
   await run('tryMove(1,0)')
-  assert.equal(run('deepLevels[2].crates[0].hp'),8-damage,'crate damaged once')
-  saved=snapshot();context.testSave=saved;run('loadGameFromObject(testSave,{isReplayInit:true});replayAnimationsDisabled=true')
-  assert.equal(run('deepLevels[2].crates[0].hp'),8-damage,'partial HP persists')
-  for(let i=0;i<8&&run('map[100][101]')==='dwarvencrate';i++)await run('tryMove(1,0)')
+  assert.equal(run('turnCount'),initial+1,'crate breaks in one turn')
   check("map[100][101]==='dwarvencratepieces'&&!deepLevels[2].crates.some(c=>c.x===101&&c.y===100)", 'empty crate destroyed')
   check('!groundItems.some(g=>g.x===101&&g.y===100)','empty crate dropped nothing')
   saved=snapshot();context.testSave=saved;run('loadGameFromObject(testSave,{isReplayInit:true});replayAnimationsDisabled=true')
   check("map[100][101]==='dwarvencratepieces'&&!deepLevels[2].crates.some(c=>c.x===101&&c.y===100)", 'empty crate cannot respawn')
-  console.log('PASS unarmed, durability, empty crate, partial save, destroyed save')
+  console.log('PASS unarmed, one-hit destruction, empty crate, destroyed save')
 
   reset()
   run(`currentZ=chainZForDepth(4);map=deepLevels[2].map;currentCave=-1;
     player.x=100;player.y=100;player.baseAtk=100;
     player.equip.weapon={kind:'weapon',name:'Test Pick',atk:1,grace:3};
     for(let y=98;y<103;y++)for(let x=98;x<103;x++)map[y][x]='marble';
-    map[100][101]='dwarvencrate';deepLevels[2].crates=[{x:101,y:100,hp:8,lootKind:'potion'}]`)
+    map[100][101]='dwarvencrate';deepLevels[2].crates=[{x:101,y:100,hp:1,lootKind:'potion'}]`)
   run('startReplayRecording()')
   await run('tryMove(1,0)')
   check("map[100][101]==='dwarvencratepieces' && groundItems.filter(g=>g.kind==='potion'&&g.x===101).length===1", 'pre-rolled potion drops once')
