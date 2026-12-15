@@ -47,6 +47,24 @@ test('ale opens Witch services once, consuming the skin and granting a free work
   assert.equal(run('player.witchUnlocked&&!player.witchFreeService&&npcs.some(n=>n.name==="Witch")'), true)
 })
 
+test('Witch lifts a carried trinket curse without binding the trinket or changing its power', async () => {
+  await ready()
+  run(`player.witchMet=true;player.witchUnlocked=true;player.witchFreeService=false;
+    window.doomedTooth={kind:'artifact',artifactSlot:'trinket',noun:'Tooth',
+      name:'The Doomed Tooth',identified:true,abilityId:'wheel_of_fortune',
+      curse:{everyTurns:7,types:['gold','gold']},curseTimer:3};
+    player.inventory=[doomedTooth,createItem('blightedRoot'),createItem('seashell')];
+    ensureReplayItemIds();`)
+  assert.equal(run('witchCleanseTarget(doomedTooth)&&canDropInventoryItem(doomedTooth)'), true)
+  assert.equal(run("witchService('witchCleanse','inventory',doomedTooth.replayId)"), true)
+  assert.equal(run(`player.inventory.length===1 && player.inventory[0]===doomedTooth &&
+    doomedTooth.curse===null && doomedTooth.curseTimer===0 &&
+    doomedTooth.abilityId==='wheel_of_fortune' && !player.witchFreeService`), true)
+  const saved = run('JSON.stringify(buildSaveObject())')
+  run(`loadGameFromObject(${saved},{isReplayInit:true})`)
+  assert.equal(run("player.inventory[0].name==='The Doomed Tooth' && player.inventory[0].curse===null"), true)
+})
+
 test('enchantments use the existing artifact powers across domains without random curses', async () => {
   await ready()
   run(`player.witchMet=true;player.witchUnlocked=true;player.witchFreeService=true;

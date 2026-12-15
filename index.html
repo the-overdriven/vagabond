@@ -12788,6 +12788,11 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     finishInventoryDrop(item)
   }
 
+  function witchCleanseTarget(item) {
+    return !!item?.curse && (['weapon','shield','armor'].includes(equipmentSlot(item)) ||
+      (item.kind === 'artifact' && item.artifactSlot === 'trinket'))
+  }
+
   function witchService(service, location = null, replayId = null, scrollReplayId = null) {
     if (!witchNearby() || !player.witchUnlocked ||
         !['witchCleanse','witchEnchant','witchPoison','witchWard'].includes(service))
@@ -12795,8 +12800,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const target = location === 'inventory' ? player.inventory.find(item => item.replayId === replayId) :
       ['weapon','armor','shield'].includes(location) ? player.equip[location] : null
     if (location !== null && target?.replayId !== replayId) return false
-    if (service === 'witchCleanse' && (!target?.curse ||
-        !['weapon','shield','armor'].includes(equipmentSlot(target)))) return false
+    if (service === 'witchCleanse' && !witchCleanseTarget(target)) return false
     if (service === 'witchEnchant' && !isConvertibleArtifactEquipment(target)) return false
     if (['witchWard','witchPoison'].includes(service) && location !== null) return false
     const free = player.witchFreeService
@@ -12901,7 +12905,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
           .map(slot => ({item:player.equip[slot],location:slot})),
         ...player.inventory.map(item => ({item,location:'inventory'}))
       ].filter(({item}) => service === 'witchCleanse'
-        ? item.curse && ['weapon','shield','armor'].includes(equipmentSlot(item))
+        ? witchCleanseTarget(item)
         : isConvertibleArtifactEquipment(item))
       for (const entry of targets)
         button(`${entry.item.name}${entry.location === 'inventory' ? '' : ' (equipped)'}`, () =>

@@ -9292,7 +9292,9 @@ normal gold demand if a pending item becomes bound. Intrinsic power
 drawbacks alone do not bind equipment. The Witch can remove the item's
 periodic curse for **1 Seashell and 1 Blighted Root**; its active temporary
 stat penalties from that source end immediately. HP or gold already lost
-is not restored.
+is not restored. The same working also cleanses a cursed trinket carried
+in the backpack. Trinkets remain passive and can still be dropped while
+cursed; intrinsic power drawbacks are not removable curses.
 
 When its interval is reached, a curse effect triggers. Only an equipped
 weapon, shield or armor artifact—or an unequipped passive trinket—advances a

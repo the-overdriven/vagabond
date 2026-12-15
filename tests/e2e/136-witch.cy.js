@@ -71,6 +71,25 @@ describe('Witch conversations and workings', () => {
     cy.get('#npcChoices').contains('button','Offer a drink').should('be.visible')
   })
 
+  it('offers a cursed backpack trinket for cleansing', () => {
+    cy.window().then(win => win.eval(`(() => {
+      player.witchMet=true;player.witchUnlocked=true;player.witchFreeService=false
+      player.inventory=[{kind:'artifact',artifactSlot:'trinket',noun:'Tooth',
+        name:'The Doomed Tooth',identified:true,abilityId:'wheel_of_fortune',
+        curse:{everyTurns:7,types:['gold','gold']},curseTimer:3},
+        createItem('blightedRoot'),createItem('seashell')]
+      if(!openNpcMenu(npcs[0])) throw Error('Witch menu did not open')
+    })()`))
+    cy.get('#npcChoices').contains('button','Lift a curse').click()
+    cy.get('#npcChoices').contains('button','The Doomed Tooth').click()
+    cy.window().then(win => {
+      expect(win.eval(`player.inventory.length===1 &&
+        player.inventory[0].name==='The Doomed Tooth' &&
+        player.inventory[0].curse===null && player.inventory[0].curseTimer===0 &&
+        player.inventory[0].abilityId==='wheel_of_fortune'`)).to.equal(true)
+    })
+  })
+
   it('excludes initial surface enemies up to 15 tiles from the house', () => {
     cy.window().then(win => win.eval(`(() => {
       const saved={map,surfaceMap,spawnPoint,enemies,occupied,grasslandTrees,
