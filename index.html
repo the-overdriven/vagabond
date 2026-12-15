@@ -4092,6 +4092,10 @@ more difficult:
     if (testAbilityId !== null && !artifactAbilityPool(item,true).includes(testAbilityId))
       throw new Error('Ineligible test artifact ability: ' + testAbilityId)
     item.abilityId = testAbilityId ?? forcedAbilityId ?? rollArtifactAbility(item)
+    if (['trailblazer', 'resonance', 'mischief', 'reforge'].includes(item.abilityId)) {
+      item.bonuses ||= {}
+      item.bonuses.mf = (item.bonuses.mf || 0) + (testAbilityId === null ? randInt(1, 3) : 2)
+    }
     if (testAbilityId!==null) item.godTestArtifact=true
     if (item.abilityId==='soul_vessel' && !travellerStockRandom) ArtifactSpirits.initVessel(item)
     if(item.abilityId==='spell_cairn')item.geomancyCairn=[]
@@ -12178,7 +12182,7 @@ more difficult:
         ? [{id:'return',label:'Return the strange tombstone',ready:true}] : [])]
     if (npc.name === 'Drunk') return [{id:'talk',label:'Talk'},{id:'gossip',label:'Hear gossip'}]
     if (npc.name === 'Merchant') {
-      const options=[{id:'talk',label:'Talk'},{id:'rumors',label:'Ask for rumors'},{id:'trade',label:'Trade'}]
+      const options=[{id:'talk',label:'Talk'},{id:'gossip',label:'Gossip'},{id:'trade',label:'Trade'}]
       const quest=AdaptivePlayerTrolling.fortQuestOption()
       if (quest) options.push({id:'fortQuest',label:quest==='offer' ? 'A job in the dwarven fort' :
         quest==='turnin' ? 'Return the Dwarven Trade Ledger' : 'Ask about the ledger',ready:quest==='turnin'})
@@ -12376,6 +12380,7 @@ more difficult:
   }
 
   function interactNpcTopic(npc, topic, record = true) {
+    if (npc?.name === 'Merchant' && topic === 'rumors') topic = 'gossip'
     if (!npc || currentZ !== 0 || !npcs.includes(npc) ||
         Math.max(Math.abs(npc.x - player.x), Math.abs(npc.y - player.y)) > 1 ||
         !npcMenuOptions(npc).some(option => option.id === topic && !option.service)) return false
@@ -12384,14 +12389,26 @@ more difficult:
     const gifted = grantHerbalistFirstGift(npc)
     if (npc.name === 'Merchant' && topic === 'fortQuest') {
       AdaptivePlayerTrolling.interactFortQuest()
-    } else if (npc.name === 'Merchant' && topic === 'rumors') {
+    } else if (npc.name === 'Merchant' && topic === 'gossip') {
+      const lines = WanderingTravellers.centralRegionCleared()
+        ? [
+            "Folk say the roads are quieter now. Whoever's behind it, I'd shake their hand.",
+            'Seems the roads are safer, if the visitors are to be believed. Trade is picking up.',
+            'A couple of traders made it through this week, so maybe things are looking up.',
+            "More travelers stopping by lately. Whatever's been happening out there, it's been good for trade."
+        ] : [
+            'Few visitors, fewer wares. The monsters have made the roads a graveyard, and my coin purse feels the weight of it.',
+            "Business is bleak. The roads are crawling with beasts, and the few merchants who still dare the journey don't stay long. Can't say I blame them."
+        ]
+      const fortHint = NPC_TEMPLATES.find(template => template.name === 'Merchant').fortHint
       const alreadyKnown = merchantFortHintGiven || !!(dwarvenRuin && discovered[dwarvenRuin.y]?.[dwarvenRuin.x])
-      if (alreadyKnown) {
-        const hint = NPC_TEMPLATES.find(template => template.name === 'Merchant').fortHint
-        log(`Merchant says: ${hint.line}`, 'info')
-      } else if (!tryMerchantFortHint(npc)) {
-        log('Merchant says: Travelers bring more than goods. Tales of lost treasures, forgotten places, and fortunes waiting to be found. Most are lies, of course. But not all of them.', 'info')
-      }
+      const canHint = alreadyKnown || !!(dwarvenRuin &&
+        surfaceMap[dwarvenRuin.y]?.[dwarvenRuin.x] === 'dwarvengate')
+      const line = pick([...lines, ...(npc.lines || []),
+        ...(canHint ? [fortHint.line] : [])])
+      if (line === fortHint.line && !alreadyKnown) {
+        if (!tryMerchantFortHint(npc)) log(`Merchant says: ${pick(npc.lines)}`, 'info')
+      } else log(`Merchant says: ${line}`, 'info')
     } else if (npc.name === 'Gravedigger' && topic === 'gossip') {
       log(`Gravedigger says: ${gravediggerTowerRumor(npc)}`, 'info')
     } else if (npc.name === 'Herbalist' && topic === 'talk' && gifted) {
@@ -21464,7 +21481,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       equipmentLog(`${equipLead} the ${artifactDisplayName(it)}.${statDeltaText(before)}`, [old, it])
     }
     artifactAlchemistClamp()
-    finishEquipmentChange(slot)
+    finishEquipmentChange(slot, slot === 'weapon' && (it.rangedAtk ? 'bow' : old?.rangedAtk ? 'bowDrop' : null))
     bowAimTarget = null
     clearHoveredAutoPath()
     updateTooltip()
@@ -21555,14 +21572,14 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     carryItem(item)
     equipmentLog(`You unequip the ${artifactDisplayName(item)}.${statDeltaText(before)}`, [item])
     artifactAlchemistClamp()
-    finishEquipmentChange(slot)
+    finishEquipmentChange(slot, slot === 'weapon' && item.rangedAtk ? 'bowDrop' : null)
     bowAimTarget = null
     clearHoveredAutoPath()
     updateTooltip()
   }
 
-  function finishEquipmentChange(slot) {
-    playLootSound(slot === 'armor' ? 'armorChange' : 'weaponChange')
+  function finishEquipmentChange(slot, bowCue = null) {
+    playLootSound(slot === 'armor' ? 'armorChange' : bowCue || 'weaponChange')
     if (slot === 'weapon' && artifactEquippedInSlot('armor', 'weaponmaster')) {
       updateHud()
       render()

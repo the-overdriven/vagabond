@@ -32,6 +32,45 @@ function artifact(base, tier) {
   })()`))
 }
 
+test('cooldown-only artifact synergies roll a persistent MF bonus', async () => {
+  await ready()
+  for (const id of ['trailblazer', 'resonance', 'mischief', 'reforge']) {
+    const item = JSON.parse(run(`(() => {
+      const item = {kind:'artifact',artifactSlot:'trinket',bonuses:{}}
+      const saved = randInt
+      try {
+        randInt = (lo, hi) => hi
+        initializeArtifactAbility(item, null, ${JSON.stringify(id)})
+        return JSON.stringify(item)
+      } finally { randInt = saved }
+    })()`))
+    assert.equal(item.bonuses.mf, 3, id)
+    assert.match(run(`itemStatLine(${JSON.stringify({...item, identified:true})})`), /MF \+3/)
+    assert.equal(run(`JSON.parse(JSON.stringify(${JSON.stringify(item)})).bonuses.mf`), 3)
+  }
+  assert.equal(run(`initializeArtifactAbility({kind:'artifact',artifactSlot:'trinket',bonuses:{mf:4}},
+    null, 'resonance').bonuses.mf >= 5`), true)
+})
+
+test('equipping a bow uses its pickup cue and removing it uses its drop cue', async () => {
+  await ready()
+  const cues = JSON.parse(run(`(() => {
+    const oldSound=playLootSound, oldTurn=consumeItemTurn, oldLog=log
+    const sounds=[]
+    try {
+      playLootSound=cue=>sounds.push(cue)
+      consumeItemTurn=()=>{}
+      log=()=>{}
+      player.equip.weapon=null
+      player.inventory.push(makeBowItem('Short Bow'),createItem('arrows',{count:5}))
+      equipItem(player.inventory.findIndex(item=>item.rangedAtk))
+      unequipItem('weapon')
+      return JSON.stringify(sounds)
+    } finally {playLootSound=oldSound;consumeItemTurn=oldTurn;log=oldLog}
+  })()`))
+  assert.deepEqual(cues,['bow','bowDrop'])
+})
+
 test('owner inscription names the former owner rather than the artifact', async () => {
   await ready()
   const item = {kind:'artifact',artifactSlot:'trinket',name:'The Lantern of Ormund',

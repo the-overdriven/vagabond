@@ -269,6 +269,7 @@ const WanderingTravellers = (() => {
     }
   }
   const regionCleared = r => r?.total > 0 && r.killed * 10 >= r.total * 7
+  const centralRegionCleared = () => regionCleared(regions[4])
 
   function recordDeath(e,playerCredit) {
     const region=population.get(e.id)
@@ -787,7 +788,7 @@ const WanderingTravellers = (() => {
       n.name=pick(names)
     }
   }
-  return {initializeRegions,recordDeath,serializeRegions,restoreRegions,regionalSpawn,configure,identity,
+  return {initializeRegions,recordDeath,serializeRegions,restoreRegions,regionalSpawn,centralRegionCleared,configure,identity,
     generateStock,homeland,spawn,spawnGodTraveller,turn,surfaceThreats,portrait,restore,renameConflicts,
     nearPlayer,debugTurn,debugTeleport,resetDebugCycle,escorted,escortOffer,acceptEscort,endEscort,
     abandonEscort,updateEscortProximity,escortDeparted,skipEscortCatchup,finishEscortCatchup,

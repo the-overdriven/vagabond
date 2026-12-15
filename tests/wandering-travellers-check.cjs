@@ -5,6 +5,61 @@ const {run}=require('./helpers/node-game-runtime.cjs')
   run('log = () => {}')
   const save=JSON.parse(fs.readFileSync(path.join(__dirname,'saves/Tester_start.json')))
   run('loadGameFromObject('+JSON.stringify(save)+',{isReplayInit:true})')
+  run(`(()=>{
+    const merchant=npcs.find(n=>n.name==='Merchant')
+    if(!merchant || !npcMenuOptions(merchant).some(o=>o.id==='gossip'))throw Error('merchant gossip unavailable')
+    const original=WanderingTravellers.serializeRegions()
+    const oldChance=chance, oldPick=pick, oldLog=log, oldHint=merchantFortHintGiven, oldRuin=dwarvenRuin
+    const oldTile=surfaceMap[0][0], oldDiscovered=discovered[0][0]
+    const oldPosition={x:player.x,y:player.y}
+    try {
+      const regions=Array.from({length:9},()=>({total:10,killed:0,unlocked:false}))
+      player.x=merchant.x;player.y=merchant.y
+      chance=()=>true;pick=lines=>lines[0]
+      merchantFortHintGiven=true
+      dwarvenRuin={x:0,y:0}
+      surfaceMap[0][0]='dwarvengate'
+      discovered[0][0]=false
+      let heard=''
+      log=text=>{heard=text}
+      WanderingTravellers.restoreRegions({regions,population:[]})
+      if(WanderingTravellers.centralRegionCleared())throw Error('uncleared central region')
+      const actualHint=tryMerchantFortHint
+      try {
+        tryMerchantFortHint=()=>{heard='The Merchant marks the dwarven fort ruins on your map.';return true}
+        merchantFortHintGiven=false
+        pick=lines=>lines[lines.length-1]
+        interactNpcTopic(merchant,'gossip')
+        if(!heard.includes('dwarven fort ruins'))throw Error('gossip fort hint')
+      } finally {tryMerchantFortHint=actualHint}
+      merchantFortHintGiven=true
+      pick=lines=>lines[0]
+      interactNpcTopic(merchant,'gossip')
+      if(!heard.includes('Few visitors, fewer wares.'))throw Error('uncleared merchant gossip')
+      regions[4].killed=6
+      WanderingTravellers.restoreRegions({regions,population:[]})
+      if(WanderingTravellers.centralRegionCleared())throw Error('premature central clearance')
+      regions[4].killed=7
+      WanderingTravellers.restoreRegions({regions,population:[]})
+      if(!WanderingTravellers.centralRegionCleared())throw Error('70 percent central clearance')
+      interactNpcTopic(merchant,'gossip')
+      if(!heard.includes("Folk say the roads are quieter now."))throw Error('cleared merchant gossip')
+      chance=()=>false
+      pick=lines=>lines.find(line=>line===merchant.lines[0]) || lines[0]
+      interactNpcTopic(merchant,'gossip')
+      if(!heard.includes(merchant.lines[0]))throw Error('ordinary gossip fallback')
+      interactNpcTopic(merchant,'rumors')
+      if(!heard.includes(merchant.lines[0]))throw Error('legacy rumor topic')
+    } finally {
+      WanderingTravellers.restoreRegions(original)
+      player.x=oldPosition.x;player.y=oldPosition.y
+      chance=oldChance;pick=oldPick;log=oldLog
+      merchantFortHintGiven=oldHint
+      dwarvenRuin=oldRuin
+      surfaceMap[0][0]=oldTile
+      discovered[0][0]=oldDiscovered
+    }
+  })()`)
   for(const seed of [12345,67893,20261211]) {
     const result=run(`(()=>{
       const check=(ok,msg)=>{if(!ok)throw Error(msg)}
