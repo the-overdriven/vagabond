@@ -8424,7 +8424,7 @@ All counters and enemy IDs are saved; combat rerolls use gameplay RNG only.
 
 | Power | Rule |
 |---|---|
-| Borrowed Luck | An identified trinket can be activated for one turn, with a 500-turn cooldown. The next 20 direct attack attempts gain +10 percentage points to the player's critical chance and enemy miss chance, then the next 30 attempts take −5 percentage points to both. The full phase applies to each attempt; the next attempt changes phase. Misses, immunity and active evasion count; redirected phantom attacks, interrupted attacks and environmental damage do not. GRACE strikes count separately; Second Chance retries do not. |
+| Borrowed Luck | An identified trinket can be activated for one turn, with a 500-turn cooldown. The next 20 direct attack attempts gain +10 percentage points to the player's critical chance and enemy miss chance, then the next 20 attempts take −5 percentage points to both. The full phase applies to each attempt; the next attempt changes phase. Misses, immunity and active evasion count; redirected phantom attacks, interrupted attacks and environmental damage do not. GRACE strikes count separately; Second Chance retries do not. |
 | Tempting Fate | Below 50% current effective maximum HP, gain +2 MF for player-credited enemy loot and +5 percentage points to direct attack critical chance. Below 25%, gain +4 MF and +10 percentage points instead. At exactly 25% or 50%, the higher HP tier applies. The MF bonus does not affect the global MF stat, chests, disarm conversion or other loot. |
 
 Borrowed Luck cannot be activated again until both its debt and its cooldown

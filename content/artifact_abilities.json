@@ -1734,9 +1734,9 @@
     },
     "borrowed_luck": {
       "name": "Borrowed Luck",
-      "description": "Borrow luck for 20 direct attack attempts: +10 percentage points to your critical chance and enemy miss chance. Then repay it for 30 attempts at -5 percentage points to both. The debt persists without the trinket.",
+      "description": "Borrow luck for 20 direct attack attempts: +10 percentage points to your critical chance and enemy miss chance. Then repay it for 20 attempts at -5 percentage points to both. The debt persists without the trinket.",
       "luckAttempts": 20,
-      "unluckyAttempts": 30,
+      "unluckyAttempts": 20,
       "luckBonus": 0.1,
       "unluckyPenalty": 0.05,
       "cooldown": 500,
