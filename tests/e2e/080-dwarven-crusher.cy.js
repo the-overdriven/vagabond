@@ -39,11 +39,16 @@ describe('Dwarven wall Crusher',()=>{
       const h=deepLevels[3].hazards[0]
       check(DungeonHazards.validate(deepLevels[3]),'valid wall jaw geometry')
       check(h.geometry.dangerTiles.length===25 && !playerPathCanTraverse(12,12),'five-by-three area marked')
+      const play=LootAudio.play,sounds=[]
+      replayAnimationsDisabled=false;LootAudio.play=cue=>sounds.push(cue)
       player.x=12;DungeonHazards.onActorEntered(player,9,12)
       check(h.state==='warning' && activePlayerStatuses().some(s=>s.id==='crusher'),'pressure warning')
       turnCount++;DungeonHazards.onPlayerTurnConsumed(turnCount)
       check(player.hp===200 && h.step===0,'triggering action grants reaction time')
+      check(!sounds.includes('crusherMove'),'trigger and warning have no movement sound')
       turnCount++;DungeonHazards.onPlayerTurnConsumed(turnCount)
+      check(sounds.filter(cue=>cue==='crusherMove').length===1,'first moving jaw plays sound')
+      LootAudio.play=play;replayAnimationsDisabled=true
       check(h.step===1 && map[12][10]==='dwarvencrusherjaw' && map[12][14]==='dwarvencrusherjaw',
         'wall jaws move one tile from BOTH sides')
       check(DungeonHazards.validate(deepLevels[3]),'in-progress terrain agrees with hazard')

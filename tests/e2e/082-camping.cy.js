@@ -29,9 +29,14 @@ describe('Abandoned campfire cooking and recovery', () => {
         x,y:fire.y,level:0,alive:true,hp:20,maxHp:20,equipment:null})
       const near=makeEnemy('fire-15',fire.x+15), far=makeEnemy('fire-17',fire.x+17)
       const originalChance=chance,originalEnemyTurn=enemyTurn,originalNpcTurn=npcTurn
+      const play=LootAudio.play,sounds=[],animationsDisabled=replayAnimationsDisabled
       try {
+        replayAnimationsDisabled=false;LootAudio.play=cue=>sounds.push(cue)
         chance=()=>true;enemyTurn=()=>{};npcTurn=()=>{}
         check(Campfires.perform(fire,'light'),'campfire lights')
+        check(sounds.filter(cue=>cue==='campfireLight').length===1,'ignition cue')
+        check(!Campfires.perform(fire,'light') && sounds.filter(cue=>cue==='campfireLight').length===1,
+          'already burning fire does not sound')
         check(near.miningInvestigation?.source==='fire','enemy at distance 15 hears campfire')
         check(!far.miningInvestigation,'enemy at distance 17 does not hear campfire')
         const stove={kind:'dwarvenstove',x:fire.x,y:fire.y,level:0,burnUntil:0}
@@ -40,7 +45,11 @@ describe('Abandoned campfire cooking and recovery', () => {
         player.inventory.push(createItem('brushwood'))
         check(Campfires.perform(stove,'light'),'stove lights')
         check(!near.miningInvestigation,'stove does not attract a monster fifteen tiles away')
-      } finally {chance=originalChance;enemyTurn=originalEnemyTurn;npcTurn=originalNpcTurn}
+        check(sounds.filter(cue=>cue==='campfireLight').length===2,'stove also plays ignition cue')
+      } finally {
+        chance=originalChance;enemyTurn=originalEnemyTurn;npcTurn=originalNpcTurn
+        LootAudio.play=play;replayAnimationsDisabled=animationsDisabled
+      }
     })()`))
   })
   it('inspects overlapping ground objects and interactive terrain without skipping either', () => {

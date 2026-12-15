@@ -5090,6 +5090,7 @@ more difficult:
       log(`You reached Level ${player.lvl}! (+${hpGain} max HP${atkGain ? `, +${atkGain} ATK` : ''}${defGain ? `, +${defGain} DEF` : ''}${spdGain ? `, +${spdGain} SPD` : ''}${graceGain ? `, +${graceGain} GRACE` : ''})`, 'good')
     }
     if (leveled) {
+      playLootSound('levelUp')
       updateHud(); showLevelUpPopup(gains)
       Highscores.recordLevel(player, highscoreSnapshot)
     }
@@ -5974,6 +5975,7 @@ more difficult:
         gainXp(q.rewardXp || 100)
       }
       oldHunterQuest = {...q, state: 'completed'}
+      playLootSound('questComplete')
       WanderingTravellers.gainReputation()
       updateHud()
       render()
@@ -5982,6 +5984,7 @@ more difficult:
     if (oldHunterQuest?.state === 'completed') {
       if (player.trackingLearned && oldHunterQuest.type !== 'rare_hunt') {
         const q = generateOldHunterRareQuest()
+        if (q) playLootSound('questStart')
         log(q ? hunterFlavor(q) : `Old Hunter says: I have no trail rare enough to test what I taught you. Not yet.`, 'info')
         render()
         return true
@@ -5994,6 +5997,7 @@ more difficult:
       return true
     }
     const q = player.trackingLearned ? generateOldHunterRareQuest() : generateOldHunterQuest()
+    if (q) playLootSound('questStart')
     log(q ? hunterFlavor(q) : `Old Hunter says: Nothing out there needs my attention right now.`, 'info')
     render()
     return true
@@ -10696,6 +10700,7 @@ more difficult:
     potion: idx => usePotion(idx),
     speedpotion: idx => useSpeedPotion(idx),
     strangeGreenPotion: idx => useStrangeGreenPotion(idx),
+    venomWardPotion: idx => useVenomWardPotion(idx),
     scrollOfFear: idx => useTacticalConsumable(idx, 'scrollOfFear'),
     scrollOfDeathShield: idx => useTacticalConsumable(idx, 'scrollOfDeathShield'),
     scrollOfChaos: idx => useTacticalConsumable(idx, 'scrollOfChaos'),
@@ -10740,7 +10745,7 @@ more difficult:
     }
   }
 
-  const FRENZY_ITEM_ACTIONS = new Set(['wayfaringPower','potion','speedpotion','strangeGreenPotion','scrollOfFear','scrollOfDeathShield',
+  const FRENZY_ITEM_ACTIONS = new Set(['wayfaringPower','potion','speedpotion','strangeGreenPotion','venomWardPotion','scrollOfFear','scrollOfDeathShield',
     'scrollOfChaos','stoneSkinPotion','berserkPotion','herb','mushroom','ediblemushroom',
     'berries','fish','cookedFood','drinkWaterskin','scrollOfInvisibility','homecomingscroll','wayfaringscroll','echoBlightHorn','venomGland','witchVenom'])
   const ITEM_ACTION_HANDLERS = Object.fromEntries(Object.entries(ITEM_ACTION_HANDLERS_BASE).map(([action, fn]) => [action,
@@ -12853,8 +12858,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         addInventoryItem('witchVenom')
         log("The witch gives you a vial of concentrated venom.", 'good')
       } else {
-        player.witchWardTurns = 100
-        log('The witch wards you against poison, at a cost to your defence.', 'good')
+        addInventoryItem('venomWardPotion')
+        log('The witch gives you a vial of Venom Ward Potion.', 'good')
       }
       for (const ingredient of ingredients) witchConsume(ingredient)
       if (skin && --skin.portions === 0) skin.liquid = 'empty'
@@ -21260,6 +21265,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       carryItem(bought)
     }
     player.gold -= value
+    playLootSound('tradeGold')
     if (!serviceNpc || serviceNpc.traveller || serviceNpc.name === 'Merchant') WanderingTravellers.recordMerchantSpend(value)
     recordReplayAction({type:'buy', replayId, fallbackIndex, kind:it.kind, name:it.name})
     if (!serviceNpc?.traveller) AdaptivePlayerTrolling.onMerchantTransaction('buy', value)
@@ -21298,6 +21304,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     }
     ArtifactWayfaring.inventoryChanged(it)
     player.gold += value
+    playLootSound('tradeGold')
     recordReplayAction({type:'sell', replayId, fallbackIndex:idx, kind:it.kind, name:it.name, all:!!all})
     if (!serviceNpc?.traveller) {
       AdaptivePlayerTrolling.onMerchantTransaction('sell', value)
@@ -21395,6 +21402,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (player.gold < HERBALIST_POTION_PRICE) return herbalistServiceLog(`You need ${HERBALIST_POTION_PRICE}g to buy a Life Potion.`, 'info')
     recordReplayAction({type:'herbalist', action:'buyPotion'})
     player.gold -= HERBALIST_POTION_PRICE
+    playLootSound('tradeGold')
     consolidateConsumableStacks()
     addPotion()
     herbalistServiceLog(`You buy a Life Potion for ${HERBALIST_POTION_PRICE}g.`, 'good')
@@ -21788,6 +21796,20 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const catchup=commitWayfaringEffect(it,responsive)
     if(catchup?.then)return catchup.then(finish).finally(()=>finishRecordedReplayAction(scope))
     try {return finish()}finally {finishRecordedReplayAction(scope)}
+  }
+
+  function useVenomWardPotion(idx) {
+    const item = player.inventory[idx]
+    if (!item || item.kind !== 'venomWardPotion' || !canUseItemsWhileSwimming()) return
+    ensureReplayItemIds()
+    recordReplayAction({type:'useItem',action:'venomWardPotion',idx,replayId:item.replayId})
+    item.count = (item.count || 1) - 1
+    if (item.count <= 0) player.inventory.splice(idx,1)
+    playLootSound('drink')
+    AdaptivePlayerTrolling.onPotionDrunk()
+    player.witchWardTurns = 100
+    log('You drink a Venom Ward Potion. Poison cannot take hold, but your defence weakens.', 'good')
+    consumeItemTurn()
   }
 
   function useStrangeGreenPotion(idx) {

@@ -224,6 +224,7 @@ function activateFishermanQuest(npc) {
   occupied.add(keyXY(p.x, p.y))
   fishermanQuest = {type: 'fish_predator', title: 'Empty Nets', state: 'active',
     targetId: target.id, targetX: p.x, targetY: p.y}
+  playLootSound('questStart')
   return true
 }
 
@@ -239,6 +240,7 @@ function interactFisherman(record = true) {
     fishermanQuest.state = 'completed'
     if (!player.fishermanFishGiftGiven) {
       player.fishermanFishGiftGiven = true
+      playLootSound('questComplete')
       WanderingTravellers.gainReputation()
       addFishermanFish()
     }
@@ -274,6 +276,7 @@ function buyFishermanFish() {
   if (player.gold < 5) return log('You need 5g to buy a fish.', 'info')
   recordReplayAction({type: 'fisherman', action: 'buyFish'})
   player.gold -= 5
+  playLootSound('tradeGold')
   addFishermanFish()
   log('You buy a Fresh Fish for 5g.', 'good')
   updateHud()

@@ -2398,13 +2398,22 @@ describe('Adaptive Player Trolling', () => {
         check(merchant && npcMenuOptions(merchant).some(o=>o.id==='fortQuest'),
           'merchant has quest dialogue alongside his ordinary choices')
         player.x=merchant.x;player.y=merchant.y+1
-        check(interactNpcTopic(merchant,'fortQuest',false),'accept the commission through NPC dialogue')
+        const play=LootAudio.play,sounds=[]
+        const hearQuest=npc=>{
+          const silent=replayAnimationsDisabled;replayAnimationsDisabled=false
+          LootAudio.play=cue=>sounds.push(cue)
+          try {return interactNpcTopic(npc,'fortQuest',false)}
+          finally {LootAudio.play=play;replayAnimationsDisabled=silent}
+        }
+        check(hearQuest(merchant),'accept the commission through NPC dialogue')
+        check(sounds.filter(cue=>cue==='questStart').length===1,'commission acceptance cue')
         check(AdaptivePlayerTrolling.fortQuestOption()==='active' &&
           AdaptivePlayerTrolling.serialize().triggerFlags.fort_quest &&
           AdaptivePlayerTrolling.serialize().fortQuestAccepted,'acceptance is saved and flagged')
         const rngAfterOffer=rngState
-        check(interactNpcTopic(merchant,'fortQuest',false) && rngState===rngAfterOffer,
+        check(hearQuest(merchant) && rngState===rngAfterOffer,
           'asking again does not restart the quest or draw RNG')
+        check(sounds.filter(cue=>cue==='questStart').length===1,'asking again is silent')
         const accepted=JSON.parse(JSON.stringify(buildSaveObject()))
         loadGameFromObject(accepted,{isReplayInit:true})
         check(AdaptivePlayerTrolling.fortQuestOption()==='active','accepted quest survives load')
@@ -2454,8 +2463,9 @@ describe('Adaptive Player Trolling', () => {
         check(npcHasNewDialogue(merchant),'merchant marker signals the recovered ledger')
         const priorGold=player.gold
         const priorRep=WanderingTravellers.reputationPoints()
-        check(interactNpcTopic(npcs.find(n=>n.name==='Merchant'),'fortQuest',false),
+        check(hearQuest(npcs.find(n=>n.name==='Merchant')),
           'merchant accepts the physical ledger')
+        check(sounds.filter(cue=>cue==='questComplete').length===1,'commission completion cue')
         check(WanderingTravellers.reputationPoints()===priorRep+1,'ledger grants one reputation')
         check(player.gold===priorGold+350 &&
           !player.inventory.some(i=>i.kind==='dwarvenTradeLedger') &&

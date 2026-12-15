@@ -403,8 +403,28 @@ const {run}=require('./helpers/node-game-runtime.cjs')
       check(specialists.length > 110 && specialists.length < 190 &&
         new Set(specialists.map(s=>s.specialty)).size === 5, 'about half of merchants specialize across five categories')
       check(stocks.every(s=>s.stock.length) && specialists.every(s=>
-        s.stock.every(it=>kinds[s.specialty] ? kinds[s.specialty](it) : !Object.values(kinds).some(test=>test(it)))),
-        'specialists start with affordable stock in their own category')
+        s.stock.every(it=>it.kind==='idscroll' || (kinds[s.specialty] ? kinds[s.specialty](it) : !Object.values(kinds).some(test=>test(it))))),
+         'specialists start with affordable specialty stock or identification')
+      for (const regional of [false,true]) {
+        const sample=Array.from({length:4000},(_,i)=>WanderingTravellers.generateStock(i,regional))
+        for (const specialist of [false,true]) {
+          const group=sample.filter(s=>(s.specialty==='Scrolls')===specialist)
+          const rate=group.filter(s=>s.stock.some(it=>it.kind==='idscroll')).length/group.length
+          check(Math.abs(rate-(specialist?.9:.7))<.045,'identification stock rate '+rate)
+        }
+        for (const s of sample) {
+          const total=items=>items.reduce((sum,it)=>sum+travellerStockCost(it)*(it.count??1),0)
+          const identification=s.stock.filter(it=>it.kind==='idscroll')
+          const artifacts=s.stock.filter(it=>it.kind==='artifact')
+          const other=s.stock.filter(it=>it.kind!=='idscroll'&&it.kind!=='artifact')
+          check(identification.length<=1 && total(identification)<=s.stockBudget,
+            'identification is a single affordable reservation')
+          check(s.stock.filter(it=>isScrollKind(it.kind)).reduce((sum,it)=>sum+(it.count??1),0)<=2,
+            'reserved identification counts toward scroll cap')
+          check(total(other)<=Math.max(0,s.stockBudget-total(identification)-total(artifacts)),
+            'ordinary goods fit after identification and artifact')
+        }
+      }
       check(JSON.stringify(stocks[42]) === JSON.stringify(WanderingTravellers.generateStock(42)) &&
         rngState === beforeRng, 'stock and specialty use a private deterministic RNG stream')
     } finally {

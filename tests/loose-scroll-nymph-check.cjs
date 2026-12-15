@@ -233,12 +233,16 @@ const {run,context}=require('./helpers/node-game-runtime.cjs')
     lootFromEnemy({name:'Wyrdhag',baseName:'Wyrdhag',tier:4,humanoid:false})`)
   assert.equal(run('player.inventory.length'),0,'failed Wyrdhag group roll drops nothing')
   for(const [species,probability] of [['Nymph',0.15],['Tulla',0.15],['Kveld',0.15],['Wyrdhag',0.25],
-      ['Goblin',0.01],['Orc',0.01],['Imp',0.05],['Skerva',0.1],['Gorgon',0.2],
+      ['Goblin',0.01],['Orc',0.01],['Kobold',0.02],['Wretchling',0.03],
+      ['Imp',0.05],['Centaur',0.05],['Skerva',0.1],['Mummy',0.1],['Gorgon',0.2],
       ['Vampire',0.25],['Serpent Queen',0.25],['Lich',0.3]]) {
     assert.equal(run(`ENEMY_TEMPLATE_BY_NAME['${species}'].lootTable.find(d=>d.kind==='idscroll').chance`),probability)
     run(`player.inventory=[];chance=p=>p===${probability};
       lootFromEnemy({...ENEMY_TEMPLATE_BY_NAME['${species}'],baseName:'${species}',equipment:null})`)
     assert.equal(run('player.inventory.find(i=>i.kind==="idscroll")?.count'),1,`${species} drops one ID scroll`)
+    run(`player.inventory=[];chance=()=>false;
+      lootFromEnemy({...ENEMY_TEMPLATE_BY_NAME['${species}'],baseName:'${species}',equipment:null})`)
+    assert.equal(run('player.inventory.some(i=>i.kind==="idscroll")'),false,`${species} can fail its ID scroll roll`)
   }
   const unequal=JSON.parse(JSON.stringify(run(`(()=>{
     const t=ENEMY_TEMPLATE_BY_NAME.Wyrdhag,original=t.lootTable

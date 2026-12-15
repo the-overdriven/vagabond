@@ -123,7 +123,14 @@ describe('Old Hunter rare Tracking hunt and Echo-Blight Horn', () => {
         const sitesByName = new Map(hunterRareTemplates().map(tmpl =>
           [tmpl.name, hunterRareSpawnSites(tmpl, reachable)]))
         const enemyIdsBefore = new Set(enemies.map(e => e.id))
-        interactOldHunter()
+        const play=LootAudio.play,sounds=[]
+        const hearQuest=()=>{
+          replayAnimationsDisabled=false;LootAudio.play=cue=>sounds.push(cue)
+          try {interactOldHunter()}
+          finally {LootAudio.play=play;replayAnimationsDisabled=true}
+        }
+        hearQuest()
+        if (sounds.filter(cue=>cue==='questStart').length!==1) throw Error('rare hunt acceptance cue missing')
         const q = oldHunterQuest
         const newEnemyIds = enemies.filter(e => !enemyIdsBefore.has(e.id)).map(e => e.id)
         const target = enemies.find(e => e.id === q.targetEnemyId)
@@ -150,7 +157,9 @@ describe('Old Hunter rare Tracking hunt and Echo-Blight Horn', () => {
         const beforeRep = WanderingTravellers.reputationPoints()
         const beforeReward = player.totalXpEarned
         const expectedReward = Math.round(400 * xpMultiplier())
-        interactOldHunter()
+        hearQuest()
+        hearQuest()
+        if (sounds.filter(cue=>cue==='questComplete').length!==1) throw Error('rare hunt completion cue must play once')
         if (WanderingTravellers.reputationPoints() !== beforeRep + 1) throw Error('rare hunt grants one reputation')
         const horn = player.inventory.find(it => it.kind === 'echoBlightHorn')
         return {

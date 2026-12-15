@@ -264,7 +264,9 @@ describe('Charge and Pull terrain rules', () => {
   it('sequences web, drag and melee effects without changing Pull outcomes', () => {
     cy.window().then(win => win.eval(`(() => {
       const oldChance=chance,oldDamage=damageRoll,oldLoop=runAnimationLoop,oldRand=randInt
+      const play=LootAudio.play,sounds=[]
       try {
+        LootAudio.play=(cue,delay)=>sounds.push({cue,delay})
         chance=p=>p===.70; damageRoll=()=>10; runAnimationLoop=()=>{}
         const outcomes=[]
         for(const animated of [true,false]) {
@@ -272,7 +274,10 @@ describe('Charge and Pull terrain rules', () => {
           player.x=40;player.y=40;player.hp=1000
           replayAnimationsDisabled=!animated; replaySimulationMode=false
           const e=rushEnemy('Giant Spider',37,40),steps=player.steps,turn=turnCount
+          sounds.length=0
           rushCheck(tryEnemyRush(e),'connected pull')
+          rushCheck(sounds.filter(s=>s.cue==='spiderPull').length===(animated?1:0),
+            'one pull cue during live animation, none in simulation')
           outcomes.push([player.x,player.y,player.hp,player.steps-steps,turnCount-turn])
           if(animated) {
             const web=projectileAnims[0]
@@ -299,7 +304,9 @@ describe('Charge and Pull terrain rules', () => {
           player.baseAtk=enemyAtk(spider)+(zero?20:0)
           randInt=(a,b)=>50
           queueEnemyAttackPresentation(500)
+          sounds.length=0
           rushCheck(tryEnemyRush(spider),'resisted Pull connects')
+          rushCheck(sounds.some(s=>s.cue==='spiderPull' && s.delay>0),'sound follows queued web throw')
           rushCheck(player.x===(zero?40:38),'resisted displacement resolves immediately')
           const web=damageAnims.find(p=>p.amount==='Web!')
           const resist=damageAnims.find(p=>p.amount===(zero?'Magic!':'Escape Artist'))
@@ -311,6 +318,7 @@ describe('Charge and Pull terrain rules', () => {
 
       } finally {
         chance=oldChance;damageRoll=oldDamage;runAnimationLoop=oldLoop;randInt=oldRand
+        LootAudio.play=play
         replayAnimationsDisabled=true;stopCameraAnimation();clearEnemyAnims()
       }
     })()`))

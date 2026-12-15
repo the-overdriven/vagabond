@@ -21,8 +21,10 @@ describe('Nonblocking level-up feedback', () => {
       player.xp=Math.floor(xpToNext(player.lvl)/2);updateHud();checkXpBar()
       player.xp=0;updateHud();checkXpBar()
       const amount=Math.ceil([1,2,3,4].reduce((sum,lvl)=>sum+xpToNext(lvl),0)/xpMultiplier())
-      const turn=turnCount,seed=rngState
+      const turn=turnCount,seed=rngState,play=LootAudio.play,cues=[]
+      LootAudio.play=cue=>cues.push(cue)
       gainXp(amount)
+      check(cues.filter(cue=>cue==='levelUp').length===1,'one sound for combined levels')
       const popup=document.getElementById('levelUpPopup')
       check(player.lvl===5&&player.maxHp===90,'all gameplay gains applied immediately')
       checkXpBar()
@@ -34,7 +36,8 @@ describe('Nonblocking level-up feedback', () => {
       check(popup.hidden,'loading clears stale notice')
       replayPlaying=true;replaySimulationMode=true;replayAnimationsDisabled=true
       try {gainXp(10000);check(popup.hidden,'replay has no visual level-up side effects')}
-      finally {replayPlaying=false;replaySimulationMode=false;replayAnimationsDisabled=false}
+      finally {replayPlaying=false;replaySimulationMode=false;replayAnimationsDisabled=false;LootAudio.play=play}
+      check(cues.filter(cue=>cue==='levelUp').length===1,'replay is silent')
       showLevelUpPopup({hp:10,spd:0,grace:0});resetForNewCharacter()
       check(popup.hidden,'new character clears notice')
     })()`))

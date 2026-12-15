@@ -115,11 +115,26 @@ test('strong venom preserves its budget against weaker refreshes; ward protects 
   const poisonSave = run('JSON.stringify(buildSaveObject())')
   run(`loadGameFromObject(${poisonSave},{isReplayInit:true})`)
   assert.equal(run("enemies.find(e=>e.id==='witch-victim').poisonStrength"), 'witch')
+  const baseDef = run('playerDef()'), before = run('turnCount')
   assert.equal(run("witchService('witchWard')"), true)
-  assert.equal(run('player.witchWardTurns'), 100)
-  const baseDef = run('playerDef()')
-  run('player.witchWardTurns=0')
-  assert.equal(run('playerDef()'), baseDef + 2)
+  assert.equal(run('player.witchWardTurns'), 0)
+  assert.equal(run('playerDef()'), baseDef)
+  assert.equal(run('turnCount'),before)
+  assert.equal(run("player.inventory.some(i=>i.kind==='venomWardPotion'&&i.count===1)"),true)
+  assert.equal(run("player.inventory.some(i=>i.kind==='shedSkin')"),false)
+  const vialSave = run('JSON.stringify(buildSaveObject())')
+  run(`loadGameFromObject(${vialSave},{isReplayInit:true});
+    enemies=[];player.inventory.push(createItem('venomWardPotion'));
+    consolidateConsumableStacks();`)
+  assert.equal(run("player.inventory.find(i=>i.kind==='venomWardPotion').count"),2)
+  await run("ITEM_ACTION_HANDLERS.venomWardPotion(player.inventory.findIndex(i=>i.kind==='venomWardPotion'))")
+  assert.equal(run('player.witchWardTurns'), 99)
+  assert.equal(run('playerDef()'), baseDef - 2)
+  assert.equal(run('turnCount'),before+1)
+  assert.equal(run("player.inventory.find(i=>i.kind==='venomWardPotion').count"),1)
+  await run("ITEM_ACTION_HANDLERS.venomWardPotion(player.inventory.findIndex(i=>i.kind==='venomWardPotion'))")
+  assert.equal(run('player.witchWardTurns'),99,'another dose refreshes instead of stacking')
+  assert.equal(run("player.inventory.some(i=>i.kind==='venomWardPotion')"),false)
   run(`player.witchWardTurns=100;player.poisonTurns=3;
     window.oldChance=chance;chance=()=>true;
     try {applyEnemyPoison({name:'Scorpion',abilities:['poison']})}
@@ -431,13 +446,14 @@ test('Witch greetings, ale and a free working replay without RNG desync', async 
   run(`player.inventory=[createItem('waterskin',{liquid:'ale',portions:2})];
     startReplayRecording();witchGreeting();witchOfferAle();witchService('witchWard');
     finishRecordedReplayAction()`)
+  await run("ITEM_ACTION_HANDLERS.venomWardPotion(player.inventory.findIndex(i=>i.kind==='venomWardPotion'))")
   assert.equal(run("replayData.actions.map(a=>a.type).join(',')"),
-    'witchGreeting,witchAle,witchService')
+    'witchGreeting,witchAle,witchService,useItem')
   const expected = run('JSON.stringify({rng:rngState,ward:player.witchWardTurns,inventory:player.inventory.length})')
   run('startReplayPlayback()')
-  for (let i=0;i<3;i++) await run('playNextReplayAction()')
+  for (let i=0;i<4;i++) await run('playNextReplayAction()')
   assert.equal(run('replayPlaying'),false,'replay completed')
-  assert.equal(run(`lastReplayDiagnostic.completedActions===3 &&
+  assert.equal(run(`lastReplayDiagnostic.completedActions===4 &&
     lastReplayDiagnostic.consumedRng===lastReplayDiagnostic.recordedRng &&
     lastReplayDiagnostic.actionBoundaries.every(a=>a.cursorOffset===0 &&
       a.actualRng===a.expectedRng)`),true,'no action or RNG mismatch')

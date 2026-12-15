@@ -197,6 +197,10 @@ The game uses the Freesound MP3 preview as `audio/loot/872675_19311584-lq.mp3`.
 | freesound_community | `freesound_community-bing1-91919.mp3` |
 | dragon-studio | `dragon-studio-wolf-howl-2-631469.mp3` |
 | ragecore29 | `ragecore29-htf-flesh-impact-1-480118.mp3` |
+| freesound_community | `freesound_community-army-rank-up-2-84543.mp3`, `freesound_community-sliding-noise-v2-83483.mp3`, `freesound_community-writingpensignaturepaper-102967s.mp3` |
+| bryansantosbreton | `bryansantosbreton-segments-logos-gong-single-chime-176440s.mp3` |
+| spinopel | `spinopel-chop-wood-chips-411606s.mp3` |
+| yodguard | `yodguard-spider-attack-1-482542.mp3` |
 
 The following Freesound MP3 previews are used in `audio/sounds/`.
 

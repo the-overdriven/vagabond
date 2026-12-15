@@ -5392,8 +5392,10 @@ or after changing levels. Entering Temple ground cures it. It can kill; death is
 recorded as poison and clears the status without crediting a monster victory.
 The application itself causes no immediate poison damage.
 
-The Witch's Venom Ward lasts **100 spent world turns**, costs **2 effective
-DEF** while active, and prevents new player poisoning. It also prevents
+Drinking a **Venom Ward Potion** prepared by the Witch activates or refreshes
+the ward for **100 spent world turns**, including the drinking turn. Carrying
+the potion has no effect. The ward costs **2 effective DEF** while active
+and prevents new player poisoning. It also prevents
 damage from poisonous mushrooms and direct player exposure to the Dwarven
 gas chamber. It does not cure poison already present or stop its ticks,
 turn a poisonous mushroom into a healing one, or interrupt gas machinery
@@ -9359,8 +9361,10 @@ to carry them. Tulla and Kveld retain their scroll drops despite not being human
 | Species | Identification chance per kill |
 | --- | ---: |
 | Goblin, Orc | 1% each |
-| Imp | 5% |
-| Skerva | 10% |
+| Kobold | 2% |
+| Wretchling | 3% |
+| Imp, Centaur | 5% each |
+| Skerva, Mummy | 10% each |
 | Nymph, Tulla, Kveld | 15% each |
 | Gorgon | 20% |
 | Wyrdhag, Vampire, Serpent Queen | 25% each |
@@ -9541,7 +9545,20 @@ Committed Geomancy powers use an earth cue. Other spell effects and activated
 artifact powers share a magic cue when their cast commits. A visible Wolf
 successfully summoning its pack uses a howl instead of the magic cue.
 Completing any Workshop recipe or gear operation plays a completion chime;
-starting, interrupting or cancelling work does not.
+starting, interrupting or cancelling work does not. Lighting a campfire or
+dwarven stove plays an ignition cue; refuelling does not. A committed spider
+web pull plays a distinct cue at the start of the throw, not for other pull
+flavors or failed attempts. The Crusher plays a sliding stone cue on each
+actual inward or outward movement if the player is inside its footprint or
+can see the moving mechanism.
+
+Accepting a new NPC quest plays a pen-on-paper cue. Claiming the Hunter,
+Fisherman or Dwarven Trade Ledger quest reward for the first time plays a
+completion cue; ordinary conversation, objective progress and repeat turn-ins
+do not. Level gains from a single XP award play one gong, even if several
+levels are gained. Successful purchases and sales reuse the ordinary gold
+variants independently of loot priority. Opening shops, rejected transactions
+and other services stay silent.
 
 Audio is presentation only. It consumes no gameplay RNG, changes no
 save data, and stays silent during replay and in background tabs.
@@ -10829,7 +10846,9 @@ ingredients, scrolls and permanent HP. The gift is not tied to a particular
 dialogue line; failed or invalid attempts do not consume it. Later workings
 include curse lifting and enchantment as described under artifact rules,
 and two preparations: **1 Venom Gland + 1 ale portion** for a portable
-venom vial, or **1 Shed Skin + 1 ale portion** for Venom Ward. This
+venom vial, or **1 Shed Skin + 1 ale portion** for a Venom Ward Potion.
+Both preparations are portable, stackable consumables. The Venom Ward Potion
+sells for 25g; a fresh dose refreshes, rather than stacks, its ward. This
 specialist does not sell the Herbalist's healing potions.
 
 The Ancient Lich addresses the player by their selected race in its dialogue.
@@ -10887,8 +10906,18 @@ quantity, but excluding unidentified surcharges and trading markups.
 | Wealthy | 15% | 30% | 900–1500 |
 | Rich | 5% | 10% | 1500–2500 |
 
-An unidentified artifact from a tier-3 source has a single 10% roll and is always stocked on success, even if its base value exceeds the budget. Its value is deducted before ordinary goods are generated; 70% of candidates are trinkets. Ordinary equipment
-base tiers are drawn at 20/60/15/4/1% for tiers 1–5. Melee weapons, shields and armor additionally have a 5% premium modifier roll, replacing the ordinary modifier with a source-tier-3 roll; flat modifiers have a minimum randomly drawn from +2 to +5. Affordability can reduce the realized frequency of premium gear.
+Each new traveller independently has a 70% chance to stock one Scroll of
+Identification (90% for scroll specialists), regardless of specialty or wealth.
+Its 100-gold catalog value is reserved before any other goods. It counts toward
+the two-scroll cap and cannot be drawn again through other stock categories.
+An unidentified artifact from a tier-3 source has a single 10% roll and is
+always stocked on success, even if its base value exceeds the remaining budget.
+Its value is deducted before ordinary goods are generated; 70% of generalist
+candidates are trinkets. Ordinary equipment base tiers are drawn at 20/60/15/4/1% for
+tiers 1–5. Melee weapons, shields and armor additionally have a 5% premium modifier
+roll, replacing the ordinary modifier with a source-tier-3 roll; flat modifiers have
+a minimum randomly drawn from +2 to +5. Affordability can reduce the realized
+frequency of premium gear.
 Candidates include up to two weapons (including bows and gear artifacts), two
 shields, two armors, two scrolls, small stacks of consumables and materials,
 and at most one waterskin or flint. Bow and flint eligibility are 10% each; a pickaxe has a single 2% eligibility roll and is stocked only if 800 gold remains after the preceding special goods.
@@ -10902,9 +10931,10 @@ a category is retired after 24 consecutive unaffordable draws. Arrows are stocke
 budget if all category limits are reached. Each new merchant has an independent
 50% chance of specializing in scrolls, potions, equipment, food or utilities,
 with equal odds among the five specialties. The initial stock follows the
-specialty. Wealth and category caps can leave
-a specialist with few goods. An otherwise empty stock gets one affordable
-item from its specialty, or an herb for a generalist.
+specialty except for the reserved Identification scroll. Wealth and category
+caps can leave a specialist with few goods. An otherwise empty stock gets one
+affordable item from its specialty (Homecoming for scroll specialists), or an
+herb for a generalist.
 Wealth, initial budget and remaining stock persist with the NPC in saves and
 replay snapshots, without restocking. Removing the NPC removes its stock.
 Trade uses the ordinary merchant interface and item valuations, with personal

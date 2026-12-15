@@ -120,6 +120,29 @@ test('loot audio unlock, priority, mute, background and persistent preference', 
   assert.deepEqual(chime.buffer, contents('freesound_community-bing1-91919.mp3'))
   assert.deepEqual(howl.buffer, contents('dragon-studio-wolf-howl-2-631469.mp3'))
   assert.ok(!chime.stopped && !howl.stopped, 'combat does not cut off either cue')
+  for (const [cue, file] of [
+    ['questStart','freesound_community-writingpensignaturepaper-102967s.mp3'],
+    ['questComplete','freesound_community-army-rank-up-2-84543.mp3'],
+    ['levelUp','bryansantosbreton-segments-logos-gong-single-chime-176440s.mp3'],
+    ['campfireLight','spinopel-chop-wood-chips-411606s.mp3'],
+    ['spiderPull','yodguard-spider-attack-1-482542.mp3'],
+    ['crusherMove','freesound_community-sliding-noise-v2-83483.mp3']
+  ]) {
+    run(`LootAudio.play("${cue}")`)
+    assert.deepEqual(sources.at(-1).buffer,contents(file),cue+' selects the supplied clip')
+  }
+  assert.ok(!contents('bryansantosbreton-segments-logos-gong-single-chime-176440s.mp3')
+    .equals(contents('spinopel-chop-wood-chips-411606s.mp3')),
+    'level-up and campfire ignition use distinct source recordings')
+  run('LootAudio.play("questComplete"); LootAudio.play("levelUp"); LootAudio.play("gold")')
+  assert.ok(sources.slice(-3).every(source=>!source.stopped),
+    'quest and level-up cues do not cut one another or gold cues off')
+  run('LootAudio.play("gold"); LootAudio.play(4); LootAudio.play("tradeGold")')
+  const [pickedCoins,rareLoot,tradedCoins]=sources.slice(-3)
+  const goldClips=lootNames.filter(name=>/clinking-coins|drop-coin|yodguard-coin/.test(name)).map(contents)
+  assert.ok(goldClips.some(clip=>clip.equals(tradedCoins.buffer)))
+  assert.ok(!pickedCoins.buffer.equals(tradedCoins.buffer),'trading shares the gold variant history')
+  assert.ok(!rareLoot.stopped && !tradedCoins.stopped,'trade sound survives an active rare loot cue')
   run('LootAudio.play("combatHit"); LootAudio.play("combatHit", 100)')
   assert.equal(impactTimers.size,1,'the counterattack waits for its impact')
   const [impactId, impact] = impactTimers.entries().next().value
@@ -226,6 +249,134 @@ test('workshop and summoning cues occur only for completed visible actions', asy
   run('enemyIsVisibleOnMainView=()=>false')
   assert.equal(run("tryEnemySummon(summoner('Wolf'))"),true)
   assert.equal(run('JSON.stringify(cues)'),'["wolfHowl","magic"]','unseen summon stays silent')
+})
+
+test('quest and level cues are committed once, while only successful sales and purchases use coins', async () => {
+  const runtime = './helpers/node-game-runtime.cjs'
+  delete require.cache[require.resolve(runtime)]
+  const {run, context} = require(runtime)
+  context.fixture = require('./saves/Tester_start.json')
+  await run('loadContent()')
+  run(`loadGameFromObject(structuredClone(fixture),{isReplayInit:true});
+    replayRecording=false;replayPlaying=false;replaySimulationMode=false;replayAnimationsDisabled=false;
+    log=()=>{};renderTrade=()=>{};renderInventory=()=>{};
+    globalThis.cues=[];LootAudio.play=cue=>cues.push(cue);
+    globalThis.cueList=()=>JSON.stringify(cues.splice(0));
+    currentZ=0;map=surfaceMap;player.race='human';player.hp=player.maxHp=1000;
+    player.equip={weapon:null,armor:null,shield:null};player.inventory=[];player.curseDebuffs=[];
+    player.poisonTurns=0;
+    const hunter=npcs.find(n=>n.name==='Old Hunter');player.x=hunter.x+1;player.y=hunter.y;
+    const originalCandidates=hunterCandidates;
+    hunterCandidates=()=>[];interactOldHunter(false);hunterCandidates=originalCandidates;`)
+  assert.equal(run('cueList()'),'[]','no available hunt is silent')
+  run('interactOldHunter(false);interactOldHunter(false)')
+  assert.equal(run('cueList()'),'["questStart"]','accepting a hunt plays once')
+  run(`if(['recover_item','deliver_item'].includes(oldHunterQuest.type))
+    player.inventory.push({...oldHunterQuest.targetItem,hunterQuestId:oldHunterQuest.id});
+    else oldHunterQuest.state='ready';
+    interactOldHunter(false)`)
+  assert.equal(run('cues.filter(cue=>cue==="questComplete").length'),1)
+  run('cues.length=0;interactOldHunter(false);interactOldHunter(false)')
+  assert.equal(run('oldHunterQuest.type'),'rare_hunt')
+  assert.equal(run('cueList()'),'["questStart"]','rare hunt also plays its acceptance sound')
+  run("oldHunterQuest.state='ready';interactOldHunter(false);interactOldHunter(false)")
+  assert.equal(run('cues.filter(cue=>cue==="questComplete").length'),1)
+  run(`cues.length=0;const fisher=npcs.find(n=>n.name===FISHERMAN_NAME);
+    player.x=fisher.x+1;player.y=fisher.y;interactFisherman(false);interactFisherman(false)`)
+  assert.equal(run('cueList()'),'["questStart"]')
+  run("fishermanQuest.state='ready';interactFisherman(false);interactFisherman(false)")
+  assert.equal(run('cueList()'),'["questComplete"]','Fisherman completion sounds only for the first reward')
+  run(`serviceNpc=fisher;player.gold=10;buyFishermanFish();player.gold=0;buyFishermanFish();
+    toggleTrade(false)`)
+  assert.equal(run('cueList()'),'["tradeGold"]','successful fish purchase only')
+  run(`activeWorldTraits=[{name:'test cursed world',effects:[]}];AdaptivePlayerTrolling.reset();
+    player.lvl=10;AdaptivePlayerTrolling.interactFortQuest();AdaptivePlayerTrolling.interactFortQuest();
+    player.inventory.push(createItem('dwarvenTradeLedger'));
+    AdaptivePlayerTrolling.interactFortQuest();AdaptivePlayerTrolling.interactFortQuest()`)
+  assert.equal(run('cueList()'),'["questStart","gold","questComplete"]')
+  run(`player.lvl=1;player.xp=0;gainXp(xpToNext(1)+xpToNext(2));`)
+  assert.equal(run('player.lvl'),3)
+  assert.equal(run('cueList()'),'["levelUp"]','one sound for multiple levels')
+  run('replayPlaying=true;gainXp(10000);replayPlaying=false')
+  assert.equal(run('cueList()'),'[]','replayed leveling is silent')
+  run(`player.inventory=[];player.gold=2000;serviceNpc=npcs.find(n=>n.name==='Merchant');
+    merchantStock=[];ensureMerchantStock();const purchase=merchantStock.find(it=>it.count!==0);
+    buyItem(purchase);sellItem(0);player.gold=0;buyItem(purchase);sellItem(99)`)
+  assert.equal(run('cueList()'),'["tradeGold","tradeGold"]','buy and sell only when committed')
+  run(`const herbalist=npcs.find(n=>n.name==='Herbalist');serviceNpc=herbalist;
+    player.x=herbalist.x+1;player.y=herbalist.y;player.gold=200;buyHerbalistPotion();
+    player.inventory=[createItem('herb',{count:3}),createItem('mushroom')];
+    makeHerbalistPotion();purifyMushrooms()`)
+  assert.equal(run('cueList()'),'["tradeGold"]','paid services other than buying remain silent')
+})
+
+test('campfire ignition, web Pull and actual visible Crusher movement have distinct cues', async () => {
+  const runtime = './helpers/node-game-runtime.cjs'
+  delete require.cache[require.resolve(runtime)]
+  const {run, context} = require(runtime)
+  context.fixture = require('./saves/Tester_start.json')
+  await run('loadContent()')
+  run(`loadGameFromObject(structuredClone(fixture),{isReplayInit:true});
+    replayRecording=false;replayPlaying=false;replaySimulationMode=false;replayAnimationsDisabled=false;
+    log=()=>{};globalThis.cues=[];LootAudio.play=(cue,delay)=>cues.push([cue,delay]);
+    globalThis.cueList=()=>JSON.stringify(cues.splice(0).map(([cue])=>cue));
+    currentZ=0;map=surfaceMap;enemies=[];npcs=[];occupied=new Set();
+    player.x=40;player.y=40;player.race='human';player.hp=player.maxHp=1000;
+    player.inventory=[createItem('flint'),createItem('brushwood',{count:3})];
+    player.equip={weapon:null,armor:null,shield:null};player.curseDebuffs=[];player.poisonTurns=0;
+    for(let y=35;y<=45;y++)for(let x=35;x<=45;x++){
+      map[y][x]='grass';grasslandTrees.delete(keyXY(x,y))
+    }
+    const fire={kind:'campfire',x:41,y:40,level:0,burnUntil:0,searched:true};
+    groundItems=[fire];enemyTurn=()=>{turnCount++};npcTurn=()=>{};
+    Campfires.perform(fire,'light');Campfires.perform(fire,'light');
+    fire.burnUntil=turnCount+3;Campfires.perform(fire,'refuel');
+    const stove={...fire,kind:'dwarvenstove',burnUntil:0};groundItems=[stove];
+    Campfires.perform(stove,'light')`)
+  assert.equal(run('cueList()'),'["campfireLight","campfireLight"]','one cue per ignition, not refuelling')
+  run(`groundItems=[];enemyAttackPlayer=()=>{};player.inventory=[];
+    const makePuller=(name,x)=>{
+      enemies=[];occupied=new Set();stopCameraAnimation();clearEnemyAnims();
+      player.x=40;player.y=40;
+      const t=ENEMY_TEMPLATE_BY_NAME[name],e=addEnemy({...t,baseName:name,x,y:40,
+        homeX:x,homeY:40,level:0,alive:true,maxHp:t.hp,equipment:null,aware:true});
+      occupied.add(keyXY(e.x,e.y));return e
+    };
+    const spider=makePuller('Giant Spider',37);
+    chance=()=>false;tryEnemyRush(spider)`)
+  assert.equal(run('cueList()'),'[]','failed web pull is silent')
+  assert.equal(run('chance=()=>true;tryEnemyRush(spider)'),true)
+  assert.equal(run('cueList()'),'["spiderPull"]')
+  assert.equal(run("tryEnemyRush(makePuller('Amplyg',38))"),true)
+  assert.equal(run('cueList()'),'[]','grasp does not use spider sound')
+  run(`currentZ=-5;currentCave=-1;const floor=deepLevels[3];map=floor.map;
+    undergroundDiscovered=floor.discovered;enemies=[];occupied=new Set();groundItems=[];
+    const dangerTiles=[],baseTiles=[],jawStages=[],triggerTiles=[];
+    for(let y=11;y<=15;y++)for(let x=10;x<=14;x++){
+      const tile=x===12?'dwarvencrusherplate':(x===10||x===14)?'dwarvencrushertrack':'marble';
+      map[y][x]=tile;dangerTiles.push({x,y});baseTiles.push({x,y,tile});
+      if(x===12)triggerTiles.push({x,y})
+    }
+    for(let offset=0;offset<3;offset++)jawStages.push(Array.from({length:5},(_,r)=>
+      [{x:10+offset,y:11+r},{x:14-offset,y:11+r}]).flat()
+        .filter((p,i,a)=>a.findIndex(q=>q.x===p.x&&q.y===p.y)===i))
+    const h={id:'audio-crusher',type:'crusher',z:-5,
+      geometry:{dangerTiles,baseTiles,jawStages,triggerTiles},state:'idle',
+      step:0,localTurn:0,stateEnteredTurn:0,lastProcessedTurn:-1};
+    floor.hazards=[h];player.x=12;player.y=12;
+    undergroundTileVisible=()=>false;
+    DungeonHazards.onActorEntered(player,9,12);
+    DungeonHazards.onPlayerTurnConsumed(++turnCount)`)
+  assert.equal(run('cueList()'),'[]','trigger and reaction turn do not sound')
+  run('DungeonHazards.onPlayerTurnConsumed(++turnCount)')
+  assert.equal(run('cueList()'),'["crusherMove"]','inward movement is audible within footprint')
+  run(`player.x=12;player.y=17;DungeonHazards.onPlayerTurnConsumed(++turnCount);
+    DungeonHazards.onPlayerTurnConsumed(++turnCount)`)
+  assert.equal(run('cueList()'),'[]','unseen movement is silent')
+  run('undergroundTileVisible=()=>true;DungeonHazards.onPlayerTurnConsumed(++turnCount)')
+  assert.equal(run('cueList()'),'["crusherMove"]','visible retraction uses the same sliding cue')
+  run('DungeonHazards.onPlayerTurnConsumed(++turnCount)')
+  assert.equal(run('cueList()'),'[]','stationary crusher is silent')
 })
 
 test('real loot and tool actions request the appropriate cues', async () => {
@@ -714,11 +865,16 @@ test('worker serves the regional soundtrack fallbacks and loot cues without a ne
   const sourceFiles = ['musicAudio.js','lootAudio.js']
   ctx.html=fs.readFileSync(path.join(root,'index.html'),'utf8')
   for (const name of sourceFiles) assert.ok(vm.runInContext('requiredFiles(html)',ctx).includes('./src/'+name))
-  assert.equal(assets.length,74)
+  assert.equal(assets.length,80)
   assert.ok(assets.includes('./audio/music/midnight-creeping.mp3'))
-  assert.equal(assets.filter(asset => asset.startsWith('./audio/sounds/')).length,71)
+  assert.equal(assets.filter(asset => asset.startsWith('./audio/sounds/')).length,77)
   for (const name of ['freesound_community-bing1-91919.mp3',
-    'dragon-studio-wolf-howl-2-631469.mp3','ragecore29-htf-flesh-impact-1-480118.mp3'])
+    'dragon-studio-wolf-howl-2-631469.mp3','ragecore29-htf-flesh-impact-1-480118.mp3',
+    'freesound_community-writingpensignaturepaper-102967s.mp3',
+    'freesound_community-army-rank-up-2-84543.mp3',
+    'bryansantosbreton-segments-logos-gong-single-chime-176440s.mp3',
+    'spinopel-chop-wood-chips-411606s.mp3',
+    'yodguard-spider-attack-1-482542.mp3','freesound_community-sliding-noise-v2-83483.mp3'])
     assert.ok(assets.includes('./audio/sounds/'+name))
   assert.ok(assets.includes('./audio/music/rpg_ambience_-_exploration.mp3'))
   assert.ok(assets.includes('./audio/music/dark-fantasy-gothic-dungeon.mp3'))

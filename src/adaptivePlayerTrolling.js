@@ -4784,6 +4784,7 @@ const AdaptivePlayerTrolling = (() => {
     const cfg=config.events.fort_quest
     if (option==='offer') {
       state.fortQuestAccepted=true
+      playLootSound('questStart')
       markTrigger('fort_quest')
       // The merchant's quest marks a real entrance, rather than creating an
       // arbitrary new landmark; no RNG is drawn and the normal rumor survives.
@@ -4798,6 +4799,7 @@ const AdaptivePlayerTrolling = (() => {
       player.inventory.splice(index,1)
       receiveLootGold(cfg.rewardGold)
       state.completed.push('fort_quest')
+      playLootSound('questComplete')
       WanderingTravellers.gainReputation()
       debugEvent('Fort Quest completed and paid; no repeat reward.')
       log(`Merchant says: The old trade records! That is exactly what I needed. Here are your ${cfg.rewardGold} gold, as promised.`, 'good')

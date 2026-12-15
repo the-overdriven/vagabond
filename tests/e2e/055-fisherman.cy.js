@@ -15,6 +15,8 @@ describe('Fisherman and swimming', () => {
         const n=npcs.find(n=>n.name===FISHERMAN_NAME)
         player.x=n.x+1;player.y=n.y;player.race='human';player.gold=10
         player.inventory=[];fishermanQuest=null
+        const play=LootAudio.play,sounds=[]
+        replayAnimationsDisabled=false;LootAudio.play=cue=>sounds.push(cue)
         if (!openNpcMenu(n) || !npcMenuOptions(n).some(option=>option.id==='quest'))
           throw Error('fisherman quest option missing')
         document.querySelector('#npcChoices [data-action="talk"]').click()
@@ -29,11 +31,16 @@ describe('Fisherman and swimming', () => {
         const first=count()===1 && player.fishermanFishGiftGiven && player.fishermanLessonPending
         interactFisherman();interactFisherman()
         const pending=count()===1 && serviceNpc.name===FISHERMAN_NAME && tradeOpen
+        const questSound=sounds.filter(cue=>cue==='questComplete').length===1 &&
+          !sounds.includes('questStart') && !sounds.includes('tradeGold')
         toggleTrade(false)
         const saved=JSON.parse(JSON.stringify(buildSaveObject()))
         loadGameFromObject(JSON.parse(JSON.stringify(saved)),{isReplayInit:true})
+        replayAnimationsDisabled=false;sounds.length=0
         interactFisherman();buyFishermanFish()
         const purchased=count()===2 && player.gold===5
+        const tradeSound=sounds.filter(cue=>cue==='tradeGold').length===1
+        LootAudio.play=play
         loadGameFromObject(JSON.parse(JSON.stringify(saved)),{isReplayInit:true})
         await runReplayAction({type:'talk',npc:FISHERMAN_NAME})
         await runReplayAction({type:'fisherman',action:'buyFish'})
@@ -49,7 +56,7 @@ describe('Fisherman and swimming', () => {
         interactFisherman();interactFisherman()
         const merling=count()===1 && player.totalXpEarned===100
         player.gold=5
-        return {first,pending,purchased,replay,insufficient,debug,reset,merling}
+        return {first,pending,purchased,replay,insufficient,debug,reset,merling,questSound,tradeSound}
       })()`)
       for (const [key,value] of Object.entries(results)) expect(value,key).to.equal(true)
     })

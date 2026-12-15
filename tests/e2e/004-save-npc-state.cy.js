@@ -87,8 +87,10 @@ describe('Exact current-save state restoration', () => {
         const a=WanderingTravellers.generateStock(seed), b=WanderingTravellers.generateStock(seed)
         check(JSON.stringify(a)===JSON.stringify(b),'stock is deterministic per identity')
         const artifactCost=a.stock.filter(it=>it.kind==='artifact').reduce((sum,it)=>sum+itemBaseValue(it),0)
-        const ordinaryCost=a.stock.filter(it=>it.kind!=='artifact').reduce((sum,it)=>sum+travellerStockCost(it)*(it.count??1),0)
-        check(a.stock.length>0&&ordinaryCost<=Math.max(0,a.stockBudget-artifactCost),'ordinary stock fits remaining budget')
+        const identificationCost=a.stock.filter(it=>it.kind==='idscroll').reduce((sum,it)=>sum+travellerStockCost(it)*(it.count??1),0)
+        const ordinaryCost=a.stock.filter(it=>it.kind!=='artifact'&&it.kind!=='idscroll').reduce((sum,it)=>sum+travellerStockCost(it)*(it.count??1),0)
+        check(identificationCost<=a.stockBudget&&identificationCost<=100,'identification reserved at most once')
+        check(a.stock.length>0&&ordinaryCost<=Math.max(0,a.stockBudget-identificationCost-artifactCost),'ordinary stock fits remaining budget')
         for(const slot of ['weapon','armor','shield'])check(a.stock.filter(it=>it.kind===slot||it.artifactSlot===slot).length<=2,'gear cap '+slot)
         check(a.stock.filter(it=>it.rangedAtk).length<=1,'bow cap')
         check(a.stock.filter(it=>it.kind==='artifact').length<=1&&a.stock.filter(it=>it.kind==='artifact').every(it=>!it.identified),'unidentified artifact cap')
@@ -247,7 +249,10 @@ describe('Exact current-save state restoration', () => {
       restored.stock=[createItem('herb',{count:2}),createItem('scrollOfInvisibility'),createItem('herb')]
       restored.traits=['generous','honest'];player.gold=10000
       player.x=restored.x;player.y=restored.y
+      const play=LootAudio.play,sounds=[],animationsDisabled=replayAnimationsDisabled
+      replayAnimationsDisabled=false;LootAudio.play=cue=>sounds.push(cue)
       tryOpenTrade(restored)
+      check(!sounds.includes('tradeGold'),'opening trade is silent')
       check(tradeOpen&&activeTradeStock()===restored.stock,'trade uses personal stock')
       const herb=restored.stock[0], price=tradeBuyValue(herb), gold=player.gold
       const beforeRows=JSON.stringify(restored.stock)
@@ -268,6 +273,10 @@ describe('Exact current-save state restoration', () => {
       check(arrowCount()===beforeArrows+10&&arrows.count===1&&player.gold===beforeGold-arrowPrice,'buying one finite arrow bundle grants ten arrows')
       const idx=player.inventory.findIndex(it=>it.kind==='herb'), resale=tradeSellValue(player.inventory[idx])
       sellItem(idx)
+      check(sounds.filter(cue=>cue==='tradeGold').length===4,'one coin cue per successful buy or sell')
+      const goldAfterSales=player.gold;player.gold=0;buyItem(arrows);sellItem(-1);player.gold=goldAfterSales
+      check(sounds.filter(cue=>cue==='tradeGold').length===4,'rejected transactions are silent')
+      LootAudio.play=play;replayAnimationsDisabled=animationsDisabled
       check(restored.stock.some(it=>it.kind==='herb'&&it.merchantSold)&&resale<=price,'buyback and resale guard')
       const depleted=JSON.stringify(restored.stock)
       toggleTrade(false);tryOpenTrade(restored)

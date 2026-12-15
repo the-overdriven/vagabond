@@ -83,6 +83,12 @@ const LootAudio = (() => {
     ['combatMiss', ['universfield-fast-swoosh-383967.mp3']],
     ['workshopComplete', ['freesound_community-bing1-91919.mp3']],
     ['wolfHowl', ['dragon-studio-wolf-howl-2-631469.mp3']],
+    ['questStart', ['freesound_community-writingpensignaturepaper-102967s.mp3']],
+    ['questComplete', ['freesound_community-army-rank-up-2-84543.mp3']],
+    ['levelUp', ['bryansantosbreton-segments-logos-gong-single-chime-176440s.mp3']],
+    ['campfireLight', ['spinopel-chop-wood-chips-411606s.mp3']],
+    ['spiderPull', ['yodguard-spider-attack-1-482542.mp3']],
+    ['crusherMove', ['freesound_community-sliding-noise-v2-83483.mp3']],
     ['enemyDeath', [
       'universfield-character-fall-impact-352287.mp3',
       'universfield-fatal-body-fall-thud-352716.mp3',
@@ -90,25 +96,28 @@ const LootAudio = (() => {
     ]],
     ['playerDeath', ['tommasomotteran-game-over-orchestral-stinger-cartoon-defeat-546515.mp3']],
   ])
-  const lootCues = new Set([1, 2, 3, 4, 'gearPickup', 'gold', 'paper', 'fallback',
+  // Trades share the gold clips and variant history, not the loot priority lane.
+  files.set('tradeGold', files.get('gold'))
+  const lootCues = new Set([1, 2, 3, 4, 'gearPickup', 'gold', 'tradeGold', 'paper', 'fallback',
     'arrows', 'bow', 'potion', 'key', 'gem', 'plants', 'corpseLoot'])
   const allFiles = new Map([...files].flatMap(([cue, names]) =>
     names.map(name => [name, lootCues.has(cue) ? `audio/sounds/loot/${name}` : `audio/sounds/${name}`])))
   const actionCues = new Set([
     'bowDrop', 'crateBreak', 'pickaxe', 'waterFill', 'drink', 'eat', 'armorChange', 'weaponChange',
     'doorClose', 'doorBash', 'doorBreach', 'doorUnlock', 'doorOpen', 'doorLocked', 'bellRing', 'corpseLoot',
-    'workshopComplete'
+    'workshopComplete', 'campfireLight'
   ])
   const lastVariant = new Map()
   const combatCues = new Set([
     'combatHit', 'combatBlunt', 'combatPierce', 'combatSlash', 'combatGlance', 'combatBlock',
     'combatCritical', 'combatSlashCritical', 'disarm', 'combatMiss',
-    'arrowHit', 'projectileMiss', 'fireball', 'geomancy', 'magic', 'wolfHowl'
+    'arrowHit', 'projectileMiss', 'fireball', 'geomancy', 'magic', 'wolfHowl', 'spiderPull'
   ])
   const active = new Map()
   const activeCombat = new Set()
   const scheduled = new Set()
-  const laneGain = {loot:0.45, action:0.30, theft:0.25, combat:0.38, death:0.42}
+  const laneGain = {loot:0.45, action:0.30, theft:0.25, combat:0.38, death:0.42,
+    quest:0.40, level:0.38, hazard:0.80, trade:0.45}
   const storageKey = 'vagabond_sound_muted'
   const AudioContextClass = window.AudioContext || window.webkitAudioContext
   const button = document.getElementById('btnSound')
@@ -222,6 +231,8 @@ const LootAudio = (() => {
       return
     }
     const lane = cue === 'playerDeath' || cue === 'enemyDeath' ? 'death' :
+      cue === 'questStart' || cue === 'questComplete' ? 'quest' :
+      cue === 'levelUp' ? 'level' : cue === 'crusherMove' ? 'hazard' : cue === 'tradeGold' ? 'trade' :
       combatCues.has(cue) ? 'combat' : cue === 'theft' ? 'theft' : actionCues.has(cue) ? 'action' : 'loot'
     // For simultaneous loot, rarity matters. Common sounds from successive
     // actions may replace one another regardless of the reward type.
@@ -229,7 +240,8 @@ const LootAudio = (() => {
     if (active.get(lane)?.priority > strength) return
     const available = variants.filter(name => buffers.has(name))
     if (!available.length) return
-    const last = lastVariant.get(cue)
+    const variantCue = cue === 'tradeGold' ? 'gold' : cue
+    const last = lastVariant.get(variantCue)
     const choices = available.length > 1 ? available.filter(name => name !== last) : available
     // Variant selection belongs to presentation, never the replay RNG.
     const name = choices.length === 1 ? choices[0] : choices[Math.floor(Math.random() * choices.length)]
@@ -239,8 +251,9 @@ const LootAudio = (() => {
       const source = context.createBufferSource()
       const gain = context.createGain()
       source.buffer = buffers.get(name)
-      // Keep shield impacts roughly 3 dB below other combat cues.
-      gain.gain.value = cue === 'combatBlock' ? laneGain.combat * 0.708 : laneGain[lane]
+      // Shield impacts are reduced; the quiet pen scratch needs a little boost.
+      gain.gain.value = cue === 'combatBlock' ? laneGain.combat * 0.708 :
+        cue === 'questStart' ? 0.70 : laneGain[lane]
       source.connect(gain)
       gain.connect(context.destination)
       source.onended = () => {
@@ -252,7 +265,7 @@ const LootAudio = (() => {
       source.start()
       if (overlaps) activeCombat.add(source)
       else active.set(lane, {source, priority: strength})
-      lastVariant.set(cue, name)
+      lastVariant.set(variantCue, name)
     } catch { /* A failed cue does not affect loot. */ }
   }
 

@@ -117,6 +117,7 @@ function tryEnemyRush(e) {
     const throwMs=flavor.projectile ? SPIDER_WEB_THROW_MS : 0, pullMs=SPIDER_WEB_PULL_MS
     const animated = !replayAnimationsDisabled && !replaySimulationMode
     const presentation = animated ? queueEnemyAttackPresentation(throwMs + pullMs) : {delay:0}
+    if (flavorId === 'web') playLootSound('spiderPull', presentation.delay)
     const from = {x:player.x, y:player.y}
     if (animated) {
       if(flavor.projectile) {

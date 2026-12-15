@@ -49,16 +49,26 @@ describe('Witch conversations and workings', () => {
       cy.get('#npcChoices').contains('button','Ward against poison').click()
       cy.get('#npcChoices').contains('button','Hand ingredients').click()
       cy.window().should(win => {
-        expect(win.eval('player.witchWardTurns')).to.equal(100)
+        expect(win.eval('player.witchWardTurns')).to.equal(0)
         expect(win.eval('player.witchFreeService')).to.equal(false)
-        expect(win.eval('playerDef()')).to.equal(win.eval('(() => {const t=player.witchWardTurns;player.witchWardTurns=0;const def=playerDef();player.witchWardTurns=t;return def-2})()'))
+        expect(win.eval("player.inventory.some(i=>i.kind==='venomWardPotion')")).to.equal(true)
+        expect(win.eval("itemIconPath('venomWardPotion')")).to.equal('img/tiles/strange-green-potion.png')
       })
       cy.window().then(win => win.eval(`(() => {
         const saved=buildSaveObject(),rng=rngState;
         loadGameFromObject(saved,{isReplayInit:true});
-        if(rngState!==rng||!player.witchUnlocked||player.witchFreeService||player.witchWardTurns!==100)
-          throw Error('Witch state or RNG did not survive load');
+        if(rngState!==rng||!player.witchUnlocked||player.witchFreeService||player.witchWardTurns!==0||
+           !player.inventory.some(i=>i.kind==='venomWardPotion'))
+          throw Error('Witch vial or RNG did not survive load');
+        enemies=[];window.wardBaseDef=playerDef();window.wardStart=turnCount;
       })()`))
+      cy.window().then(win=>win.eval("ITEM_ACTION_HANDLERS.venomWardPotion(player.inventory.findIndex(i=>i.kind==='venomWardPotion'))"))
+      cy.window().should(win=>{
+        expect(win.eval('player.witchWardTurns')).to.equal(99)
+        expect(win.eval('playerDef()')).to.equal(win.eval('wardBaseDef-2'))
+        expect(win.eval('turnCount-wardStart')).to.equal(1)
+        expect(win.eval("player.inventory.some(i=>i.kind==='venomWardPotion')")).to.equal(false)
+      })
     })
   }
 

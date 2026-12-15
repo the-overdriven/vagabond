@@ -404,6 +404,13 @@ const DungeonHazards = (() => {
     }
   }
 
+  function playCrusherMovement(hazard, tiles) {
+    if (replayPlaying || replaySimulationMode || replayAnimationsDisabled) return
+    if (contains(hazard.geometry.dangerTiles,player.x,player.y) ||
+        tiles.some(p => undergroundTileVisible(p.x,p.y)))
+      playLootSound('crusherMove')
+  }
+
   // Advance both jaws one cell per action. Before the terminal pinch, stone
   // displaces corporeal actors inward; merely being touched is not damage.
   // Only the collision which seals the two jaws inflicts HP damage. This is
@@ -412,6 +419,7 @@ const DungeonHazards = (() => {
     const cfg=crusherConfig(),stage=hazard.geometry.jawStages[hazard.step] || []
     const level=activeLevel()
     const finalStep=hazard.step===hazard.geometry.jawStages.length-1
+    if (stage.length) playCrusherMovement(hazard,stage)
     const footprint=hazard.geometry.dangerTiles
     const inFootprint=(x,y)=>contains(footprint,x,y)
     const advancing=new Set(stage.map(encode))
@@ -552,6 +560,7 @@ const DungeonHazards = (() => {
       if (hazard.state === 'warning') {
         advanceCrusher(hazard)
       } else if (hazard.state === 'impact') {
+        playCrusherMovement(hazard,hazard.geometry.dangerTiles)
         for (const p of hazard.geometry.baseTiles) level.map[p.y][p.x]=p.tile
         hazard.state='cooldown';hazard.stateEnteredTurn=hazard.localTurn
         minimapDirty=true;invalidateUndergroundFov();clearAutoPath()

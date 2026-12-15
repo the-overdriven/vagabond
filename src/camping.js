@@ -150,8 +150,11 @@ const Campfires = (() => {
       if (action === 'light' || action === 'refuel') {
         consume('brushwood')
         fire.burnUntil = turnCount+rule(fire).burnTurns+1
-        if (action === 'light') igniteNoise(fire)
-        if (action === 'light') visitorArrived = AdaptivePlayerTrolling.onCampfireLit(fire)
+        if (action === 'light') {
+          playLootSound('campfireLight')
+          igniteNoise(fire)
+          visitorArrived = AdaptivePlayerTrolling.onCampfireLit(fire)
+        }
         invalidateUndergroundFov()
         log(action === 'light' ? `You light the ${rule(fire).name.toLowerCase()}.` : 'You feed the fire with brushwood.', 'info')
       } else if (isCook) {

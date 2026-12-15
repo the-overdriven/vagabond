@@ -41,13 +41,16 @@ const WanderingTravellers = (() => {
         remaining-=unit*(item.count??1);stock.push(item);return true
       }
       const carries = category => !specialty || specialty === category
+      // Identification is an independent stock roll, reserved before other goods.
+      const stocksIdentification=chance(specialty==='Scrolls' ? .90 : .70)
+      if (stocksIdentification) add(createItem('idscroll'))
       if (carries('Equipment') && chance(.10))
         add(makeArtifactItem(3,0,!specialty && chance(.70)?{nonGearOnly:true}:{gearOnly:true}),true)
-      const artifact=stock[0]
+      const artifact=stock.find(it=>it.kind==='artifact')
       const bow=!(artifact?.rangedAtk) && chance(.10)
       const flint=chance(.10)
       const pickaxe=chance(.02)
-      const scrolls=Object.keys(ITEM_DEFINITIONS).filter(k=>isScrollKind(k)&&k!=='wayfaringscroll'&&itemDefinition(k).baseValue>0)
+      const scrolls=Object.keys(ITEM_DEFINITIONS).filter(k=>isScrollKind(k)&&k!=='wayfaringscroll'&&k!=='idscroll'&&itemDefinition(k).baseValue>0)
       const categories=[]
       const category=(weight,max,factory)=>{if(max>0)categories.push({weight,left:max,factory})}
       const supply=(weight,max,kinds)=>category(weight,max,()=>createItem(pick(kinds)))
@@ -72,7 +75,7 @@ const WanderingTravellers = (() => {
         category(50,2-Number(artifact?.artifactSlot==='armor'),()=>premium(makeArmorItem(tier(),0,0,true)))
         category(40,1,()=>createItem('arrows',{count:randInt(1,2),bundleSize:MERCHANT_STOCK_CONFIG.arrows.bundleSize}))
       }
-      if (carries('Scrolls')) supply(40,2,scrolls)
+      if (carries('Scrolls')) supply(40,2-Number(stocksIdentification),scrolls)
       if (carries('Potions')) supply(40,3,['potion','speedpotion','stoneSkinPotion','berserkPotion'])
       if (carries('Food')) {
         supply(30,3,['mushroom','ediblemushroom'])
@@ -92,7 +95,7 @@ const WanderingTravellers = (() => {
         if(!c.left||c.misses>=24)categories.splice(categories.indexOf(c),1)
       }
       if (!stock.length) {
-        const fallback = {Scrolls:'idscroll', Potions:'potion', Equipment:'arrows', Food:'berries'}
+        const fallback = {Scrolls:'homecomingscroll', Potions:'potion', Equipment:'arrows', Food:'berries'}
         add(createItem(fallback[specialty] || 'herb', specialty==='Equipment'
           ? {count:1,bundleSize:MERCHANT_STOCK_CONFIG.arrows.bundleSize} : {}))
       }
