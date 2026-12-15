@@ -6448,20 +6448,47 @@ more difficult:
     return true
   }
 
-  // Several distinct drops may occupy a corpse tile. Foraging picks up one
-  // entry at a time; matching stackables merge so arrow piles stay manageable.
+  // Ground loot uses the death floor, not necessarily the player's active map.
+  function enemyLootPosition(e) {
+    const level = e.level ?? currentZ
+    const levelKind = e.levelKind || (level === currentZ ? currentLevelKind() :
+      level === 0 ? 'surface' : level > 0 ? 'tower' : 'chain')
+    const terrain = level === currentZ && levelKind === currentLevelKind() ? map :
+      worldTerrainFor(level, levelKind)
+    const sameFloor = g => (g.level ?? 0) === level &&
+      (g.levelKind || (level === 0 ? 'surface' : level > 0 ? 'tower' : 'chain')) === levelKind
+    const open = (x,y) => TILE[terrain?.[y]?.[x]]?.walk &&
+      !groundItems.some(g => g.kind === 'dwarvenstove' && g.x === x && g.y === y && sameFloor(g)) &&
+      !caveDecorations.some(g => solidDwarvenDecoration(g) && g.x === x && g.y === y && sameFloor(g)) &&
+      (level !== 0 || !npcs.some(n => n.x === x && n.y === y))
+    const origin = {x:e.x,y:e.y,level,levelKind,caveIndex:e.caveIndex ?? currentCave}
+    if (!terrain || open(e.x,e.y)) return origin
+    for (let r=1; r<Math.max(terrain.length,terrain[0]?.length || 0); r++) {
+      let best = null, bestDistance = Infinity
+      for (let y=Math.max(0,e.y-r); y<=Math.min(terrain.length-1,e.y+r); y++) {
+        for (let x=Math.max(0,e.x-r); x<=Math.min((terrain[y]?.length || 0)-1,e.x+r); x++) {
+          if (Math.max(Math.abs(x-e.x),Math.abs(y-e.y)) !== r || !open(x,y)) continue
+          const distance = Math.max(Math.abs(x-player.x),Math.abs(y-player.y))
+          if (distance < bestDistance) { best = {x,y}; bestDistance = distance }
+        }
+      }
+      if (best) return {...origin,...best}
+    }
+    return origin
+  }
+
+  // Matching stackables merge; distinct drops share the same landing tile.
   function placeEnemyLootOnGround(e, item) {
+    const pos = enemyLootPosition(e)
     const existing = isStackableKind(item.kind) && groundItems.find(g =>
-      g.kind === 'droppeditem' && !g.profanumBaitId && g.x === e.x && g.y === e.y &&
-      g.level === (e.level ?? currentZ) && g.levelKind === (e.levelKind || currentLevelKind()) &&
-      g.caveIndex === (e.caveIndex ?? currentCave) && g.item?.kind === item.kind)
+      g.kind === 'droppeditem' && !g.profanumBaitId && g.x === pos.x && g.y === pos.y &&
+      g.level === pos.level && g.levelKind === pos.levelKind &&
+      g.caveIndex === pos.caveIndex && g.item?.kind === item.kind)
     if (existing) {
       existing.item.count = (existing.item.count || 1) + (item.count || 1)
       return
     }
-    groundItems.push({x:e.x, y:e.y, level:e.level ?? currentZ,
-      levelKind:e.levelKind || currentLevelKind(), caveIndex:e.caveIndex ?? currentCave,
-      kind:'droppeditem', item})
+    groundItems.push({...pos,kind:'droppeditem', item})
   }
 
   // Use the quality-roll tail probability, not the item's final tier. A
@@ -7926,15 +7953,12 @@ more difficult:
     if (playerCredit) gainXp(xpForEnemy(e) + (e.meleeHitXpPending || 0))
     if (onKillPowers && playerCredit && !captured && cause!=='command' && cause!=='command_link') artifactSoulEaterOnKill(e,cruelPower,hiddenLinkedDeath)
     if (e.carriedDungeonKey) {
-      groundItems.push({x:e.x,y:e.y,level:e.level ?? currentZ,levelKind:e.levelKind || currentLevelKind(),
-        caveIndex:e.caveIndex ?? currentCave,kind:'dwarvenkey',keyId:e.carriedDungeonKey.keyId,progressionKey:true})
+      groundItems.push({...enemyLootPosition(e),kind:'dwarvenkey',keyId:e.carriedDungeonKey.keyId,progressionKey:true})
       e.carriedDungeonKey = null
     }
     if (e.stolenItem) {
       for (const item of [e.stolenItem,...(e.stolenExtraItems||[])])
-        groundItems.push({x:e.x,y:e.y,level:e.level??currentZ,
-          levelKind:e.levelKind||currentLevelKind(),caveIndex:e.caveIndex??currentCave,
-          kind:'stolenloot',item})
+        groundItems.push({...enemyLootPosition(e),kind:'stolenloot',item})
       e.stolenExtraItems=[]
       // The stolen item belongs to the bag, never both bag and normal gear loot.
       if (e.stolenItemEquipped) e.equipment = null
@@ -7942,9 +7966,7 @@ more difficult:
       e.stolenItem = null
     }
     if (e.stolenGold > 0) {
-      groundItems.push({x:e.x,y:e.y,level:e.level ?? currentZ,
-        levelKind:e.levelKind || currentLevelKind(),caveIndex:e.caveIndex ?? currentCave,
-        kind:'stolenloot',gold:e.stolenGold})
+      groundItems.push({...enemyLootPosition(e),kind:'stolenloot',gold:e.stolenGold})
       e.stolenGold=0
     }
     if (!vesselGhost && !e.artifactSoulGhost && cause !== 'sacrifice' && !Mimics.deathLoot(e, visibleAtDeath, deathFxDelay)) {

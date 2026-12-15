@@ -64,6 +64,13 @@ describe('Ethereal Ghosts and Oculus true sight', () => {
       const previousChance=chance
       try {chance=()=>false; await tryMove(1,0)} finally {chance=previousChance}
       senseCheck(ghost.hp<100 && player.x===40,'attack target before wall movement validation')
+      ghost.equipment={kind:'weapon',name:'test sword',base:'test sword',atk:2}
+      const state=rngState
+      placeEnemyLootOnGround(ghost,ghost.equipment)
+      placeEnemyLootOnGround(ghost,createItem('arrows',{count:2}))
+      senseCheck(groundItems.length===2 && groundItems.every(g=>g.x===40 && g.y===39 && g.level===0),
+        'wall loot shares the nearest walkable tile toward the player')
+      senseCheck(rngState===state,'loot placement consumes no RNG')
     })()`))
   })
 
