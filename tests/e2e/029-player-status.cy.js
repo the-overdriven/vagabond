@@ -3,8 +3,12 @@ function beginStatusGame() {
   cy.get('#raceOverlay .panelbox').should('be.visible')
   cy.get('#raceName').clear().type('Status Tester')
   cy.get('#worldSizeSelect').select('XS')
+  cy.window().then(win => win.eval('WORLD_SEED = 2053071745; rngState = WORLD_SEED'))
   cy.get('#btnBegin').click()
-  cy.get('#loadingOverlay').should('not.be.visible')
+  cy.get('#loadingOverlay').should($overlay => {
+    expect($overlay.text(), 'world generation status').not.to.include('failed')
+    expect($overlay, 'world generation finished').not.to.be.visible
+  })
   cy.get('#raceOverlay').should('not.have.class', 'show')
 }
 
