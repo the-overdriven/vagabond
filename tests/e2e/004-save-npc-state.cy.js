@@ -446,6 +446,9 @@ describe('Exact current-save state restoration', () => {
       check(sample[0].direction==='south-east','gossip uses full compass names')
       check(NpcDialogue.prompt('old_hunter',{location:'village',nearby_creatures:sample}).includes('south-east'),'prompt uses full directions')
       const gossipPrompt=NpcDialogue.prompt('old_hunter',{location:'village',nearby_creatures:sample})
+      check(gossipPrompt.includes('decades of wilderness experience')&&gossipPrompt.includes('You know these sightings are true')&&gossipPrompt.includes('One Wolf can be found nearby to the south-east, in forest.'),'gossip presents confirmed sightings as hunter expertise')
+      const bands=NpcDialogue.prompt('old_hunter',{location:'village',nearby_creatures:[29,30,60,61].map(distance=>({species:'Ogre',count:2,distance,direction:'north',terrain:'hills'}))})
+      check(bands.includes('Several Ogre can be found nearby to the north, in hills.')&&bands.split('Several Ogre can be found farther away to the north, in hills.').length===3&&bands.includes('Several Ogre can be found distant to the north, in hills.')&&!bands.includes('"distance"'),'gossip formats distance boundaries and abundance without raw JSON')
       const askPrompt=NpcDialogue.immersivePrompt(NpcDialogue.profile('old_hunter').ask_prompt,true)
       for(const text of [gossipPrompt,askPrompt]) {
         check(text.includes('only reality that exists')&&text.includes('unfamiliar concept')&&text.includes('redirect the conversation'),'shared immersion rules')

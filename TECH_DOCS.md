@@ -11173,7 +11173,12 @@ after midnight.
 Gossip normally describes nearby living surface creatures relative to the hunter,
 not the player. Groups share species, compass sector, terrain and distance band
 (under 30, 30–60, over 60 tiles); distance is rounded Euclidean distance to
-the closest member. The eight closest groups within 100 tiles are eligible. Compass directions are supplied to the model as full words, not abbreviations.
+the closest member. The eight closest groups within 100 tiles are eligible.
+Gossip presents the hunter as an experienced wilderness expert. Confirmed
+sightings are expressed as natural sentences in the system message, followed by
+a separate traveler question. Distance bands and qualitative abundance are
+resolved before generation; creature names and full compass directions are
+preserved.
 Generated compass abbreviations are expanded before display. The prompt limits
 world facts to the supplied observations; a conservative landmark filter rejects
 common unsupported geographical references and uses the original Ancient Forest warning instead.

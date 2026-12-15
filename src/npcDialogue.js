@@ -17,7 +17,13 @@ Answer: Common tongue, mostly. Though I reckon you could use a few lessons yours
   function loreRoll(key) { return Math.random() < profile(key).dialogue.lore_chance }
   function prompt(key, knowledge) {
     const p = profile(key)
-    return immersivePrompt(p.dialogue.prompt).replace(/\{\{(speaker|knowledge)\}\}/g, (_, field) => JSON.stringify(field === 'speaker' ? {speaker:p.speaker} : knowledge,null,2))
+    const speaker = `Your manner is ${p.speaker.personality}, ${p.speaker.temperament} and ${p.speaker.attitude_towards_player}; your speech is ${p.speaker.speech_style}.`
+    const sightings = (knowledge.nearby_creatures || []).map(g => {
+      const distance = g.distance < 30 ? 'nearby' : g.distance <= 60 ? 'farther away' : 'distant'
+      return `${g.count === 1 ? 'One' : 'Several'} ${g.species} can be found ${distance} to the ${g.direction}, in ${g.terrain}.`
+    })
+    const facts = `You are in the ${knowledge.location}. You know these sightings are true: ${sightings.join(' ')}`
+    return immersivePrompt(p.dialogue.prompt).replace(/\{\{(speaker|knowledge)\}\}/g, (_, field) => field === 'speaker' ? speaker : facts)
   }
   function completeStory(raw, maxWords = Infinity) {
     const text = raw?.trim()
@@ -55,7 +61,10 @@ Answer: Common tongue, mostly. Though I reckon you could use a few lessons yours
     const groups = knowledge.nearby_creatures || []
     if (p.knowledge.nearby_creatures && !groups.length) return false
     const {temperature, top_p, max_tokens} = p.dialogue
-    return LocalAI.generate(prompt(key, knowledge)+travelerNameContext(travelerName), {temperature, top_p, max_tokens}, progress, raw => {
+    return LocalAI.generate([
+      {role:'system',content:prompt(key, knowledge)+travelerNameContext(travelerName)},
+      {role:'user',content:'What creatures are around here, Hunter? Where should I look for them?'}
+    ], {temperature, top_p, max_tokens}, progress, raw => {
       const text = p.dialogue.validation === 'creature_landmarks' ? groundedDialogue(raw, groups) : raw
       if (raw && !text) console.warn('[NpcDialogue] Rejected unsupported landmark:', raw)
       done(text)
