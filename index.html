@@ -15105,6 +15105,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (!tileKey || tileKey === 'lava') return null
     if (tileKey === 'water' || tileKey === 'river' || tileKey === 'frozenriver' ||
         tileKey === 'swamppool' || isLakeIce(tileKey)) return null
+    if (['grass','sand','snow'].includes(tileKey)) return tileKey
     if (tileKey === 'swamp' || tileKey === 'witchhut') return 'swamp'
     if (['forest','ancientForest'].includes(tileKey)) return 'grass'
     if (tileKey === 'taiga') return 'snow'
@@ -15232,6 +15233,36 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   const surfaceMaterials = ['grass','sand','snow','swamp']
+  const DRY_PATCH_MIN_FRACTION = .10
+
+  // Share the overlapping neighborhood reads within one synchronous scene.
+  // Never reuse them after the world, underlays, or active level can change.
+  let surfacePatchSignatureMemo = null
+  const patchWaterKinds = new Map([
+    ['water',1], ['ice',2], ['crackingice',2], ['river',3], ['frozenriver',4],
+    ['swamppool',5], ['lava',6]
+  ])
+
+  function surfacePatchSignatureCell(terrain, x, y, memo) {
+    const key = y * 0x1000000 + x
+    const cached = memo?.get(key)
+    if (cached !== undefined) return cached
+    const tile = terrain[y]?.[x]
+    const kind = tile ? (patchWaterKinds.get(tile) || 0) : 7
+    const riverBase = kind === 3 || kind === 4 ? surfacePatchRiverBase(tile,x,y,terrain) : null
+    const base = riverBase || visibleSurfaceTransitionBiomeAt(x,y,terrain)
+    const diagonal = (kind >= 1 && kind <= 5 && diagonalRiverArms(tile,x,y,terrain)) ||
+      diagonalWaterLandCorners(x,y,terrain).length
+    // Record the actual clipping type and visible biome, not unrelated tile IDs.
+    const code = kind * 5 + surfaceMaterials.indexOf(base) + 1 + (diagonal ? 40 : 0)
+    memo?.set(key,code)
+    return code
+  }
+
+  function surfaceDryMaterialMask(masks) {
+    const bits = masks.reduce((union,mask) => union | mask,0) & 14
+    return Boolean(bits & (bits-1))
+  }
 
   // Each of the nine centers needs its own immediate neighbors. Read the
   // outer ring once so adjoining tiles agree on every shared center.
@@ -15241,6 +15272,43 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       grid.push(dx || dy ? visibleSurfaceTransitionBiomeAt(x+dx,y+dy,terrain) : center)
     const biomes = [6,7,8,11,12,13,16,17,18].map(i => grid[i])
     biomes.materialMasks = surfaceMaterialMasks(grid,5)
+    biomes.patchOrigin = {x,y,terrain}
+    let signature
+    biomes.patchSignature = () => {
+      if (signature !== undefined) return signature
+      const radius = dryPatchCacheRadius()
+      let memo = surfacePatchSignatureMemo?.get(terrain)
+      if (!memo && surfacePatchSignatureMemo) {
+        memo = {cells:new Map(),rows:new Map()}
+        surfacePatchSignatureMemo.set(terrain,memo)
+      }
+      let codes = '', hasDiagonal = false
+      for (let dy=-radius;dy<=radius;dy++) {
+        const ny = y+dy, rowKey = ny*0x1000000+x
+        let row = memo?.rows.get(rowKey)
+        if (!row) {
+          let rowCodes = '', diagonal = false
+          for (let dx=-radius;dx<=radius;dx++) {
+            const code = surfacePatchSignatureCell(terrain,x+dx,ny,memo?.cells)
+            rowCodes += String.fromCharCode(65+code)
+            if (code >= 40) diagonal = true
+          }
+          row = {codes:rowCodes,diagonal}
+          memo?.rows.set(rowKey,row)
+        }
+        codes += row.codes
+        hasDiagonal ||= row.diagonal
+      }
+      // Only diagonal water paths depend on the absolute world coordinates.
+      return signature = hasDiagonal ? codes + ':' + x + ':' + y : codes
+    }
+    biomes.patchNeighbor = (dx,dy) => {
+      const nx = x+dx, ny = y+dy
+      const tile = terrain[ny]?.[nx]
+      const base = surfacePatchRiverBase(tile,nx,ny,terrain) ||
+        visibleSurfaceTransitionBiomeAt(nx,ny,terrain)
+      return surfaceBlendBiomes(base,nx,ny,terrain)
+    }
     return biomes
   }
 
@@ -15323,26 +15391,9 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     return Math.min(1,(1-distance)/.38)
   }
 
-  function surfaceGroundBlendCanvas(biomes, groundX = 0, groundY = 0) {
-    const size=TILE_PX
-    const masks = biomes.materialMasks || surfaceMaterialMasks(biomes,3)
-    const uneven = masks.some(mask => mask & (mask-1))
-    const key = [size,worldIsNight(),uneven ? groundX : 0,uneven ? groundY : 0,
-      ...biomes,...masks].join('|')
-    let canvas=getSurfaceBlend(surfaceGroundBlendCache, key)
-    if (!canvas) {
-      const names=surfaceMaterials, textures=[]
-      for (const name of names) {
-        const image=resolveVisualImage(RENDER_STYLE.terrainTiles[name])
-        if (!image) return null
-        const texture=terrainPixels(scaledVisualCanvas(image,1))
-        if (!texture) return null
-        textures.push(texture)
-      }
-      canvas=document.createElement('canvas');canvas.width=canvas.height=size
-      const cctx=optionalCanvasContext(canvas, 'ground blend')
-      if (!cctx) return null
-      const pixels=cctx.createImageData(size,size)
+  function dryGroundSampler(biomes, groundX, groundY) {
+    const names=surfaceMaterials, masks=biomes.materialMasks || surfaceMaterialMasks(biomes,3)
+    const uneven=masks.some(mask => mask & (mask-1))
       const grass = names.indexOf('grass'), sand = names.indexOf('sand')
       const snow = names.indexOf('snow'), swamp = names.indexOf('swamp')
       const softBank = masks.some(mask => mask & (2 << swamp))
@@ -15365,8 +15416,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         return weights
       })
       const weights = [0,0,0,0]
-      for (let y=0;y<size;y++) for (let x=0;x<size;x++) {
-        const u=(x+0.5)/size, v=(y+0.5)/size
+      return (u,v) => {
         const ix=Math.floor(u+0.5), iy=Math.floor(v+0.5)
         let fx=u+0.5-ix, fy=v+0.5-iy
         const base=iy*3+ix
@@ -15397,7 +15447,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         const dry = weights[0]+weights[1]+weights[2]
         const wet = weights[swamp]
         const total = dry+wet
-        if (!total) continue
+        if (!total) return {material:-1,dry,wet,total}
 
         // Coherent thresholds pick whole patches of the original raster.
         // Sample in world space so the patches survive zoom and tile seams.
@@ -15412,14 +15462,198 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
             if (pick >= weights[0]) material = pick < weights[0]+weights[1] ? 1 : 2
           }
         }
+        return {material,dry,wet,total}
+      }
+  }
+
+  function dryPatchCacheRadius() {
+    return 3 + Math.ceil(DRY_PATCH_MIN_FRACTION*TILE_PX)
+  }
+
+  function surfacePatchRiverBase(tile,x,y,terrain) {
+    if ((tile === 'river' || tile === 'frozenriver') &&
+        diagonalRiverArms(tile,x,y,terrain) && !hasCardinalWater(x,y,terrain))
+      return diagonalRiverGround(x,y,terrain)
+    return null
+  }
+
+  let patchPathContext = null
+
+  // Count only the part of a material that survives the shoreline and
+  // diagonal river masks. Use the same geometry as the terrain drawing pass.
+  function surfacePatchCoverage(biomes) {
+    const origin = biomes.patchOrigin
+    if (!origin) return () => 1
+    const {x,y,terrain} = origin
+    const tile = terrain[y]?.[x]
+    if (!tile) return () => 0
+    const bank = !biomes[4] && !surfacePatchRiverBase(tile,x,y,terrain)
+    const pool = tile === 'swamppool'
+    const enclosed = tile !== 'lava' && [1,3,5,7].every(i => biomes[i]) &&
+      (!pool || [0,2,6,8].every(i => biomes[i]))
+    const river = tile === 'river' || tile === 'frozenriver'
+    const links = diagonalWaterLandCorners(x,y,terrain)
+    const arms = diagonalRiverArms(tile,x,y,terrain)
+    for (const [bit,dx,dy] of [[1,-1,-1],[2,1,-1],[4,1,1],[8,-1,1]]) {
+      if (arms & bit) links.push({
+        ax:dy<0?x+dx:x, ay:dy<0?y-1:y, dx:dy<0?-dx:dx
+      })
+    }
+    if (links.length && !patchPathContext)
+      patchPathContext = optionalCanvasContext(document.createElement('canvas'), 'patch mask')
+    const paths = patchPathContext ? links.map(link => ({
+      ...link, path:riverLinkPath(link.ax,link.ay,link.dx)
+    })) : []
+    return (u,v) => {
+      if (paths.some(link => patchPathContext.isPointInPath(
+          link.path,x-link.ax+u,y-link.ay+v,'nonzero'))) return 0
+      return bank ? shorelineAlpha(biomes,x%8,y%8,u,v,TILE_PX,river,enclosed,pool) : 1
+    }
+  }
+
+  // Classify connected dry material using visible area across tile seams.
+  // Merge adjacent undersized components together into a retained region.
+  function dryPatchFilter(biomes, groundX, groundY, sample) {
+    const resolution=TILE_PX, minimum=Math.ceil(DRY_PATCH_MIN_FRACTION*resolution*resolution*255)
+    const cacheDistance = dryPatchCacheRadius()-2
+    const samplers = new Map(), raw = new Map(), large = new Set()
+    const small = new Map(), cleaned = new Map()
+    const key=(x,y)=>y*0x1000000+x
+    const centralSampler = {sample, coverage:surfacePatchCoverage(biomes)}
+    samplers.set(0,centralSampler)
+
+    function at(x,y,knownValue) {
+      const k=key(x,y)
+      if (raw.has(k)) return raw.get(k)
+      const dx=Math.floor(x/resolution), dy=Math.floor(y/resolution), tile=key(dx,dy)
+      if (Math.max(Math.abs(dx),Math.abs(dy)) > cacheDistance)
+        filter.cacheable = false
+      if (!samplers.has(tile)) {
+        const next=biomes.patchNeighbor?.(dx,dy)
+        samplers.set(tile,next ? {
+          sample:dryGroundSampler(next,groundX+dx,groundY+dy),
+          coverage:surfacePatchCoverage(next)
+        } : null)
+      }
+      const source=samplers.get(tile)
+      const u=(x-dx*resolution+.5)/resolution, v=(y-dy*resolution+.5)/resolution
+      const value=knownValue ?? source?.sample(u,v)
+      const area=value && value.total && !value.wet ? Math.round(source.coverage(u,v)*255) : 0
+      const pixel={x,y,k,material:area>0 ? value.material : -1,area}
+      raw.set(k,pixel)
+      return pixel
+    }
+
+    function component(start) {
+      if (large.has(start.k)) return null
+      if (small.has(start.k)) return small.get(start.k)
+      // Raster order usually puts a pixel beside an already proven region.
+      // Avoid creating a flood-fill queue for each pixel along that frontier.
+      for (let dir=0;dir<4;dir++) {
+        const x=start.x+(dir===0?-1:dir===1?1:0)
+        const y=start.y+(dir===2?-1:dir===3?1:0)
+        const k=key(x,y)
+        if (large.has(k) && raw.get(k).material===start.material) {
+          large.add(start.k)
+          return null
+        }
+      }
+      const queue=[start], seen=new Set([start.k]), border=[]
+      let area=start.area
+      for (let i=0;i<queue.length;i++) {
+        const pixel=queue[i]
+        if (area>=minimum || large.has(pixel.k)) {
+          for (const k of seen) large.add(k)
+          return null
+        }
+        for (let dir=0;dir<4;dir++) {
+          const nx=pixel.x+(dir===0?-1:dir===1?1:0)
+          const ny=pixel.y+(dir===2?-1:dir===3?1:0)
+          const other=at(nx,ny)
+          if (seen.has(other.k)) continue
+          if (other.material===start.material) {
+            seen.add(other.k)
+            queue.push(other)
+            area+=other.area
+          } else if (other.material>=0) border.push(other)
+        }
+      }
+      const patch={seen,border,material:start.material,area}
+      for (const k of seen) small.set(k,patch)
+      return patch
+    }
+
+    function filter(u,v,material,knownValue) {
+      const pixel=at(Math.floor(u*resolution),Math.floor(v*resolution),knownValue)
+      if (pixel.material<0) return material
+      if (cleaned.has(pixel.k)) return cleaned.get(pixel.k)
+      const patch=component(pixel)
+      if (!patch) return pixel.material
+
+      const group=[patch], visited=new Set(group)
+      const borders=[0,0,0], areas=[0,0,0]
+      for (let i=0;i<group.length;i++) {
+        const part=group[i]
+        areas[part.material]+=part.area
+        for (const other of part.border) {
+          const adjacent=component(other)
+          if (!adjacent) borders[other.material]+=other.area
+          else if (!visited.has(adjacent)) {
+            visited.add(adjacent)
+            group.push(adjacent)
+          }
+        }
+      }
+      // A tiny land island with no retained region becomes one material.
+      // Its coastline remains where it was.
+      const counts=borders.some(Boolean) ? borders : areas
+      const replacement=counts.indexOf(Math.max(...counts))
+      for (const part of group)
+        for (const k of part.seen) cleaned.set(k,replacement)
+      return replacement
+    }
+    filter.cacheable=true
+    return filter
+  }
+
+  function surfaceGroundBlendCanvas(biomes, groundX = 0, groundY = 0) {
+    const size=TILE_PX
+    const masks = biomes.materialMasks || surfaceMaterialMasks(biomes,3)
+    const mixedDry = surfaceDryMaterialMask(masks)
+    const uneven = mixedDry || masks.some(mask => mask & (mask-1))
+    const key = [size,worldIsNight(),uneven ? groundX : 0,uneven ? groundY : 0,
+      ...biomes,...masks,mixedDry ? biomes.patchSignature?.() : null].join('|')
+    let canvas=getSurfaceBlend(surfaceGroundBlendCache, key)
+    if (!canvas) {
+      const names=surfaceMaterials, textures=[]
+      for (const name of names) {
+        const image=resolveVisualImage(RENDER_STYLE.terrainTiles[name])
+        if (!image) return null
+        const texture=terrainPixels(scaledVisualCanvas(image,1))
+        if (!texture) return null
+        textures.push(texture)
+      }
+      canvas=document.createElement('canvas');canvas.width=canvas.height=size
+      const cctx=optionalCanvasContext(canvas, 'ground blend')
+      if (!cctx) return null
+      const pixels=cctx.createImageData(size,size)
+      const sample=dryGroundSampler(biomes,groundX,groundY)
+      const filter=mixedDry ? dryPatchFilter(biomes,groundX,groundY,sample) : null
+      for (let y=0;y<size;y++) for (let x=0;x<size;x++) {
+        const u=(x+.5)/size, v=(y+.5)/size
+        const value=sample(u,v)
+        let {material,dry,wet,total}=value
+        if (!total) continue
+        if (!wet && filter) material=filter(u,v,material,value)
         const source = textures[material]
         const i = (y*size+x)*4
         for (let c=i;c<i+3;c++)
-          pixels.data[c] = wet ? Math.round((dry*source[c]+wet*textures[swamp][c])/total) : source[c]
+          pixels.data[c] = wet ? Math.round((dry*source[c]+wet*textures[3][c])/total) : source[c]
         pixels.data[i+3]=255
       }
       cctx.putImageData(pixels,0,0)
-      rememberSurfaceBlend(surfaceGroundBlendCache, key, canvas)
+      canvas.patchCacheable = !filter || filter.cacheable
+      if (canvas.patchCacheable) rememberSurfaceBlend(surfaceGroundBlendCache, key, canvas)
     }
     return canvas
   }
@@ -15468,8 +15702,10 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   function drawSurfaceShoreBlend(px, py, visual, iceEdge = false) {
     const size = TILE_PX, biomes = iceEdge ? visual.iceEdge : visual.shoreBlend
     const {shoreX, shoreY} = visual
+    const masks = biomes.materialMasks || []
     const key = [size, worldIsNight(), shoreX, shoreY, visual.riverBank, iceEdge,
-      !!visual.enclosedBank, !!visual.poolBank, ...biomes, ...(biomes.materialMasks || [])].join(',')
+      !!visual.enclosedBank, !!visual.poolBank, ...biomes, ...masks,
+      !iceEdge && surfaceDryMaterialMask(masks) ? biomes.patchSignature?.() : null].join(',')
     let canvas = getSurfaceBlend(surfaceShoreBlendCache, key)
     if (!canvas) {
       const ice = iceEdge && resolveVisualImage(RENDER_STYLE.terrainTiles.ice)
@@ -15489,7 +15725,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
           visual.poolBank)
       }
       cctx.putImageData(pixels,0,0)
-      rememberSurfaceBlend(surfaceShoreBlendCache, key, canvas)
+      if (ground?.patchCacheable !== false)
+        rememberSurfaceBlend(surfaceShoreBlendCache, key, canvas)
     }
     ctx.drawImage(canvas,px,py)
     return true
@@ -17676,6 +17913,16 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   function renderScene(now, terrainCells = null, vision = null, refreshAlarms = true) {
+    const previousMemo = surfacePatchSignatureMemo
+    surfacePatchSignatureMemo = new WeakMap()
+    try {
+      drawScene(now, terrainCells, vision, refreshAlarms)
+    } finally {
+      surfacePatchSignatureMemo = previousMemo
+    }
+  }
+
+  function drawScene(now, terrainCells, vision, refreshAlarms) {
     if (!map.length || worldGenerating) {
       if (!vision) ArtifactCunning.hideBladeSprite()
       return

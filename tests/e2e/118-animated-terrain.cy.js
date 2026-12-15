@@ -123,6 +123,15 @@ describe('Animated terrain rendering', () => {
             inner.materialMasks[5] !== border.materialMasks[4] ||
             inner.materialMasks[4] === border.materialMasks[4])
           throw Error('Adjacent tiles must agree on both centers of a fading transition')
+        const size = TILE_PX, minimum = Math.ceil(.10*size*size)
+        const patchWidth = Math.floor(size/2), patchHeight = Math.floor((minimum-1)/patchWidth)
+        const tinyPatch = (u,v) => ({
+          material: Math.floor(u*size)<patchWidth && Math.floor(v*size)<patchHeight ? 1 : 0,
+          dry:1,wet:0,total:1
+        })
+        const filter = dryPatchFilter([],0,0,tinyPatch)
+        if (filter(.5/size,.5/size,1)!==0)
+          throw Error('Dry patch below 10% survives the final material filter')
         let count = 0
         for (const [i, left] of names.entries()) {
           for (const right of names.slice(i + 1)) {

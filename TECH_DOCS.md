@@ -12681,17 +12681,21 @@ has a continuous rim followed by intact texture patches across the first
 neighboring tile, fading into the second. Grass stays continuous beneath
 forest edges. Broad patches alternate with smoother stretches along each
 boundary. Their shape follows world coordinates across corners, three-way
-joins and zoom levels. Swamp retains a wider soft transition. Its
-boundary centers share half their weight with adjacent dry materials. Water
-adds no land weight. Mixed banks use the same material field. Water and
-surface ice keep their full base texture. A continuous contour interpolates
-neighboring land and water cells. Small world-coordinate variations break up
-straight banks, while each water tile keeps its center and mixed shores use
-the shared ground textures. A blend never exposes an ASCII background color
-through a missing ground layer. Where lake ice meets open water, the ice
-texture follows an uneven contour into adjacent water tiles while their
-centers remain open. A single water or ice tile enclosed by land on all four
-sides retains a broad, rounded center, including along snowy banks. These
+joins and zoom levels. Isolated dry material patches must cover at least 10%
+of a tile, counting connected visible area across tile boundaries after shore
+and river clipping. Adjacent undersized patches merge into a sufficiently
+large neighboring region. If an entire land island is smaller than the minimum,
+it uses a single dry material without changing the coastline. Swamp retains a
+wider soft transition. Its boundary centers share half their weight with
+adjacent dry materials. Water adds no land weight. Mixed banks use the same
+material field. Water and surface ice keep their full base texture. A continuous
+contour interpolates neighboring land and water cells. Small world-coordinate
+variations break up straight banks, while each water tile keeps its center and
+mixed shores use the shared ground textures. A blend never exposes an ASCII
+background color through a missing ground layer. Where lake ice meets open
+water, the ice texture follows an uneven contour into adjacent water tiles
+while their centers remain open. A single water or ice tile enclosed by land on
+all four sides retains a broad, rounded center, including along snowy banks. These
 contours affect only the tile artwork.
 
 A river's actual map tiles never change just to improve its appearance. Surface

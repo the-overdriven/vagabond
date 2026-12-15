@@ -488,3 +488,104 @@ test('Witch uses the one-tile NPC leash and shallow pools cost three speed', asy
   })()`)
   assert.equal(result,true,'Witch should actually wander')
 })
+
+
+test('dry patch minimum counts connected pixels across tile seams', async () => {
+  await ready()
+  const result=run(`(() => {
+    const n=TILE_PX, minimum=Math.ceil(.10*n*n)
+    function check(count,origin) {
+      const width=Math.min(n,Math.max(2,count)), start=n-Math.floor(width/2), y0=Math.floor(n/4)
+      const inside=(x,y)=>x>=start && x<start+width && y>=y0 &&
+        (y-y0)*width+x-start<count
+      const sampler=(u,v)=>{
+        const x=origin*n+Math.floor(u*n), y=Math.floor(v*n)
+        return {material:inside(x,y) ? 1 : 0,
+          dry:1,wet:0,total:1}
+      }
+      // Supply the same synthetic world sampler for adjacent tiles.
+      const biomes=[]
+      biomes.patchNeighbor=(dx,dy)=>Array(9).fill('grass')
+      const old=dryGroundSampler
+      try {
+        dryGroundSampler=(b,gx,gy)=>(u,v)=>{
+          const x=gx*n+Math.floor(u*n), y=gy*n+Math.floor(v*n)
+          return {material:inside(x,y) ? 1 : 0,
+            dry:1,wet:0,total:1}
+        }
+        const filter=dryPatchFilter(biomes,origin,0,sampler)
+        const x=origin===0 ? n-1 : 0
+        return filter((x+.5)/n,(y0+.5)/n,1)
+      } finally { dryGroundSampler=old }
+    }
+    return [check(2,0),check(2,1),check(minimum-1,0),check(minimum-1,1),check(minimum,0),check(minimum,1)]
+  })()`)
+  assert.deepEqual(Array.from(result),[0,0,0,0,1,1])
+})
+
+test('dry patch cleanup merges small neighboring regions and counts visible shore area', async () => {
+  await ready()
+  const result=run(`(() => {
+    const n=TILE_PX
+    const radius=Math.max(2,Math.floor(n*.12))
+    const sample=(u,v)=>{
+      const distance=Math.max(Math.abs(Math.floor(u*n)-Math.floor(n/2)),
+        Math.abs(Math.floor(v*n)-Math.floor(n/2)))
+      return {material:distance===0 ? 0 : distance<=radius ? 2 : 1,
+        dry:1,wet:0,total:1}
+    }
+    const filter=dryPatchFilter([],0,0,sample)
+    const center=(Math.floor(n/2)+.5)/n
+    const inner=filter(center,center,0)
+    const ring=filter(center+1/n,center,2)
+
+    // The full grass patch exceeds 10%, but the visible part on a rounded
+    // bank does not. Sand beyond the bank is part of the same visible field.
+    const terrain=Array.from({length:5},()=>Array(5).fill('sand'))
+    terrain[2][2]='water'
+    const shore=surfaceBlendBiomes(null,2,2,terrain)
+    const patch=(u,v)=>({material:u>.25 && u<.75 && v>=.125 && v<.5 ? 0 : 1,
+      dry:1,wet:0,total:1})
+    const covers=surfacePatchCoverage(shore)
+    const old=dryGroundSampler
+    let original=0, visible=0, remaining=0
+    try {
+      dryGroundSampler=()=>()=>({material:1,dry:1,wet:0,total:1})
+      const clean=dryPatchFilter(shore,2,2,patch)
+      for (let y=0;y<n;y++) for (let x=0;x<n;x++) {
+        const u=(x+.5)/n, v=(y+.5)/n
+        const part=patch(u,v), alpha=covers(u,v)
+        if (part.material===0) {
+          original++
+          visible+=alpha
+          if (alpha>0 && clean(u,v,0)===0) remaining+=alpha
+        }
+      }
+    } finally { dryGroundSampler=old }
+    return {inner,ring,original,visible,remaining,minimum:.10*n*n}
+  })()`)
+  assert.equal(result.inner,1)
+  assert.equal(result.ring,1)
+  assert(result.original>=result.minimum)
+  assert(result.visible>0 && result.visible<result.minimum)
+  assert.equal(result.remaining,0)
+})
+
+test('dry patch cache shares equivalent banks but respects terrain changes', async () => {
+  await ready()
+  const result=run(`(() => {
+    const terrain=Array.from({length:29},(_,y)=>Array.from({length:40},(_,x)=>
+      y<14 ? 'water' : x%8<4 ? 'grass' : 'sand'))
+    const previous=surfacePatchSignatureMemo
+    try {
+      surfacePatchSignatureMemo=new WeakMap()
+      const a=surfaceBlendBiomes(null,12,13,terrain).patchSignature()
+      const b=surfaceBlendBiomes(null,20,13,terrain).patchSignature()
+      terrain[14][12]='snow'
+      surfacePatchSignatureMemo=new WeakMap()
+      const changed=surfaceBlendBiomes(null,12,13,terrain).patchSignature()
+      return [a===b,a!==changed]
+    } finally { surfacePatchSignatureMemo=previous }
+  })()`)
+  assert.deepEqual(Array.from(result),[true,true])
+})
