@@ -31,8 +31,8 @@ describe('Rare monster templates and ultra-rare uniqueness', () => {
         'only the requested seven species have the explicit flag').to.deep.equal(unique.sort())
       expect(body.every(t=>t.ultraRare===undefined || t.ultraRare===true),
         'other templates omit the flag').to.equal(true)
-      const validBiomes = new Set(['grass', 'forest', 'hill', 'sand', 'snow', 'river', 'lava', 'cave'])
-      const surfaceBiomes = new Set(['grass', 'forest', 'hill', 'sand', 'snow', 'river', 'lava'])
+      const validBiomes = new Set(['grass', 'forest', 'hill', 'sand', 'snow', 'river', 'lava', 'cave', 'swamp'])
+      const surfaceBiomes = new Set(['grass', 'forest', 'hill', 'sand', 'snow', 'river', 'lava', 'swamp'])
 
       for (const [name, {tier, rarity}] of Object.entries(expected)) {
         const template = byName.get(name)

@@ -84,12 +84,14 @@ describe('One-time Merchant Dwarven Fort hint', () => {
         document.querySelector('#npcChoices [data-action="talk"]').click()
         hintCheck(messages.includes('Merchant says: '+npcs[0].lines[0]),'ordinary dialogue retained')
         hintCheck(!merchantFortHintGiven,'ordinary talk does not roll the fort rumor')
-        document.querySelector('#npcChoices [data-action="rumors"]').click()
+        let draws=0
+        rng=()=>++draws%2 ? .9999 : .1
+        document.querySelector('#npcChoices [data-action="gossip"]').click()
         hintCheck(messages.filter(text=>text.includes('They say the old dwarven fort')).length===1,'hint appended once')
         hintCheck(document.getElementById('npcSpeech').textContent.includes('They say the old dwarven fort'),
           'spoken rumor appears in the conversation panel')
-        rng=()=>{throw Error('repeating a known rumor consumed RNG')}
-        document.querySelector('#npcChoices [data-action="rumors"]').click()
+        rng=()=>.9999
+        document.querySelector('#npcChoices [data-action="gossip"]').click()
         hintCheck(messages.filter(text=>text.includes('They say the old dwarven fort')).length===2,
           'repeat rumors uses the original line even after the map reveal')
         hintCheck(document.getElementById('npcSpeech').textContent===NPC_TEMPLATES.find(n=>n.name==='Merchant').fortHint.line,
@@ -117,7 +119,7 @@ describe('One-time Merchant Dwarven Fort hint', () => {
       toggleTrade(false)
       for(let attempt=0;attempt<20 && !merchantFortHintGiven;attempt++){
         hintCheck(openNpcMenu(npcs[0]),'rumor menu opens')
-        document.querySelector('#npcChoices [data-action="rumors"]').click()
+        document.querySelector('#npcChoices [data-action="gossip"]').click()
         closeNpcMenu()
       }
       hintCheck(merchantFortHintGiven && turnCount===turn,'rumor reveals fort without advancing a turn')

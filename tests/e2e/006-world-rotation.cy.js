@@ -1,10 +1,13 @@
 describe('Whole-world rotation and Dwarven Key floors', () => {
   beforeEach(() => {
     cy.visit('/')
-    cy.get('#raceName').clear().type('Rotation Tester')
-    cy.get('#btnBegin').click()
     cy.get('#loadingOverlay', {timeout: 60000}).should('not.be.visible')
-    cy.get('#raceOverlay', {timeout: 90000}).should('not.have.class','show')
+    cy.readFile('tests/saves/Tester_start.json').then(save => cy.window().then(win => {
+      win.__rotationSave = save
+      try { win.eval('loadGameFromObject(window.__rotationSave,{isReplayInit:true});closeRaceSelect()') }
+      finally { delete win.__rotationSave }
+    }))
+    cy.get('#raceOverlay').should('not.have.class','show')
   })
 
   it('rotates all floors, entrance coordinates, locks, traps, and saves without shifting their alignment', () => {

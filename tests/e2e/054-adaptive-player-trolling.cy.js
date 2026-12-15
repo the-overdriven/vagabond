@@ -1465,11 +1465,11 @@ describe('Adaptive Player Trolling', () => {
         currentZ=0;map=surfaceMap
         cfg.tierWeights=[1,0,0,0,0];cfg.groupSizeRange=[3,3]
         cfg.groupChanceByTier={'1':0,'2':0}
-        enemies=[];occupied=new Set();rngState=62123
+        enemies=[];occupied=new Set();reserveWitchSpawn();rngState=62123
         spawnEnemies()
         const normal=enemies.filter(e=>e.ordinarySurface).length
         cfg.groupChanceByTier={'1':1,'2':0}
-        enemies=[];occupied=new Set();rngState=62123
+        enemies=[];occupied=new Set();reserveWitchSpawn();rngState=62123
         spawnEnemies()
         const packed=enemies.filter(e=>e.ordinarySurface)
         check(normal>0&&packed.length>normal*1.5,

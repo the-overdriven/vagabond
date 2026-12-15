@@ -90,7 +90,13 @@ describe('Non-gear item catalog', () => {
     }))
   })
   it('uses source tier and MF for ordinary chest artifacts without auto-equipping them', () => {
-    beginNewGame('Chest Artifact Tester')
+    cy.visit('/')
+    cy.get('#loadingOverlay', {timeout: 60000}).should('not.be.visible')
+    cy.readFile('tests/saves/Tester_start.json').then(save => cy.window().then(win => {
+      win.__chestArtifactSave = save
+      try { win.eval('loadGameFromObject(window.__chestArtifactSave,{isReplayInit:true});closeRaceSelect()') }
+      finally { delete win.__chestArtifactSave }
+    }))
     cy.window().then(win => win.eval(`(() => {
       const check=(ok,msg)=>{if(!ok)throw Error(msg)}
       const old={rng,groundItems,inventory:player.inventory,equip:player.equip,baseMf:player.baseMf}

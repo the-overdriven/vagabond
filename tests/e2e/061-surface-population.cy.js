@@ -1,14 +1,11 @@
 describe('Surface monster population', () => {
   beforeEach(() => {
     cy.visit('/')
+    cy.window().then(win => win.eval('WORLD_SEED=123456789;rngState=WORLD_SEED'))
+    cy.get('#raceName').clear().type('Population Tester')
+    cy.get('#worldSizeSelect').select('XS')
+    cy.get('#btnBegin').click()
     cy.get('#loadingOverlay', {timeout: 60000}).should('not.be.visible')
-    // Exercise the current spawn rules on fixed terrain without generating
-    // an unrelated random dungeon chain before each population assertion.
-    cy.readFile('tests/saves/Tester_start.json').then(save => cy.window().then(win => {
-      win.__populationSave = save
-      win.eval('loadGameFromObject(window.__populationSave,{isReplayInit:true});closeRaceSelect()')
-      delete win.__populationSave
-    }))
     cy.get('#raceOverlay').should('not.have.class', 'show')
   })
 
@@ -22,21 +19,26 @@ describe('Surface monster population', () => {
         const originalNextEnemyId = nextEnemyId
         const changed = []
         let attempts = 0
+        const cfg = WORLD_GEN_CONFIG.surfaceEnemies
+        const witchSpot = witchSpawnSpot()
         const eligible = () => {
           let count = 0
-          for (let y = 2; y < MAP_H - 2; y++) for (let x = 2; x < MAP_W - 2; x++) {
-            const tile = map[y][x]
-            if (tile === 'temple' || tile === 'belltower' || tile === 'ancientForest' || tile === 'caveentrance' || !isWalkable(x, y)) continue
-            if (Math.abs(x - spawnPoint.x) + Math.abs(y - spawnPoint.y) < 20) continue
-            if (bigBellPos && Math.max(Math.abs(x - bigBellPos.x), Math.abs(y - bigBellPos.y)) < BELL_GUARD_EXCLUSION_RADIUS) continue
-            count++
-          }
+          for (let y = cfg.spawnEdgeMargin; y < MAP_H - cfg.spawnEdgeMargin; y++)
+            for (let x = cfg.spawnEdgeMargin; x < MAP_W - cfg.spawnEdgeMargin; x++) {
+              const tile = map[y][x]
+              if (tile === 'temple' || tile === 'belltower' || tile === 'ancientForest' || tile === 'caveentrance' || !isWalkable(x, y)) continue
+              if (Math.max(Math.abs(x - witchSpot.hutX), Math.abs(y - witchSpot.hutY)) <= WORLD_GEN_CONFIG.swamp.enemyClearance) continue
+              if (Math.abs(x - spawnPoint.x) + Math.abs(y - spawnPoint.y) < cfg.minTempleManhattanDistance) continue
+              if (bigBellPos && Math.max(Math.abs(x - bigBellPos.x), Math.abs(y - bigBellPos.y)) < BELL_GUARD_EXCLUSION_RADIUS) continue
+              count++
+            }
           return count
         }
         function countAttempts() {
           attempts = 0
           enemies = []
           occupied = new Set()
+          reserveWitchSpawn()
           spawnEnemies()
           return attempts
         }
@@ -49,7 +51,9 @@ describe('Surface monster population', () => {
           const beforeTiles = eligible()
           const beforeSpawns = countAttempts()
           for (let y = 2; y < MAP_H - 2; y++) for (let x = 2; x < MAP_W - 2; x++) {
-            if ((x + y) % 2 === 0 && isWalkable(x, y)) {
+            if ((x + y) % 2 === 0 && isWalkable(x, y) &&
+                map[y][x] !== 'witchhut' &&
+                (x !== witchSpot.x || y !== witchSpot.y)) {
               changed.push([x, y, map[y][x]])
               map[y][x] = 'water'
             }
@@ -84,7 +88,7 @@ describe('Surface monster population', () => {
       const originalPick=pick,originalRng=rngState,originalId=nextEnemyId
       const cfg=WORLD_GEN_CONFIG.surfaceEnemies,oldPrefixChance=cfg.prefixChance
       try {
-        enemies=[];occupied=new Set()
+        enemies=[];occupied=new Set();reserveWitchSpawn()
         cfg.prefixChance=1
         chance=p=>p===1?true:originalChance(p)
         pick=items=>items.includes('Champion')?'Champion':originalPick(items)

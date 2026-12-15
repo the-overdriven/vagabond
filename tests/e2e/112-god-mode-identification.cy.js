@@ -29,8 +29,10 @@ describe('God Mode artifact identification',()=>{
         check(keys.length===expected.size&&new Set(keys).size===keys.length&&keys.every(k=>expected.has(k)),
           'one representative per category and power plus filled test vessels')
         check(new Set(testStock().map(i=>i.name)).size===keys.length,'test specimen names are distinguishable')
-        check(testStock().every(i=>i.identified&&!i.curse&&Object.keys(i.bonuses).length===0),
-          'test powers visible and isolated from random bonuses and ordinary curses')
+        check(testStock().every(i=>i.identified&&!i.curse&&
+          Object.entries(i.bonuses).every(([stat,value])=>
+            stat==='mf'&&value===2&&['trailblazer','resonance','mischief','reforge'].includes(i.abilityId))),
+          'test powers visible with only their fixed intrinsic bonuses and no ordinary curses')
         toggleTrade(true)
         const rows=[...document.querySelectorAll('#tradeBuyList .invitem')]
         const visibleItems=groupMerchantScrolls(merchantStock.filter(item=>item.count!==0))
