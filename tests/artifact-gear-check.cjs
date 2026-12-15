@@ -1984,7 +1984,7 @@ test('Batch 2: Veteran XP and level modifiers share damage and flat defense calc
       player.equip.armor={kind:'artifact',artifactSlot:'armor',base:'Tunic',def:0,abilityId:null}`)
     const base=run('playerDef()')
     run("player.equip.armor.abilityId='veteran_xp'")
-    assert.equal(run('playerDef()'),base+3,'50% XP boost grants +3 DEF')
+    assert.equal(run('playerDef()'),base+10,'50% XP boost grants +10 DEF')
     run("player.equip.armor.abilityId='veteran_level'")
     assert.equal(run('playerDef()'),base+4,'level 12 gives +4 DEF')
     run('player.lvl=15')

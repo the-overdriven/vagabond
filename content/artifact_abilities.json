@@ -1384,10 +1384,10 @@
     "veteran_xp": {
       "passive": true,
       "name": "Veteran",
-      "description": "Melee weapon: +5% damage per 10 percentage points of XP bonus. Armor: +1 DEF per complete 15 percentage points of XP bonus.",
+      "description": "Melee weapon: +5% damage per 10 percentage points of XP bonus. Armor: +1 DEF per complete 5 percentage points of XP bonus.",
       "enabled": true,
       "damagePerXpPoint": 0.005,
-      "defPerXpPoints": 15,
+      "defPerXpPoints": 5,
       "priceBonus": 320
     },
     "veteran_level": {

@@ -1139,6 +1139,7 @@ describe('Gear bases on procedural artifacts', () => {
         verify(ARTIFACT_ABILITIES.abilities[id]?.enabled,'Missing enabled ability '+id)
         verify(Number.isInteger(ARTIFACT_ABILITIES.abilities[id].priceBonus),'Missing price '+id)
       }
+      verify(artifactRule('veteran_xp','defPerXpPoints')===5,'Veteran armor XP threshold must be 5')
       const bow={kind:'artifact',artifactSlot:'weapon',base:'Short Bow',rangedAtk:5,twoHanded:true}
       const armor={kind:'artifact',artifactSlot:'armor',base:'Tunic'}
       const shield={kind:'artifact',artifactSlot:'shield',base:'Buckler'}
