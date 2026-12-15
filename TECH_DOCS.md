@@ -10359,7 +10359,9 @@ and character-wide cooldowns as their artifact powers. Reading a valid scroll
 uses one copy. Failed or cancelled targeting uses no copy and advances no
 turn. Rush spends the scroll on its first successful step. Twist of Fate
 keeps its pending effect until it is resolved, even after the scroll is
-consumed. Time Shift respects Temporal Debt. Destiny’s Chosen clears an
+consumed. The player status shows whether Twist of Fate is armed or has a
+stored critical, including after consuming its scroll. Time Shift respects
+Temporal Debt. Destiny’s Chosen clears an
 eligible debuff without an XP charge or a world turn. It leaves any prepared
 artifact prophecy intact. The inventory’s **?** button writes the spell
 description to the message log, adjusted for the scroll’s rules.

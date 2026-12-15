@@ -74,10 +74,12 @@ function activePlayerStatuses() {
   }
   if (ArtifactOmens.wheelWeakness()) statuses.push({id:'omens-wheel-weakness',icon:'↓',label:'Wheel: Weakness',
     counter:`${fate.wheelWeaknessUntil-turnCount}t`,tone:'down',detail:`−${ArtifactOmens.wheelWeakness()} ATK and DEF.`})
-  if (fate.twist!=='idle' && playerHasArtifactAbility('twist_of_fate')) {
-    const known=playerKnowsArtifactAbility('twist_of_fate')
-    statuses.push({id:'omens-twist',icon:'✧',label:known?'Twist of Fate':'Magic',counter:known?(fate.twist==='armed'?'Armed':'Critical ready'):'',tone:'up',
-      detail:known?(fate.twist==='armed'?'The next qualifying enemy critical is stolen.':'Your next eligible hit becomes critical.'):'A mysterious power is waiting.'})
+  const scrollTwist=['scrollArmed','scrollStolen'].includes(fate.twist)
+  if (scrollTwist || (['armed','stolen'].includes(fate.twist) && playerHasArtifactAbility('twist_of_fate'))) {
+    const known=scrollTwist || playerKnowsArtifactAbility('twist_of_fate')
+    const armed=['armed','scrollArmed'].includes(fate.twist)
+    statuses.push({id:'omens-twist',icon:'✧',label:known?'Twist of Fate':'Magic',counter:known?(armed?'Armed':'Critical ready'):'',tone:'up',
+      detail:known?(armed?'The next qualifying enemy critical is stolen.':'Your next eligible hit becomes critical.'):'A mysterious power is waiting.'})
   }
   if ((fate.patientFailures || fate.patientArmed) && playerHasArtifactAbility('patient_fortune')) {
     const known=playerKnowsArtifactAbility('patient_fortune')

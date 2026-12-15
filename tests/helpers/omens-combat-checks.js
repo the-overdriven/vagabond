@@ -100,6 +100,14 @@ async function omensCombatChecks(fixture) {
       b=foe(42,40);killEnemy(b,false,'trap');check(capturedMf===mf,'non-player kill does not get bonus MF')
     } finally {lootFromEnemy=originalLoot}
     // Twist only steals a real critical, not a blocked/glancing or absorbed roll.
+    reset();
+    const twistStatus=()=>activePlayerStatuses().find(s=>s.id==='omens-twist')
+    player.omens.twist='scrollArmed'
+    check(twistStatus()?.label==='Twist of Fate'&&twistStatus()?.counter==='Armed','consumed Twist scroll shows armed status')
+    player.omens.twist='scrollStolen'
+    check(twistStatus()?.counter==='Critical ready','consumed Twist scroll shows stored critical')
+    player.omens.twist='idle'
+    check(!twistStatus(),'spent Twist scroll has no status')
     reset('twist_of_fate');a=foe(41,40);b=foe(40,44);player.inventory[0].identified=true
     enemyTurn=()=>{turnCount++};npcTurn=()=>{};damageRoll=()=>20
     check(ArtifactOmens.activate(0)&&player.omens.twist==='armed'&&ArtifactWayfaring.cooldownRemaining('twist_of_fate')===399,'Twist arms and starts its own cooldown')
