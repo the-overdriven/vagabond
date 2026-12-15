@@ -166,7 +166,7 @@ function tryEnemySpell(e) {
     if (slot === 'armor') {
       player.artifactAlchemistTempHp = 0
       player.artifactAlchemistGuardDef = 0
-      player.artifactAlchemistGuardUntilTurn = 0
+      player.artifactAlchemistGuardHits = 0
       player.artifactDancerUntilTurn = 0
     }
     artifactAlchemistClamp()

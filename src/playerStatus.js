@@ -210,8 +210,8 @@ function activePlayerStatuses() {
   if (knownArtifactPower('alchemists_vest_guard') && artifactAlchemistGuardBonus() > 0)
     statuses.push({id:'artifact-alchemist-guard',icon:'⛨',
       label:`Guard · +${artifactAlchemistGuardBonus()} DEF`,
-      counter:`${player.artifactAlchemistGuardUntilTurn-turnCount}t`,tone:'up',
-      detail:'Temporary defense from excess consumable healing. A stronger grant replaces it; lesser grants cannot extend it.'})
+      counter:`${player.artifactAlchemistGuardHits}`,tone:'up',
+      detail:'Defense from excess consumable healing, lasting for the remaining DEF-applicable hits. A stronger grant replaces it; lesser grants cannot extend it.'})
   if (knownArtifactPower('dancer') && artifactDancerActive())
     statuses.push({id:'artifact-dancer',icon:'◇',label:'Dancer · +20% DEF',
       counter:'',tone:'up',detail:'Moving prepares a defense worth 20% of pre-conditional DEF; move again to maintain it.'})

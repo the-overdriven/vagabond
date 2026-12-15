@@ -8980,7 +8980,7 @@ the ability cannot cast Identification, Homecoming or Wayfaring.
 | Crippling Shot | archery | Each damaging arrow has a **30%** chance to apply the same **3-turn Slow**. |
 | Deadeye | archery | After holding position since the preceding player action, bow shots gain **+15 percentage points to hit** (within normal hit limits) and **+50% damage**. Forced movement breaks the condition. |
 | Long Shot | archery | Equipped bow range **+1** without extending line of sight or bypassing obstacles. |
-| Alchemist's Vest — Guard | armors | For every **complete 5 HP of excess healing**, gain **+1 DEF** for **5 consumed player turns**, using at most **50% of effective maximum HP** as input. A stronger grant replaces and refreshes; smaller or equal grants do neither. Only normal DEF-applicable attacks benefit. |
+| Alchemist's Vest — Guard | armors | For every **complete 5 HP of excess healing**, gain **+1 DEF** for **8 landed DEF-applicable hits**, using at most **50% of effective maximum HP** as input. A stronger grant replaces and refreshes; smaller or equal grants do neither. Only normal DEF-applicable attacks benefit. |
 | Alchemist's Vest — Vitality | armors | Excess nominal healing from Life Potions, Healing Herbs, edible Mushrooms, and edible unidentified Mushrooms becomes **temporary HP** up to **floor(50% × effective maximum HP)**. This separate buffer absorbs damage after normal mitigation but before normal HP; it does not stack, expire with turns, or cover explicit HP costs. |
 | Berserker's Oath | armors | On generation, roll **1–3** with equal probability: **−rolled DEF, +rolled ATK** while equipped. Gain **+1 critical-chance percentage point per 2 whole points** by which effective ATK exceeds effective DEF, capped at **+15 points**. The critical bonus applies to melee and bows; the ATK modifier does not change the bow's fixed ranged ATK. |
 | Dancer | armors | After a voluntary successful move, gain **floor(20% of pre-conditional DEF)** for the following enemy response. Taking another voluntary step refreshes this defense; attacking, waiting, or using an item instead causes it to expire before that action's enemy response. Forced movement and teleportation do not activate it; voluntary stair/lift traversal does. |
@@ -9093,17 +9093,18 @@ Only actual loss of normal HP triggers HP-loss-based artifact abilities. This
 buffer never lasts for a timed number of turns.
 
 **Guard** converts `floor(min(excess healing, maximum HP × 0.5) / 5)` into DEF.
-It protects against the reaction immediately following drinking/eating and the
-next **four** consumed world turns. A greater grant replaces strength and
-restarts the duration; smaller or equal grants leave both unchanged. Free
-actions, UI and animations do not advance its clock. It is a flat derived DEF
-bonus and does not multiply any percentage-based DEF effects or protect against
-damage which ignores DEF.
+It protects against eight landed hits that use DEF, including blocked or
+glancing hits, even if later mitigation reduces damage to zero. Misses, evasion,
+interrupted attacks and damage ignoring DEF do not spend charges. DEF-applicable
+eruptions also spend a charge. A greater grant replaces strength and restores
+eight charges; smaller or equal grants leave both unchanged. Time does not
+expire the bonus. It is a flat derived DEF bonus and does not multiply any
+percentage-based DEF effects.
 
 Both resources clear on armor removal/replacement or death, and can never be
 restored by re-equipping the same piece. When maximum HP decreases, stored
 protection is clamped to the lower cap (never refilled on later increases).
-The resources, active DEF and duration are visible in the status panel only
+The resources, active DEF and remaining hit charges are visible in the status panel only
 when their granting armor is identified. Unidentified artifacts still activate,
 with concealed names. Activation and consumption generate message-log feedback
 and animated popups but never consume RNG or control gameplay timing.

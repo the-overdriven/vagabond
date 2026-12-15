@@ -2317,40 +2317,68 @@ test('Alchemist: Blood Pact and mining HP costs bypass Vitality; HP-loss reactio
   assert.deepEqual(result.afterTrap,{hp:44,temp:0,retribution:12,trapDamage:4})
 })
 
-test('Alchemist: Guard uses five consumed turns, never refreshes on smaller/equal conversion', async () => {
+test('Alchemist: Guard uses eight landed hits, never refreshes on smaller/equal conversion', async () => {
   await alchemistReady()
   const result=clone(run(`(() => {
     replayAnimationsDisabled=true;replaySimulationMode=true
     player.race='human';player.maxHp=100;player.hp=80
     player.equip={weapon:null,shield:null,armor:{kind:'artifact',artifactSlot:'armor',
       base:'Tunic',def:0,abilityId:'alchemists_vest_guard',identified:true}}
-    player.artifactAlchemistGuardDef=0;player.artifactAlchemistGuardUntilTurn=0
+    player.artifactAlchemistGuardDef=0;player.artifactAlchemistGuardHits=0
     const basicDef=playerDef()
     healWithAlchemist(100) // 20 normal, 80 excess -> capped to 50 -> +10 DEF.
-    const first={strength:player.artifactAlchemistGuardDef,until:player.artifactAlchemistGuardUntilTurn,
+    const first={strength:player.artifactAlchemistGuardDef,until:player.artifactAlchemistGuardHits,
       def:playerDef()-basicDef}
     healWithAlchemist(20)
-    const lesser={strength:player.artifactAlchemistGuardDef,until:player.artifactAlchemistGuardUntilTurn}
+    const lesser={strength:player.artifactAlchemistGuardDef,until:player.artifactAlchemistGuardHits}
     healWithAlchemist(100)
-    const equal={strength:player.artifactAlchemistGuardDef,until:player.artifactAlchemistGuardUntilTurn}
-    turnCount=first.until-1
+    const equal={strength:player.artifactAlchemistGuardDef,until:player.artifactAlchemistGuardHits}
+    turnCount+=100
+    artifactAlchemistSpendGuardHit(true)
+    for(let i=0;i<7;i++) artifactAlchemistSpendGuardHit()
     const finalProtected=playerDef()-basicDef
-    turnCount=first.until
+    artifactAlchemistSpendGuardHit()
     const expired=playerDef()-basicDef
     healWithAlchemist(20)
-    const renewed={strength:player.artifactAlchemistGuardDef,until:player.artifactAlchemistGuardUntilTurn,
+    const renewed={strength:player.artifactAlchemistGuardDef,until:player.artifactAlchemistGuardHits,
       active:playerDef()-basicDef}
     return {first,lesser,equal,finalProtected,expired,renewed,now:turnCount}
   })()`))
   assert.equal(result.first.strength,10)
   assert.equal(result.first.def,10)
+  assert.equal(result.first.until,8)
   assert.deepEqual(result.lesser,{strength:10,until:result.first.until})
   assert.deepEqual(result.equal,{strength:10,until:result.first.until})
   assert.equal(result.finalProtected,10)
   assert.equal(result.expired,0)
   assert.equal(result.renewed.strength,4)
   assert.equal(result.renewed.active,4)
-  assert.equal(result.renewed.until,result.now+6)
+  assert.equal(result.renewed.until,8)
+})
+
+test('Alchemist: actual melee hits spend Guard but misses do not', async () => {
+  await alchemistReady()
+  run(`(() => {
+    replayAnimationsDisabled=true;currentZ=0;currentCave=-1;map=surfaceMap
+    enemies=[];npcs=[];occupied=new Set();player.x=40;player.y=40
+    player.race='human';player.maxHp=100;player.hp=100;player.inventory=[]
+    player.equip={weapon:null,shield:null,armor:{kind:'artifact',artifactSlot:'armor',
+      base:'Tunic',def:0,abilityId:'alchemists_vest_guard',identified:true}}
+    healWithAlchemist(100)
+    window.guardEnemy=addEnemy({...ENEMY_TEMPLATE_BY_NAME.Goblin,id:'guard-target',
+      baseName:'Goblin',name:'Goblin',x:41,y:40,level:0,alive:true,hp:100,maxHp:100,
+      equipment:null,summonedTurn:-1})
+    guardEnemy.shooterAbility=null;guardEnemy.shooterMode=null
+    window.guardFns={chance,damageRoll,playerInsideSanctuary,enemyInsideSanctuary}
+    playerInsideSanctuary=()=>false;enemyInsideSanctuary=()=>false
+    damageRoll=()=>1
+  })()`)
+  try {
+    run('chance=()=>true;enemyAttackPlayer(guardEnemy,true)')
+    assert.equal(run('player.artifactAlchemistGuardHits'),8)
+    run('chance=()=>false;enemyAttackPlayer(guardEnemy,true)')
+    assert.equal(run('player.artifactAlchemistGuardHits'),7)
+  } finally {run('chance=guardFns.chance;damageRoll=guardFns.damageRoll;playerInsideSanctuary=guardFns.playerInsideSanctuary;enemyInsideSanctuary=guardFns.enemyInsideSanctuary')}
 })
 
 test('Alchemist: full-health Life Potions and Wyrdling healing produce correct excess', async () => {
@@ -2381,7 +2409,7 @@ test('Alchemist: save/load preserves buffers and expiry and equipment removal cl
     player.equip.armor={kind:'artifact',base:'Tunic',def:0,artifactSlot:'armor',
       abilityId:'alchemists_vest_hp',identified:true}
     player.artifactAlchemistTempHp=35;player.artifactAlchemistGuardDef=0
-    player.artifactAlchemistGuardUntilTurn=0
+    player.artifactAlchemistGuardHits=0
     return buildSaveObject()
   })()`))
   assert.equal(saved.version,run('self.VAGABOND_SAVE_VERSION'))
@@ -2392,11 +2420,12 @@ test('Alchemist: save/load preserves buffers and expiry and equipment removal cl
     player.equip.armor={kind:'artifact',base:'Tunic',def:0,artifactSlot:'armor',
       abilityId:'alchemists_vest_guard',identified:true}
     player.artifactAlchemistTempHp=0;player.artifactAlchemistGuardDef=6
-    player.artifactAlchemistGuardUntilTurn=turnCount+5
+    player.artifactAlchemistGuardHits=5
   })()`)
   const guardSave=clone(run('buildSaveObject()'))
   run(`loadGameFromObject(${JSON.stringify(guardSave)},{isReplayInit:true})`)
   assert.equal(run('artifactAlchemistGuardBonus()'),6)
+  assert.equal(run('player.artifactAlchemistGuardHits'),5)
   run('player.equip.armor=null;artifactAlchemistClamp()')
   assert.equal(run('player.artifactAlchemistGuardDef'),0)
   assert.equal(run('player.artifactAlchemistTempHp'),0)

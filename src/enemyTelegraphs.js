@@ -420,6 +420,7 @@ function resolveRuptureDamage(tiles,attack,source=null) {
     return false
   }
   let damage=damageRoll(attack,playerDef())
+  artifactAlchemistSpendGuardHit()
   if (source) {
     WanderingTravellers.escortPlayerAttacked()
     damage=Math.round(damage*(1-ArtifactCraftwork.incomingReduction('direct')))

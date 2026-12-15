@@ -3665,16 +3665,22 @@ more difficult:
       ? Math.min(player.artifactAlchemistTempHp || 0, artifactAlchemistHpCap()) : 0
     player.artifactAlchemistGuardDef = artifactEquippedInSlot('armor','alchemists_vest_guard')
       ? Math.min(player.artifactAlchemistGuardDef || 0, artifactAlchemistGuardCap()) : 0
-    if ((player.artifactAlchemistGuardUntilTurn || 0) <= turnCount || !player.artifactAlchemistGuardDef) {
+    if ((player.artifactAlchemistGuardHits || 0) <= 0 || !player.artifactAlchemistGuardDef) {
       player.artifactAlchemistGuardDef = 0
-      player.artifactAlchemistGuardUntilTurn = 0
+      player.artifactAlchemistGuardHits = 0
     }
   }
 
   function artifactAlchemistGuardBonus() {
     return artifactEquippedInSlot('armor','alchemists_vest_guard') &&
-      (player.artifactAlchemistGuardUntilTurn || 0) > turnCount
+      (player.artifactAlchemistGuardHits || 0) > 0
       ? Math.min(player.artifactAlchemistGuardDef || 0, artifactAlchemistGuardCap()) : 0
+  }
+
+  function artifactAlchemistSpendGuardHit(ignoresDefense = false) {
+    if (ignoresDefense || !artifactAlchemistGuardBonus()) return
+    player.artifactAlchemistGuardHits--
+    artifactAlchemistClamp()
   }
 
   function artifactAlchemistExcessHealing(nominalHealing, restored) {
@@ -3697,10 +3703,9 @@ more difficult:
       const previous = artifactAlchemistGuardBonus()
       if (candidate > 0 && candidate > previous) {
         player.artifactAlchemistGuardDef = candidate
-        player.artifactAlchemistGuardUntilTurn = turnCount +
-          artifactRule('alchemists_vest_guard','durationTurns') + 1
+        player.artifactAlchemistGuardHits = artifactRule('alchemists_vest_guard','hitCharges')
         artifactAbilityMessage('alchemists_vest_guard',
-          `Alchemist's Vest grants +${candidate} DEF for 5 turns!`,
+          `Alchemist's Vest grants +${candidate} DEF for 8 hits!`,
           `A hidden power strengthens your defenses!`)
       }
     }
@@ -4756,7 +4761,7 @@ more difficult:
     artifactMaliceTargetId: null, artifactMaliceHits: 0,
     artifactVengefulPrecisionReady: false,
     artifactReaperStored: 0, artifactReaperOriginId: null,
-    artifactAlchemistTempHp: 0, artifactAlchemistGuardDef: 0, artifactAlchemistGuardUntilTurn: 0,
+    artifactAlchemistTempHp: 0, artifactAlchemistGuardDef: 0, artifactAlchemistGuardHits: 0,
     equip: {weapon: null, shield: null, armor: null, blackkey: null},
     inventory: [],
   }
@@ -7337,6 +7342,7 @@ more difficult:
       playLootSound(blocked ? 'combatBlock' : fate.critical ? 'combatCritical' : glancing ? 'combatGlance' : 'combatHit', attackPresentation.delay + 100)
     const shieldAtBlock=blocked ? player.equip.shield : null
     incoming.commit?.(intervention.rawDamage)
+    artifactAlchemistSpendGuardHit()
     const critical=fate.critical
     dmg = intervention.damage
     if (player.equip.shield) trainCombatSkill('shielding', e)
@@ -7766,6 +7772,7 @@ more difficult:
     if (intervention.path) projectilePath=intervention.path
     if (intervention.defense==='glance') {glancing=true;fate.critical=false}
     incoming.commit?.(intervention.rawDamage)
+    artifactAlchemistSpendGuardHit(shot.ignoresDefense)
     const critical=fate.critical
     dmg = intervention.damage
     const maxHpBeforeHit = playerMaxHp()
@@ -8000,7 +8007,7 @@ more difficult:
       player.artifactDancerUntilTurn = 0
       player.artifactAlchemistTempHp = 0
       player.artifactAlchemistGuardDef = 0
-      player.artifactAlchemistGuardUntilTurn = 0
+      player.artifactAlchemistGuardHits = 0
       artifactClearWeaponCombatState()
       player.artifactVengefulPrecisionReady = false
     }
@@ -8177,7 +8184,7 @@ more difficult:
     artifactMaliceTargetId: null, artifactMaliceHits: 0,
     artifactVengefulPrecisionReady: false,
     artifactReaperStored: 0, artifactReaperOriginId: null,
-    artifactAlchemistTempHp: 0, artifactAlchemistGuardDef: 0, artifactAlchemistGuardUntilTurn: 0,
+    artifactAlchemistTempHp: 0, artifactAlchemistGuardDef: 0, artifactAlchemistGuardHits: 0,
       speedPotionTurns: 0,
       speedPotionBonus: 0,
       stoneSkinTurns: 0, stoneSkinBonus: 0,
@@ -8310,7 +8317,7 @@ more difficult:
     player.omens.defianceUntil = 0
     player.artifactAlchemistTempHp = 0
     player.artifactAlchemistGuardDef = 0
-    player.artifactAlchemistGuardUntilTurn = 0
+    player.artifactAlchemistGuardHits = 0
     player.groundingArmed = false
     clearPlayerMonsterStatus('poisonTurns')
     player.witchWardTurns = 0
@@ -22002,7 +22009,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       player.artifactDancerUntilTurn = 0
       player.artifactAlchemistTempHp = 0
       player.artifactAlchemistGuardDef = 0
-      player.artifactAlchemistGuardUntilTurn = 0
+      player.artifactAlchemistGuardHits = 0
     }
     player.inventory.splice(idx, 1)
     if (old) player.inventory.push(old)
@@ -22104,7 +22111,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       player.artifactDancerUntilTurn = 0
       player.artifactAlchemistTempHp = 0
       player.artifactAlchemistGuardDef = 0
-      player.artifactAlchemistGuardUntilTurn = 0
+      player.artifactAlchemistGuardHits = 0
     }
     carryItem(item)
     equipmentLog(`You unequip the ${artifactDisplayName(item)}.${statDeltaText(before)}`, [item])
@@ -23809,7 +23816,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       player.artifactDancerUntilTurn = 0
       player.artifactAlchemistTempHp = 0
       player.artifactAlchemistGuardDef = 0
-      player.artifactAlchemistGuardUntilTurn = 0
+      player.artifactAlchemistGuardHits = 0
       artifactClearWeaponCombatState()
       player.artifactVengefulPrecisionReady = false
       player.highscoresDisqualified = false

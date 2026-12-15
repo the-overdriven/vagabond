@@ -931,20 +931,28 @@ describe('Gear bases on procedural artifacts', () => {
         player.equip.armor.abilityId='alchemists_vest_guard'
         player.artifactAlchemistTempHp=0
         player.artifactAlchemistGuardDef=0
-        player.artifactAlchemistGuardUntilTurn=0
+        player.artifactAlchemistGuardHits=0
         const baseline=playerDef()
         healWithAlchemist(100)
         check(player.artifactAlchemistGuardDef===10 && playerDef()===baseline+10,
-          'Guard contributes existing DEF for five turns')
-        const until=player.artifactAlchemistGuardUntilTurn
+          'Guard contributes existing DEF for eight hits')
+        const until=player.artifactAlchemistGuardHits
+        check(until===8,'eight charges')
         healWithAlchemist(20)
-        check(player.artifactAlchemistGuardUntilTurn===until && player.artifactAlchemistGuardDef===10,
+        check(player.artifactAlchemistGuardHits===until && player.artifactAlchemistGuardDef===10,
           'smaller conversion cannot extend or weaken Guard')
+        turnCount+=100
+        artifactAlchemistSpendGuardHit(true)
+        check(player.artifactAlchemistGuardHits===8,'time and bypass do not spend charges')
+        for(let i=0;i<7;i++) artifactAlchemistSpendGuardHit()
+        check(playerDef()===baseline+10,'last charge still protects')
+        artifactAlchemistSpendGuardHit()
+        check(playerDef()===baseline,'eighth hit exhausts Guard')
       } finally {
         player.equip=originalEquip;player.race=originalRace;player.hp=originalHp
         player.maxHp=originalMaxHp;turnCount=originalTurn
         player.artifactAlchemistTempHp=0;player.artifactAlchemistGuardDef=0
-        player.artifactAlchemistGuardUntilTurn=0
+        player.artifactAlchemistGuardHits=0
       }
     })()`))
   })

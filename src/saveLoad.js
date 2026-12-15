@@ -234,7 +234,7 @@ function buildSaveObject() {
       artifactReaperOriginId: player.artifactReaperOriginId,
       artifactAlchemistTempHp: player.artifactAlchemistTempHp,
       artifactAlchemistGuardDef: player.artifactAlchemistGuardDef,
-      artifactAlchemistGuardUntilTurn: player.artifactAlchemistGuardUntilTurn,
+      artifactAlchemistGuardHits: player.artifactAlchemistGuardHits,
       speedPotionTurns: player.speedPotionTurns,
       speedPotionBonus: player.speedPotionBonus,
       stoneSkinTurns: player.stoneSkinTurns, stoneSkinBonus: player.stoneSkinBonus,
@@ -1155,7 +1155,7 @@ function loadGameFromObject(data, opts = {}) {
     'artifactPainAttackBonus','artifactRhythmHitsThisAction','artifactLastStandUntilTurn',
     'artifactLastStandCooldownUntil','artifactSacredReadyTurn',
     'artifactDancerUntilTurn','artifactMaliceHits','artifactReaperStored',
-    'artifactAlchemistTempHp','artifactAlchemistGuardDef','artifactAlchemistGuardUntilTurn']) {
+    'artifactAlchemistTempHp','artifactAlchemistGuardDef','artifactAlchemistGuardHits']) {
     if (!Number.isFinite(player[field])) throw new Error('Invalid saved artifact combat state: ' + field)
   }
   player.artifactRiposteReady = player.artifactRiposteReady === true
@@ -1171,7 +1171,8 @@ function loadGameFromObject(data, opts = {}) {
       (player.artifactReaperOriginId !== null && typeof player.artifactReaperOriginId !== 'string') ||
       !Number.isSafeInteger(player.artifactAlchemistTempHp) || player.artifactAlchemistTempHp < 0 ||
       !Number.isSafeInteger(player.artifactAlchemistGuardDef) || player.artifactAlchemistGuardDef < 0 ||
-      !Number.isSafeInteger(player.artifactAlchemistGuardUntilTurn) || player.artifactAlchemistGuardUntilTurn < 0)
+      !Number.isSafeInteger(player.artifactAlchemistGuardHits) || player.artifactAlchemistGuardHits < 0 ||
+      player.artifactAlchemistGuardHits > artifactRule('alchemists_vest_guard','hitCharges'))
     throw new Error('Invalid saved artifact combat state')
   if (!Array.isArray(player.artifactSoulFedExpiries) ||
       !player.artifactSoulFedExpiries.every(Number.isSafeInteger)) throw new Error('Invalid saved Soul Fed state')
