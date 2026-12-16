@@ -3838,11 +3838,15 @@ accessible adjacent tile. Their generated positions preserve local bypass
 routes, entrances and stair connectivity on the shared Z level. Purely
 ornamental props do not block walking or vision. Alcohol barrels and
 Workshops have ASCII glyphs; purely decorative props remain tile-image-only.
-Once discovered, a Workshop remains recognizable through the fog of war in
-both rendering modes, including when browsing with the camera. Its remembered
-sprite or glyph is dimmed outside current sight; an undiscovered Workshop
-remains hidden. This does not extend sight or interaction range. Props are
-drawn below creatures and items.
+Discovered static scenery remains visible through fog of war, including when
+browsing with the camera. Decorative props, workshops, stoves, abandoned
+campfires, anvils and old remains are dimmed outside current sight. Tile-only
+ornaments remain tile-only. Remembered fires and torches do not emit light or
+animate. Chests remain visible except on floors where disguised creatures can
+move as chests; there all chests retain live-only visibility. Loose loot, fresh
+corpses and actors remain hidden. Undiscovered tiles and other floors are not
+revealed, and sight and interaction range are unchanged. Props are drawn below
+creatures and items.
 
 Placement uses a stable hash of world seed, depth and coordinates, without
 consuming gameplay RNG. At eligible corners, webs have an 18% placement chance;

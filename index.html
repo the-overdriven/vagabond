@@ -18147,23 +18147,54 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     } finally { targetCtx.restore() }
   }
 
-  // Workshops are permanent landmarks. Remember their position when the
-  // floor tile is discovered, even outside the ordinary live camera/FOV.
-  function drawRememberedWorkshops(visibleAt) {
-    if (currentZ >= 0) return
-    const visual = RENDER_STYLE.caveDecorations.workshop
-    if (!visual) return
+  // Static scenery uses discovered terrain, never live actor visibility.
+  const rememberedGroundKinds = new Set(['campfire','dwarvenstove','skeleton',
+    'dwarvenremains','explorerremains','anvil','ruinprop'])
+  function rememberGroundObject(g) {
+    // Ordinary underground chests can move while disguised. Do not expose
+    // their live positions or distinguish them by their hidden mimic flag.
+    return rememberedGroundKinds.has(g.kind) ||
+      (g.kind === 'chest' && !g.opened && !(currentLevelKind() === 'chain' &&
+        (currentZ === -1 || (currentZ <= -3 &&
+          currentZ >= -(3+dungeonPackageLevels('dwarvenRuins').length)))))
+  }
+  function drawRememberedScenery(visibleAt) {
     for (const prop of renderViewportObjects('decorations')) {
-      if (!Crafting.isWorkshop(prop) || !undergroundDiscovered?.[prop.y]?.[prop.x] ||
-          visibleAt(prop.x,prop.y)) continue
-      const x = Math.round((prop.x-camX)*TILE_PX)
-      const y = Math.round((prop.y-camY)*TILE_PX)
-      // The terrain was already shaded. Fade just the remembered prop so
-      // its sprite/glyph remains legible without lighting the floor again.
-      if (drawImageVisual(x,y,visual,0.65)) continue
+      if (!browseCameraKnown(prop.x,prop.y) || visibleAt(prop.x,prop.y)) continue
+      if (prop.kind === 'mountain-water') continue
+      if (prop.level === 0 && (['forest','taiga','ancientForest','hill'].includes(surfaceMap[prop.y]?.[prop.x]) ||
+          grasslandTrees.has(keyXY(prop.x,prop.y)))) continue
+      const visual = RENDER_STYLE.caveDecorations[prop.kind]
+      if (!visual || (visual.tileOnly && !USE_TILE_IMAGES)) continue
+      const x = Math.round((prop.x-camX)*TILE_PX), y = Math.round((prop.y-camY)*TILE_PX)
+      let drawn
+      if (prop.rotation) {
+        ctx.save()
+        ctx.translate(x+TILE_PX/2,y+TILE_PX/2)
+        ctx.rotate(prop.rotation*Math.PI/2)
+        drawn = drawImageVisual(-TILE_PX/2,-TILE_PX/2,visual,0.65)
+        ctx.restore()
+      } else drawn = drawImageVisual(x,y,visual,0.65)
+      if (drawn || visual.tileOnly) continue
       ctx.save()
       ctx.globalAlpha = 0.65
       drawTile(x,y,visual.glyph,visual.color,'transparent')
+      ctx.restore()
+    }
+    for (const g of renderViewportObjects('ground')) {
+      if (!rememberGroundObject(g) || !browseCameraKnown(g.x,g.y) || visibleAt(g.x,g.y)) continue
+      const x = Math.round((g.x-camX)*TILE_PX), y = Math.round((g.y-camY)*TILE_PX)
+      const visual = RENDER_STYLE.groundItems[g.kind]
+      ctx.save()
+      if (g.looted || g.searched) ctx.filter = 'grayscale(0.7) brightness(0.8)'
+      const drawn = drawImageVisualWithShadow(x,y,visual,0.65)
+      ctx.restore()
+      if (drawn) continue
+      const glyph = groundGlyph(g)
+      if (!glyph) continue
+      ctx.save()
+      ctx.globalAlpha = 0.65
+      drawTile(x,y,glyph.ch,glyph.color,'transparent')
       ctx.restore()
     }
   }
@@ -18467,7 +18498,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       }
       // Remembered landmarks are not live actors, so draw before clipping
       // the live layers back to the player-centred view during camera browsing.
-      drawRememberedWorkshops(visibleAt)
+      drawRememberedScenery(visibleAt)
       if (browsing) clipBrowseLiveLayers()
       drawBeastTracks()
       drawCaveSpoor(undergroundVisible)

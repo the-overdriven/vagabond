@@ -53,6 +53,10 @@ describe('Workshop crafting and Waterskins', () => {
         checkWorkshop(!undergroundTileVisible(testWorkshop.x,testWorkshop.y),'Workshop outside sight')
         panCamera(-shift,0)
         checkWorkshop(browsingCamera(),'remote camera view')
+        for(const kind of ['campfire','dwarvenstove','skeleton','dwarvenremains','explorerremains','anvil','ruinprop'])
+          checkWorkshop(rememberGroundObject({kind}),'static scenery remembered: '+kind)
+        for(const kind of ['deadbody','droppeditem','goldcoin','stolenloot'])
+          checkWorkshop(!rememberGroundObject({kind}),'loose object hidden: '+kind)
         drawImageVisual=(x,y,v,alpha)=>{
           if(USE_TILE_IMAGES&&v===RENDER_STYLE.caveDecorations.workshop&&alpha===0.65)remembered++
           return originalImage(x,y,v,alpha)
