@@ -41,6 +41,38 @@ describe('Workshop crafting and Waterskins', () => {
     cy.viewport(width,900)
     cy.window().then(win=>win.eval(`(() => {
       inspectStation(testWorkshop,'Dwarven Workshop')
+      const origin={x:player.x,y:player.y}, originalTiles=USE_TILE_IMAGES
+      const oldSeen=undergroundDiscovered[testWorkshop.y][testWorkshop.x]
+      const originalImage=drawImageVisual, originalTile=drawTile
+      let remembered=0
+      try {
+        undergroundDiscovered[testWorkshop.y][testWorkshop.x]=true
+        const shift=testWorkshop.x>=20?-20:20
+        player.x=testWorkshop.x+shift;player.y=testWorkshop.y
+        invalidateUndergroundFov();snapCameraToPlayer()
+        checkWorkshop(!undergroundTileVisible(testWorkshop.x,testWorkshop.y),'Workshop outside sight')
+        panCamera(-shift,0)
+        checkWorkshop(browsingCamera(),'remote camera view')
+        drawImageVisual=(x,y,v,alpha)=>{
+          if(USE_TILE_IMAGES&&v===RENDER_STYLE.caveDecorations.workshop&&alpha===0.65)remembered++
+          return originalImage(x,y,v,alpha)
+        }
+        drawTile=(x,y,ch,color,bg)=>{
+          if(!USE_TILE_IMAGES&&ch===RENDER_STYLE.caveDecorations.workshop.glyph&&bg==='transparent')remembered++
+          return originalTile(x,y,ch,color,bg)
+        }
+        for(const tiles of [true,false]){
+          USE_TILE_IMAGES=tiles;remembered=0;render()
+          checkWorkshop(remembered===1,'known workshop remains visible through fog')
+          undergroundDiscovered[testWorkshop.y][testWorkshop.x]=false;remembered=0;render()
+          checkWorkshop(remembered===0,'unknown workshop remains hidden')
+          undergroundDiscovered[testWorkshop.y][testWorkshop.x]=true
+        }
+      } finally {
+        drawImageVisual=originalImage;drawTile=originalTile;USE_TILE_IMAGES=originalTiles
+        undergroundDiscovered[testWorkshop.y][testWorkshop.x]=oldSeen
+        Object.assign(player,origin);invalidateUndergroundFov();snapCameraToPlayer();render()
+      }
       window.started=turnCount;lootSkeletonOrForage()
     })()`))
     cy.get('#campOverlay').should('be.visible').and('contain.text','Dwarven Workshop')

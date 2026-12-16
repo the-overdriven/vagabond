@@ -3838,7 +3838,11 @@ accessible adjacent tile. Their generated positions preserve local bypass
 routes, entrances and stair connectivity on the shared Z level. Purely
 ornamental props do not block walking or vision. Alcohol barrels and
 Workshops have ASCII glyphs; purely decorative props remain tile-image-only.
-Props are drawn below creatures and items.
+Once discovered, a Workshop remains recognizable through the fog of war in
+both rendering modes, including when browsing with the camera. Its remembered
+sprite or glyph is dimmed outside current sight; an undiscovered Workshop
+remains hidden. This does not extend sight or interaction range. Props are
+drawn below creatures and items.
 
 Placement uses a stable hash of world seed, depth and coordinates, without
 consuming gameplay RNG. At eligible corners, webs have an 18% placement chance;

@@ -18147,6 +18147,27 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     } finally { targetCtx.restore() }
   }
 
+  // Workshops are permanent landmarks. Remember their position when the
+  // floor tile is discovered, even outside the ordinary live camera/FOV.
+  function drawRememberedWorkshops(visibleAt) {
+    if (currentZ >= 0) return
+    const visual = RENDER_STYLE.caveDecorations.workshop
+    if (!visual) return
+    for (const prop of renderViewportObjects('decorations')) {
+      if (!Crafting.isWorkshop(prop) || !undergroundDiscovered?.[prop.y]?.[prop.x] ||
+          visibleAt(prop.x,prop.y)) continue
+      const x = Math.round((prop.x-camX)*TILE_PX)
+      const y = Math.round((prop.y-camY)*TILE_PX)
+      // The terrain was already shaded. Fade just the remembered prop so
+      // its sprite/glyph remains legible without lighting the floor again.
+      if (drawImageVisual(x,y,visual,0.65)) continue
+      ctx.save()
+      ctx.globalAlpha = 0.65
+      drawTile(x,y,visual.glyph,visual.color,'transparent')
+      ctx.restore()
+    }
+  }
+
   function renderScene(now, terrainCells = null, vision = null, refreshAlarms = true) {
     const previousMemo = surfacePatchSignatureMemo
     surfacePatchSignatureMemo = new WeakMap()
@@ -18444,6 +18465,9 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         }
         ctx.restore()
       }
+      // Remembered landmarks are not live actors, so draw before clipping
+      // the live layers back to the player-centred view during camera browsing.
+      drawRememberedWorkshops(visibleAt)
       if (browsing) clipBrowseLiveLayers()
       drawBeastTracks()
       drawCaveSpoor(undergroundVisible)
