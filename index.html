@@ -6468,11 +6468,13 @@ more difficult:
     const origin = {x:e.x,y:e.y,level,levelKind,caveIndex:e.caveIndex ?? currentCave}
     if (!terrain || terrain[e.y]?.[e.x] === 'water' ||
         terrain[e.y]?.[e.x] === 'river' || open(e.x,e.y)) return origin
+    const playerHere = level === currentZ && levelKind === currentLevelKind()
     for (let r=1; r<Math.max(terrain.length,terrain[0]?.length || 0); r++) {
       let best = null, bestDistance = Infinity
       for (let y=Math.max(0,e.y-r); y<=Math.min(terrain.length-1,e.y+r); y++) {
         for (let x=Math.max(0,e.x-r); x<=Math.min((terrain[y]?.length || 0)-1,e.x+r); x++) {
-          if (Math.max(Math.abs(x-e.x),Math.abs(y-e.y)) !== r || !open(x,y)) continue
+          if (Math.max(Math.abs(x-e.x),Math.abs(y-e.y)) !== r || !open(x,y) ||
+              (playerHere && x === player.x && y === player.y)) continue
           const distance = Math.max(Math.abs(x-player.x),Math.abs(y-player.y))
           if (distance < bestDistance) { best = {x,y}; bestDistance = distance }
         }
