@@ -15018,6 +15018,40 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     return true
   }
 
+  // Break the cached enemy raster into a fixed grid. Motion is purely visual:
+  // no pixel readback, new textures, random rolls or per-fragment game state.
+  function drawDeathFragments(px, py, visual, t) {
+    const image = resolveVisualImage(visual)
+    if (!image) return false
+    const sprite = scaledVisualCanvas(image, visual.scale ?? 1, visual.filter || '', visual.fit === 'contain')
+    if (!sprite) return false
+    const size = sprite.width
+    const cells = Math.min(5, size)
+    const originX = px + (TILE_PX - size) / 2
+    const originY = py + (TILE_PX - size) / 2
+    ctx.save()
+    ctx.globalAlpha = 1 - t
+    ctx.imageSmoothingEnabled = false
+    for (let row = 0; row < cells; row++) {
+      const sy = Math.floor(row * size / cells)
+      const h = Math.floor((row + 1) * size / cells) - sy
+      for (let col = 0; col < cells; col++) {
+        const sx = Math.floor(col * size / cells)
+        const w = Math.floor((col + 1) * size / cells) - sx
+        // Stagger the velocities slightly without touching gameplay RNG.
+        const variation = ((row * 7 + col * 3) % 5 - 2) / 10
+        const sideways = (2 * (col + 0.5) / cells - 1 + variation) * t * 0.42
+        const fall = (0.50 + variation) * t * t -
+          (0.10 + row / cells * 0.12) * t
+        const x = Math.round(originX + sx + sideways * TILE_PX)
+        const y = Math.round(originY + sy + fall * TILE_PX)
+        ctx.drawImage(sprite, sx, sy, w, h, x, y, w, h)
+      }
+    }
+    ctx.restore()
+    return true
+  }
+
   // Cache outlined item sprites. Previously every item used ctx.filter plus
   // eight shadow draws on every render; now that work happens only once.
   let outlinedVisualCache = new WeakMap()
@@ -16712,7 +16746,9 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   function spawnDeathAnim(e, delay = 0) {
     fxAnims.push({x:e.x, y:e.y, ch:enemyGlyph(e), color:enemyColor(e), dir:1,
-      visual:RENDER_STYLE.enemies.tiles?.[e.baseName || e.name] || null,
+      level:e.level ?? currentZ,
+      levelKind:e.levelKind ?? (e.level == null || e.level === currentZ ? currentLevelKind() : undefined),
+      monsterDeath:true, visual:RENDER_STYLE.enemies.tiles?.[e.baseName || e.name] || null,
       holdUntilImpact:delay > 0,
       start:performance.now() + delay, duration:FX_ANIM_MS})
     runAnimationLoop()
@@ -18464,7 +18500,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     }
     drawEnemyTelegraphWarnings(effectSight)
     ArtifactGeomancy.drawAftershockWarnings(effectSight)
-    // fx animations: symbol bumps up/down, shrinks, and fades out
+    // fx animations: monster fragments in tile mode, otherwise a fading symbol
     if (fxAnims.length) {
       for (let i = fxAnims.length - 1; i >= 0; i--) {
         const p = fxAnims[i]
@@ -18476,10 +18512,17 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
           fxAnims.splice(i, 1)
           continue
         }
-        if (p.levelKind && !onCurrentLevel(p)) continue
+        if ((p.monsterDeath || p.levelKind) && !onCurrentLevel(p)) continue
         if (!undergroundTileVisible(p.x, p.y)) continue
         const vx = Math.round((p.x - camX) * TILE_PX)
         const vy = Math.round((p.y - camY) * TILE_PX)
+        if (p.monsterDeath) {
+          // A fragment travels less than one tile beyond its original sprite.
+          if (vx < -2 * TILE_PX || vy < -2 * TILE_PX ||
+              vx >= canvas.width + TILE_PX || vy >= canvas.height + TILE_PX) continue
+          if (t > 0 && USE_TILE_IMAGES && p.visual &&
+              drawDeathFragments(vx, vy, p.visual, t)) continue
+        }
         // Found labels start closer to the player and hold their full opacity
         // before rising; ordinary death and pickup animation timing is unchanged.
         const progress = p.label

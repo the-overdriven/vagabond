@@ -2847,14 +2847,14 @@ take their turn, regardless of the player's attack animation. A destroyed crate
 immediately becomes **walkable crate debris** (`dwarvencratepieces`) for game
 rules and save/replay. Broken boards, iron bands and any pre-rolled loot appear
 immediately, including during the player's **132 ms attack lunge**. Crates have
-no sinking, shrinking or fading death effect; monster death effects are
-unchanged. Debris remains over the marble floor; ASCII uses `;`. Debris does not
-block movement, sight, projectiles or auto-travel, cannot be smashed again, and
-remains beneath dropped loot and actors. Its unique terrain code persists in the
-existing floor map, including replay snapshots; no separate timer or destruction
-flag is needed. Destruction logs `You smash dwarven crate into pieces.` Each
-generated crate rolls its contents **once during accepted world generation** and
-persists its remaining HP and pre-rolled contents per dungeon floor. Empty
+no sinking, shrinking or fading death effect. Debris remains over the marble
+floor; ASCII uses `;`. Debris does not block movement, sight, projectiles or
+auto-travel, cannot be smashed again, and remains beneath dropped loot and actors.
+Its unique terrain code persists in the existing floor map, including replay
+snapshots; no separate timer or destruction flag is needed. Destruction logs
+`You smash dwarven crate into pieces.` Each generated crate rolls its contents
+**once during accepted world generation** and persists its remaining HP and
+pre-rolled contents per dungeon floor. Empty
 crates yield nothing. The small crate loot table is editable in
 `content/world_generation.json` → `dungeons.dwarvenRuins.crates`: the defaults
 provide a **16.9% total drop chance**, with one result per crate:
@@ -7075,13 +7075,15 @@ has 8 ranged ATK and 1 melee weapon ATK; a Mighty +3 Hunting Bow has 10 ranged
 ATK and 2 melee weapon ATK. This applies to every ranged bow, including restored
 items. Enemy turns, XP, quests, and stealth reactions resolve with ordinary
 combat rules; projectile flight is visual-only and cannot affect the
-deterministic result. A lethal arrow starts the monster's falling-and-fading
-death effect at visual impact, after the projectile completes its flight. Tile
-mode animates the dying monster's pixel-art sprite; ASCII mode animates its
-glyph. The enemy is held visually in place until impact, even though the actual
-combat turn has already removed it, awarded XP, and resolved loot. The falling
-effect and damage/miss cues appear at impact; replay timing cannot change combat
-outcomes.
+deterministic result. A lethal arrow starts the monster's death effect at visual
+impact, after the projectile completes its flight. The enemy is held visually
+in place until impact, even though the actual combat turn has already removed
+it, awarded XP, and resolved loot. In tile mode, a dying monster's sprite breaks
+into small pixel-art fragments that scatter, fall and fade over 420 ms. ASCII
+mode retains its falling and fading glyph. All monster deaths use this effect,
+with ranged effects and damage/miss cues synchronized to impact. Fragments are
+visual only, stay on the death floor and consume no gameplay RNG; replay timing
+cannot change combat outcomes.
 
 Ordinary Short Bows come from the Merchant, arrow-shooting monsters, or rare
 ordinary chests (§54, §20, §45), not the ordinary random weapon pool. Hunting
@@ -10349,8 +10351,8 @@ exact damage footprint on open ground, so the circular ring is not visibly cut
 off at tile boundaries. The visual effect still stops at opaque terrain, blocked
 rays and unseen cells; the target preview marks the actual affected tiles,
 including its excluded corners. Victims remain visible until impact, then play
-their falling death effects. A lethal self-hit starts the player's fall only at
-impact, and the death-screen fade waits until the fireball burst finishes.
+their death effects. A lethal self-hit starts the player's fall only at impact,
+and the death-screen fade waits until the fireball burst finishes.
 Damage and death still resolve in the casting turn; these delays are purely
 visual and input remains blocked through presentation. Animation frames never
 consume gameplay RNG or resolve damage. Replay records the scroll's identity and

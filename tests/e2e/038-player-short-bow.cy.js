@@ -521,12 +521,12 @@ describe('Player Short Bow', () => {
     })()`))
   })
 
-  it('renders a falling enemy tile after arrow impact and its glyph in ASCII mode', () => {
+  it('renders enemy sprite fragments after arrow impact and its glyph in ASCII mode', () => {
     cy.viewport(1440, 900)
     beginNewGame('Death Animation Tester')
     cy.window().then(win => win.eval(`(() => {
       const check=(ok,msg)=>{if(!ok)throw Error(msg)}
-      const original={drawImageVisual,fillText:ctx.fillText,USE_TILE_IMAGES,replayAnimationsDisabled}
+      const original={drawImageVisual,drawDeathFragments,fillText:ctx.fillText,USE_TILE_IMAGES,replayAnimationsDisabled}
       try {
         currentZ=0;map=surfaceMap;player.x=40;player.y=40
         for(let y=37;y<=45;y++)for(let x=37;x<=47;x++){
@@ -537,27 +537,33 @@ describe('Player Short Bow', () => {
         const victim={name:'Goblin',baseName:'Goblin',tier:1,x:43,y:40}
         spawnDeathAnim(victim,350)
         const effect=fxAnims[0];check(!!effect.visual,'death stores a tile visual')
-        let spriteDraws=0,glyphDraws=0,visibleAlpha=[]
+        let spriteDraws=0,glyphDraws=0,visibleAlpha=[],fragmentFrames=0
         drawImageVisual=(x,y,visual,alpha)=>{
           if(visual===effect.visual){spriteDraws++;visibleAlpha.push(ctx.globalAlpha);return true}
           return original.drawImageVisual(x,y,visual,alpha)
+        }
+        drawDeathFragments=(x,y,visual,t)=>{
+          check(visual===effect.visual&&t>0&&t<1,'fragments use the victim sprite after impact')
+          fragmentFrames++
+          return true
         }
         ctx.fillText=(value,...args)=>{
           if(value===effect.ch)glyphDraws++
           return original.fillText.call(ctx,value,...args)
         }
         renderScene(effect.start-1)
-        check(spriteDraws>0&&visibleAlpha.at(-1)===1,
+        check(spriteDraws>0&&visibleAlpha.at(-1)===1&&fragmentFrames===0,
           'lethal ranged target remains full-size and visible during arrow flight')
         const heldSpriteDraws=spriteDraws
         renderScene(effect.start+80)
-        check(spriteDraws>heldSpriteDraws&&visibleAlpha.at(-1)<1&&glyphDraws===0,
-          'tile sprite falls and fades only after impact')
+        check(spriteDraws===heldSpriteDraws&&fragmentFrames===1&&glyphDraws===0,
+          'tile sprite breaks into fragments only after impact')
         const beforeAscii=spriteDraws
         USE_TILE_IMAGES=false;renderScene(effect.start+150)
-        check(spriteDraws===beforeAscii&&glyphDraws>0,'ASCII mode uses falling glyph only')
+        check(spriteDraws===beforeAscii&&fragmentFrames===1&&glyphDraws>0,'ASCII mode uses falling glyph only')
       } finally {
-        drawImageVisual=original.drawImageVisual;ctx.fillText=original.fillText
+        drawImageVisual=original.drawImageVisual;drawDeathFragments=original.drawDeathFragments
+        ctx.fillText=original.fillText
         USE_TILE_IMAGES=original.USE_TILE_IMAGES
         replayAnimationsDisabled=original.replayAnimationsDisabled
       }

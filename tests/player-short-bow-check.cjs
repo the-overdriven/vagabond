@@ -709,19 +709,23 @@ async function main() {
       const arrow=projectileAnims.find(p=>p.projectile==='arrow')
       const death=fxAnims.find(p=>p.dir===1)
       check(arrow&&death&&Math.abs(death.start-(arrow.start+arrow.duration))<2,
-        'falling animation starts when projectile reaches target')
+        'death animation starts when projectile reaches target')
       check(death.holdUntilImpact,'killed monster remains visible until arrow impact')
       check(damageAnims.some(p=>p.amount===5 && Math.abs(p.delay-(death.start-p.start))<2),
         'damage number appears at arrow impact rather than at release')
       check(death.visual===RENDER_STYLE.enemies.tiles['Giant Rat'],
         'tile death effect stores creature sprite instead of only glyph')
-      const oldVisualDraw=drawImageVisual,oldGlyphDraw=ctx.fillText,oldTileMode=USE_TILE_IMAGES
+      const oldVisualDraw=drawImageVisual,oldFragments=drawDeathFragments,oldGlyphDraw=ctx.fillText,oldTileMode=USE_TILE_IMAGES
       const oldStatuses=updatePlayerStatuses,oldMinimap=renderMinimap
-      let tileDeathDraws=0,asciiDeathDraws=0
+      let tileDeathDraws=0,asciiDeathDraws=0,fragmentFrames=0
       try {
         drawImageVisual=(x,y,visual,alpha)=>{
           if(visual===death.visual){tileDeathDraws++;return true}
           return oldVisualDraw(x,y,visual,alpha)
+        }
+        drawDeathFragments=(x,y,visual,t)=>{
+          check(visual===death.visual&&t>0&&t<1,'fragments use the victim sprite after impact')
+          fragmentFrames++;return true
         }
         ctx.fillText=(glyph,...args)=>{
           if(glyph===death.ch)asciiDeathDraws++
@@ -729,22 +733,23 @@ async function main() {
         }
         updatePlayerStatuses=()=>{};renderMinimap=()=>{}
         USE_TILE_IMAGES=true;renderScene(death.start-1)
-        check(tileDeathDraws>0&&!asciiDeathDraws,
+        check(tileDeathDraws>0&&!asciiDeathDraws&&!fragmentFrames,
           'death tile holds visibly in place while the arrow is in flight')
         const heldDraws=tileDeathDraws
         renderScene(death.start+80)
-        check(tileDeathDraws>heldDraws&&!asciiDeathDraws,'tile death falls as its sprite')
+        check(tileDeathDraws===heldDraws&&!asciiDeathDraws&&fragmentFrames===1,'tile death fragments its sprite')
         USE_TILE_IMAGES=false;renderScene(death.start-1)
         check(asciiDeathDraws>0,'ASCII victim remains visible before arrow impact')
         const heldGlyphs=asciiDeathDraws
         renderScene(death.start+150)
-        check(asciiDeathDraws>heldGlyphs,'ASCII death still falls as a glyph')
+        check(asciiDeathDraws>heldGlyphs&&fragmentFrames===1,'ASCII death still falls as a glyph')
         spawnDeathAnim({name:'Giant Rat',baseName:'Giant Rat',x:44,y:40})
         check(!fxAnims.at(-1).holdUntilImpact,
           'ordinary melee deaths are still animated immediately without a hold')
         fxAnims.pop()
       } finally {
-        drawImageVisual=oldVisualDraw;ctx.fillText=oldGlyphDraw;USE_TILE_IMAGES=oldTileMode
+        drawImageVisual=oldVisualDraw;drawDeathFragments=oldFragments
+        ctx.fillText=oldGlyphDraw;USE_TILE_IMAGES=oldTileMode
         updatePlayerStatuses=oldStatuses;renderMinimap=oldMinimap
       }
       const messages=[];lootLog=(message)=>messages.push(message)
