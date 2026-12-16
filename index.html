@@ -15314,6 +15314,163 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     }
     cache.set(key, canvas)
   }
+
+  // Static surface ground layers (mixed-biome splats, shore and ice banks,
+  // scree, diagonal water corners and the per-cell visual decision) are baked
+  // per 8x8 chunk. A chunk snapshots every terrain cell, and every underlay
+  // that can matter, within the widest neighbourhood its cells read. Direct
+  // writes from gameplay, saves or tests therefore invalidate it on the next
+  // frame without a central terrain setter.
+  const SURFACE_BAKE_CHUNK = 8
+  // These tiles resolve their visible biome without consulting tileUnderlays.
+  const surfaceBakeSimpleTiles = new Set(['grass','sand','snow','swamp','witchhut',
+    'forest','ancientForest','taiga','water','swamppool','lava','ice','crackingice'])
+  const surfaceBake = {chunks:new Map(), bytes:0, frame:0, active:false,
+    deadline:Infinity, surface:null, underlays:null, seed:null, styles:null,
+    deep:false, images:false}
+  // Slots live outside the visual objects so those stay plain serializable data.
+  let surfaceBakeSlots = new WeakMap()
+
+  function surfaceBakeBudgetBytes() {
+    return (IS_COARSE_POINTER ? 24 : 96) * 1024 * 1024
+  }
+
+  function releaseSurfaceBakeChunk(chunk) {
+    chunk.released = true
+    for (const slot of chunk.slots) if (slot.canvas) {
+      surfaceBake.bytes -= slot.bytes
+      slot.canvas.width = slot.canvas.height = 0
+      slot.canvas = null
+    }
+    chunk.slots.length = 0
+  }
+
+  function clearSurfaceBake() {
+    for (const chunk of surfaceBake.chunks.values()) releaseSurfaceBakeChunk(chunk)
+    surfaceBake.chunks.clear()
+    surfaceBake.bytes = 0
+    surfaceBakeSlots = new WeakMap()
+  }
+
+  // Evict least-recently-drawn chunks, never one painted in the current frame.
+  function trimSurfaceBake() {
+    const budget = surfaceBakeBudgetBytes()
+    for (const [key, chunk] of surfaceBake.chunks) {
+      if (surfaceBake.bytes <= budget && surfaceBake.chunks.size <= 256) break
+      if (surfaceBake.active && chunk.frame === surfaceBake.frame) break
+      surfaceBake.chunks.delete(key)
+      releaseSurfaceBakeChunk(chunk)
+    }
+  }
+
+  function createSurfaceBakeChunk(cx, cy) {
+    // Size the snapshot for the largest zoom so zooming keeps every chunk.
+    const margin = Math.max(dryPatchCacheRadius(),
+      3 + Math.ceil(DRY_PATCH_MIN_FRACTION*TILE_ZOOM_MAX)) + 2
+    const x0 = cx * SURFACE_BAKE_CHUNK - margin, y0 = cy * SURFACE_BAKE_CHUNK - margin
+    const span = SURFACE_BAKE_CHUNK + margin * 2
+    const tiles = new Array(span * span), underlayKeys = [], underlayValues = []
+    let k = 0
+    for (let y = y0; y < y0 + span; y++) {
+      const row = surfaceMap[y]
+      for (let x = x0; x < x0 + span; x++, k++) {
+        const tile = row?.[x]
+        tiles[k] = tile
+        if (tile !== undefined && !surfaceBakeSimpleTiles.has(tile)) {
+          const key = keyXY(x, y)
+          underlayKeys.push(key)
+          underlayValues.push(tileUnderlays[key])
+        }
+      }
+    }
+    return {x0, y0, span, margin, tiles, underlayKeys, underlayValues,
+      cells:new Array(SURFACE_BAKE_CHUNK * SURFACE_BAKE_CHUNK), slots:[],
+      frame:surfaceBake.frame, released:false}
+  }
+
+  function surfaceBakeChunkValid(chunk) {
+    if (chunk.margin < dryPatchCacheRadius() + 2) return false
+    const {x0, y0, span, tiles} = chunk
+    let k = 0
+    for (let y = y0; y < y0 + span; y++) {
+      const row = surfaceMap[y]
+      for (let x = x0; x < x0 + span; x++, k++) if (row?.[x] !== tiles[k]) return false
+    }
+    const keys = chunk.underlayKeys, values = chunk.underlayValues
+    for (let i = 0; i < keys.length; i++) if (tileUnderlays[keys[i]] !== values[i]) return false
+    return true
+  }
+
+  // Inside a scene each chunk is validated once per frame; any other caller
+  // revalidates on every lookup because the terrain may have just changed.
+  function surfaceBakeCell(x, y) {
+    const bake = surfaceBake
+    if (bake.surface !== surfaceMap || bake.underlays !== tileUnderlays ||
+        bake.seed !== WORLD_SEED || bake.styles !== RENDER_STYLE.terrainTiles ||
+        bake.deep !== currentZ < 0 || bake.images !== USE_TILE_IMAGES) {
+      clearSurfaceBake()
+      Object.assign(bake, {surface:surfaceMap, underlays:tileUnderlays, seed:WORLD_SEED,
+        styles:RENDER_STYLE.terrainTiles, deep:currentZ < 0, images:USE_TILE_IMAGES})
+    }
+    if (!surfaceMap || !Number.isInteger(x) || !Number.isInteger(y)) return null
+    const cx = Math.floor(x / SURFACE_BAKE_CHUNK), cy = Math.floor(y / SURFACE_BAKE_CHUNK)
+    const key = (cy + 0x8000) * 0x10000 + cx + 0x8000
+    let chunk = bake.chunks.get(key)
+    if (chunk && (!bake.active || chunk.frame !== bake.frame)) {
+      bake.chunks.delete(key)
+      if (surfaceBakeChunkValid(chunk)) {
+        chunk.frame = bake.frame
+        bake.chunks.set(key, chunk)
+      } else {
+        releaseSurfaceBakeChunk(chunk)
+        chunk = null
+      }
+    }
+    if (!chunk) {
+      chunk = createSurfaceBakeChunk(cx, cy)
+      bake.chunks.set(key, chunk)
+      trimSurfaceBake()
+    }
+    const index = (y - cy * SURFACE_BAKE_CHUNK) * SURFACE_BAKE_CHUNK + x - cx * SURFACE_BAKE_CHUNK
+    return chunk.cells[index] ||= {chunk, visuals:Object.create(null), corners:null, scree:undefined}
+  }
+
+  function adoptSurfaceBakeCanvas(slot, canvas) {
+    if (slot.canvas) {
+      surfaceBake.bytes -= slot.bytes
+      slot.canvas.width = slot.canvas.height = 0
+    } else slot.chunk.slots.push(slot)
+    slot.canvas = canvas
+    slot.bytes = canvas.width * canvas.height * 4
+    surfaceBake.bytes += slot.bytes
+    if (surfaceBake.bytes > surfaceBakeBudgetBytes()) trimSurfaceBake()
+    return !slot.chunk.released
+  }
+
+  // A stale bake (other zoom or day phase) is drawn scaled rather than stall
+  // the frame; cells catch up a few at a time. Only a missing bake must be
+  // built immediately.
+  function bakedSurfaceCanvas(slot, build) {
+    if (slot.chunk.released) return null
+    const size = TILE_PX, night = worldIsNight()
+    if (slot.canvas && slot.size === size && slot.night === night) return slot.canvas
+    if (slot.canvas && performance.now() > surfaceBake.deadline) return slot.canvas
+    const canvas = build()
+    if (!canvas) return slot.canvas
+    slot.size = size
+    slot.night = night
+    return adoptSurfaceBakeCanvas(slot, canvas) ? canvas : null
+  }
+
+  function drawSurfaceBake(canvas, px, py) {
+    if (canvas.width === TILE_PX && canvas.height === TILE_PX) ctx.drawImage(canvas, px, py)
+    else ctx.drawImage(canvas, px, py, TILE_PX, TILE_PX)
+  }
+
+  function surfaceBakeSlot(biomes) {
+    return biomes ? surfaceBakeSlots.get(biomes) || null : null
+  }
+
   // Pixel sampling is rare compared with normal drawing. Read through a
   // dedicated CPU-backed canvas, never the main (GPU-friendly) game context.
   // Cache by source canvas so the same grass/sand/snow texture is not read
@@ -15331,6 +15488,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     terrainReadbackCanvas = null
     clearSurfaceBlendCache(surfaceGroundBlendCache)
     clearSurfaceBlendCache(surfaceShoreBlendCache)
+    clearSurfaceBake()
   }
 
   function terrainPixels(source) {
@@ -15734,6 +15892,55 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     return filter
   }
 
+  function surfaceGroundTextures() {
+    const textures=[]
+    for (const name of surfaceMaterials) {
+      const image=resolveVisualImage(RENDER_STYLE.terrainTiles[name])
+      if (!image) return null
+      const texture=terrainPixels(scaledVisualCanvas(image,1))
+      if (!texture) return null
+      textures.push(texture)
+    }
+    return textures
+  }
+
+  // Paint the splatted ground into an RGBA buffer of TILE_PX squared.
+  function paintSurfaceGroundBlend(data, biomes, groundX, groundY, textures) {
+    const size=TILE_PX
+    const masks = biomes.materialMasks || surfaceMaterialMasks(biomes,3)
+    const mixedDry = surfaceDryMaterialMask(masks)
+    const sample=dryGroundSampler(biomes,groundX,groundY)
+    const filter=mixedDry ? dryPatchFilter(biomes,groundX,groundY,sample) : null
+    let opaque=true
+    for (let y=0;y<size;y++) for (let x=0;x<size;x++) {
+      const u=(x+.5)/size, v=(y+.5)/size
+      const value=sample(u,v)
+      let {material,dry,wet,total}=value
+      if (!total) { opaque=false; continue }
+      if (!wet && filter) material=filter(u,v,material,value)
+      const source = textures[material]
+      const i = (y*size+x)*4
+      for (let c=i;c<i+3;c++)
+        data[c] = wet ? Math.round((dry*source[c]+wet*textures[3][c])/total) : source[c]
+      data[i+3]=255
+    }
+    return {cacheable:!filter || filter.cacheable, opaque}
+  }
+
+  function buildSurfaceGroundBlendCanvas(biomes, groundX, groundY) {
+    const size=TILE_PX, textures=surfaceGroundTextures()
+    if (!textures) return null
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=size
+    const cctx=optionalCanvasContext(canvas, 'ground blend')
+    if (!cctx) return null
+    const pixels=cctx.createImageData(size,size)
+    const result=paintSurfaceGroundBlend(pixels.data,biomes,groundX,groundY,textures)
+    cctx.putImageData(pixels,0,0)
+    canvas.patchCacheable = result.cacheable
+    canvas.opaque = result.opaque
+    return canvas
+  }
+
   function surfaceGroundBlendCanvas(biomes, groundX = 0, groundY = 0) {
     const size=TILE_PX
     const masks = biomes.materialMasks || surfaceMaterialMasks(biomes,3)
@@ -15743,40 +15950,26 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       ...biomes,...masks,mixedDry ? biomes.patchSignature?.() : null].join('|')
     let canvas=getSurfaceBlend(surfaceGroundBlendCache, key)
     if (!canvas) {
-      const names=surfaceMaterials, textures=[]
-      for (const name of names) {
-        const image=resolveVisualImage(RENDER_STYLE.terrainTiles[name])
-        if (!image) return null
-        const texture=terrainPixels(scaledVisualCanvas(image,1))
-        if (!texture) return null
-        textures.push(texture)
-      }
-      canvas=document.createElement('canvas');canvas.width=canvas.height=size
-      const cctx=optionalCanvasContext(canvas, 'ground blend')
-      if (!cctx) return null
-      const pixels=cctx.createImageData(size,size)
-      const sample=dryGroundSampler(biomes,groundX,groundY)
-      const filter=mixedDry ? dryPatchFilter(biomes,groundX,groundY,sample) : null
-      for (let y=0;y<size;y++) for (let x=0;x<size;x++) {
-        const u=(x+.5)/size, v=(y+.5)/size
-        const value=sample(u,v)
-        let {material,dry,wet,total}=value
-        if (!total) continue
-        if (!wet && filter) material=filter(u,v,material,value)
-        const source = textures[material]
-        const i = (y*size+x)*4
-        for (let c=i;c<i+3;c++)
-          pixels.data[c] = wet ? Math.round((dry*source[c]+wet*textures[3][c])/total) : source[c]
-        pixels.data[i+3]=255
-      }
-      cctx.putImageData(pixels,0,0)
-      canvas.patchCacheable = !filter || filter.cacheable
+      canvas=buildSurfaceGroundBlendCanvas(biomes,groundX,groundY)
+      if (!canvas) return null
       if (canvas.patchCacheable) rememberSurfaceBlend(surfaceGroundBlendCache, key, canvas)
     }
     return canvas
   }
 
+  // Baked surface cells skip the signature key and LRU lookup entirely.
+  function bakedSurfaceGroundCanvas(biomes, groundX, groundY) {
+    const slot=surfaceBakeSlot(biomes)
+    return slot && bakedSurfaceCanvas(slot,
+      () => buildSurfaceGroundBlendCanvas(biomes,groundX,groundY))
+  }
+
   function drawSurfaceGroundBlend(px,py,biomes,groundX,groundY) {
+    const baked=bakedSurfaceGroundCanvas(biomes,groundX,groundY)
+    if (baked) {
+      drawSurfaceBake(baked,px,py)
+      return true
+    }
     const canvas=surfaceGroundBlendCanvas(biomes,groundX,groundY)
     if (!canvas) return false
     ctx.drawImage(canvas,px,py)
@@ -15817,8 +16010,48 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     return Math.max(0, Math.min(1, coverage * size + 0.5))
   }
 
+  function applyShorelineAlpha(data, visual, biomes) {
+    const size = TILE_PX, {shoreX, shoreY} = visual
+    for (let y=0; y<size; y++) for (let x=0; x<size; x++) {
+      data[(y*size+x)*4+3] *= shorelineAlpha(biomes,shoreX,shoreY,
+        (x+0.5)/size,(y+0.5)/size,size,visual.riverBank,visual.enclosedBank,
+        visual.poolBank)
+    }
+  }
+
+  // Bake path: paint the ground straight into the bank buffer, no readback.
+  function buildSurfaceShoreBlendCanvas(visual, biomes, iceEdge) {
+    const size = TILE_PX
+    let groundPixels = null, textures = null
+    if (iceEdge) {
+      const ice = resolveVisualImage(RENDER_STYLE.terrainTiles.ice)
+      groundPixels = terrainPixels(ice && scaledVisualCanvas(ice, 1))
+      if (!groundPixels) return null
+    } else {
+      textures = surfaceGroundTextures()
+      if (!textures) return null
+    }
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = size
+    const cctx = optionalCanvasContext(canvas, 'shore blend')
+    if (!cctx) return null
+    const pixels = cctx.createImageData(size,size)
+    if (groundPixels) pixels.data.set(groundPixels)
+    else paintSurfaceGroundBlend(pixels.data,biomes,visual.shoreX,visual.shoreY,textures)
+    applyShorelineAlpha(pixels.data, visual, biomes)
+    cctx.putImageData(pixels,0,0)
+    return canvas
+  }
+
   function drawSurfaceShoreBlend(px, py, visual, iceEdge = false) {
     const size = TILE_PX, biomes = iceEdge ? visual.iceEdge : visual.shoreBlend
+    const slot = surfaceBakeSlot(biomes)
+    const baked = slot && bakedSurfaceCanvas(slot,
+      () => buildSurfaceShoreBlendCanvas(visual, biomes, iceEdge))
+    if (baked) {
+      drawSurfaceBake(baked,px,py)
+      return true
+    }
     const {shoreX, shoreY} = visual
     const masks = biomes.materialMasks || []
     const key = [size, worldIsNight(), shoreX, shoreY, visual.riverBank, iceEdge,
@@ -15837,11 +16070,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       if (!cctx) return false
       const pixels = cctx.createImageData(size,size)
       pixels.data.set(groundPixels)
-      for (let y=0; y<size; y++) for (let x=0; x<size; x++) {
-        pixels.data[(y*size+x)*4+3] *= shorelineAlpha(biomes,shoreX,shoreY,
-          (x+0.5)/size,(y+0.5)/size,size,visual.riverBank,visual.enclosedBank,
-          visual.poolBank)
-      }
+      applyShorelineAlpha(pixels.data, visual, biomes)
       cctx.putImageData(pixels,0,0)
       if (ground?.patchCacheable !== false)
         rememberSurfaceBlend(surfaceShoreBlendCache, key, canvas)
@@ -16046,7 +16275,10 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   function drawDiagonalWaterLandCorners(px, py, x, y, terrain = map) {
-    for (const part of diagonalWaterLandCorners(x,y,terrain)) {
+    const cell = terrain === surfaceMap && surfaceBakeCell(x, y)
+    const corners = cell ? (cell.corners ||= diagonalWaterLandCorners(x,y,terrain))
+      : diagonalWaterLandCorners(x,y,terrain)
+    for (const part of corners) {
       const image = resolveVisualImage(part.visual)
       if (!image) continue
       drawRiverLink(px,py,x,y,part.ax,part.ay,part.dx,image)
@@ -16132,6 +16364,23 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
     // Surface and elevated tower backdrops share the same shoreline, diagonal
     // river and mixed-biome rules; only the source terrain grid differs.
+    if (terrain === surfaceMap) {
+      const cell = surfaceBakeCell(x, y)
+      if (cell) {
+        const memo = cell.visuals[tileKey]
+        if (memo && memo.source === visual) return memo.result
+        const result = terrainVisualTail(tileKey, x, y, terrain, visual)
+        if (result !== visual) for (const biomes of [result.groundBlend, result.shoreBlend, result.iceEdge])
+          if (biomes && !surfaceBakeSlots.has(biomes)) surfaceBakeSlots.set(biomes,
+            {chunk:cell.chunk, canvas:null, bytes:0, size:0, night:null})
+        cell.visuals[tileKey] = {source:visual, result}
+        return result
+      }
+    }
+    return terrainVisualTail(tileKey, x, y, terrain, visual)
+  }
+
+  function terrainVisualTail(tileKey, x, y, terrain, visual) {
     const groundBlend = surfaceGroundBlend(tileKey,x,y,terrain)
     if (groundBlend) return {...visual,groundBlend,groundX:x%8,groundY:y%8}
     if (tileKey === 'lava' && terrain === surfaceMap) {
@@ -16177,11 +16426,15 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   // Keep transition compositing identical on z:0 and in positive-Z
   // tower windows. The tower only supplies a different source terrain map.
   function drawSurfaceVisualLayer(px, py, visual) {
-    const drawn = visual.diagonalRiverArms
+    // An opaque baked splat covers the base sprite completely.
+    const baked = visual.groundBlend && !visual.diagonalRiverArms &&
+      bakedSurfaceGroundCanvas(visual.groundBlend, visual.groundX, visual.groundY)
+    const drawn = baked?.opaque || (visual.diagonalRiverArms
       ? drawDiagonalRiverChannel(px, py, visual)
-      : drawImageVisual(px, py, visual, visual.opacity)
+      : drawImageVisual(px, py, visual, visual.opacity))
     if (!drawn) return false
-    if (visual.groundBlend) drawSurfaceGroundBlend(px, py, visual.groundBlend,
+    if (baked) drawSurfaceBake(baked, px, py)
+    else if (visual.groundBlend) drawSurfaceGroundBlend(px, py, visual.groundBlend,
       visual.groundX, visual.groundY)
     if (visual.caveBank) drawCaveWaterBank(px,py,visual)
     if (visual.iceEdge) drawSurfaceShoreBlend(px, py, visual, true)
@@ -16330,6 +16583,19 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   let screeMap = null
   function drawScree(px, py, x, y, terrain) {
+    const cell = terrain === surfaceMap && surfaceBakeCell(x, y)
+    if (cell && !cell.chunk.released) {
+      if (cell.scree === undefined) {
+        const canvas = makeScreeTile(x,y,terrain)
+        cell.scree = canvas ? {chunk:cell.chunk, canvas:null, bytes:0} : null
+        if (canvas) adoptSurfaceBakeCanvas(cell.scree, canvas)
+      }
+      if (!cell.scree) return
+      if (cell.scree.canvas) {
+        ctx.drawImage(cell.scree.canvas,px,py,TILE_PX,TILE_PX)
+        return
+      }
+    }
     if (screeMap !== terrain) {
       screeCache.clear()
       screeMap = terrain
@@ -18203,11 +18469,17 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   function renderScene(now, terrainCells = null, vision = null, refreshAlarms = true) {
     const previousMemo = surfacePatchSignatureMemo
+    const previousBake = {active:surfaceBake.active, deadline:surfaceBake.deadline}
     surfacePatchSignatureMemo = new WeakMap()
+    surfaceBake.frame++
+    surfaceBake.active = true
+    // Rebuilding stale bakes after zoom or a day flip is spread over frames.
+    surfaceBake.deadline = performance.now() + (IS_COARSE_POINTER ? 4 : 8)
     try {
       drawScene(now, terrainCells, vision, refreshAlarms)
     } finally {
       surfacePatchSignatureMemo = previousMemo
+      Object.assign(surfaceBake, previousBake)
     }
   }
 

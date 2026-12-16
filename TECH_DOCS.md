@@ -946,6 +946,18 @@ recently used tiles with lower memory budgets on touch devices and discard
 old-size buffers when zoom changes; these optimizations do not change turns,
 visibility or terrain geometry.
 
+Static surface ground (mixed-biome splats, shore and ice banks, rocky scree,
+diagonal water corners and each cell's resolved terrain visual) is baked per
+8x8-tile chunk. A chunk snapshots the terrain and relevant underlays in the
+widest neighbourhood its cells read (the dry-patch radius at maximum zoom plus
+two tiles) and is rebuilt when any snapshot entry changes, so direct terrain
+writes need no explicit invalidation. Each scene validates a chunk once.
+Opaque splats skip the base sprite underneath. After a zoom or day/night
+change, out-of-date bakes are drawn scaled and rebuilt within a per-frame time
+budget of 4 ms on touch devices and 8 ms elsewhere. The bake store is limited
+to 24 MB (touch) or 96 MB and 256 chunks, evicting least-recently-drawn chunks.
+`releaseRasterCaches` discards it. Bakes never affect gameplay state.
+
 Surface boulders are never eligible destinations or intermediate steps for
 automatic travel, whether the player has a Pickaxe or is using God Mode.
 On-screen clicks and taps also do not mine an adjacent boulder; only explicit
