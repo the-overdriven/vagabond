@@ -667,6 +667,8 @@ more difficult:
     </button>
     <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &nbsp;<br>
     <kbd>Q</kbd><kbd>E</kbd><kbd>Z</kbd><kbd>C</kbd> diagonal &nbsp;<br>
+    <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> pan view &nbsp;<br>
+    <kbd>ESC</kbd> recenter / close &nbsp;<br>
     <kbd>SPACE</kbd> inspect surroundings &nbsp;<br>
     <kbd>F</kbd> forage (or loot) &nbsp;<br>
     <kbd>SHIFT</kbd>+<kbd>F</kbd> auto-forage &nbsp;<br>
@@ -3236,6 +3238,7 @@ more difficult:
   // Relocation is gameplay state, never tied to camera animation. It covers
   // voluntary moves, forced movement, teleportation, and global-Z changes.
   function markPlayerPositionChanged(voluntary = false, teleport = false) {
+    resetCameraBrowse()
     Crafting.interrupt()
     ArtifactCraftwork.syncMadnessWorkshop()
     ArtifactSpirits.syncLink();ArtifactSpirits.syncCommand();ArtifactSpirits.syncRupture()
@@ -13689,6 +13692,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   async function tryMove(dx, dy, autoTravel = false, autoForage = autoForageEnabled && !replayPlaying && !replaySimulationMode,
       blockWeaponRecall = autoTravel, autoFightStrike = null) {
     if (!autoFightStrike && stopAutoFight()) render(undefined, null, false)
+    if (resetCameraBrowse()) render(undefined, null, false)
     if (gameCanvasLost && !replayPlaying && !replaySimulationMode && !replayAnimationsDisabled) return false
     if (player.wayfaring.rush) return ArtifactWayfaring.rushStep(dx,dy)
     if (fireballAim || holeJumpOpen) return false
@@ -16527,6 +16531,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   let camX = 0, camY = 0
+  let cameraBrowse = null // presentation only; never saved or recorded
   let animLoopFrame = null
   let cameraAnimating = false
   let moveAnim = null
@@ -16863,8 +16868,65 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   function snapCameraToPlayer() {
+    cameraBrowse = null
     camX = targetCamX()
     camY = targetCamY()
+  }
+
+  function browsingCamera() {
+    return cameraBrowse?.map === map
+  }
+
+  function resetCameraBrowse() {
+    if (!cameraBrowse) return false
+    snapCameraToPlayer()
+    return true
+  }
+
+  function browseCameraKnown(x, y) {
+    if (!map[y]?.[x]) return false
+    const seen = currentZ === 0 || (currentZ > 0 && map[y][x] === 'towervoid')
+      ? discovered : undergroundDiscovered
+    return player.godMode || !!seen?.[y]?.[x]
+  }
+
+  function panCamera(dx, dy) {
+    if (!map?.length || worldGenerating || gameCanvasLost || deathTransition || player.hp <= 0 ||
+        cameraAnimating || attackAnim || chargeAnimationPending() ||
+        enemyAttackPresentationPending() || autoFightExchangePending || player.wayfaring.rush) return false
+    const x = targetCamX(camX + dx + Math.floor(VIEW_W / 2))
+    const y = targetCamY(camY + dy + Math.floor(VIEW_H / 2))
+    if (x === camX && y === camY) return false
+    clearAutoPath()
+    pendingMove = null
+    hoveredAutoPath = null
+    hoveredEnemy = null
+    bowAimTarget = null
+    lastHoveredCanopyKey = null
+    lastMousePx = null
+    desktopCombatTooltipEnemy = null
+    tooltip.style.display = 'none'
+    canvas.style.cursor = ''
+    cameraBrowse = x === targetCamX() && y === targetCamY() ? null : {map, x, y}
+    camX = x
+    camY = y
+    render(undefined, null, false)
+    return true
+  }
+
+  // Keep the live layers within the ordinary player-centred view even when
+  // browsing elsewhere. Only terrain already discovered can be viewed remotely.
+  function browseLiveTile(x, y) {
+    const left = targetCamX(), top = targetCamY()
+    return x >= left && y >= top && x < left + VIEW_W && y < top + VIEW_H
+  }
+
+  function clipBrowseLiveLayers() {
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect((targetCamX() - camX) * TILE_PX, (targetCamY() - camY) * TILE_PX,
+      VIEW_W * TILE_PX, VIEW_H * TILE_PX)
+    ctx.clip()
   }
 
   // Enemies slide between tiles using the same easing/duration as the player's
@@ -17305,6 +17367,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   let ambientTileAnimIntervalStarted = false
   function renderAmbientTerrain(now = performance.now()) {
     if (gameCanvasLost || !map?.length || document.hidden) return
+    if (browsingCamera()) return
     const weapons = !ArtifactSpirits.blocksEnemyActions() ?
       ArtifactCraftwork.animatedWeapons() : []
     const animatedTerrain = visibleAnimatedTerrainPresent()
@@ -17500,6 +17563,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   function render(now, terrainCells = null, refreshAlarms = true) {
     MusicAudio.syncPlaylist()
     if (surfaceCatchupBusy) return
+    if (browsingCamera()) refreshAlarms = false
     if (now === undefined) updatePlayerStatuses()
     if (!gameCanvasLost && ctx?.isContextLost?.()) handleGameCanvasLoss()
     if (gameCanvasLost) {
@@ -18100,7 +18164,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     }
     // A remote view uses the same scene layers, but never changes local sight,
     // actor awareness, or the animation/interaction state of the main view.
-    if (!vision && refreshAlarms) updateAlarmedEnemies()
+    const browsing = !vision && browsingCamera()
+    if (!vision && !browsing && refreshAlarms) updateAlarmedEnemies()
     const undergroundVisible = vision ? new Set() : currentUndergroundFov()
     if (vision) {
       for (let y=vision.y;y<vision.y+vision.size;y++)
@@ -18109,7 +18174,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const outdoorSight = vision ? null : currentOutdoorFov()
     const outdoorFogOpacity = outdoorSight ? dawnFogOpacity() : 1
     const effectSight = undergroundVisible ?? outdoorSight
-    const visibleAt = vision ? (x,y)=>undergroundVisible.has(keyXY(x,y)) : undergroundTileVisible
+    const visibleAt = vision ? (x,y)=>undergroundVisible.has(keyXY(x,y)) :
+      browsing ? (x,y)=>browseLiveTile(x,y) && undergroundTileVisible(x,y) : undergroundTileVisible
     const pressFrame=vision ? null : ArtifactGeomancy.stonepressFrame(now)
     const sceneZ=vision?.dream?vision.z:currentZ
     const sceneMap=vision?.dream&&sceneZ===0?surfaceMap:map
@@ -18157,8 +18223,10 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         viewPlayerY = player.y
       }
     }
-    camX = vision ? vision.x : targetCamX(viewPlayerX)
-    camY = vision ? vision.y : targetCamY(viewPlayerY)
+    camX = vision ? vision.x : browsing
+      ? targetCamX(cameraBrowse.x + Math.floor(VIEW_W / 2)) : targetCamX(viewPlayerX)
+    camY = vision ? vision.y : browsing
+      ? targetCamY(cameraBrowse.y + Math.floor(VIEW_H / 2)) : targetCamY(viewPlayerY)
     ctx.fillStyle = sceneZ < 0 ? '#000' : RENDER_STYLE.canvas.background
     ctx.fillRect(0, 0, canvas.width, canvas.height)
 
@@ -18183,6 +18251,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
           drawWorldBorder(mx, my, mapW, mapH)
           continue
         }
+        if (browsing && !browseCameraKnown(mx, my)) continue
         const projectedSurface = sceneZ > 0 && sceneMap[my]?.[mx] === 'towervoid'
         if (projectedSurface && !player.godMode && !discovered[my]?.[mx]) continue
         const darkOutdoors = outdoorSight && !outdoorSight.has(keyXY(mx, my))
@@ -18357,7 +18426,9 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     // targetable actors. Shade the outside world after drawing them, but before
     // drawing any playable-floor entities; the summit remains sunlit.
     if (!vision) {
+      if (browsing) clipBrowseLiveLayers()
       drawTowerSurfaceMonsters(now)
+      if (browsing) ctx.restore()
       shadeTowerExterior()
       if (outdoorSight) {
         ctx.save()
@@ -18373,6 +18444,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         }
         ctx.restore()
       }
+      if (browsing) clipBrowseLiveLayers()
       drawBeastTracks()
       drawCaveSpoor(undergroundVisible)
     }
@@ -18676,6 +18748,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       if (haste && !hastening) e.hasteAnim = undefined
       const vx = Math.round((ex - camX) * TILE_PX), vy = Math.round((ey - camY) * TILE_PX)
       if (vx < -TILE_PX || vy < -TILE_PX || vx > canvas.width || vy > canvas.height) continue
+      if (browsing && !browseLiveTile(e.x,e.y)) continue
       if (!undergroundTileVisible(e.x, e.y)) continue
       if (!enemyCanBeSeen(e)) continue
       visibleEnemies.push({e, vx, vy})
@@ -19036,7 +19109,9 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     }
     // Shade distant actors along with terrain, while allowing crystal halos
     // to remove the darkness smoothly wherever their light actually reaches.
+    if (browsing) ctx.restore()
     drawMineSightDarkness(undergroundVisible, baseMapX, baseMapY, renderCols, renderRows)
+    if (browsing) clipBrowseLiveLayers()
     drawCrystalGlow(now, undergroundVisible, baseMapX, baseMapY, renderCols, renderRows, timeStopped)
     // Underground path markers stay legible above the darkness overlay.
     if (currentZ < 0) drawPlannedPathOverlay()
@@ -19046,7 +19121,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     ArtifactGeomancy.drawEarthmawCast(now,undergroundVisible)
     ArtifactOmens.drawSigns(now,viewPlayerX,viewPlayerY)
     if (!vision) {ArtifactSpirits.drawLink(now);ArtifactSpirits.drawCommand(now)}
-    if (currentZ !== 0) {
+    if (!browsing && currentZ !== 0) {
       const depthRect = depthLabelRect()
       ctx.save()
       ctx.fillStyle = RENDER_STYLE.depthLabel.background
@@ -19110,6 +19185,29 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       ctx.lineWidth = 3
       ctx.strokeText(String(p.amount), vx + TILE_PX / 2, vy + 2)
       ctx.fillText(String(p.amount), vx + TILE_PX / 2, vy + 2)
+      ctx.restore()
+    }
+    if (browsing) {
+      ctx.restore()
+      ctx.save()
+      ctx.globalAlpha = 1
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.fillStyle = sceneZ < 0 ? '#000' : RENDER_STYLE.canvas.background
+      for (let vy = 0; vy < renderRows; vy++) for (let vx = 0; vx < renderCols; vx++) {
+        const mx = baseMapX + vx, my = baseMapY + vy
+        if (map[my]?.[mx] && !browseCameraKnown(mx,my))
+          ctx.fillRect(Math.round((mx-camX)*TILE_PX), Math.round((my-camY)*TILE_PX), TILE_PX, TILE_PX)
+      }
+      ctx.restore()
+    }
+    if (browsing && currentZ !== 0) {
+      const depthRect = depthLabelRect()
+      ctx.save()
+      ctx.fillStyle = RENDER_STYLE.depthLabel.background
+      ctx.fillRect(depthRect.x, depthRect.y, depthRect.width, depthRect.height)
+      ctx.fillStyle = RENDER_STYLE.depthLabel.color
+      ctx.font = 'bold 16px Consolas, \'Courier New\', monospace'
+      ctx.fillText('Z ' + currentZ, depthRect.x + depthRect.width / 2, depthRect.y + 4)
       ctx.restore()
     }
     if (deathTransition && (deathTransition.phase === 'out' || deathTransition.phase === 'in')) {
@@ -19221,7 +19319,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   function enemyIsVisibleOnMainView(e) {
     if (!e || !e.alive) return false
     if (!undergroundTileVisible(e.x, e.y) || !enemyCanBeSeen(e)) return false
-    const vx = e.x - camX, vy = e.y - camY
+    const vx = e.x - (browsingCamera() ? targetCamX() : camX)
+    const vy = e.y - (browsingCamera() ? targetCamY() : camY)
     return vx >= 0 && vy >= 0 && vx < VIEW_W && vy < VIEW_H
   }
 
@@ -19635,6 +19734,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   function updateTooltip() {
+    if (browsingCamera()) return
     if (lastMousePx === null) {
       if (desktopCombatTooltipEnemy) renderDesktopCombatTooltip()
       return
@@ -19697,6 +19797,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   canvas.addEventListener('mousemove', (ev) => {
+    if (browsingCamera()) return
     if (fireballAim) {
       const p = canvasEventToBufferXY(ev.clientX, ev.clientY)
       const {mx, my} = canvasWorldTile(p.px, p.py)
@@ -19783,7 +19884,28 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     return false
   }
 
+  function handleCameraBrowseTap(clientX, clientY) {
+    if (!browsingCamera()) return false
+    // Resolve the clicked world tile BEFORE recentring. Browsing clicks may
+    // only request ordinary travel, never select an enemy or interact.
+    if (!forageInputAllowed() || player.hp <= 0 || autoFightExchangePending ||
+        cameraAnimating || attackAnim || chargeAnimationPending() ||
+        enemyAttackPresentationPending()) return true
+    const {px, py} = canvasEventToBufferXY(clientX, clientY)
+    if (!Number.isFinite(px) || !Number.isFinite(py) ||
+        px < 0 || py < 0 || px >= canvas.width || py >= canvas.height) return true
+    const {mx, my} = canvasWorldTile(px, py)
+    if (!browseCameraKnown(mx,my)) return true
+    const path = findPlayerPath(mx,my,true)
+    if (!path?.length) return true
+    resetCameraBrowse()
+    render(undefined, null, false)
+    startPlannedAutoPath(path,null,true)
+    return true
+  }
+
   function handleCanvasTap(clientX, clientY) {
+    if (handleCameraBrowseTap(clientX, clientY)) return
     if (autoFight) {
       const p = canvasEventToBufferXY(clientX, clientY)
       const {mx, my} = canvasWorldTile(p.px, p.py)
@@ -19884,6 +20006,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   canvas.addEventListener('click', (ev) => {
     if (ev.button !== 0) return
+    if (handleCameraBrowseTap(ev.clientX, ev.clientY)) return
     if (autoFight) {
       const p = canvasEventToBufferXY(ev.clientX, ev.clientY)
       const {mx, my} = canvasWorldTile(p.px, p.py)
@@ -23147,7 +23270,10 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   function toggleInv(force) {
     const next = (force !== undefined) ? force : !invOpen
-    if (next) { closeNpcMenu(); cancelFireballTargeting() }
+    if (next) {
+      if (resetCameraBrowse()) render(undefined, null, false)
+      closeNpcMenu(); cancelFireballTargeting()
+    }
     if (next && mapOpen) toggleMap(false)
     if (next && bestiaryOpen) toggleBestiary(false)
     if (!next) {
@@ -23191,6 +23317,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   function toggleMap(force,visionMode=false) {
     const next = (force !== undefined) ? force : !mapOpen
+    if (next && resetCameraBrowse()) render(undefined, null, false)
     if (next) cancelFireballTargeting()
     if (next) closeNpcMenu()
     if (next && invOpen) toggleInv(false)
@@ -23328,6 +23455,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   function toggleBestiary(force) {
     const next = force !== undefined ? force : !bestiaryOpen
+    if (next && resetCameraBrowse()) render(undefined, null, false)
     if (next) closeNpcMenu()
     if (next && invOpen) toggleInv(false)
     if (next && mapOpen) toggleMap(false)
@@ -23506,8 +23634,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const moves = {
       w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0],
       q: [-1, -1], e: [1, -1], z: [-1, 1], c: [1, 1],
-      ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
     }
+    const cameraMoves = {ArrowUp: [0,-1], ArrowDown: [0,1], ArrowLeft: [-1,0], ArrowRight: [1,0]}
     const key = k.length === 1 ? k.toLowerCase() : k
     if (autoFightExchangePending && !moves[key]) {
       if (!ev.ctrlKey && !ev.metaKey && !ev.altKey) ev.preventDefault()
@@ -23582,12 +23710,15 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       return
     }
     if (k === 'Escape') {
+      ev.preventDefault()
+      const wasBrowsing = resetCameraBrowse()
       clearAutoPath()
       toggleInv(false)
       toggleMap(false)
       toggleTrade(false)
       toggleTreasureMap(false)
       toggleBestiary(false)
+      if (wasBrowsing) render(undefined, null, false)
       return
     }
     if (k === 'k' || k === 'K') {
@@ -23613,6 +23744,18 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       return
     }
     if (mapOpen || invOpen || tradeOpen || treasureMapOpen || bestiaryOpen || Graveyard.isOpen()) return
+    if (cameraMoves[k]) {
+      if (ev.ctrlKey || ev.metaKey || ev.altKey) return
+      ev.preventDefault()
+      clearAutoPath()
+      pendingMove = null
+      panCamera(...cameraMoves[k])
+      return
+    }
+    if (browsingCamera() && (moves[key] || [' ', 'Spacebar', 'f', 't', 'r', '1', '2'].includes(key))) {
+      resetCameraBrowse()
+      render(undefined, null, false)
+    }
     if (!ev.ctrlKey && !ev.metaKey && !ev.altKey && (k === '1' || k === '2')) {
       ev.preventDefault()
       if (!ev.repeat) equipBestLoadout(k === '1' ? 'melee' : 'ranged')

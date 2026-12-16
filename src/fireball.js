@@ -141,6 +141,7 @@ function beginProfanumTargeting(item,id) {
 }
 
 function beginWorldTargeting(aim) {
+  resetCameraBrowse()
   toggleInv(false)
   clearAutoPath(); clearHoveredAutoPath(); bowAimTarget = null
   fireballAim = {...aim,x:player.x,y:player.y,confirmed:false}

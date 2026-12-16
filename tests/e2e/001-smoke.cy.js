@@ -48,16 +48,16 @@ function pressInspect() {
   pressKey({ key: ' ', code: 'Space', which: 32, keyCode: 32 })
 }
 
-const ARROW_KEYS = {
-  up: { key: 'ArrowUp', code: 'ArrowUp', which: 38, keyCode: 38 },
-  down: { key: 'ArrowDown', code: 'ArrowDown', which: 40, keyCode: 40 },
-  left: { key: 'ArrowLeft', code: 'ArrowLeft', which: 37, keyCode: 37 },
-  right: { key: 'ArrowRight', code: 'ArrowRight', which: 39, keyCode: 39 },
+const MOVEMENT_KEYS = {
+  up: { key: 'w', code: 'KeyW', which: 87, keyCode: 87 },
+  down: { key: 's', code: 'KeyS', which: 83, keyCode: 83 },
+  left: { key: 'a', code: 'KeyA', which: 65, keyCode: 65 },
+  right: { key: 'd', code: 'KeyD', which: 68, keyCode: 68 },
 }
 
 // Moves the player one tile in the given direction ('up' | 'down' | 'left' | 'right').
 function pressMove(direction) {
-  pressKey(ARROW_KEYS[direction])
+  pressKey(MOVEMENT_KEYS[direction])
 }
 
 // Tab = toggle the inventory overlay.

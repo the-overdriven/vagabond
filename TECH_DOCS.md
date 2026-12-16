@@ -274,7 +274,7 @@ input blocking and consumes no turn or RNG. Desktop keeps its collapsible
 character stats. Both layouts show the current reputation point total.
 Mobile sheet navigation is presentation state, not save data.
 
-Both character sheets show **Hit DMG vs 0 DEF**, an automatically updated
+Both character sheets show **Hit DMG vs Fungus**, an automatically updated
 ordinary single-hit range against the unmodified Fungus template (0 DEF).
 It uses the equipped melee weapon, bare fists, or a bow's per-arrow attack
 and the actual damage-roll bounds and rounding. Current ATK and repeatable
@@ -603,10 +603,10 @@ Keyboard movement includes:
 ```text
 W A S D
 Q E Z C
-Arrow keys
 ```
 
-A normal player move advances one grid tile.
+A normal player move advances one grid tile. Arrow keys pan the game view
+without moving the player; Escape returns the camera to its normal view.
 
 Walking into an adjacent enemy attacks instead of entering its tile.
 
@@ -8189,10 +8189,12 @@ resolve the crystal effect once. Quartz modifies the equipment’s own stat.
 **Maker’s Madness** tracks one forging urge for the character. It awakens
 after 600–1000 turns carrying any copies, including unidentified ones.
 Each world turn counts once while carrying at least one copy. The count
-pauses when the last copy leaves the backpack. After awakening, 250 world
+pauses when the last copy leaves the backpack. After awakening, 400 world
 turns are available to start at a Workshop, even while the trinket is out of
-the backpack. An unidentified trinket gives a neutral warning. Reforge's
-cooldown reduction does not affect this cycle. Price bonus is 325g.
+the backpack. An active urge displays the remaining world turns in the HUD;
+unidentified sources use a neutral warning and badge. After the first forge
+begins, the badge indicates the Workshop session rather than a countdown.
+Reforge's cooldown reduction does not affect this cycle. Price bonus is 325g.
 
 Choose a non-artifact weapon, bow, shield or armor from the backpack.
 The first forge takes five turns and trades the equipment and its
@@ -12990,7 +12992,7 @@ Current desktop controls include:
 |---|----------------------------------------------------------------|
 | WASD | Move                                                           |
 | Q/E/Z/C | Diagonal movement                                              |
-| Arrow keys | Move                                                           |
+| Arrow keys | Pan the game camera; move the aim when targeting a spell |
 | Click the player | Report current X/Y/Z, public equipment names and active effects. Report hunger without food regeneration and weakness below 25% HP. |
 | Space | Inspect / interact                                             |
 | F | Forage / search / special pickup / dig (in sand with a shovel) |
@@ -13001,12 +13003,22 @@ Current desktop controls include:
 | M | Map                                                            |
 | K | Save                                                           |
 | L | Load                                                           |
-| Escape | Close overlays                                                 |
+| Escape | Close overlays or recenter the game camera |
 | Control | Show enemy ranges                                              |
 | Caps Lock | Lock enemy ranges                                              |
 | + / - (including numpad) | Increase / decrease game tile size               |
 | Mouse wheel over game canvas | Increase / decrease game tile size           |
 | G | Toggle god mode on or off                                       |
+
+Camera browsing is limited to previously discovered terrain on the current
+floor. Live actors and effects stay within the ordinary player-centred view;
+the camera cannot extend perception, consume turns, discover tiles or affect
+replays. Movement, a gameplay action or opening a major overlay restores the
+normal camera. Clicking a reachable, unoccupied tile while browsing returns
+the camera to the player and starts auto-travel along a known route, using
+the same rules as world-map travel. Invalid destinations leave the view
+unchanged; browsing clicks never initiate direct attacks or interactions.
+Arrow keys retain their targeting function when aiming a spell.
 
 Tile size starts at **48** canvas pixels on desktop and **56** on coarse-pointer
 mobile devices (two additional zoom steps). It changes in four-pixel steps from

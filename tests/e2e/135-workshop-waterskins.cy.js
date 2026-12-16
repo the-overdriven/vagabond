@@ -110,10 +110,12 @@ describe('Workshop crafting and Waterskins', () => {
       const offering = {...artifactGearBase('Pelt Shield').base,kind:'shield',base:'Pelt Shield'}
       player.inventory=[offering,createItem('ironPiece'),
         makeArtifactTrinket('Mallet',ARTIFACT_EFFECTS[0],0,'makers_madness')]
-      player.makersMadness={stage:'awake',until:turnCount+250}
+      player.makersMadness={stage:'awake',until:turnCount+400}
       window.forgeStart=turnCount
-      lootSkeletonOrForage()
+      updateHud()
     })()`))
+    cy.get('[data-status="makers-madness"]').should('contain.text','400t')
+    cy.window().then(win=>win.eval('lootSkeletonOrForage()'))
     cy.get('#campOverlay select[aria-label="Maker’s Madness equipment"]').select('Pelt Shield [T2]')
     cy.contains('#campOverlay','Forge a tier 3 melee weapon')
     cy.contains('#campOverlay button','Maker’s Madness · 5 turns').click()
@@ -124,6 +126,7 @@ describe('Workshop crafting and Waterskins', () => {
       expect(win.eval("Campfires.count('ironPiece')")).to.eq(0)
       expect(win.eval("player.inventory.filter(item=>item.kind==='weapon'&&item.tier===3&&item.mod).length")).to.eq(1)
       expect(win.eval('player.makersMadness')).to.eq(undefined)
+      expect(win.eval("activePlayerStatuses().some(s=>s.id==='makers-madness')")).to.eq(false)
     })
   })
 

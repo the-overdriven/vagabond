@@ -97,9 +97,21 @@ function activePlayerStatuses() {
     statuses.push({id:'omens-prophecy',icon:'✧',label:known?"Destiny's Chosen":'Magic',counter:known?(fate.prophecyXp===cost?'Ready':`${fate.prophecyXp}/${cost} XP`):'',tone:'up',
       detail:known?'Use the prophecy to remove a random active enemy debuff without spending a turn.':'A mysterious power is gathering.'})
   }
+  const madness=player.makersMadness
+  if (madness?.stage==='awake' && madness.until>turnCount) {
+    const known=playerKnowsArtifactAbility('makers_madness')
+    statuses.push({id:'makers-madness',icon:'⚒',label:known?'Maker’s Madness':'Restlessness',
+      counter:`${madness.until-turnCount}t`,tone:'up',
+      detail:known?'Time remaining to begin forging at a Dwarven Workshop.':'A mysterious urge is stirring; it will pass when the countdown ends.'})
+  } else if (madness?.stage==='workshop') {
+    const known=playerKnowsArtifactAbility('makers_madness')
+    statuses.push({id:'makers-madness',icon:'⚒',label:known?'Maker’s Madness':'Restlessness',
+      counter:known?'Workshop':'',tone:'up',
+      detail:known?'Forging has begun. The time limit no longer applies while you stay within reach of the Workshop.':'The urge remains active.'})
+  }
   const rushSteps = ArtifactWayfaring.rushRemaining()
   if (rushSteps) statuses.push({id:'artifact-rush',icon:'➤',label:'Rush',counter:`${rushSteps} steps`,tone:'up',
-    detail:'Rush: move normally using the direction keys, D-pad or adjacent tiles. Press T, Enter or Escape, or tap your character to finish early.'})
+    detail:'Rush: move using WASD, QEZC, D-pad or adjacent tiles. Press T, Enter or Escape, or tap your character to finish early.'})
   const terrain = playerTerrainEffects()
   const terrainChanges = playerEffectiveTerrainStatChanges()
   const terrainBonus = terrainModifierText(terrainChanges)
@@ -399,6 +411,7 @@ playerStatusRoot.addEventListener('keydown', event => {
   if (event.key === 'Escape') {
     pinnedPlayerStatus = null
     inspectPlayerStatus(null)
+    if (resetCameraBrowse()) render(undefined, null, false)
     event.stopPropagation()
   }
 })

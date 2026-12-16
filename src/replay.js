@@ -201,6 +201,7 @@ function finishRecordedReplayAction(expectedAction, finishGameplay=true) {
   recordingAction = null
 }
 function recordReplayAction(action) {
+  if (resetCameraBrowse()) render(undefined, null, false)
   if (skipPreRecordedItemAction && action.type === 'useItem') {
     skipPreRecordedItemAction = false
     return

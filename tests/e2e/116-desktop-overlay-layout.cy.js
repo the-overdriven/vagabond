@@ -41,6 +41,52 @@ describe('Desktop overlay layout', () => {
     })
   })
 
+  it('pans the game camera without spending turns, recentres on Escape and travels to clicked known tiles', () => {
+    cy.readFile('tests/saves/Tester_start.json').then(save => cy.window().then(win => {
+      win.__cameraBrowseSave=save
+      const result=win.eval(`(() => {
+        loadGameFromObject(window.__cameraBrowseSave,{isReplayInit:true})
+        replayAnimationsDisabled=true;replayPlaying=false;raceOpen=false
+        currentZ=0;map=surfaceMap;player.x=100;player.y=100
+        enemies=[];npcs=[];occupied.clear()
+        for(let x=100;x<=106;x++){
+          map[100][x]='grass';discovered[100][x]=x!==106
+          grasslandTrees.delete(keyXY(x,100))
+        }
+        stopCameraAnimation();stopAttackAnimation();clearEnemyAnims();snapCameraToPlayer();render()
+        const oldX=camX,oldY=camY
+        const snapshot=()=>JSON.stringify([player.x,player.y,turnCount,rngState,discovered,replayData?.actions])
+        const before=snapshot()
+        const press=key=>window.dispatchEvent(new KeyboardEvent('keydown',{key,cancelable:true}))
+        press('ArrowRight');press('ArrowDown')
+        const moved=camX===oldX+1&&camY===oldY+1&&browsingCamera()
+        const noAction=snapshot()===before
+        press('Escape')
+        const reset=camX===oldX&&camY===oldY&&!browsingCamera()
+        for(let i=0;i<4;i++)press('ArrowRight')
+        const clickTile=(x,y)=>{
+          const rect=canvas.getBoundingClientRect()
+          canvas.dispatchEvent(new MouseEvent('click',{button:0,bubbles:true,
+            clientX:rect.left+(x-camX+0.5)*TILE_PX*rect.width/canvas.width,
+            clientY:rect.top+(y-camY+0.5)*TILE_PX*rect.height/canvas.height}))
+        }
+        clickTile(106,100)
+        const unknownRejected=browsingCamera()&&!autoPath&&snapshot()===before
+        const originalFlush=flushPendingMove
+        let travelStarted=0
+        try {
+          flushPendingMove=()=>{travelStarted++}
+          clickTile(105,100)
+          return {moved,noAction,reset,unknownRejected,
+            clickedRoute:travelStarted===1&&!browsingCamera()&&autoPathDiscoveredOnly&&
+              autoPathTargetEnemy===null&&autoPath.at(-1).x===105&&autoPath.at(-1).y===100}
+        } finally {flushPendingMove=originalFlush;clearAutoPath()}
+      })()`)
+      delete win.__cameraBrowseSave
+      expect(result).to.deep.equal({moved:true,noAction:true,reset:true,unknownRejected:true,clickedRoute:true})
+    }))
+  })
+
   it('keeps the desktop panels compact and preserves full-map zoom and pan while changing floors', () => {
     cy.window().then(win => {
       const side = win.document.getElementById('sidePanel').getBoundingClientRect()

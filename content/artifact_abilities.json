@@ -2156,7 +2156,7 @@
       "priceBonus": 325,
       "sleepMin": 600,
       "sleepMax": 1000,
-      "windowTurns": 250,
+      "windowTurns": 400,
       "enabled": true
     },
     "crystal_inlay": {

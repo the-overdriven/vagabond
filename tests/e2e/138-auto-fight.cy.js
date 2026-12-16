@@ -65,7 +65,7 @@ describe('Auto-fight controls', () => {
     cy.get('#autoFightHud').should('not.exist')
     cy.window().should(win => expect(win.eval('replayData.actions.length')).to.be.at.least(2))
     cy.window().then(win => {
-      win.dispatchEvent(new win.KeyboardEvent('keydown', {key:'ArrowDown', cancelable:true}))
+      win.dispatchEvent(new win.KeyboardEvent('keydown', {key:'s', cancelable:true}))
     })
     cy.get('#autoFightHud').should('not.exist')
     cy.window().should(win => {
