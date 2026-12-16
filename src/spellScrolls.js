@@ -45,7 +45,7 @@ const SpellScrolls = (() => {
       const baseValue = Math.round(value/10)*10
       const description = id==='destinys_chosen'
         ? ability.description.replace(/^Earn \d+ XP to prepare one prophecy\. Use it/, 'Read this scroll')
-        : ability.description
+        : ability.description.replace(/ Recovers after \d+ turns\.$/, '')
       items[kind] = {name:'Scroll of '+ability.name,description,
         icon:'img/icons/scroll-'+id.replaceAll('_','-')+'.svg',
         category:'supplies',stackable:true,baseValue,sellValue:baseValue/2,
@@ -62,6 +62,9 @@ const SpellScrolls = (() => {
   const readySource = item => Boolean(power(item) || item?.identified)
   const powerId = item => power(item) || item?.abilityId
   const definition = item => power(item) ? ARTIFACT_ABILITIES.abilities[power(item)] : artifactAbilityDefinition(item)
+  // Scrolls pay with a copy, never with the artifact's shared cooldown.
+  const cooldownRemaining = item => power(item) ? 0 : ArtifactWayfaring.cooldownRemaining(powerId(item))
+  const startCooldown = (id,item) => Boolean(power(item)) || ArtifactWayfaring.startCooldown(id)
   const priceBonus = kind => definition({kind}).priceBonus
 
   function roll(tier, pool=kinds) {
@@ -100,7 +103,7 @@ const SpellScrolls = (() => {
     AdaptivePlayerTrolling.onScrollInventoryChanged()
   }
 
-  return {configure,power,powerId,definition,trinketSource,readySource,isKind,consume,roll,libraryKind,replaySource,
+  return {configure,power,powerId,definition,trinketSource,readySource,isKind,cooldownRemaining,startCooldown,consume,roll,libraryKind,replaySource,
     chestEntries:ruins => chestTables[Number(ruins)],
     rareReward:() => roll(5,kinds.filter(kind => priceBonus(kind)>=config.mazeMinPriceBonus)),
     rollMerchant:() => chance(config.merchantChance),

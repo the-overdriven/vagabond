@@ -624,13 +624,13 @@ const ArtifactWayfaring = (() => {
   }
   function canActivate(idx) {
     const item=player.inventory[idx],id=SpellScrolls.powerId(item)
-    return activeItem(item)&&SpellScrolls.readySource(item)&&!state().rush&&player.hp>0&&!deathTransition&&!cooldownRemaining(id)&&
+    return activeItem(item)&&SpellScrolls.readySource(item)&&!state().rush&&player.hp>0&&!deathTransition&&!SpellScrolls.cooldownRemaining(item)&&
       !(id==='rush'&&player.rootTurns>0)&&activationTargets(id).length>0
   }
   function activate(idx) {
     const item=player.inventory[idx], id=SpellScrolls.powerId(item)
     if(!activeItem(item)||!SpellScrolls.readySource(item)||state().rush||player.hp<=0||deathTransition||!canUseItemsWhileSwimming()) return false
-    if(cooldownRemaining(id)) {log('This power is still recovering.','info');return false}
+    if(SpellScrolls.cooldownRemaining(item)) {log('This power is still recovering.','info');return false}
     if(id==='rush' && player.rootTurns>0) {log('You cannot sprint while rooted.','info');return false}
     const targets=activationTargets(id)
     if(!targets.length){log('There is no valid destination for this power.','info');return false}
@@ -642,7 +642,7 @@ const ArtifactWayfaring = (() => {
         state().rush={steps:0,iceChecked:false,...(SpellScrolls.power(item) ? {scrollReplayId:item.replayId} : {})}
         render();return true
       }
-      startCooldown(id)
+      SpellScrolls.startCooldown(id,item)
       SpellScrolls.consume(item)
       playLootSound('magic')
       const dest=id==='backtrack'||id==='phantom_trail'?targets[0]:pick(targets)
@@ -674,7 +674,7 @@ const ArtifactWayfaring = (() => {
     try {
       // The first actual step commits the power. Cancellation before moving is free.
       if(!r.steps) {
-        startCooldown('rush')
+        SpellScrolls.startCooldown('rush',scroll)
         SpellScrolls.consume(scroll)
         playLootSound('magic')
         artifactAbilityMessage('rush','Rush activated!','Magic!')

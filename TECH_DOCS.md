@@ -7886,12 +7886,13 @@ uses its display name, such as **Petrifying Gaze** or **Curse**.
 
 A power's shared cooldown is stored as an absolute character turn, even while
 its trinket is absent; Geomancy activations use a base cooldown of **500 turns**.
-Only a completed active power may begin that cooldown. Cancelled, blocked or
-unidentified uses have no effect on turns, cooldowns or RNG. Resonance does
-not respond to exploration, passive triggers, loading an item, or prepared
-spell effects firing later. Wayfaring's Trailblazer still reduces only
-Wayfaring cooldowns. Lodestone's current signal is derived from the world and
-re-established silently when a save loads; it is not persistent state.
+Only a completed artifact activation may begin that cooldown. Cancelled or
+blocked uses and unidentified artifacts have no effect on turns, cooldowns or
+RNG. Resonance still responds to successful scroll casts, but not exploration,
+passive triggers, loading an item or prepared spell effects firing later.
+Wayfaring's Trailblazer still reduces only Wayfaring cooldowns. Lodestone's
+current signal is derived from the world and re-established silently when a
+save loads; it is not persistent state.
 
 Active powers require identification. Stone Circle and Stonepress present
 legal directions before committing; choosing or cancelling costs no turn,
@@ -10354,17 +10355,18 @@ scroll chances follow §45.
 
 ## Artifact-derived spell scrolls
 
-The 33 artifact-derived scrolls use the same targeting, effects, restrictions
-and character-wide cooldowns as their artifact powers. Reading a valid scroll
-uses one copy. Failed or cancelled targeting uses no copy and advances no
-turn. Rush spends the scroll on its first successful step. Twist of Fate
-keeps its pending effect until it is resolved, even after the scroll is
-consumed. The player status shows whether Twist of Fate is armed or has a
-stored critical, including after consuming its scroll. Time Shift respects
-Temporal Debt. Destiny’s Chosen clears an
-eligible debuff without an XP charge or a world turn. It leaves any prepared
-artifact prophecy intact. The inventory’s **?** button writes the spell
-description to the message log, adjusted for the scroll’s rules.
+The 33 artifact-derived scrolls use the same targeting, effects and gameplay
+restrictions as their artifact powers, but have no cooldown. Reading a valid
+scroll consumes one copy without starting or being blocked by the corresponding
+artifact cooldown. Duplicate artifacts still share their own cooldown. Failed
+or cancelled targeting uses no copy and advances no turn. Rush spends the
+scroll on its first successful step. Active effects and debts still restrict
+recasting where applicable, including Borrowed Luck, Twist of Fate and Time
+Shift. Twist of Fate retains its pending effect after consumption; the player
+status shows whether it is armed or has a stored critical. Destiny’s Chosen
+clears an eligible debuff without an XP charge or a world turn and leaves any
+prepared artifact prophecy intact. The inventory’s **?** button writes the
+spell description to the message log, adjusted for the scroll’s rules.
 
 ## Scroll of Identification
 

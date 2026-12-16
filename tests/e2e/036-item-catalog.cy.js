@@ -240,6 +240,9 @@ describe('Non-gear item catalog', () => {
       player.inventory=[]
       addInventoryItem('scrollOfRush',{count:2})
       addInventoryItem('scrollOfDestinysChosen')
+      ArtifactWayfaring.startCooldown('rush')
+      addInventoryItem('scrollOfFarsight')
+      ArtifactWayfaring.startCooldown('farsight')
       player.x=40;player.y=40;player.rootTurns=0
       enemies=[];npcs=[];groundItems=[];occupied=new Set()
       for (const x of [40,41,42]) {
@@ -248,13 +251,15 @@ describe('Non-gear item catalog', () => {
       }
       toggleInv(true)
     })()`))
+    cy.contains('#invList .invitem','Scroll of Farsight').contains('button',/^Read$/).should('be.enabled')
+    cy.contains('#invList .invitem','Scroll of Rush').contains('button',/^Read$/).should('be.enabled')
     cy.contains('#invList .invitem','Scroll of Destiny').contains('button','?').click()
     cy.contains('#invList .invitem','Scroll of Destiny').find('.inventory-food-detail').should('not.exist')
     cy.get('#logpanel').should('contain.text','Read this scroll without spending a turn')
     cy.window().then(win => win.eval(`(async () => {
       const check=(ok,msg)=>{if(!ok)throw Error(msg)}
-      const before=turnCount
-      check(await ITEM_ACTION_HANDLERS.wayfaringPower(0),'can select Rush')
+      const before=turnCount, expiry=player.wayfaring.cooldowns.rush
+      check(await ITEM_ACTION_HANDLERS.wayfaringPower(0),'can select Rush during an artifact cooldown')
       check(ArtifactWayfaring.finishRush() && player.inventory[0].count===2 && turnCount===before,
         'cancelling does not spend a copy')
       check(await ITEM_ACTION_HANDLERS.wayfaringPower(0),'can select Rush again')
@@ -264,11 +269,12 @@ describe('Non-gear item catalog', () => {
       check(ArtifactWayfaring.rushStep(1,0) && player.inventory[0].count===1,
         'later steps do not spend another copy')
       check(ArtifactWayfaring.finishRush() && turnCount===before+1,'Rush ends after a single turn')
+      check(player.wayfaring.cooldowns.rush===expiry,'Rush scroll leaves the artifact cooldown unchanged')
       const xp=player.omens.prophecyXp
       check(!await ITEM_ACTION_HANDLERS.omensPower(1),'no debuff leaves Destiny’s Chosen in the pack')
       player.rootTurns=2
       check(await ITEM_ACTION_HANDLERS.omensPower(1) && !player.rootTurns &&
-        player.omens.prophecyXp===xp && turnCount===before+1 && player.inventory.length===1,
+        player.omens.prophecyXp===xp && turnCount===before+1 && player.inventory.length===2,
         'the scroll consumes only itself and clears the debuff immediately')
     })()`))
   })

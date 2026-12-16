@@ -11037,9 +11037,8 @@ more difficult:
   }
 
   function appendSpellScrollRead(row,item,idx,action,button) {
-    const id=SpellScrolls.power(item), remaining=ArtifactWayfaring.cooldownRemaining(id)
-    button.textContent=remaining ? `Read (${remaining})` : 'Read'
-    button.disabled=remaining>0
+    const id=SpellScrolls.power(item)
+    button.textContent='Read'
     if (action==='profanumPower') button.disabled ||= !ArtifactProfanum.canActivate(idx)
     if (id==='impersonation') {
       button.onclick=()=>{

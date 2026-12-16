@@ -555,7 +555,7 @@ const ArtifactOmens = (() => {
   function canActivate(idx) {
     const item=player.inventory[idx], id=SpellScrolls.powerId(item)
     if (!activeItem(item) || !SpellScrolls.readySource(item) || player.hp<=0 || deathTransition || ArtifactWayfaring.rushRemaining() ||
-      (isActuallySwimming() && !raceHas('swims')) || ArtifactWayfaring.cooldownRemaining(id)) return false
+      (isActuallySwimming() && !raceHas('swims')) || SpellScrolls.cooldownRemaining(item)) return false
     if (id==='wheel_of_fortune') {const pool=wheelOutcomes();return pool.good.length>0&&pool.bad.length>0}
     if (id==='marked_by_fate') return markTargets().length>0
     if (id==='borrowed_luck') return !state().borrowedLuck
@@ -577,18 +577,18 @@ const ArtifactOmens = (() => {
       clearAutoPath();pendingMove=null;bowAimTarget=null;toggleInv(false)
       if (id==='wheel_of_fortune') {
         spinWheel(wheelPool)
-        ArtifactWayfaring.startCooldown(id)
+        SpellScrolls.startCooldown(id,item)
       } else if (id==='marked_by_fate') {
         const targets=markTargets(), target=targets.length===1?targets[0]:pick(targets)
         state().markedByFate.push(target.id)
-        ArtifactWayfaring.startCooldown(id)
+        SpellScrolls.startCooldown(id,item)
         artifactAbilityMessage(id,`Marked by Fate marks the ${target.name}.`,'A mysterious sign appears.')
       } else if (id==='borrowed_luck') {
-        ArtifactWayfaring.startCooldown(id)
+        SpellScrolls.startCooldown(id,item)
         state().borrowedLuck=artifactRule(id,'luckAttempts')+artifactRule(id,'unluckyAttempts')
         artifactAbilityMessage(id,'Borrowed Luck grants good fortune for 20 attack attempts!','Fortune smiles upon you!')
       } else if (id==='twist_of_fate') {
-        ArtifactWayfaring.startCooldown(id)
+        SpellScrolls.startCooldown(id,item)
         state().twist=SpellScrolls.power(item) ? 'scrollArmed' : 'armed'
         artifactAbilityMessage(id,'Twist of Fate is armed!','You feel a mysterious power stir!')
       } else if (id==='destinys_chosen') {

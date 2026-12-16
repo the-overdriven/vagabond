@@ -712,7 +712,7 @@ const ArtifactGeomancy = (() => {
     const item=player.inventory[idx],id=SpellScrolls.powerId(item)
     if (!SpellScrolls.trinketSource(item) || !SpellScrolls.readySource(item) ||
         !activePowers.has(id) || !rule(id,'enabled') || player.hp<=0 ||
-        deathTransition || player.wayfaring?.rush || cooldownRemaining(id) ||
+        deathTransition || player.wayfaring?.rush || SpellScrolls.cooldownRemaining(item) ||
         !canUseItemsWhileSwimming() ||
         (['stonepress','cragbowl'].includes(id) && playerInsideSanctuary())) return false
     if (id==='runic_fuse' || id==='runebound_aegis') {
@@ -793,7 +793,7 @@ const ArtifactGeomancy = (() => {
         count=Number(!!result)
       }
       if (!count) return false
-      if (!commitCooldown(id)) throw Error('Geomancy cooldown was not committed')
+      if (!commitCooldown(id,item)) throw Error('Geomancy activation was not committed')
       SpellScrolls.consume(item)
       const named={grounding:'Grounding gathers power for your next direct strike!',
         sounding_stone:'Sounding Stone sends a deep rumble through the ground!',
@@ -1039,13 +1039,13 @@ const ArtifactGeomancy = (() => {
     return ArtifactWayfaring.cooldownRemaining(id)
   }
 
-  // Called only by a successful active Geomancy action when its cooldown
-  // actually begins. Multiple trinkets with the same power share one expiry.
-  function commitCooldown(id) {
+  // A successful cast can trigger Resonance. Only trinkets start a shared
+  // cooldown; scrolls are consumed instead.
+  function commitCooldown(id,item = null) {
     if (!ARTIFACT_ABILITIES?.domains?.geomancy?.includes(id) ||
         !ARTIFACT_ABILITIES.abilities[id]?.enabled ||
         !artifactAbilityUsesButton(ARTIFACT_ABILITIES.abilities[id]) ||
-        !ArtifactWayfaring.startCooldown(id)) return false
+        !SpellScrolls.startCooldown(id,item)) return false
     playLootSound('geomancy')
     if (playerHasArtifactAbility('resonance')) {
       const reduction = rule('resonance', 'baseReduction') +

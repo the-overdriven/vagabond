@@ -683,9 +683,9 @@ const ArtifactSpirits = (() => {
     if (!commonReady(item)) return false
     const id=SpellScrolls.powerId(item)
     if (vessel(item)) return item.soulVessel.state!=='empty'
-    if (id==='command') return !validCommand() && !ArtifactWayfaring.cooldownRemaining('command') && commandPairs().actors.length>0
-    if (id==='soul_link') return !validLink() && !ArtifactWayfaring.cooldownRemaining('soul_link') && linkTargets().length>=2
-    if (id==='time_shift') return !blocksEnemyActions() && !debtOwed() && !ArtifactWayfaring.cooldownRemaining('time_shift')
+    if (id==='command') return !validCommand() && !SpellScrolls.cooldownRemaining(item) && commandPairs().actors.length>0
+    if (id==='soul_link') return !validLink() && !SpellScrolls.cooldownRemaining(item) && linkTargets().length>=2
+    if (id==='time_shift') return !blocksEnemyActions() && !debtOwed() && !SpellScrolls.cooldownRemaining(item)
     if (id==='soul_sacrifice') return sacrificeScrolls().some(s=>canPaySacrifice(item,s,{aiming:true}))
     return !!eligibleRemains()
   }
@@ -704,7 +704,7 @@ const ArtifactSpirits = (() => {
         player.spirits.command={ghostId:actor.id,targetId:target?.id??null,z:currentZ,levelKind:currentLevelKind(),until:turnCount+artifactRule('command','duration')+1,engaged:false}
         cancelPreparedEnemyAbility(actor);actor.aware=false;actor.farPath=null
         wakeSleepingEnemy(actor)
-        ArtifactWayfaring.startCooldown('command')
+        SpellScrolls.startCooldown('command',active)
         SpellScrolls.consume(active)
         playLootSound('magic')
         ArtifactWayfaring.baselinePosition();clearAutoPath();pendingMove=null;bowAimTarget=null;toggleInv(false)
@@ -721,7 +721,7 @@ const ArtifactSpirits = (() => {
         const first=pick(targets), second=cursed?player:pick(targets.filter(e=>e!==first))
         player.spirits.soulLink={ids:[endpointId(first),endpointId(second)],z:currentZ,levelKind:currentLevelKind(),
           until:turnCount+artifactRule('soul_link','duration')+1,curseSourceId:cursed?ArtifactOmens.curseSource(active):null,harmAwarded:false}
-        ArtifactWayfaring.startCooldown('soul_link')
+        SpellScrolls.startCooldown('soul_link',active)
         SpellScrolls.consume(active)
         playLootSound('magic')
         ArtifactWayfaring.baselinePosition();clearAutoPath();pendingMove=null;bowAimTarget=null;toggleInv(false)
@@ -734,7 +734,7 @@ const ArtifactSpirits = (() => {
       ensureReplayItemIds()
       const scope=recordReplayAction({type:'useItem',action:'spiritsPower',idx,replayId:active.replayId})
       try {
-        ArtifactWayfaring.startCooldown('time_shift')
+        SpellScrolls.startCooldown('time_shift',active)
         SpellScrolls.consume(active)
         playLootSound('magic')
         timeShift().remainingActions=artifactRule('time_shift','stoppedActions')

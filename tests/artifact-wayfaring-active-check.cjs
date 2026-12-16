@@ -80,17 +80,69 @@ const eq=(code,val,msg)=>assert.deepEqual(JSON.parse(JSON.stringify(run(code))),
   run(`foe.x=38;foe.shooterAbility='shooterArrows';foe.shooterMode='ranged';foe.shotsRemaining=3;rebuildActiveLevelOccupancy();chance=()=>true`)
   eq('ArtifactWayfaring.distractPursuer(foe)',true);eq('foe.shotsRemaining',2)
   eq('ArtifactWayfaring.takeSurprise(foe)',true)
+  // Scrolls can be read during an artifact cooldown and never change its expiry.
+  run(`cleanD();resolveEnemyPhase=actualPhase;chance=originalChance;
+    player.inventory=[sampleD('farsight')];addInventoryItem('scrollOfFarsight',{count:2});
+    globalThis.originalFarsightView=openFarsightView;openFarsightView=()=>{};
+    ArtifactWayfaring.startCooldown('farsight');globalThis.expiry=player.wayfaring.cooldowns.farsight`)
+  eq('ArtifactWayfaring.canActivate(0)',false)
+  eq('ArtifactWayfaring.canActivate(1)',true)
+  eq('ArtifactWayfaring.activate(1)',true);eq('player.inventory[1].count',1)
+  eq('ArtifactWayfaring.activate(1)',true);eq('player.inventory.length',1)
+  eq('player.wayfaring.cooldowns.farsight===expiry',true)
+  eq('ArtifactWayfaring.canActivate(0)',false)
+  eq("itemDefinition('scrollOfFarsight').description.includes('Recovers after')",false)
+  run('openFarsightView=originalFarsightView')
+  // Rush consumes at its first step, never on cancellation or later steps.
+  run(`cleanD();addInventoryItem('scrollOfRush',{count:2});startReplayRecording()`)
+  eq('ArtifactWayfaring.activate(0)',true);eq('ArtifactWayfaring.finishRush()',true)
+  eq('player.inventory[0].count',2);eq('turnCount',0)
+  eq('ArtifactWayfaring.activate(0)',true)
+  run('globalThis.queued=structuredClone(buildSaveObject());loadGameFromObject(queued,{isReplayInit:true})')
+  eq('ArtifactWayfaring.rushStep(1,0)',true);eq('player.inventory[0].count',1)
+  eq('ArtifactWayfaring.rushStep(1,0)',true);eq('player.inventory[0].count',1)
+  eq('ArtifactWayfaring.finishRush()',true);eq('ArtifactWayfaring.cooldownRemaining("rush")',0)
+  eq('ArtifactWayfaring.activate(0)',true);eq('ArtifactWayfaring.rushStep(1,0)',true)
+  eq('ArtifactWayfaring.finishRush()',true);eq('player.inventory.length',0)
+  eq('ArtifactWayfaring.cooldownRemaining("rush")',0)
+  // Each school has its own activation path. Test both a fresh cast and a
+  // cast during an existing artifact cooldown, including effect-specific locks.
+  const spellCases=[
+    ['grounding','Grounding','ArtifactGeomancy.activate(0)','player.groundingArmed'],
+    ['false_alarm','FalseAlarm','ArtifactProfanum.activate(0,{x:41,y:40})','true'],
+    ['springplate','Springplate','ArtifactCunning.activate(0,{x:41,y:40})','!!player.cunning.plate'],
+    ['time_shift','TimeShift','ArtifactSpirits.activate(0)','ArtifactSpirits.blocksEnemyActions()'],
+    ['borrowed_luck','BorrowedLuck','ArtifactOmens.activate(0)','player.omens.borrowedLuck>0'],
+    ['twist_of_fate','TwistOfFate','ArtifactOmens.activate(0)',"player.omens.twist==='scrollArmed'"],
+    ['shields_up','ShieldsUp','ArtifactCraftwork.raiseShields(player.inventory[0])','ArtifactCraftwork.orbitingShields().length===2']
+  ]
+  for (const [id,kind,activate,effect] of spellCases) {
+    for (const cooling of [false,true]) {
+      run(`cleanD();addInventoryItem('scrollOf${kind}',{count:2});`)
+      if (id==='shields_up') run(`for(let i=0;i<2;i++)player.inventory.push({...artifactGearBase('Buckler').base,kind:'shield',base:'Buckler'})`)
+      if (cooling) run(`ArtifactWayfaring.startCooldown('${id}')`)
+      const expiry=run(`player.wayfaring.cooldowns['${id}']||0`)
+      eq(activate,true,id+' scroll cast')
+      eq('player.inventory[0].count',1,id+' consumes one copy')
+      assert(run(effect),id+' applies effect')
+      eq(`player.wayfaring.cooldowns['${id}']||0`,expiry,id+' preserves cooldown')
+      if (id!=='false_alarm') {
+        eq(activate,false,id+' remains blocked by its own restriction')
+        eq('player.inventory[0].count',1,id+' blocked cast preserves copy')
+      }
+    }
+  }
   // Actual activation, expiry, and real record/playback (unmocked seeded RNG).
-  run(`cleanD();resolveEnemyPhase=actualPhase;chance=originalChance;player.inventory=[sampleD('rush'),sampleD('blink'),sampleD('backtrack'),sampleD('phantom_trail'),sampleD('trailblazer')];startReplayRecording()`)
+  run(`cleanD();resolveEnemyPhase=actualPhase;chance=originalChance;player.inventory=[sampleD('rush'),sampleD('blink'),sampleD('backtrack'),sampleD('phantom_trail'),sampleD('trailblazer')];addInventoryItem('scrollOfBlink',{count:2});startReplayRecording()`)
   eq('ArtifactWayfaring.activate(0)',true);eq('ArtifactWayfaring.rushStep(1,0)',true);eq('ArtifactWayfaring.rushStep(0,1)',true);eq('ArtifactWayfaring.finishRush()',true)
-  await run('tryMove(1,0)');await run('tryMove(1,0)');eq('ArtifactWayfaring.activate(2)',true);eq('ArtifactWayfaring.activate(1)',true);eq('ArtifactWayfaring.activate(3)',true)
+  await run('tryMove(1,0)');await run('tryMove(1,0)');eq('ArtifactWayfaring.activate(2)',true);eq('ArtifactWayfaring.activate(1)',true);eq('ArtifactWayfaring.activate(3)',true);eq('ArtifactWayfaring.activate(5)',true)
   assert(run('!!ArtifactWayfaring.phantomPosition()'));const snapshot=JSON.parse(JSON.stringify(run('buildSaveObject()')));context.snapshot=snapshot
-  const end=run('JSON.stringify({x:player.x,y:player.y,hp:player.hp,turn:turnCount,state:player.wayfaring})');const recorded=JSON.parse(JSON.stringify(run('replayData')));context.recorded=recorded
-  run('loadGameFromObject(structuredClone(snapshot),{isReplayInit:true})');eq('JSON.stringify({x:player.x,y:player.y,hp:player.hp,turn:turnCount,state:player.wayfaring})',end)
+  const end=run('JSON.stringify({x:player.x,y:player.y,hp:player.hp,turn:turnCount,state:player.wayfaring,inventory:player.inventory})');const recorded=JSON.parse(JSON.stringify(run('replayData')));context.recorded=recorded
+  run('loadGameFromObject(structuredClone(snapshot),{isReplayInit:true})');eq('JSON.stringify({x:player.x,y:player.y,hp:player.hp,turn:turnCount,state:player.wayfaring,inventory:player.inventory})',end)
   run('loadGameFromObject(structuredClone(recorded.initialState),{isReplayInit:true});activeReplay=recorded;replayRngIndex=0;replayPlaying=true;replayRecording=false;replayAnimationsDisabled=true;replaySimulationMode=true')
   for(const a of recorded.actions)await run(`runReplayAction(${JSON.stringify(a)})`)
-  eq('JSON.stringify({x:player.x,y:player.y,hp:player.hp,turn:turnCount,state:player.wayfaring})',end);eq('replayRngIndex',recorded.rng.length)
-  run(`replayPlaying=false;replaySimulationMode=false;for(let i=0;i<6;i++)enemyTurn()`);assert(run('!!ArtifactWayfaring.phantomPosition()'));run('enemyTurn()');eq('ArtifactWayfaring.phantomPosition()',null)
+  eq('JSON.stringify({x:player.x,y:player.y,hp:player.hp,turn:turnCount,state:player.wayfaring,inventory:player.inventory})',end);eq('replayRngIndex',recorded.rng.length)
+  run(`replayPlaying=false;replaySimulationMode=false;for(let i=0;i<5;i++)enemyTurn()`);assert(run('!!ArtifactWayfaring.phantomPosition()'));run('enemyTurn()');eq('ArtifactWayfaring.phantomPosition()',null)
   run(`cleanD();player.godArtifactStockGranted=false;grantGodArtifactStock()`)
   for(const id of ['rush','blink','backtrack','phantom_trail'])eq(`merchantStock.filter(i=>i.godTestArtifact&&i.abilityId==='${id}').length`,1)
   console.log('PASS Batch D: active powers, legal targets, Rush and trap interruption, Phantom direct attacks, stock, mid-Rush save and replay')

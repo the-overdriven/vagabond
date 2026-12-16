@@ -29,7 +29,7 @@ const ArtifactCunning = (() => {
     const id=SpellScrolls.powerId(item)
     return activeItem(item) && SpellScrolls.readySource(item) && player.hp > 0 && !deathTransition &&
       !ArtifactProfanum.prone(player) && !player.wayfaring?.rush && !playerInsideSanctuary() &&
-      !ArtifactWayfaring.cooldownRemaining(id) &&
+      !SpellScrolls.cooldownRemaining(item) &&
       (!currentDevice(id) || !onCurrentLevel(currentDevice(id)))
   }
 
@@ -68,7 +68,7 @@ const ArtifactCunning = (() => {
       option:cell(target.x,target.y)})
     try {
       ArtifactWayfaring.baselinePosition()
-      ArtifactWayfaring.startCooldown(id)
+      SpellScrolls.startCooldown(id,item)
       SpellScrolls.consume(item)
       playLootSound('magic')
       clearAutoPath(); pendingMove=null; bowAimTarget=null; toggleInv(false)

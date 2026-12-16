@@ -177,7 +177,7 @@ const ArtifactCraftwork = (() => {
 
   function activationReady(item,power) {
     return SpellScrolls.powerId(item) === power && activeItem(item) && SpellScrolls.readySource(item) &&
-      player.inventory.includes(item) && canHandleOrbit() && !ArtifactWayfaring.cooldownRemaining(power)
+      player.inventory.includes(item) && canHandleOrbit() && !SpellScrolls.cooldownRemaining(item)
   }
 
   function canRaiseShields(item, pool = spareShields()) {
@@ -209,7 +209,7 @@ const ArtifactCraftwork = (() => {
       }
       if (playback && !restoreSelectionIds(selected,playback.shieldIds)) return false
       scope.shieldIds = selected.map(shield => shield.replayId)
-      if (!ArtifactWayfaring.startCooldown(shieldPower)) return false
+      if (!SpellScrolls.startCooldown(shieldPower,item)) return false
       SpellScrolls.consume(item)
       playLootSound('magic')
       prepareGearAction()
@@ -427,7 +427,7 @@ const ArtifactCraftwork = (() => {
       if (playback && !restoreSelectionIds(items,playback.weaponIds)) return false
       selected.forEach(({item},i)=>{ item.replayId ||= `animated_weapon_${turnCount}_${i}` })
       scope.weaponIds = items.map(item=>item.replayId)
-      if (!ArtifactWayfaring.startCooldown(armsPower)) return false
+      if (!SpellScrolls.startCooldown(armsPower,item)) return false
       SpellScrolls.consume(item)
       playLootSound('magic')
       prepareGearAction()

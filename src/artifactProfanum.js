@@ -562,11 +562,11 @@ const ArtifactProfanum = (() => {
     }
   }
 
-  function commitCooldown(id, mischief = playerHasArtifactAbility('mischief')) {
+  function commitCooldown(id, mischief = playerHasArtifactAbility('mischief'), item = null) {
     if (!ARTIFACT_ABILITIES.domains.profanum.includes(id) ||
         !ARTIFACT_ABILITIES.abilities[id]?.enabled ||
         !artifactAbilityUsesButton(ARTIFACT_ABILITIES.abilities[id]) ||
-        !ArtifactWayfaring.startCooldown(id)) return false
+        !SpellScrolls.startCooldown(id,item)) return false
     if (mischief) {
       const changed = ArtifactWayfaring.reduceCooldowns(other =>
         other !== id && ARTIFACT_ABILITIES.domains.profanum.includes(other) &&
@@ -666,7 +666,7 @@ const ArtifactProfanum = (() => {
     return activeItem(item) && SpellScrolls.readySource(item) && player.hp > 0 && !deathTransition && !prone(player) &&
       !player.wayfaring?.rush && !playerInsideSanctuary() &&
       (!isActuallySwimming() || raceHas('swims')) &&
-      !ArtifactWayfaring.cooldownRemaining(id) && (isSpatial(id) || targetsFor(id,SpellScrolls.power(item) ? item : null).length > 0)
+      !SpellScrolls.cooldownRemaining(item) && (isSpatial(id) || targetsFor(id,SpellScrolls.power(item) ? item : null).length > 0)
   }
 
   function activate(idx, option) {
@@ -748,7 +748,7 @@ const ArtifactProfanum = (() => {
         if (!replayAnimationsDisabled && !replaySimulationMode)
           spawnDamageNumber(player.x,player.y,'Leaky Quiver!','#e3c589')
       }
-      commitCooldown(id,mischief)
+      commitCooldown(id,mischief,item)
       consumeItemTurn()
       return true
     } finally { finishRecordedReplayAction(scope) }
