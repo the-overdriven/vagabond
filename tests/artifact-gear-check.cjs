@@ -1992,6 +1992,30 @@ test('Batch 2: Veteran XP and level modifiers share damage and flat defense calc
   } finally {restoreArtifactCombat()}
 })
 
+test('character damage range uses ordinary roll bounds, Veteran and bow attack without mutating state', async () => {
+  await ready();setupArtifactCombat('veteran_level')
+  try {
+    run(`player.race='human';player.lvl=11;player.baseAtk=5;
+      player.equip.weapon.atk=14;damageRoll=batchSaved.damageRoll;
+      globalThis.previewRng=rng;globalThis.previewState=()=>JSON.stringify({
+        player,turnCount,rngState,enemies
+      });globalThis.beforePreview=previewState();rng=()=>{throw Error('preview used RNG')}`)
+    assert.equal(run('playerAtk()'),19)
+    assert.deepEqual(clone(run('characterDamageRange()')),{min:14,max:26})
+    assert.equal(run('previewState()'),run('beforePreview'),'preview changes no rule state')
+    run('rng=()=>0')
+    assert.equal(run('Math.round(damageRoll(playerAtk(),0)*1.11)'),14)
+    run('rng=()=>1-Number.EPSILON')
+    assert.equal(run('Math.round(damageRoll(playerAtk(),0)*1.11)'),26)
+    run('rng=previewRng;player.equip.weapon.abilityId="sunder";player.equip.weapon.atk=19')
+    assert.deepEqual(clone(run('characterDamageRange()')),{min:17,max:29})
+    run(`player.equip.weapon={kind:'weapon',base:'Short Bow',rangedAtk:5,mod:'atk',modAmt:3}`)
+    assert.deepEqual(clone(run('characterDamageRange()')),{min:6,max:10},'bow uses ranged ATK, not character ATK')
+    run('player.equip.weapon=null')
+    assert.deepEqual(clone(run('characterDamageRange()')),{min:4,max:7},'bare fists')
+  } finally {run('rng=previewRng');restoreArtifactCombat()}
+})
+
 test('Batch 2: Berserker rolls once, changes stats and saves without consuming RNG in queries', async () => {
   await ready()
   const item=clone(run(`(() => {

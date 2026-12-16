@@ -3307,7 +3307,8 @@ more difficult:
     let modifier = 1
     if (playerHasArtifactAbility('enrage') && player.hp > 0 &&
         player.hp < playerMaxHp() * 0.30) modifier *= ENRAGE_ATTACK_MULTIPLIER
-    if (martialBraveryActive(e)) modifier *= 1 + artifactRule('martial_bravery','damageBonus')
+    // A reference hit has no particular opponent or surrounding encounter.
+    if (e && martialBraveryActive(e)) modifier *= 1 + artifactRule('martial_bravery','damageBonus')
     return modifier
   }
 
@@ -6764,7 +6765,7 @@ more difficult:
     e.meleeHitXpPending = (e.meleeHitXpPending || 0) + award
   }
 
-  function damageRoll(atk, def, enemy = null, maximum = false) {
+  function damageRollProfile(atk, def, enemy = null) {
     const mitigatedAtk = atk * 10 / (10 + Math.max(0, def))
     const config = AdaptivePlayerTrolling.unpredictableDamageRange(enemy)
     const volatile = !!config
@@ -6772,6 +6773,11 @@ more difficult:
       : Math.max(1, mitigatedAtk * 0.30)
     const upperSpread = volatile ? mitigatedAtk * (config.wildDamageMaxMultiplier - 1)
       : Math.max(2, mitigatedAtk * 0.20)
+    return {mitigatedAtk,lowerSpread,upperSpread}
+  }
+
+  function damageRoll(atk, def, enemy = null, maximum = false) {
+    const {mitigatedAtk,lowerSpread,upperSpread} = damageRollProfile(atk,def,enemy)
     if (maximum) return Math.max(1, Math.round(mitigatedAtk + upperSpread))
     const range = lowerSpread + upperSpread
     const roll = rng()
@@ -6780,6 +6786,30 @@ more difficult:
       ? -lowerSpread + Math.sqrt(roll * range * lowerSpread)
       : upperSpread - Math.sqrt((1 - roll) * range * upperSpread)
     return Math.max(1, Math.round(mitigatedAtk + variance))
+  }
+
+  // A read-only reference hit, not a simulated combat action. Use the template
+  // rather than a spawned enemy so gear comparisons are independent of the map.
+  function characterDamageRange() {
+    const fungus = ENEMY_TEMPLATE_BY_NAME.Fungus
+    const bow = equippedShortBow()
+    const melee = !bow
+    const weapon = bow || (isBreachWeapon(player.equip.weapon) ? player.equip.weapon : null)
+    const atk = bow ? bowRangedAtk(bow) : playerAtk() * artifactMeleeDamageMultiplier(null)
+    const targetDef = ArtifactCraftwork.targetDefense(weapon,fungus.def)
+    const defense = melee ? twoHandedDefence(targetDef) : targetDef
+    const {mitigatedAtk,lowerSpread,upperSpread} = damageRollProfile(atk,defense)
+    const strikeMultiplier = artifactPlayerStrikeMultiplier({melee,invisible:playerIsInvisible()})
+    const deadeyeBonus = bow && playerHasArtifactAbility('deadeye') && playerHeldPosition()
+      ? artifactRule('deadeye','damageBonus') : 0
+    const crystalMultiplier = ArtifactCraftwork.strikeMultiplier(weapon,fungus)
+    // Blood Pact adds damage to every melee hit rather than consuming a stored
+    // charge. Preview its damage without actually charging the player's HP.
+    const flat = melee && playerHasArtifactAbility('blood_pact')
+      ? Math.ceil(Math.max(playerMaxHp(),fungus.hp) * artifactRule('blood_pact','bonusDamageRate')) : 0
+    const hit = rolled => Math.round(Math.max(1,Math.round(rolled)) *
+      (strikeMultiplier * (1 + deadeyeBonus)) * crystalMultiplier) + flat
+    return {min:hit(mitigatedAtk-lowerSpread),max:hit(mitigatedAtk+upperSpread)}
   }
 
   function missChance(attackerSpd, defenderSpd) {
@@ -20912,6 +20942,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
     const sg = document.getElementById('statGrid')
     sg.innerHTML = ''
+    const damageRange = characterDamageRange()
     const rows = [
       ['🧬 Race', race.name],
       ...(IS_COARSE_POINTER ? [
@@ -20919,6 +20950,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         ['ATK', playerAtk()], ['DEF', playerDef()], ['SPD', playerSpd()],
         ['Magic Find', playerMf()], ['Gold', player.gold], ['Deaths', player.deaths]
       ] : []),
+      ['⚔️ Hit DMG vs 0 DEF', `${damageRange.min}–${damageRange.max}`],
       // ['🎚️ Level', player.lvl],
       ['✨ XP to Next Level', player.xp + ' / ' + xpToNext(player.lvl)],
       ['📈 XP Bonus', Math.round((xpMultiplier() - 1) * 100) + '%'],
@@ -20957,6 +20989,10 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     for (const [k, v, skillKey] of rows) {
       const d = document.createElement('div')
       d.className = k === '🏆 Strongest slain enemy' ? 'row achievement-row' : 'row'
+      if (k === '⚔️ Hit DMG vs 0 DEF') {
+        d.dataset.stat = 'fungus-damage'
+        d.title = 'Normal single hit against a standard Fungus (0 DEF). Uses current stats and repeatable damage bonuses; excludes criticals, opening effects, stored charges and follow-up attacks. Bows show arrow damage.'
+      }
       if (k === '🤺 Character GRACE') d.title = 'Racial GRACE plus one for every five levels'
       if (k === '🤺 Applied GRACE') d.title = `Character GRACE × ${Math.round(weaponAffinity * 100)}% weapon affinity`
       if (k === '🤺 Effective GRACE') d.title = 'Attack delay = 6 / effective GRACE; higher means faster'

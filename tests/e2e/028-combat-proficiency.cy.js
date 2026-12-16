@@ -81,6 +81,25 @@ describe('Use-based combat proficiency', () => {
     })()`))
     cy.window().then(win => win.eval('toggleInv(true)'))
     cy.get('.stats-details').invoke('prop', 'open', true)
+    cy.get('[data-stat="fungus-damage"] b').should($damage => {
+      const expected=$damage[0].ownerDocument.defaultView.eval('characterDamageRange()')
+      expect($damage.text()).to.equal(`${expected.min}–${expected.max}`)
+    }).then($damage => {
+      // The exact initial value depends on character stats; compare the live
+      // calculation, then equip a weapon and ensure the visible range updates.
+      const win=$damage[0].ownerDocument.defaultView
+      win.eval(`(() => {
+        const before=characterDamageRange();
+        player.inventory.push({...baseWeaponItem(WEAPONS.find(w=>w.name==='Scimitar')),atk:19});
+        equipItem(player.inventory.length-1);
+        const after=characterDamageRange();
+        if(after.min<=before.min || after.max<=before.max) throw Error('equipping improves reference damage');
+      })()`)
+    })
+    cy.get('[data-stat="fungus-damage"] b').should($damage => {
+      const expected=$damage[0].ownerDocument.defaultView.eval('characterDamageRange()')
+      expect($damage.text()).to.equal(`${expected.min}–${expected.max}`)
+    })
     cy.get('#statGrid .lbl').filter((_, label) => label.textContent.includes('GRACE'))
       .should('have.length', 5).each($label => {
         expect($label.text()).to.match(/^🤺/)
@@ -127,6 +146,7 @@ describe('Use-based combat proficiency', () => {
       .find('.combat-skill-detail').should('contain', 'Misses, arrows and spells do not count')
     cy.viewport(390, 844)
     cy.get('#invOverlay').invoke('addClass', 'character-sheet')
+    cy.get('[data-stat="fungus-damage"]').should('be.visible')
     cy.window().then(win => {
       const original = win.matchMedia.bind(win)
       cy.stub(win, 'matchMedia').callsFake(query =>

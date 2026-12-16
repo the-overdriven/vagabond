@@ -274,6 +274,18 @@ input blocking and consumes no turn or RNG. Desktop keeps its collapsible
 character stats. Both layouts show the current reputation point total.
 Mobile sheet navigation is presentation state, not save data.
 
+Both character sheets show **Hit DMG vs 0 DEF**, an automatically updated
+ordinary single-hit range against the unmodified Fungus template (0 DEF).
+It uses the equipped melee weapon, bare fists, or a bow's per-arrow attack
+and the actual damage-roll bounds and rounding. Current ATK and repeatable
+damage modifiers (including Veteran, Duelist, active Enrage, and applicable
+crystal bonuses) are included. Criticals, misses, effects tied to the target
+or combat opening, stored charges and extra attacks are excluded. Values
+are damage before the target's remaining HP cap, not DPS. Sunder and DEF
+penetration do not improve this reference because its DEF is already zero.
+The display reads existing state without spawning a target, spending HP,
+ammunition or charges, advancing turns, or consuming RNG.
+
 A level gain displays a brief animated **Level Up!** notice with the resulting
 level and total max-HP, ATK, DEF, SPD and GRACE gains. Multiple levels earned
 from one XP award share one notice. The notice requires no dismissal, does not
