@@ -952,9 +952,10 @@ diagonal water corners and each cell's resolved terrain visual) is baked per
 widest neighbourhood its cells read (the dry-patch radius at maximum zoom plus
 two tiles) and is rebuilt when any snapshot entry changes, so direct terrain
 writes need no explicit invalidation. Each scene validates a chunk once.
-Opaque splats skip the base sprite underneath. After a zoom or day/night
-change, out-of-date bakes are drawn scaled and rebuilt within a per-frame time
-budget of 4 ms on touch devices and 8 ms elsewhere. The bake store is limited
+Opaque splats skip the base sprite underneath. After a zoom change,
+out-of-date bakes are drawn scaled and rebuilt within a per-frame time budget
+of 4 ms on touch devices and 8 ms elsewhere. A day/night flip rebuilds every
+visible bake in the same frame, so the whole view changes palette at once. The bake store is limited
 to 24 MB (touch) or 96 MB and 256 chunks, evicting least-recently-drawn chunks.
 `releaseRasterCaches` discards it. Bakes never affect gameplay state.
 

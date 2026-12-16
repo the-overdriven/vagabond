@@ -15447,14 +15447,15 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     return !slot.chunk.released
   }
 
-  // A stale bake (other zoom or day phase) is drawn scaled rather than stall
-  // the frame; cells catch up a few at a time. Only a missing bake must be
-  // built immediately.
+  // A bake from another zoom is drawn scaled rather than stall the frame;
+  // cells catch up a few at a time. A day/night flip must repaint every tile
+  // in the same frame, so a bake from the wrong phase is always rebuilt.
   function bakedSurfaceCanvas(slot, build) {
     if (slot.chunk.released) return null
     const size = TILE_PX, night = worldIsNight()
     if (slot.canvas && slot.size === size && slot.night === night) return slot.canvas
-    if (slot.canvas && performance.now() > surfaceBake.deadline) return slot.canvas
+    if (slot.canvas && slot.night === night && performance.now() > surfaceBake.deadline)
+      return slot.canvas
     const canvas = build()
     if (!canvas) return slot.canvas
     slot.size = size
