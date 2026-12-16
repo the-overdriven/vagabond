@@ -120,7 +120,7 @@ describe('Gear bases on procedural artifacts', () => {
     })()`))
   })
 
-  it('selects a known Impersonation form without revealing unseen species', () => {
+  it('selects a known Impersonation form and checks Chameleon recognition', () => {
     cy.window().then(win => win.eval(`(() => {
       currentZ=0;map=surfaceMap;player.x=40;player.y=40;spawnPoint={x:120,y:120};
       player.hp=playerMaxHp();replayAnimationsDisabled=true;replayRecording=false;
@@ -138,6 +138,18 @@ describe('Gear bases on procedural artifacts', () => {
       expect(win.eval('ArtifactProfanum.formName()')).to.equal('Goblin')
       expect(win.eval('player.profanumDisguise.until-turnCount-1')).to.equal(24)
       expect(win.eval('playerIsInvisible()')).to.equal(false)
+      win.eval(`(() => {
+        player.inventory=[makeArtifactTrinket('Spoon',ARTIFACT_EFFECTS[0],0,'chameleon')];
+        if(!ArtifactProfanum.activate(0)) throw Error('Chameleon activates');
+        for(let x=40;x<=42;x++)map[40][x]='grass';
+        const guard=addEnemy({...ENEMY_TEMPLATE_BY_NAME.Goblin,baseName:'Goblin',
+          x:42,y:40,level:0,alive:true,aware:false,alarmed:false});
+        ArtifactProfanum.observe(guard);
+        if(!ArtifactProfanum.hidesFrom(guard)) throw Error('hidden two tiles away');
+        guard.x=41;
+        ArtifactProfanum.observe(guard);
+        if(ArtifactProfanum.hidesFrom(guard)) throw Error('recognized while adjacent');
+      })()`)
     })
   })
 

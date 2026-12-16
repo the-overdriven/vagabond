@@ -2038,12 +2038,12 @@
     },
     "chameleon": {
       "name": "Chameleon",
-      "description": "Assume the shape of a random type of carried item for 25 turns. Some creatures may overlook you.",
+      "description": "Assume the shape of a random type of carried item for 25 turns. Some unalerted creatures may overlook you until adjacent.",
       "enabled": true,
       "priceBonus": 350,
       "cooldown": 300,
       "duration": 25,
-      "recognitionRange": 2
+      "recognitionRange": 1
     },
     "grease": {
       "name": "Grease",

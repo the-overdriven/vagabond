@@ -8213,7 +8213,7 @@ before identification, and duplicate copies do not stack.
 | False Alarm | **Active.** Place a sound in a visible 2×2 area within 10 Chebyshev tiles. All non-passive enemies within 15 Euclidean tiles of its nearest cell hear it. Cooldown: 100 turns. | 100g |
 | Playing Dead | Feign death for up to 20 turns. Cooldown: 300 turns. | 300g |
 | Impersonation | **Active.** Choose a previously slain humanoid species from the Bestiary and assume its ordinary appearance for 25 turns. Unalerted members of the same species ignore the player until they recognize the disguise within one tile. Cooldown: 300 turns. | 300g |
-| Chameleon | **Active.** Assume the appearance of a random distinct base item type from the backpack for 25 turns. Unalerted beasts and humanoids overlook the player unless the item type occurs in their base species loot table or they recognize the disguise within two tiles. Cooldown: 300 turns. | 350g |
+| Chameleon | **Active.** Assume the appearance of a random distinct base item type from the backpack for 25 turns. Unalerted beasts and humanoids overlook the player unless the item type occurs in their base species loot table or they recognize the disguise within one tile. Cooldown: 300 turns. | 350g |
 | Grease | **Active.** Cover dry walkable tiles in the wall-clipped Fireball footprint for 50 world turns. A susceptible actor entering the area has a 33% chance to fall. Cooldown: 200 turns. | 250g |
 | Sleep | **Active.** Put susceptible tier 1–3 enemies within Chebyshev distance 5 to sleep for 20 world turns (25 for Wyrdlings), even outside sight. This includes ranged enemies. The message log names visible creatures that fall asleep. Cooldown: 300 turns. | 300g |
 | Kleptomania | **Active.** Lure a random visible tier 1–4 humanoid within Fireball range with one random eligible backpack item dropped beneath the player. Cooldown: 300 turns. | 200g |
@@ -8295,8 +8295,8 @@ inventory changes. Only species-specific configured loot is considered,
 not worn equipment, rare artifacts or general loot drops.
 
 Neither disguise fools aware, Alarmed or True Sight enemies. Recognition
-requires direct sight on the same floor within the relevant Chebyshev
-distance. It is remembered by that enemy for the rest of the activation,
+requires direct sight on the same floor within one Chebyshev tile, including
+diagonals. It is remembered by that enemy for the rest of the activation,
 not shared with all monsters. Invisibility and forest concealment continue
 to follow their own rules. A player attack, even on a miss, or an offensive
 active power ends the disguise. Tripwire, Grease, False Alarm, and ordinary
