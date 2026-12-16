@@ -653,8 +653,8 @@ const WanderingTravellers = (() => {
   }
   function recordMerchantSpend(gold) {
     merchantSpend += gold
-    const points = Math.floor(merchantSpend / 1000)
-    merchantSpend %= 1000
+    const points = Math.floor(merchantSpend / 2000)
+    merchantSpend %= 2000
     if (points) gainReputation(points)
   }
   function escortHud() {

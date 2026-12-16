@@ -72,14 +72,14 @@ describe('Wandering merchant escorts', () => {
     cy.contains('#statGrid .row', 'Reputation').find('b').should('have.text', '0')
     cy.window().then(win => {
       const result = win.eval(`(() => {
-        WanderingTravellers.recordMerchantSpend(600)
+        WanderingTravellers.recordMerchantSpend(1200)
         const state = WanderingTravellers.serializeEscort()
         WanderingTravellers.restoreEscort(state)
-        WanderingTravellers.recordMerchantSpend(1900)
+        WanderingTravellers.recordMerchantSpend(3800)
         return WanderingTravellers.serializeEscort()
       })()`)
       expect(result.reputation).to.equal(2)
-      expect(result.merchantSpend).to.equal(500)
+      expect(result.merchantSpend).to.equal(1000)
     })
     cy.window().then(win => win.eval(`(() => {
       const state = WanderingTravellers.serializeRegions()

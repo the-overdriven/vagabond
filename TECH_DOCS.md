@@ -11128,7 +11128,7 @@ do not generate log entries.
 An average merchant's outcome is fixed by their identity. Gold uses the same
 personality factors as merchant payments for items. The applicable factors
 multiply the base reward, then the total rounds to the nearest gold.
-Reputation belongs to the character and survives resurrection. Every 1,000 gold
+Reputation belongs to the character and survives resurrection. Every 2,000 gold
 spent on purchases from the village merchant or wandering merchants grants one
 point. Spending accumulates across purchases and merchants, using actual prices
 paid; sales do not subtract from the total. The remainder persists in saves and
