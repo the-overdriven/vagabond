@@ -111,7 +111,9 @@ function tryEnemyHaste(e, distance) {
   if (isClosedDungeonDoorTile(map[step.y]?.[step.x]) || isLockedDungeonDoorTile(map[step.y]?.[step.x])) return false
   if (!chance(HASTE_CHANCE)) return false
   const fromX=e.x, fromY=e.y
+  let seen = enemyIsVisibleOnMainView(e)
   if (!enemyStepTowardPlayer(e)) return false
+  seen = enemyIsVisibleOnMainView(e) || seen
   // Doors count as the action they require to open; do not bypass them.
   const moved = e.x !== fromX || e.y !== fromY
   e.hasteReadyTurn = turnCount + HASTE_COOLDOWN + 1
@@ -131,9 +133,12 @@ function tryEnemyHaste(e, distance) {
         start:performance.now(), duration:MOVE_ANIM_MS*2}
     }
   }
-  if (e.alive) {
+  // Report only a witnessed sprint, including one entering the player's view.
+  // Visibility affects feedback alone, never movement or cooldown.
+  const visibleNow = enemyIsVisibleOnMainView(e)
+  if (e.alive && (seen || visibleNow)) {
     log(`The ${e.name} bursts forward with unnatural haste!`, 'bad')
-    spawnDamageNumber(e.x,e.y,'Haste!','#f5cd63')
+    if (visibleNow) spawnDamageNumber(e.x,e.y,'Haste!','#f5cd63')
   }
   return true
 }

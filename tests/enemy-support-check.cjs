@@ -84,6 +84,21 @@ async function main() {
     assert.equal(run('hasted.x'),38)
     console.log('PASS Haste:',name,'two-tile sprint, cooldown, no extra attacks, save/restore')
   }
+  // Feedback must not leak unseen creatures or alter their movement/cooldown.
+  for (const [view, message, popup] of [
+    ['()=>false',false,false],
+    ['e=>e.x===37',true,false],
+    ['e=>e.x===38',true,true],
+    ['e=>e.x===36',true,false]
+  ]) {
+    reset();run(`hasted=addSupportEnemy("Gravehound",36,40);turnCount=1;chance=p=>p===0.20;
+      enemyIsVisibleOnMainView=${view};damageAnims=[]`)
+    assert(run('tryEnemyHaste(hasted,4)'))
+    assert.equal(run('hasted.x'),38)
+    assert.equal(run('hasted.hasteReadyTurn'),7)
+    assert.equal(run("logHistory.some(m=>m.includes('unnatural haste'))"),message)
+    assert.equal(run("damageAnims.some(a=>a.amount==='Haste!')"),popup)
+  }
   reset();run('hasted=addSupportEnemy("Gravehound",37,40);chance=()=>true;turnCount=1')
   assert(!run('tryEnemyHaste(hasted,3)') || run('hasted.x===39'),'burst cannot strike adjacent player')
   reset();run('hasted=addSupportEnemy("Gravehound",37,40);player.invisibleTurns=3;chance=()=>true;enemyTurn()')

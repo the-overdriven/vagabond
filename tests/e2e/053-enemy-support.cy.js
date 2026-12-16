@@ -30,6 +30,8 @@ describe('Monster Haste, Champion inspiration and Nymph HealSelf', () => {
 
   it('sprints two tiles and displays Haste without granting an attack', () => {
     cy.window().then(win => win.eval(`(() => {
+      snapCameraToPlayer()
+      invalidateUndergroundFov()
       const e=supportSpawn('White Tiger',37,40),oldChance=chance
       try {
         chance=p=>p===0.20
@@ -41,9 +43,16 @@ describe('Monster Haste, Champion inspiration and Nymph HealSelf', () => {
         const snap=buildSaveObject()
         supportAssert(snap.enemies.find(m=>m.id===e.id).hasteReadyTurn===7,'save')
         updateTooltip()
+        const hidden=supportSpawn('Gravehound',40,36)
+        hidden.abilities=[...hidden.abilities,'invisibility']
+        hidden.invisibleUntilTurn=turnCount+3
+        supportAssert(!enemyIsVisibleOnMainView(hidden),'creature is unseen')
+        supportAssert(tryEnemyHaste(hidden,4),'unseen sprint still resolves')
+        supportAssert(hidden.hasteReadyTurn===7,'unseen sprint spends cooldown')
       } finally {chance=oldChance}
     })()`))
-    cy.get('#logpanel').invoke('text').should('contain','unnatural haste')
+    cy.get('#logpanel').invoke('text').should('contain','White Tiger bursts forward with unnatural haste')
+      .and('not.contain','Gravehound bursts forward with unnatural haste')
   })
 
   it('shows Inspired on allied monster inspection and drops the buff when Champion dies', () => {

@@ -4733,7 +4733,9 @@ presentation. Naturally faster enemies can still earn **one extra pursuit
 action**, with a chance of 5 percentage points per point of effective SPD
 advantage (maximum 50%). Haste replaces that roll on its activation turn, so
 neither effect can produce three actions. A Haste activation can finish adjacent
-to the player, but never attacks on that turn.
+to the player, but never attacks on that turn. Its log announces only a sprint
+visible at some point during the movement; floating text requires a visible
+destination. Unseen Haste does not reveal the creature or alter its behavior.
 
 Inspired modifies *effective* combat stats, after spawning/prefixes, rather than
 permanently adding ATK or DEF to monsters. It uses the same radius as the
