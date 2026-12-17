@@ -370,18 +370,17 @@ The beasts have noticed your slaughter. A Hunting Manticore is tracking you!
 🍄 Eating mushrooms should sometimes cause a bad trip instead of poisoning. Define its effects and duration.
 bad trip - all enemies are listed as stronger than they actually are
 
-🏃 Add the Coward ability:
+✅ Add the Coward ability:
 Similar to Flee, but monsters can flee even at full HP.
-Schpukus could have this ability.
+✅ Schpukus could have this ability.
 
-🚪 Monsters with this ability should be able to open doors and flee through them.
+✅ Monsters with this ability should be able to open doors and flee through them.
 
-👻 Add a new nocturnal monster: Schpukus.
+✅ Add a new nocturnal monster: Schpukus.
 
-📦 Breaking crates can cause a Schpukus to spawn, but only on the surface at night.
+✅ Breaking crates can cause a Schpukus to spawn, but only on the surface at night.
 
-🎨 Creature concept / image generation prompt:
-
+✅ Creature concept / image generation prompt:
 A small, grotesque nocturnal household demon called Szpuk, inspired by obscure Slavic folklore, designed for a medieval Gothic dark fantasy RPG. A bizarre creature no taller than a human knee, with a compact, pear-shaped body covered in coarse, matted black hair, accumulated dust and patches of wrinkled, leathery skin. It has no visible neck. Its disproportionately wide head merges directly into its hunched torso. Two tiny, milky-white eyes peer from beneath heavy folds of skin. Instead of a conventional mouth, it has a crooked vertical slit running down its face. Its short, asymmetric arms end in long, thin, spider-like fingers. Its enormous, disproportionately heavy, knobby wooden-looking feet contrast with its tiny body, producing loud, unnatural thumping sounds as it moves. Fragments of ancient cobwebs, rusty nails, splintered wood and torn fabric are tangled naturally within its fur. Its silhouette resembles a living bundle of forgotten attic debris, animated by a malevolent supernatural presence. Uncanny, primitive, grotesque and mysterious rather than physically intimidating. A forgotten folkloric nightmare, not a conventional fantasy monster. Dark medieval Gothic atmosphere, authentic Eastern European folklore, muted charcoal and earthy brown palette, painterly realism, intricate organic textures, full-body creature concept art, three-quarter view, dark neutral background, distinctive readable silhouette. No skeleton, no ghoul, no zombie, no humanoid anatomy, no goblin, no horns, no glowing magical effects, no oversized teeth, no cartoon aesthetic, no cute features, no weapons, no text.
 
 
@@ -487,7 +486,7 @@ Resolve the design questions in each item before implementation.
 
 - ✅ 👹 Reduce the Ogre’s base HP from 108 to 100 and DEF from 6 to 5.
 
-- ✅ 📱 Use 📦 for Other in mobile inventory and both trade columns.
+- ✅ 📱 Use 🧺 for Other in both mobile trade columns; keep the text label in inventory.
 
 - ✅ 🩸 Show a red, rising “Ambush!” banner when a forest or cave-exit ambush actually occurs, matching the “Found!” animation.
 

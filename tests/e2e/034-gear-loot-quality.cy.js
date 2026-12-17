@@ -259,18 +259,15 @@ describe('Exceptional prefixes and monster loot quality', () => {
       player.inventory=[{kind:'weapon',name:'Mighty Dagger',base:'Dagger',atk:2,grace:5,tier:5,baseValue:30,mod:'atk',modAmt:20}]
       invTab='all';toggleInv(true)
     })()`))
+    cy.get('.inv-tab[data-tab="other"]').should('be.visible').and('have.text', 'Other')
     if (width === 390) {
       for (const category of ['weapon','shield','armor']) {
         cy.get(`.inv-tab[data-tab="${category}"] img.inv-tab-mobile`).should('be.visible')
       }
       cy.get('.inv-tab[data-tab="supplies"] .inv-tab-apple').should('be.visible').and('contain.text','🍎')
-      cy.get('.inv-tab[data-tab="other"] .inv-tab-other').should('be.visible').and('contain.text','📦')
-      cy.get('.inv-tab[data-tab="other"] .inv-tab-label').should('not.be.visible')
       cy.get('.inv-tab[data-tab="weapon"] .inv-tab-label').should('not.be.visible')
     } else {
       cy.get('.inv-tab[data-tab="weapon"] .inv-tab-label').should('be.visible')
-      cy.get('.inv-tab[data-tab="other"] .inv-tab-label').should('be.visible')
-      cy.get('.inv-tab[data-tab="other"] .inv-tab-other').should('not.be.visible')
     }
     cy.get('#invList .nm.tier5').contains('Mighty Dagger').should('have.css','color','rgb(224, 71, 63)')
     cy.get('#invList .invitem').contains('Mighty Dagger').parent().should('contain.text','ATK 2+20')

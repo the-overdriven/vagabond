@@ -503,7 +503,7 @@ describe('Non-gear item catalog', () => {
     cy.viewport(320, 800)
     for (const id of ['tradeBuyFilters', 'tradeSellFilters']) {
       cy.get(`#${id} .trade-other-label`).should('not.be.visible')
-      cy.get(`#${id} .trade-other-emoji`).should('be.visible').and('contain.text', '📦').click()
+      cy.get(`#${id} .trade-other-emoji`).should('be.visible').and('have.text', '🧺').click()
       cy.get(`#${id} [data-trade-filter="other"]`).should('have.attr', 'aria-pressed', 'true')
     }
     cy.get('#tradeBuyList').should('contain.text', 'Flint Stone')
