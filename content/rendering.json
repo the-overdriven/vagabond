@@ -697,6 +697,10 @@
         "image": "img/enemies-tiles/skink.png",
         "scale": 1
       },
+      "Schpukus": {
+        "image": "img/enemies-tiles/schpukus.png",
+        "scale": 1
+      },
       "Skerva": {
         "image": "img/enemies-tiles/skerva.png",
         "scale": 1

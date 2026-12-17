@@ -5662,12 +5662,16 @@ function keyXY(x, y) {
   return x + ',' + y
 }
 
+function allowsNaturalSpawns(tmpl) {
+  return !!tmpl && tmpl.adaptiveOnly !== true && (tmpl.rarity ?? 1) > 0
+}
+
 // Only explicitly flagged ultra-rare species are limited to one world-wide
 // encounter. Rarity weights are independent: Myrka and Vampire can repeat.
 // The saved enemy roster and world kill history enforce the limit, including
 // after the first individual dies or a new permadeath character begins.
 function naturalSpawnEligible(tmpl) {
-  if (!tmpl || tmpl.adaptiveOnly === true) return false
+  if (!allowsNaturalSpawns(tmpl)) return false
   if (tmpl.ultraRare !== true) return true
   return !worldKilledSpecies.has(tmpl.name) &&
     !enemies.some(e => (e.baseName || e.name) === tmpl.name)
@@ -5676,7 +5680,7 @@ function naturalSpawnEligible(tmpl) {
 // Depth-only templates are not surface wanderers. In particular, the surface
 // biome fallback must never place a mine-exclusive species on grass or snow.
 function surfaceSpawnEligible(tmpl) {
-  return !!tmpl && tmpl.adaptiveOnly !== true && tmpl.name !== 'Ghost' &&
+  return allowsNaturalSpawns(tmpl) && tmpl.name !== 'Ghost' &&
     enemyBiomes(tmpl).some(biome => !/^z-\d+$/.test(biome))
 }
 
@@ -6864,6 +6868,7 @@ function dungeonEncounterTemplatesForDepth(packageId, z, cfg, hooks = {}) {
   // packages can require an explicit z-n monster biome at their depth.
   const nativeBiomes = new Set(Array.isArray(cfg?.nativeBiomes) ? cfg.nativeBiomes : ['cave'])
   return ENEMY_TEMPLATES.filter(tmpl => {
+    if (!allowsNaturalSpawns(tmpl)) return false
     // Unique beasts never inhabit the dwarven stronghold.
     if (tmpl.ultraRare && (packageId === 'dwarvenRuins' || packageId === 'dwarvenFort')) return false
     const minDepth = Number(cfg?.minDepthByTier?.[String(tmpl.tier)])

@@ -3,7 +3,7 @@
 const CACHE_PREFIX = 'vagabond-';
 const RELEASE = new URL(self.location.href).searchParams.get('release');
 const RELEASE_ID = /^[a-f0-9]{40}$/i.test(RELEASE || '') ? RELEASE : null;
-const CACHE_REVISION = 212;
+const CACHE_REVISION = 213;
 const CACHE_VERSION = CACHE_PREFIX + (RELEASE_ID || 'local-' + CACHE_REVISION);
 const PRECACHE = CACHE_VERSION + '-precache';
 const RUNTIME = CACHE_VERSION + '-runtime';
@@ -17,6 +17,8 @@ const PRECACHE_URLS = [
   './icon-192.png',
   './icon-512.png',
   './icon-512-maskable.png',
+  './img/enemies/schpukus.jpg',
+  './img/enemies-tiles/schpukus.png',
   './img/tiles/tower-entrance.png',
   './img/tiles/tower-entrance-open.png',
   './img/tiles/tower-window.png',

@@ -2868,7 +2868,10 @@ snapshots; no separate timer or destruction flag is needed. Destruction logs
 `You smash dwarven crate into pieces.` Each generated crate rolls its contents
 **once during accepted world generation** and persists its remaining HP and
 pre-rolled contents per dungeon floor. Empty
-crates yield nothing. The small crate loot table is editable in
+crates yield no items. At world night, smashing an intact crate independently
+has a **15%** chance to release a **Schpukus** onto the debris without changing
+its loot. With `rarity: 0`, Schpukus is excluded from natural spawn pools and stays active underground after
+dawn. The small crate loot table is editable in
 `content/world_generation.json` → `dungeons.dwarvenRuins.crates`: the defaults
 provide a **16.9% total drop chance**, with one result per crate:
 
@@ -5038,6 +5041,13 @@ added.
 ## Wounded fleeing
 
 Grivkin, Goblin, and Monkey may flee when wounded.
+
+All Schpukuses have **Coward** and **Invisibility**. Each has a **50%** chance
+to gain **Thief** when it spawns, and it keeps that result on save/load. Coward rolls **30%**
+once per encounter when the monster detects the player, even at full HP.
+Leaving its detection range allows a new roll. Coward also retains the usual
+low-HP retreat behavior. While fleeing it can open unlocked doors and alarms
+nearby monsters it passes on the current floor, provided it has line of sight.
 
 They have `flee`. When alive and strictly below 10% of
 maximum HP, they retreat instead of melee, shooting, or pursuit while the player
@@ -12404,6 +12414,8 @@ other ground objects; opening uses seeded RNG and cannot be repeated after a
 save/load. The additional guard rolls alter world-generation and replay RNG.
 Only gear artifact names omit the leading `The`; non-gear names retain it.
 Current-version save fixtures are refreshed without old-save compatibility.
+
+Replay version 73 adds the seeded Thief roll when a Schpukus spawns.
 
 Version 72 increases the Death Bolt selection weight within ordinary spell
 choices, altering replay RNG outcomes. Trap fatality messages now follow the

@@ -371,10 +371,8 @@ The beasts have noticed your slaughter. A Hunting Manticore is tracking you!
 bad trip - all enemies are listed as stronger than they actually are
 
 🏃 Add the Coward ability:
-
-👹 Similar to Flee, but monsters can flee even at full HP.
-
-👻 Schpukus could have this ability.
+Similar to Flee, but monsters can flee even at full HP.
+Schpukus could have this ability.
 
 🚪 Monsters with this ability should be able to open doors and flee through them.
 

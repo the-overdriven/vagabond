@@ -2263,6 +2263,21 @@
     return {damage, broken, lootKind: broken ? target.crate.lootKind : null}
   }
 
+  function tryReleaseCrateSchpukus(x, y) {
+    if (!worldIsNight() || !chance(WORLD_GEN_CONFIG.dungeons.dwarvenRuins.crates.nightSchpukusChance)) return
+    const template = ENEMY_TEMPLATE_BY_NAME.Schpukus
+    const spot = {x, y}
+    if (!enemyTileOpen(template, x, y)) return
+    const source = {level: currentZ, levelKind: currentLevelKind(), caveIndex: currentCave}
+    const enemy = summonedEnemyDraft(template, source, spot)
+    if (chance(0.5)) enemy.abilities.push('thief')
+    enemy.aware = false
+    enemy.summonedTurn = turnCount + 1
+    addEnemy(enemy)
+    occupied.add(keyXY(x, y))
+    log('A Schpukus scrambles out of the broken crate!', 'bad')
+  }
+
   // One authoritative mutation for stones on a *specific* global Z level.
   // Never synthesize a separate dungeon or touch legacy Crypt at z:-2 when
   // modifying the chain map. The local cave masks mirror that same cell.
@@ -6743,9 +6758,27 @@
       equipmentLog(`${e.name} has equipped ${artifactDisplayName(item)}.`,[item],'bad')
   }
 
+  function cowardWantsToFlee(e) {
+    return enemyHasAbility(e, 'coward') &&
+      (e.cowardEncounter === 'flee' || e.hp < ArtifactOmens.enemyMaxHp(e) * 0.10)
+  }
+
+  function checkCowardDetection(e, distance, aggroRange) {
+    if (!enemyHasAbility(e, 'coward')) return
+    if (distance > aggroRange) {
+      e.cowardEncounter = null
+      return
+    }
+    if (e.cowardEncounter || playerHiddenFromEnemy(e) || !enemyHasSight(e) ||
+        forestConcealsPlayer(e, distance)) return
+    e.cowardEncounter = chance(0.30) ? 'flee' : 'stand'
+    if (e.cowardEncounter === 'flee' && enemyIsVisibleOnMainView(e))
+      log(`The ${e.name} panics and tries to flee!`, 'info')
+  }
+
   function enemyIsFleeing(e) {
     return !ArtifactProfanum.asleep(e) && !e.artifactBound && e.alive !== false && e.hp > 0 && !playerHiddenFromEnemy(e) &&
-      (enemyTheftEscapeActive(e) ||
+      (enemyTheftEscapeActive(e) || cowardWantsToFlee(e) ||
       (e.hp < ArtifactOmens.enemyMaxHp(e) * 0.10 && enemyHasAbility(e, 'flee')))
   }
 
@@ -6783,10 +6816,25 @@
       log(`${target.name} is alarmed by the fleeing ${sourceSpecies}.`, 'bad')
   }
 
+  function alertEnemiesFromFlee(e) {
+    if (!enemyHasAbility(e, 'coward')) {
+      alertDwarvenRuinsEnemiesFromFlee(e)
+      return
+    }
+    for (const target of enemies) {
+      if (target === e || !target.alive || !presentOnCurrentLevel(target) ||
+          Math.max(Math.abs(target.x - e.x), Math.abs(target.y - e.y)) > ALARM_TRIGGER_RANGE ||
+          !enemyHasSight(e, target)) continue
+      if (alarmEnemy(target) && enemyIsVisibleOnMainView(target))
+        log(`${target.name} is alarmed by the fleeing ${e.name}.`, 'bad')
+    }
+  }
+
   function tryWoundedEnemyFlee(e, immediate = false) {
     if (ArtifactProfanum.cannotAct(e) || !enemyIsFleeing(e)) return false
     if (e.bowEvasion?.kind === 'loot' || (e.bowEvasion?.kind === 'thief' && equippedShortBow())) return advanceBowEvasion(e)
-    const destination = enemyEscapeDestination(e)
+    const destination = enemyEscapeDestination(e) ||
+      (enemyHasAbility(e, 'coward') ? bowEvasionPath(e, 'coward')?.[0] : null)
     // A thief boxed against a wall may flank via a short, committed side
     // route. Without that route, the monster fights instead of pacing back.
     if (!destination) {
@@ -6796,7 +6844,10 @@
     }
     e.aware = !playerHiddenFromEnemy(e)
     if (!immediate && chance(0.10)) return true // Hesitation consumes the whole action.
-    if (enemyOpenDoorInsteadOfMove(e, destination.x, destination.y)) return true
+    if (enemyOpenDoorInsteadOfMove(e, destination.x, destination.y)) {
+      if (enemyHasAbility(e, 'coward')) alertEnemiesFromFlee(e)
+      return true
+    }
     const fromX = e.x, fromY = e.y
     occupied.delete(keyXY(e.x, e.y))
     e.x = destination.x; e.y = destination.y
@@ -6811,7 +6862,7 @@
     }
     leaveBeastTrack(e, fromX, fromY)
     finishEnemyMove(e, fromX, fromY)
-    if (e.alive) alertDwarvenRuinsEnemiesFromFlee(e)
+    if (e.alive) alertEnemiesFromFlee(e)
     return true
   }
 
@@ -8512,8 +8563,8 @@
   }
 
   function enemyCanOpenDungeonDoor(e, x, y) {
-    return !!e?.humanoid && !enemyHasAbility(e, 'ethereal') &&
-      isClosedDungeonDoorTile(map[y]?.[x])
+    return isClosedDungeonDoorTile(map[y]?.[x]) && !enemyHasAbility(e, 'ethereal') &&
+      (!!e?.humanoid || (enemyHasAbility(e, 'coward') && enemyIsFleeing(e)))
   }
 
   function enemyCanPathThrough(e, x, y) {
@@ -8777,7 +8828,7 @@
       if (node.path.length>=limit) continue
       for (const [dx,dy] of DIRS8) {
         const x=node.x+dx,y=node.y+dy,k=keyXY(x,y)
-        if (visited.has(k) || !enemyTileOpen(e,x,y) || !enemyCanTraverse(e,x,y) ||
+        if (visited.has(k) || !enemyTileOpen(e,x,y) || (kind !== 'coward' && !enemyCanTraverse(e,x,y)) ||
             (currentZ===0 && npcs.some(n=>n.x===x&&n.y===y)) ||
             distance(x,y)<startDist-1) continue
         visited.add(k)
@@ -8812,7 +8863,7 @@
     }
     leaveBeastTrack(e,fromX,fromY)
     finishEnemyMove(e,fromX,fromY)
-    if (e.alive && (e.stolenItem || e.stolenGold > 0 || enemyIsFleeing(e))) alertDwarvenRuinsEnemiesFromFlee(e)
+    if (e.alive && (e.stolenItem || e.stolenGold > 0 || enemyIsFleeing(e))) alertEnemiesFromFlee(e)
     if (e.bowEvasion?.path.length===0) {
       e.bowEvasion=null
       e.bowEvasionSpent=true
@@ -10260,6 +10311,7 @@
     alarmEnemy(e)
     logEnemySpotting(e,true)
     announceInspiredLeader(e)
+    checkCowardDetection(e, distance, aggroRange)
     tryTriggerCollectiveMind(e)
     tryEnemySummon(e)
   }
@@ -10412,6 +10464,11 @@
       // or alarmed beast retains normal retaliation and pursuit behavior.
       if (trollingActive && dist <= effectiveAggroRange(e) && enemyHasSight(e) &&
           !AdaptivePlayerTrolling.beastMayInitiateCombat(e)) continue
+      if (enemyHasAbility(e, 'coward')) {
+        const range = effectiveAggroRange(e)
+        checkCowardDetection(e, dist, range)
+        if (dist <= range && cowardWantsToFlee(e) && tryWoundedEnemyFlee(e)) continue
+      }
       // Retaliation outranks fear and a blocked melee approach. The southern
       // prison-gallery kobold can shoot through bars but cannot cross them.
       // A mode switch consumes its whole turn, exactly like ordinary shooting.
@@ -10510,7 +10567,7 @@
         if (tryEnemySpell(e)) continue
         if (tryEnemyVanish(e)) continue
         if (tryEnemyTheft(e)) continue
-        if (tryWoundedEnemyFlee(e)) continue
+        if (!cowardWantsToFlee(e) && tryWoundedEnemyFlee(e)) continue
         if (tryEnemySummon(e)) continue
         if (tryEnemyWrestle(e)) continue
         if (enemyAttackPlayer(e)) return
@@ -10523,7 +10580,7 @@
           !forestConcealsPlayer(e, dist)) {
         if (tryTriggerCollectiveMind(e) && takeCollectiveMindRetreatTurn(e)) continue
         if (tryEnemyConsumableHealing(e)) continue
-        if (tryWoundedEnemyFlee(e)) continue
+        if (!cowardWantsToFlee(e) && tryWoundedEnemyFlee(e)) continue
         if (tryEnemyHealSelf(e)) continue
         if (tryEnemyGazeOrWail(e)) continue
         if (tryEnemySpell(e)) continue
@@ -13837,6 +13894,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       if (result) alarmEnemiesFromCrateStrike(nx, ny)
       if (result?.broken) {
         log('You smash dwarven crate into pieces.', 'good')
+        tryReleaseCrateSchpukus(nx, ny)
       } else if (result) log(`You strike the dwarven crate with your ${weapon.name}.`, 'info')
       enemyTurn()
       npcTurn()
@@ -19734,6 +19792,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       ${enemyHasAbility(e, 'invisibility') ? `<div class="pfx">${enemyAbilityDisplayName('invisibility')} · ${enemyInvisibleActive(e) ? `${e.invisibleUntilTurn - turnCount}t remaining` : turnCount < e.invisibilityReadyTurn ? `cooldown ${e.invisibilityReadyTurn - turnCount}t` : 'ready'}</div>` : ''}
       ${e.prefix !== 'Champion' && inspiringChampionFor(e) ? '<div class="pfx" style="color:#ebcc69">Inspired · +2 ATK, +1 DEF</div>' : ''}
       ${terrainHtml}
+      ${enemyHasAbility(e, 'coward') ? '<div class="pfx">Coward</div>' : ''}
       ${naturallySleeping(e) ? '<div class="pfx">Sleeping · AGGRO ×0.5 · grounded</div>' : ArtifactProfanum.asleep(e) ? '<div class="pfx">Sleeping · grounded</div>' : ''}
       ${enemyCarrionInstinctActive(e) ? '<div class="crit">Carrion Instinct · active (+1 AGGRO, +25% ATK)</div>' : ''}
       ${boostHtml}${critHtml}${gangPower > 0 ? `<div class="crit" style="color:#d9b879">gang power (+${gangPower} ATK)</div>` : ''}${enemyIsFleeing(e) ? '<div class="crit" style="color:#d9b879">Fleeing</div>' : ''}${enemyIsEnraged(e) ? '<div class="crit" style="color:#e0473f">Enraged (ATK +25%)</div>' : ''}${e.alarmed ? '<div class="crit" style="color:#e0473f">Alarmed (AGGRO +2)</div>' : ''}${equipmentHtml}

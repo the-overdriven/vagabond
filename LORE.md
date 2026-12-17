@@ -273,6 +273,9 @@ Minotaur is a formidable humanoid creature found in hills, forests and Dwarven R
 ### Ogre
 Ogre is a formidable humanoid creature found in hills, grasslands, forests and Dwarven Ruins. Ogre can knock opponents backward with powerful blows.
 
+### Schpukus
+Schpukus is a nocturnal humanoid that hides in dwarven crates. When startled, it may bolt through the ruins and raise the alarm. It can turn invisible, and some Schpukuses steal from unwary adventurers.
+
 ### Skerva
 Skerva is a formidable humanoid creature found in snowy wilderness. Skerva is uncommon, very swift and lightly protected. Skerva can become invisible and can evade incoming blows.
 

@@ -24,6 +24,7 @@
     "evades": 7,
     "exposed": 0,
     "flee": 2,
+    "coward": 2,
     "fly": 5,
     "gangPower": 8,
     "haste": 12,
