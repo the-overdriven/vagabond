@@ -11788,8 +11788,13 @@ and ordinary pickup cannot exceed five carried; excess dropped bundles stay on
 the ground. Flint can also be found while completing boulders (2.5%), ordinary
 sand digging (0.5%) and opening chests (0.5%).
 
-Configured fixed stock includes a **Two-handed Sword for 600g**. The initial
-assortment also includes a random enchanted low-tier weapon, a tier-1 shield
+Starting plain weapon stock is one weapon per tier from 1 to 4: **Short Bow
+(300g)**, one random tier-2 weapon (**200g**), one random tier-3 weapon
+(**367g**) and **Two-handed Sword (600g)**. Each random slot is drawn
+uniformly from the exact catalog tier once per new world, without an enchantment
+roll. Tier-2 and tier-3 prices scale from the 600g tier-4 sword using the
+standard tier resale values, rounded to whole gold. No tier-5 weapon is
+guaranteed. The initial assortment also includes a random enchanted low-tier weapon, a tier-1 shield
 and a tier-1 armor. All ordinary equipment is finite stock. Purchases remove
 individual pieces; normal save loads, replay initialization and restoration of
 live state after playback preserve the saved assortment without generating or
@@ -11916,7 +11921,9 @@ The common household starting-weapon value and modifier purchase increment are
 configured in `loot_tables.json`.
 
 Initial values preserve the prior pricing: ordinary base purchase values are
-generally twice the existing sell value, except fixed village shop goods whose catalog values match their standard shop prices (Identification 100g, Invisibility 200g, Two-handed Sword 600g); gear modifiers add 10g per modifier point to
+generally twice the existing sell value, with exceptions such as Identification
+(100g), Invisibility (200g) and the Two-handed Sword (600g); gear modifiers
+add 10g per modifier point to
 purchase value while continuing to add 5g per point to sell value. Starting
 household weapons cost 4g and sell for 2g; household weapons generated as
 ordinary tier-1 loot under the relevant world trait retain their 30g base value.
@@ -11974,9 +11981,10 @@ fixed prices are configuration data, not hard-coded in `itemSellValue()`.
 Fixed merchant weapons use `base` as a reference into
 `content/gear_weapons.json`; combat stats are not duplicated in merchant
 configuration. The guaranteed Two-handed Sword therefore inherits the
-canonical tier-4 definition (11 ATK, 2 GRACE, two-handed), and its canonical base value is 600g, matching the fixed shop price. If a
-configured weapon name cannot be resolved, the item is skipped and a warning
-is written to the console. `ensureMerchantStock()` is called only during new
+canonical tier-4 definition (11 ATK, 2 GRACE, two-handed), and its 600g base
+value matches its initial shop price. If a configured weapon name cannot be resolved,
+the item is skipped and a warning is written to the console. 
+`ensureMerchantStock()` is called only during new
 world generation, before the starting replay snapshot; saved stock is restored
 as recorded, including the attributes and prices of buyback items.
 

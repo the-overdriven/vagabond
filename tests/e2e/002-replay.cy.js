@@ -258,9 +258,9 @@ describe('Catalog food through save and replay', () => {
       useBerries(player.inventory.findIndex(it => it.kind === 'berries'))
       useFish(player.inventory.findIndex(it => it.kind === 'fish'))
       const gear = merchantStock.filter(it => it.merchantMagicLowTier ||
-        (it.kind === 'weapon' && ['Two-handed Sword', 'Short Bow'].includes(it.base)) ||
+        (it.kind === 'weapon' && !it.mod && !it.merchantSold) ||
         (['shield', 'armor'].includes(it.kind) && it.tier === 1))
-      if (gear.length !== 5) throw new Error('Missing initial merchant gear')
+      if (gear.length !== 7) throw new Error('Unexpected initial merchant gear count')
       for (const it of gear) buyItem(it)
       if (gear.some(it => merchantStock.includes(it))) throw new Error('Purchased gear still stocked')
     `))
@@ -268,7 +268,7 @@ describe('Catalog food through save and replay', () => {
     cy.window().then(win => {
       expect(win.eval('player.berryRegenTurns')).to.equal(248)
       expect(win.eval('replayData.actions.slice(0,2).map(a => a.action)')).to.deep.equal(['berries', 'fish'])
-      expect(win.eval("replayData.actions.slice(2).map(a => a.type)")).to.deep.equal(Array(5).fill('buy'))
+      expect(win.eval("replayData.actions.slice(2).map(a => a.type)")).to.deep.equal(Array(7).fill('buy'))
       expected = win.eval('JSON.stringify({inventory: player.inventory, regen: player.berryRegenTurns, turns: turnCount})')
       expectedStock = win.eval('JSON.stringify(merchantStock)')
       expectedGold = win.eval('player.gold')

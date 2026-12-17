@@ -238,7 +238,7 @@ At night, floating crates visible through the fog of war appear to rest on top o
 
 💎 Merchants sell only one unidentified artifact. Weren't they supposed to sell one trinket artifact and one equipment artifact?
 
-⚔️ Merchants could sell more non-magical weapons of different tiers.
+✅ ⚔️ Village Merchant stocks one non-magical weapon per tier from 1 to 4, with random tier-2 and tier-3 picks.
 
 🩸 Check whether the following combat message ordering issue still exists:
 

@@ -256,8 +256,11 @@ describe('Vagabond smoke test', () => {
         const stock = Object.fromEntries(merchantStock
           .filter(i => ['homecomingscroll','idscroll','scrollOfInvisibility'].includes(i.kind))
           .map(i => [i.kind, i.count]))
-        const sword = merchantStock.find(i => i.kind === 'weapon' && i.base === 'Two-handed Sword')
-        return {npcDistances, stock, swordPrice:sword?.merchantPrice}
+        const weapons = merchantStock.filter(i => i.kind === 'weapon' && !i.mod && !i.merchantSold)
+          .sort((a, b) => a.tier - b.tier)
+          .map(i => ({tier:i.tier, base:i.base, price:itemBuyValue(i), resale:itemSellValue(i),
+            catalogTier:WEAPONS.find(base => base.name === i.base)?.tier}))
+        return {npcDistances, stock, weapons}
       })()`)
       for (const npc of state.npcDistances) {
         expect(npc.tile, npc.name + ' terrain').not.to.be.oneOf(['river', 'water'])
@@ -266,7 +269,15 @@ describe('Vagabond smoke test', () => {
       expect(state.stock.homecomingscroll).to.equal(12)
       expect(state.stock.idscroll).to.equal(12)
       expect(state.stock.scrollOfInvisibility).to.equal(3)
-      expect(state.swordPrice).to.equal(600)
+      expect(state.weapons.map(w => [w.tier, w.price])).to.deep.equal([
+        [1, 300], [2, 200], [3, 367], [4, 600],
+      ])
+      expect(state.weapons[0].base).to.equal('Short Bow')
+      expect(state.weapons[3].base).to.equal('Two-handed Sword')
+      for (const weapon of state.weapons) {
+        expect(weapon.catalogTier, weapon.base).to.equal(weapon.tier)
+        expect(weapon.price, weapon.base).to.be.greaterThan(weapon.resale)
+      }
     })
 
     cy.window().then(win => {

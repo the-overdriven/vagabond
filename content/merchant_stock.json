@@ -13,6 +13,10 @@
       "merchantPrice": 300
     }
   ],
+  "randomWeapons": [
+    {"tier": 2, "merchantPrice": 200},
+    {"tier": 3, "merchantPrice": 367}
+  ],
   "arrows": {
     "kind": "arrows",
     "bundleSize": 10,

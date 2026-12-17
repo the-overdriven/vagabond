@@ -21930,6 +21930,13 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       merchantStock.push(createItem(supply.kind,{merchantPrice:supply.price}))
   }
 
+  function initializeMerchantTierWeapons() {
+    for (const {tier, merchantPrice} of MERCHANT_STOCK_CONFIG.randomWeapons) {
+      const pool = WEAPONS.filter(base => base.tier === tier)
+      merchantStock.push({...baseWeaponItem(pick(pool)), merchantPrice})
+    }
+  }
+
   function ensureMerchantStock() {
     for (const fixedItem of MERCHANT_STOCK_CONFIG.fixedItems) {
       const existing = merchantStock.find(it => it.kind === fixedItem.kind && it.base === fixedItem.base)
@@ -24599,6 +24606,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       ensureMerchantStock()
       initializeMerchantFiniteItems()
       initializeMerchantArtifacts()
+      initializeMerchantTierWeapons()
       stopDeathTransition()
       stopAttackAnimation()
       snapCameraToPlayer()
