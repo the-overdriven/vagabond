@@ -6872,7 +6872,7 @@ changes only presentation, not gear stats or loot odds.
 
 Inventory tabs include All, Weapons, Shields, Armors, Supplies, Artifacts, and
 Other. On mobile, equipment categories use their corresponding icons, Supplies
-uses an apple, and Artifacts uses 🔮 instead of text labels. Supplies lists
+uses an apple, Artifacts uses 🔮, and Other uses 📦 instead of text labels. Supplies lists
 consumable food, herbs, mushrooms, potions, scrolls, and arrows, including raw
 and cooked potatoes.
 Flint and brushwood appear in Other. Other excludes equipment, artifacts and
@@ -6897,9 +6897,9 @@ conversation instead. These layouts do not alter the trade or service
 rules. Merchant trading keeps the **For Sale** and **Your Items** columns
 visible side by side at every screen size. Each column has independent category
 filters on desktop and mobile, using the same categories as the backpack.
-On mobile/touch layouts, trade filters fit one row per column: All uses ♾️,
-Other is hidden (those items remain under All), and buttons/icons are smaller.
-Desktop retains all seven filters. The mobile Supplies apple icon in the
+On mobile/touch layouts, all seven trade filters fit one row per column: All uses
+♾️, Other uses 📦, and buttons/icons are smaller. Desktop uses text labels for
+All and Other. The mobile Supplies apple icon in the
 backpack is smaller to match other icons. Supplies includes consumables; all
 artifact types appear under Artifacts. Gear artifacts
 also appear under their equipment slot. Other excludes artifacts and supplies.

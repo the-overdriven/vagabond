@@ -173,11 +173,12 @@ Clear enough to work on; some tasks still require investigation or substantial i
 
 🟢 Instant
 
+✅ Add an app installation prompt on mobile.
+
 the old map shouldn't show the fisherman, and foraged/dug tiles, it also shouldn't display the snow biome differently than the rest of the surface
 
 when monsters aggro player in forest the tree should become semi-transparent as when hovering over them
 
-✅ Add an app installation prompt on mobile.
 
 👑 Champions should use the same symbol as their followers, but with a slightly different appearance.
 
@@ -203,23 +204,9 @@ when monsters aggro player in forest the tree should become semi-transparent as 
 
 💰 Nerf gold found in chests from 15–30 to 9–30.
 
-👹 Slightly nerf the Ogre: reduce its DEF and lower its HP from 108 to 100.
-
-🪨 Flintstone should be sellable.
-
 🗡️ Lance icon is too short?
 
 ⌨️ "Press F" - reword to make compatible with mobile.
-
-🧱 Remove the "Reinforced Labyrinth Stone" tooltip.
-
-💬 Replace: and flees in terror -> and jumps away in terror
-
-🚪 Remove "dwarven" from: You open the dwarven door.
-
-📊 In enemy tooltips, do not display up/down arrows next to enemy stats. The modifiers listed under terrain are sufficient. Didn't we already implement this?
-
-📱 Add an "Other" emoji for mobile, both in the trading interface (and to inventory, if missing)
 
 🌿 Why does the Labyrinth chest contain healing herbs? + add teleport in the Labyrinth that returns the player to the front of the Tower, outside it.
 
@@ -500,6 +487,10 @@ Resolve the design questions in each item before implementation.
 
 ## DONE
 
+- ✅ 👹 Reduce the Ogre’s base HP from 108 to 100 and DEF from 6 to 5.
+
+- ✅ 📱 Use 📦 for Other in mobile inventory and both trade columns.
+
 - ✅ 🩸 Show a red, rising “Ambush!” banner when a forest or cave-exit ambush actually occurs, matching the “Found!” animation.
 
 - ✅ 🖱️ Preload and decode the sword, arrow, and disabled-arrow cursors before gameplay so no crosshair flashes on first hover.
@@ -666,7 +657,7 @@ Resolve the design questions in each item before implementation.
 
 - ✅ 🌱 Make Rooted prevent movement only, allowing item use.
 
-- ✅ 🚪 Change “You open the dwarven door.” to “You open the door.”fffff
+- ✅ 🚪 Change “You open the dwarven door.” to “You open the door.”
 
 - ✅ 📖 On z:-5, spawn a monster the player has yet to kill, based on the bestiary. Exclude mine monsters and ultra-rare monsters. Decide what happens if no species qualifies.
 

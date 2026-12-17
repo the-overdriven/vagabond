@@ -432,7 +432,7 @@ describe('Non-gear item catalog', () => {
     cy.viewport(1440, 900)
     beginNewGame('Trade Categories Tester')
     cy.window().then(win => win.eval(`
-      player.inventory = [createItem('arrows', {count:4}), createItem('amber')]
+      player.inventory = [createItem('arrows', {count:4}), createItem('amber'), createItem('flint')]
       toggleTrade(true)
     `))
     cy.get('#tradePanel').should('have.attr', 'data-trade-mode', 'merchant')
@@ -481,7 +481,7 @@ describe('Non-gear item catalog', () => {
     cy.get('#invOverlay .inv-tab.active').should('have.length', 1)
     cy.get('#tradeSellFilters [data-trade-filter="all"]').should('have.attr', 'aria-pressed', 'true').and('have.class', 'active')
     cy.get('#tradeSellList').should('contain.text', 'Amber').and('contain.text', 'Arrows')
-    cy.get('#tradeSellFilters [data-trade-filter="other"]').click()
+    cy.get('#tradeSellFilters .trade-other-label').should('be.visible').click()
     cy.get('#tradeSellList').should('contain.text', 'Amber').and('not.contain.text', 'Arrows')
     cy.get('#tradeBuyFilters .inv-tab.active').should('have.length', 1)
     cy.get('#tradeSellFilters .inv-tab.active').should('have.length', 1)
@@ -501,8 +501,15 @@ describe('Non-gear item catalog', () => {
     cy.get('#tradePanel [data-trade-col="buy"]').should('be.visible')
     cy.get('#tradePanel [data-trade-col="sell"]').should('be.visible')
     cy.viewport(320, 800)
-    cy.get('#tradeBuyFilters [data-trade-filter="other"]').should('not.be.visible')
-    cy.get('#tradeSellFilters [data-trade-filter="other"]').should('not.be.visible')
+    for (const id of ['tradeBuyFilters', 'tradeSellFilters']) {
+      cy.get(`#${id} .trade-other-label`).should('not.be.visible')
+      cy.get(`#${id} .trade-other-emoji`).should('be.visible').and('contain.text', '📦').click()
+      cy.get(`#${id} [data-trade-filter="other"]`).should('have.attr', 'aria-pressed', 'true')
+    }
+    cy.get('#tradeBuyList').should('contain.text', 'Flint Stone')
+    cy.get('#tradeSellList').should('not.contain.text', 'Arrows')
+    cy.contains('#tradeSellList .invitem', 'Flint Stone').contains('button', 'Sell for 50g').click()
+    cy.get('#tradeSellList').should('not.contain.text', 'Flint Stone')
     cy.get('#tradeBuyFilters [data-trade-filter="all"]').should('contain.text', '♾️')
     cy.window().then(win => {
       const suppliesApple=win.document.querySelector('#invTabs [data-tab="supplies"] .inv-tab-apple')

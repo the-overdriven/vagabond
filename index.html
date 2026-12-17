@@ -125,7 +125,7 @@
     #tradePanel .trade-filters .inv-tab { display:inline-flex; align-items:center; justify-content:center; min-height:30px; min-width:31px; padding:4px 6px; }
     #tradePanel .trade-filter-icon { width:19px; height:19px; object-fit:contain; }
     #tradePanel .trade-filter-apple { font-size:19px; line-height:19px; }
-    #tradePanel .trade-all-infinity { display:none; }
+    #tradePanel .trade-all-infinity, #tradePanel .trade-other-emoji { display:none; }
     #tradePanel[data-trade-mode="merchant"] .trade-filters { display:flex; gap:4px; flex-wrap:wrap; margin:6px 0 8px; flex:0 0 auto; }
     @media (max-width: 720px), (pointer: coarse) {
       #tradePanel[data-trade-mode="merchant"] { box-sizing:border-box; padding-inline:8px; }
@@ -134,7 +134,8 @@
       #tradePanel .trade-filters .inv-tab { flex:0 1 auto; min-width:0; min-height:23px; padding:1px 2px; letter-spacing:0; }
       #tradePanel .trade-filter-icon { width:14px; height:14px; }
       #tradePanel .trade-filter-apple { font-size:14px; line-height:16px; }
-      #tradePanel .trade-all-label, #tradePanel .trade-filters [data-trade-filter="other"] { display:none; }
+      #tradePanel .trade-all-label, #tradePanel .trade-other-label { display:none; }
+      #tradePanel .trade-other-emoji { display:inline; font-size:14px; line-height:16px; }
       #tradePanel .trade-all-infinity { display:inline; font-size:18px; line-height:17px; }
     }
     .npc-question-form textarea { width: 100%; box-sizing: border-box; padding: 10px; font: inherit; font-size: 16px; color: var(--parchment); background: #291d13; border: 1px solid var(--border); border-radius: 4px; resize: none; overflow-y: auto; overflow-wrap: anywhere; }
@@ -299,7 +300,7 @@
           <button class="inv-tab" data-tab="armor" type="button" aria-label="Armors"><span class="inv-tab-label">Armors</span><img class="inv-tab-mobile" src="img/icons/armor.svg" alt="" aria-hidden="true"></button>
           <button class="inv-tab" data-tab="supplies" type="button" aria-label="Supplies"><span class="inv-tab-label">Supplies</span><span class="inv-tab-mobile inv-tab-apple" aria-hidden="true">🍎</span></button>
           <button class="inv-tab" data-tab="artifact" type="button" aria-label="Artifacts"><span class="inv-tab-label">Artifacts</span><span class="inv-tab-mobile inv-tab-apple" aria-hidden="true">🔮</span></button>
-          <button class="inv-tab" data-tab="other" type="button">Other</button>
+          <button class="inv-tab" data-tab="other" type="button" aria-label="Other items"><span class="inv-tab-label">Other</span><span class="inv-tab-mobile inv-tab-other" aria-hidden="true">📦</span></button>
         </div>
         <div class="invlist" id="invList"></div>
         <details class="stats-details">
@@ -415,7 +416,7 @@
               <button class="inv-tab" type="button" data-trade-filter="armor" aria-pressed="false" aria-label="Armors" title="Armors"><img class="trade-filter-icon" src="img/icons/armor.svg" alt="" aria-hidden="true"></button>
               <button class="inv-tab" type="button" data-trade-filter="supplies" aria-pressed="false" aria-label="Supplies" title="Supplies"><span class="trade-filter-apple" aria-hidden="true">🍎</span></button>
               <button class="inv-tab" type="button" data-trade-filter="artifact" aria-pressed="false" aria-label="Artifacts" title="Artifacts"><span class="trade-filter-apple" aria-hidden="true">🔮</span></button>
-              <button class="inv-tab" type="button" data-trade-filter="other" aria-pressed="false" title="Other items">Other</button>
+              <button class="inv-tab" type="button" data-trade-filter="other" aria-pressed="false" aria-label="Other items" title="Other items"><span class="trade-other-label">Other</span><span class="trade-other-emoji" aria-hidden="true">📦</span></button>
             </div>
             <div class="invlist" id="tradeBuyList">
               <div class="invitem"><span class="nm empty-message">He has nothing to sell yet. Check back later.</span>
@@ -431,7 +432,7 @@
               <button class="inv-tab" type="button" data-trade-filter="armor" aria-pressed="false" aria-label="Armors" title="Armors"><img class="trade-filter-icon" src="img/icons/armor.svg" alt="" aria-hidden="true"></button>
               <button class="inv-tab" type="button" data-trade-filter="supplies" aria-pressed="false" aria-label="Supplies" title="Supplies"><span class="trade-filter-apple" aria-hidden="true">🍎</span></button>
               <button class="inv-tab" type="button" data-trade-filter="artifact" aria-pressed="false" aria-label="Artifacts" title="Artifacts"><span class="trade-filter-apple" aria-hidden="true">🔮</span></button>
-              <button class="inv-tab" type="button" data-trade-filter="other" aria-pressed="false" title="Other items">Other</button>
+              <button class="inv-tab" type="button" data-trade-filter="other" aria-pressed="false" aria-label="Other items" title="Other items"><span class="trade-other-label">Other</span><span class="trade-other-emoji" aria-hidden="true">📦</span></button>
             </div>
             <div class="invlist" id="tradeSellList"></div>
           </div>
