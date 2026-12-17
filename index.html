@@ -196,11 +196,12 @@ more difficult:
     @keyframes loading-spin { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { .loading-skull { animation-duration: 12s; } }
 
-    #pwaInstallDialog { box-sizing: border-box; width: min(24rem, calc(100% - 32px)); padding: 20px; border: 1px solid var(--border); border-radius: 8px; background: #120d09; color: var(--parchment); }
-    #pwaInstallDialog::backdrop { background: rgba(5, 4, 3, .8); }
-    #pwaInstallDialog h2 { margin: 0; color: var(--ember-bright); }
-    .pwa-install-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-    .pwa-install-actions .slbtn { min-height: 44px; }
+    .pwa-dialog { box-sizing: border-box; width: min(24rem, calc(100% - 32px)); padding: 20px; border: 1px solid var(--border); border-radius: 8px; background: #120d09; color: var(--parchment); }
+    .pwa-dialog::backdrop { background: rgba(5, 4, 3, .8); }
+    .pwa-dialog h2 { margin: 0; color: var(--ember-bright); }
+    .pwa-dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pwa-dialog-actions .slbtn { min-height: 44px; }
+    #pwaExitNotice { position: fixed; z-index: 100001; bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; background: #120d09; color: var(--parchment); pointer-events: none; }
 
     /* Fallback for browsers without Web Animations. Normal eruptions animate
        the visible canvas directly while keeping its desktop centering. */
@@ -314,15 +315,25 @@ more difficult:
   <span class="loading-skull" aria-hidden="true">💀</span>
   <span id="loadingText">Loading...</span>
 </div>
-<dialog id="pwaInstallDialog" aria-labelledby="pwaInstallTitle" aria-describedby="pwaInstallDescription">
+<dialog class="pwa-dialog" id="pwaInstallDialog" aria-labelledby="pwaInstallTitle" aria-describedby="pwaInstallDescription">
   <h2 id="pwaInstallTitle">Install Vagabond</h2>
   <p id="pwaInstallDescription">Add Vagabond to your home screen to play it as an app.</p>
-  <div class="pwa-install-actions">
+  <div class="pwa-dialog-actions">
     <button class="slbtn" id="btnPwaInstall" type="button">Install</button>
     <button class="slbtn" id="btnPwaInstallDismiss" type="button" autofocus>Not now</button>
   </div>
 </dialog>
 <script src="src/pwaInstall.js"></script>
+<dialog class="pwa-dialog" id="pwaExitDialog" closedby="none" aria-labelledby="pwaExitTitle" aria-describedby="pwaExitDescription">
+  <h2 id="pwaExitTitle">Leave Vagabond?</h2>
+  <p id="pwaExitDescription">Unsaved progress may be lost.</p>
+  <div class="pwa-dialog-actions">
+    <button class="slbtn" id="btnPwaKeepPlaying" type="button" autofocus>Keep playing</button>
+    <button class="slbtn" id="btnPwaAllowExit" type="button">Leave anyway</button>
+  </div>
+</dialog>
+<p id="pwaExitNotice" role="status" hidden>Press Back again to leave Vagabond.</p>
+<script src="src/pwaExit.js"></script>
 <div id="root">
   <div id="hud">
     <div class="stat">LVL <b id="hLvl">1</b></div>
@@ -13045,7 +13056,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   for (const type of ['click', 'keydown', 'pointerdown', 'pointerup', 'touchstart', 'touchend', 'wheel', 'drop', 'dragover', 'change', 'submit']) {
     window.addEventListener(type, event => {
       if (document.getElementById('loadingOverlay').hidden) return
-      if (event.target?.closest?.('#pwaInstallDialog[open]')) return
+      if (event.target?.closest?.('.pwa-dialog[open]')) return
       event.preventDefault()
       event.stopImmediatePropagation()
     }, {capture: true, passive: false})
@@ -24193,7 +24204,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   // status strip receive input, but don't let another UI action interleave.
   function guardRushPointerAction(ev) {
     if (!player.wayfaring.rush || AdaptivePlayerTrolling.pendingDebtCollector()) return
-    if (ev.target.closest?.('#game, .dpad button[data-dx], #playerStatuses, .audio-menu')) return
+    if (ev.target.closest?.('#game, .dpad button[data-dx], #playerStatuses, .audio-menu, #pwaExitDialog[open]')) return
     ev.preventDefault()
     ev.stopImmediatePropagation()
   }
@@ -24396,6 +24407,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   function openRaceSelect() {
     raceOpen = true
+    window.VagabondExit?.disarm()
     document.getElementById('btnSave').style.display = 'none'
     cycleRaceBackdrop()
     buildRaceGrid()
@@ -24419,6 +24431,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   function closeRaceSelect() {
     raceOpen = false
+    window.VagabondExit?.arm()
     document.getElementById('btnSave').style.display = ''
     document.getElementById('raceOverlay').classList.remove('show')
     updateMobileForageAvailability()
@@ -24907,6 +24920,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   // Keep save/load, crash report and browser shortcuts available.
   function guardLostCanvasInput(event) {
     if (!gameCanvasLost) return
+    if (event.target?.closest?.('#pwaExitDialog[open]')) return
     if (event.target?.closest?.('#btnSave, #btnLoad, #fileLoad, #btnCrashReport')) {
       // Let the native activation generate a click, not a game shortcut.
       if (event.type === 'keydown') event.stopImmediatePropagation()
