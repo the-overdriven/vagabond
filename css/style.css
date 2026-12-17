@@ -1732,6 +1732,29 @@ body:has(#raceOverlay.show) #hud .stat:not(.stat-actions) {
   overflow-y: auto;
 }
 
+.pwa-install-banner:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #120d09;
+  color: var(--parchment);
+}
+
+.pwa-install-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pwa-install-actions .slbtn {
+  min-height: 44px;
+}
+
 #raceName {
   background: #120d09;
   border: 1px solid var(--border);

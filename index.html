@@ -374,6 +374,13 @@ more difficult:
     <div class="overlay" id="raceOverlay">
       <div class="panelbox">
         <h2>Choose Your Blood</h2>
+        <div class="pwa-install-banner" id="pwaInstallBanner" hidden>
+          <span>Add Vagabond to your home screen.</span>
+          <div class="pwa-install-actions">
+            <button class="slbtn" id="btnPwaInstall" type="button">Install Vagabond</button>
+            <button class="slbtn" id="btnPwaInstallDismiss" type="button">Not now</button>
+          </div>
+        </div>
         <div class="race-namerow">
           <label for="raceName" class="field-label">NAME</label>
           <div class="race-name-controls">
@@ -2517,6 +2524,7 @@ more difficult:
   }
 
 </script>
+<script src="src/pwaInstall.js"></script>
 <script src="src/pwaUpdates.js"></script>
 <script src="src/caveSilhouettes.js"></script>
 <script src="src/worldGen.js"></script>
