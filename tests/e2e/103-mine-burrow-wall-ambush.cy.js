@@ -181,6 +181,8 @@ describe('Mine creatures: hidden Burrow and Wall Ambush',()=>{
 
   it('awakens the Depth Guardian only after 30 broken mine walls and five safe turns',()=>{
     cy.visit('/')
+    // Regression seed: early layouts fail the tower and traveller route checks.
+    cy.window().then(win=>win.eval('WORLD_SEED = -2037936632; rngState = WORLD_SEED'))
     cy.get('#raceName').clear().type('Depth Guardian Tester')
     cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()

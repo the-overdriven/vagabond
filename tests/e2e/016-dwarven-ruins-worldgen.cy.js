@@ -133,8 +133,9 @@ describe('Persistent Dwarven Ruins stratum', () => {
               if(!dx&&!dy)continue
               const x=stair.x+dx,y=stair.y+dy
               check(level.map[y]?.[x]==='marble','stair has clear adjacent marble '+z+':'+x+','+y)
-              check(!groundItems.some(g=>(g.level??0)===z&&g.x===x&&g.y===y),
-                'stair landing has no initial ground object')
+              const object=groundItems.find(g=>g.level===z&&g.x===x&&g.y===y)
+              check(!object,'stair landing has no initial ground object at '+z+':'+x+','+y+
+                ' (found '+object?.kind+')')
             }
           }
         }

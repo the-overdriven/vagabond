@@ -1049,7 +1049,10 @@ describe('Adaptive Player Trolling', () => {
         check(AdaptivePlayerTrolling.onPlayerMoved(),'hungry monster spawns at the first scheduled check')
         const monster=enemies.find(e=>e.adaptiveEventId==='hungry_monster')
         check(!!monster && monster.baseName==='Ogre','Ogre native to grassland selected')
-        check(monster.hp===86 && monster.maxHp===86 && monster.atk===19 && monster.def===5,
+        const ogre=ENEMY_TEMPLATE_BY_NAME.Ogre
+        const expectedHp=Math.round(ogre.hp*0.8)
+        check(monster.hp===expectedHp && monster.maxHp===expectedHp &&
+          monster.atk===Math.round(ogre.atk*1.2) && monster.def===Math.round(ogre.def*0.8),
           'HP/DEF reduced and ATK boosted from natural stats')
         check(Math.max(Math.abs(monster.x-player.x),Math.abs(monster.y-player.y))>=10,
           'no adjacent surprise spawns')
@@ -1060,7 +1063,7 @@ describe('Adaptive Player Trolling', () => {
         const saved=JSON.parse(JSON.stringify(buildSaveObject()))
         loadGameFromObject(saved,{isReplayInit:true})
         const hunter=enemies.find(e=>e.id===monster.id)
-        check(hunter && hunter.adaptiveEventId==='hungry_monster' && hunter.hp===86,
+        check(hunter && hunter.adaptiveEventId==='hungry_monster' && hunter.hp===expectedHp,
           'hunter and its altered stats survive save/load')
         occupied.delete(keyXY(hunter.x,hunter.y))
         hunter.x=60;hunter.y=60;hunter.homeX=60;hunter.homeY=60

@@ -1533,7 +1533,7 @@
         "remainsFarCandidateBand": 8
       },
       "validation": {
-        "postPopulationWorldRetries": 3
+        "postPopulationWorldRetries": 5
       },
       "timedHazards": {
         "minimumZ": -5,

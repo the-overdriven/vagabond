@@ -2974,7 +2974,9 @@ eight-direction bypass routes, exactly one final-floor artifact, occupied
 throne-hall frontline/support slots, the one-Champion-per-floor budget, the lift
 endpoints and the sealed Deep Mines continuation. Structural floor failures are
 retried by the floor generator; a late population failure discards the world
-attempt and regenerates it, up to **3 configured attempts**. Enemy IDs restart
+attempt and regenerates it, up to **5 configured attempts**, including late
+rejections for unreachable tower sites or missing opposite-edge traveller routes.
+Each attempt starts with the configured, unrotated dimensions. Enemy IDs restart
 for every discarded attempt so the number of retries cannot alter stable IDs or
 replay ordering in the accepted world.
 
@@ -9487,8 +9489,8 @@ drop chances, quest credit or combat timing.
 
 Each generated Dwarven Fort/Ruins floor from **z:-3 through the deepest Ruins
 floor** contains **1–2 loose Life Potions**, selected from reachable, safe,
-unoccupied marble outside the Ruins stair halls. Both arriving and departing
-stair rooms remain empty transit spaces, including during supply placement. The
+unoccupied marble outside the Ruins stair halls and Fort stair landings. Both
+arriving and departing stair rooms remain empty transit spaces, including during supply placement. The
 count is configured under `dwarvenRuins.loot.lifePotionsPerFortFloor`; the
 separate Dwarven Mines are not included. If a populated floor has too few
 safe supply positions, the world is rejected through the existing population

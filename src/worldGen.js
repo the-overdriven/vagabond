@@ -7712,9 +7712,11 @@ function spawnDwarvenRuinsChests() {
 
 function spawnDwarvenFortLifePotions() {
   const range = dungeonPackageConfig('dwarvenRuins')?.loot?.lifePotionsPerFortFloor || [1,2]
-  const floors = [{level:deepLevels[1],z:-3,entry:dwarvenRuin},
-    ...dungeonPackageLevels('dwarvenRuins').map(({level,z})=>({level,z,entry:level.caves?.[0]?.entrances?.[0]}))]
-  for (const {level,z,entry} of floors) {
+  const ruins = dungeonPackageLevels('dwarvenRuins')
+  const floors = [{level:deepLevels[1],z:-3,stairs:[dwarvenRuin, ruins[0]?.level.caves?.[0]?.entrances?.[0]]},
+    ...ruins.map(({level,z})=>({level,z,stairs:level.caves?.[0]?.entrances || []}))]
+  for (const {level,z,stairs} of floors) {
+    const [entry] = stairs
     if (!level?.map || !entry) throw new Error(`Missing Dwarven Fort floor at ${z}`)
     const reachable = DungeonTraps.safeReachable(level.map,entry,
       new Set((level.traps || []).map(t => keyXY(t.trigger.x,t.trigger.y))))
@@ -7722,12 +7724,14 @@ function spawnDwarvenFortLifePotions() {
       ...enemies.filter(e => e.alive && e.level === z),
       ...groundItems.filter(item => item.level === z)
     ].map(item => keyXY(item.x,item.y)))
+    const stairLandings = new Set(stairs.filter(Boolean).flatMap(stair => dwarvenStairLandingKeys(stair.x, stair.y)))
     const stairRooms = (level.rooms || []).filter(room => room.stairRoom)
     const spots=[]
     for (const xy of reachable) {
       const [x,y] = xy.split(',').map(Number)
       if (x<1 || y<1 || x>=MAP_W-1 || y>=MAP_H-1 ||
         level.map[y]?.[x]!=='marble' ||
+        stairLandings.has(xy) ||
         stairRooms.some(room => x > room.x && x < room.x+room.w-1 &&
           y > room.y && y < room.y+room.h-1) ||
         Math.max(Math.abs(x-entry.x),Math.abs(y-entry.y)) < 5 ||

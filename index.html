@@ -24496,10 +24496,6 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     miningLastEchoTurn = -100000
     merchantFortHintGiven = false
     worldKilledSpecies = new Set()
-    // A prior world may have rotated 90/270 degrees; start every new world
-    // with the configured dimensions before allocating any surface or dungeon maps.
-    MAP_W = unrotatedWorldWidth
-    MAP_H = unrotatedWorldHeight
     beastTracks.clear()
     caveSpoor = []
     const validationCfg = WORLD_GEN_CONFIG.dungeons?.dwarvenRuins?.validation || {}
@@ -24507,6 +24503,9 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     let acceptedValidation = null
 
     for (let populationAttempt = 1; populationAttempt <= populationAttempts; populationAttempt++) {
+      // A previous world or rejected attempt may have rotated 90/270 degrees.
+      MAP_W = unrotatedWorldWidth
+      MAP_H = unrotatedWorldHeight
       // A discarded populated world must leave no persistent actor identity or
       // NPC state behind. World generation keeps consuming the seeded RNG, but
       // accepted entity IDs are independent of how many rejected attempts came
