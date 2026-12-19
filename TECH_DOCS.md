@@ -45,6 +45,12 @@ release marker use network-first loading. Cache maintenance affects only
 Vagabond's file caches, never local saves, character records or replay state.
 No manual cache revision is required for GitHub Pages releases.
 
+The character-selection footer and successful manual save/load messages show
+the running build's seven-character commit hash, obtained from the controlling
+service worker. Uncontrolled or local pages show an unknown build identity.
+The displayed hash identifies the running game, not the save format or the
+build that originally created a loaded save.
+
 ---
 
 # 2. Core Game State

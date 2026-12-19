@@ -23,7 +23,7 @@ describe('Compact HUD buttons', () => {
       cy.get('#musicVolume').should('not.be.visible')
       cy.get('.race-footer-actions .music-credits-link').scrollIntoView().should('be.visible').should($link => {
         const link = $link[0]
-        const footer = link.parentElement
+        const footer = link.closest('.race-footer-actions')
         const bounds = link.getBoundingClientRect()
         const row = footer.getBoundingClientRect()
         const style = link.ownerDocument.defaultView.getComputedStyle(link)
@@ -42,6 +42,8 @@ describe('Compact HUD buttons', () => {
           expect(overlaps, `credits overlap ${control.id || control.textContent.trim()}`).to.be.false
         }
       }).and('have.attr', 'href').and('include', '/CREDITS.md')
+      cy.get('#gameBuildVersion').should('be.visible').invoke('text')
+        .should('match', /^Version: (?:[a-f0-9]{7}|unknown)$/i)
       cy.get('#btnSound').should('be.visible').and('have.text', '🔊')
         .and('have.attr', 'aria-expanded', 'false')
       cy.get('#btnSound').click()

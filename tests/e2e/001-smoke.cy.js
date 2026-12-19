@@ -150,7 +150,7 @@ describe('Vagabond smoke test', () => {
     cy.get('#logpanel .good')
       .should('have.length.at.least', 1)
       .first()
-      .should('have.text', 'Game loaded.')
+      .should($entry => expect($entry.text()).to.match(/^Game loaded\. Version: (?:[a-f0-9]{7}|unknown)$/i))
 
     waitForLogIdle()
 

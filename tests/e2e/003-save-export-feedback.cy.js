@@ -42,6 +42,8 @@ describe('Save export and recovery', () => {
       })()`)
       // A browser may accept a click without actually writing any file.
       await win.eval('saveGame()')
+      expect(win.eval('newsHistory.at(-1).text')).to.equal(
+        `Game saved locally. Version: ${win.VAGABOND_BUILD_VERSION}`)
       expect(click).to.have.been.calledOnce
       expect(revokedSaveUrls).to.be.empty
       const first = await win.eval('readRecoverySave()')

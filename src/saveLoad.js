@@ -592,7 +592,7 @@ function saveGame() {
     console.error(err)
   }
   return storeRecoverySave(json, SAVE_VERSION).then(() => {
-    log('Game saved locally.', 'good')
+    log(`Game saved locally. Version: ${self.VAGABOND_BUILD_VERSION}`, 'good')
     if (raceOpen) refreshRecoverySaveButton()
     if (downloadError) {
       log('Save download failed; the local save is available.', 'bad')
@@ -1537,7 +1537,7 @@ function loadGameFromObject(data, opts = {}) {
   updateHud()
   render()
   if (!isReplayInit && !opts.isReplayRestore) {
-    log('Game loaded.', 'good')
+    log(`Game loaded. Version: ${self.VAGABOND_BUILD_VERSION}`, 'good')
     if (replayData && replayData.version !== REPLAY_VERSION)
       log('The saved replay uses incompatible combat rules and cannot be played or extended.', 'info')
   }
