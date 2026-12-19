@@ -314,7 +314,7 @@ function wanderSurfaceBelowTower() {
   for (const e of enemies) if (e.alive && !e.nightDormant && isSurfaceEnemy(e)) blocked.add(keyXY(e.x, e.y))
   for (const e of enemies) {
     if (!e.alive || e.nightDormant || ArtifactOmens.enemyRooted(e) || ArtifactGeomancy.petrified(e) ||
-        ArtifactGeomancy.buried(e) || Frostwalker.stranded(e) ||
+        ArtifactGeomancy.buried(e) || Frostwalker.stranded(e) || e.weaponStunActions > 0 ||
         (e.level ?? 0) !== 0 || (e.levelKind && e.levelKind !== 'surface') ||
         towerContains(e.x, e.y) || e.aware || e.profanumBaitId || ArtifactProfanum.sleeping(e) || e.wallAmbushHidden ||
         e.pendingAbility || enemyWanderMode(e) === false || enemyWanderMode(e) === 'far' ||

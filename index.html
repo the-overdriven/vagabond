@@ -2220,7 +2220,7 @@
   }
 
   function playerBreachAtk() {
-    return Math.max(0, playerAtk())
+    return Math.max(0, playerAtk()) * (meleeWeaponDamageType(player.equip.weapon) === 'blunt' ? 1.25 : 1)
   }
 
   function alarmNearestEnemyFromNoise(x, y, probability, minDistance = 0) {
@@ -5364,6 +5364,10 @@
     enemy.poisonDamageRemaining = Math.max(0, Math.floor(enemy.poisonDamageRemaining || 0))
     enemy.poisonDamagePerTurn = Math.max(0, Math.floor(enemy.poisonDamagePerTurn || 0))
     enemy.poisonAppliedTurn = Number.isInteger(enemy.poisonAppliedTurn) ? enemy.poisonAppliedTurn : -1
+    enemy.weaponStunActions = Math.min(1, Math.max(0, Math.floor(enemy.weaponStunActions || 0)))
+    enemy.bleedDamageRemaining = Math.max(0, Math.floor(enemy.bleedDamageRemaining || 0))
+    enemy.bleedDamagePerTurn = Math.max(0, Math.floor(enemy.bleedDamagePerTurn || 0))
+    enemy.bleedAppliedTurn = Number.isInteger(enemy.bleedAppliedTurn) ? enemy.bleedAppliedTurn : -1
     enemy.theftUsed = enemy.theftUsed === true
     enemy.stolenItem = enemy.stolenItem || null
     enemy.stolenExtraItems = enemy.stolenExtraItems || []
@@ -6680,14 +6684,59 @@
     e.meleeHitXpPending = (e.meleeHitXpPending || 0) + award
   }
 
+  // Weapon affinities are combat rules, not displayed equipment modifiers.
+  function meleeWeaponDamageType(weapon) {
+    return isBreachWeapon(weapon) ? WEAPONS.find(base => base.name === weapon.base)?.dmgType : null
+  }
+
+  function weaponTypeDamageMultiplier(type, enemy) {
+    if (type === 'blunt' && ['undead','construct'].includes(enemy.family)) return 1.15
+    if (type === 'slashing' && enemy.family === 'living' && !enemy.humanoid) return 1.15
+    return 1
+  }
+
+  function weaponTypeHitBonus(type, enemy) {
+    return type === 'piercing' && enemyHasAbility(enemy,'fly') ? .10 : 0
+  }
+
+  function weaponTypeDodgeMultiplier(type, enemy) {
+    return weaponTypeHitBonus(type,enemy) ? 2/3 : 1
+  }
+
+  function weaponTypeDefense(type, defense) {
+    return type === 'piercing' && defense > 0 && chance(.20) ? defense * .75 : defense
+  }
+
+  function applyWeaponTypeHitStatus(enemy, type, damage, glancing) {
+    if (glancing || damage <= 0 || !enemy.alive || enemy.hp <= 0 || enemyImmunityActive(enemy)) return
+    if (type === 'blunt' && !enemy.weaponStunActions && chance(.05)) {
+      enemy.weaponStunActions = 1
+      log(`The ${enemy.name} is stunned!`, 'good')
+      if (enemyIsVisibleOnMainView(enemy)) spawnDamageNumber(enemy.x, enemy.y, 'Stunned!', '#efc77b')
+    } else if (type === 'slashing' && enemy.family === 'living' && chance(.05)) {
+      const maxHp = ArtifactOmens.enemyMaxHp(enemy)
+      enemy.bleedDamageRemaining = monsterPoisonBudget(maxHp)
+      enemy.bleedDamagePerTurn = monsterPoisonDamagePerTurn(maxHp)
+      enemy.bleedAppliedTurn = turnCount
+      log(`The ${enemy.name} is bleeding!`, 'good')
+      if (enemyIsVisibleOnMainView(enemy)) spawnDamageNumber(enemy.x, enemy.y, 'Bleeding!', '#d76c65')
+    }
+  }
+
+  function skipWeaponStunAction(enemy) {
+    if (!enemy.weaponStunActions) return false
+    enemy.weaponStunActions--
+    return true
+  }
+
   function damageRollProfile(atk, def, enemy = null) {
     const mitigatedAtk = atk * 10 / (10 + Math.max(0, def))
     const config = AdaptivePlayerTrolling.unpredictableDamageRange(enemy)
     const volatile = !!config
     const lowerSpread = volatile ? mitigatedAtk * (1 - config.wildDamageMinMultiplier)
-      : Math.max(1, mitigatedAtk * 0.30)
+      : Math.max(1, mitigatedAtk * 0.45)
     const upperSpread = volatile ? mitigatedAtk * (config.wildDamageMaxMultiplier - 1)
-      : Math.max(2, mitigatedAtk * 0.20)
+      : Math.max(2, mitigatedAtk * 0.35)
     return {mitigatedAtk,lowerSpread,upperSpread}
   }
 
@@ -6724,7 +6773,7 @@
       ? Math.ceil(Math.max(playerMaxHp(),fungus.hp) * artifactRule('blood_pact','bonusDamageRate')) : 0
     const hit = rolled => Math.round(Math.max(1,Math.round(rolled)) *
       (strikeMultiplier * (1 + deadeyeBonus)) * crystalMultiplier) + flat
-    return {min:hit(mitigatedAtk-lowerSpread),max:hit(mitigatedAtk+upperSpread)}
+    return {min:hit(mitigatedAtk-lowerSpread),max:hit(Math.ceil(mitigatedAtk+upperSpread-.5))}
   }
 
   function missChance(attackerSpd, defenderSpd) {
@@ -7007,7 +7056,7 @@
   function tryEvadeMeleeAttack(e, {dodgeMultiplier=1,attackerIsPlayer=false,
       message=`The ${e.name} evades your attack.`,impactDelay=0} = {}) {
     if (ArtifactSpirits.blocksEnemyActions() || ArtifactProfanum.cannotAct(e) || ArtifactOmens.enemyRooted(e) ||
-        !enemyHasAbility(e, 'evades') || (attackerIsPlayer && playerHiddenFromEnemy(e)) ||
+        e.weaponStunActions > 0 || !enemyHasAbility(e, 'evades') || (attackerIsPlayer && playerHiddenFromEnemy(e)) ||
         !chance(0.30*dodgeMultiplier)) return false
     const fromX = e.x, fromY = e.y
     const options = []
@@ -7090,9 +7139,10 @@
       return false
     }
     const strikeWeapon = isBreachWeapon(player.equip.weapon) ? player.equip.weapon : null
+    const strikeType = meleeWeaponDamageType(strikeWeapon)
     const trainedMeleeSkill = meleeCombatSkill(player.equip.weapon)
     const masterwork = !!strikeWeapon && !isExtraAttack && !strike.single && !strike.forced && masterworkOpening(e)
-    if (!masterwork && tryEvadePlayerAttack(e,strike.dodgeMultiplier ?? 1)) {
+    if (!masterwork && tryEvadePlayerAttack(e,(strike.dodgeMultiplier ?? 1) * weaponTypeDodgeMultiplier(strikeType,e))) {
       if (trainedMeleeSkill) trainCombatSkill(trainedMeleeSkill, e)
       playLootSound('combatMiss')
       ArtifactOmens.missed(e,'evaded',extraAttackKind)
@@ -7100,7 +7150,7 @@
       ArtifactOmens.finishAttempt(luck)
       return false
     }
-    const trainedMiss = Math.max(0, missChance(playerSpd(), enemySpd(e)) - oneHandedMissReduction()) * (strike.dodgeMultiplier ?? 1)
+    const trainedMiss = Math.max(0, missChance(playerSpd(), enemySpd(e)) - oneHandedMissReduction() - weaponTypeHitBonus(strikeType,e)) * (strike.dodgeMultiplier ?? 1)
     const miss = targetWasInvisible ? Math.max(MONSTER_INVISIBILITY_MISS_CHANCE, trainedMiss) : trainedMiss
     if (!masterwork && ArtifactOmens.playerMiss(Waterskins.adjustMiss(miss-(juggled?artifactRule('juggler','hitBonus'):0)))) {
       if (trainedMeleeSkill) trainCombatSkill(trainedMeleeSkill, e)
@@ -7119,8 +7169,10 @@
     const reaperSkillAtHit = combatSkillValue('twoHanded')
     const armor = equippedArmor(e.equipment)
     const glancing = armor && chance(missChance(playerSpd(), enemySpd(e)))
-    let dmg = damageRoll(playerAtk() * artifactMeleeDamageMultiplier(e) * (strike.atkMultiplier ?? 1),
-      twoHandedDefence(ArtifactCraftwork.targetDefense(strikeWeapon,enemyDef(e))), null, masterwork)
+    const effectiveDefense = twoHandedDefence(ArtifactCraftwork.targetDefense(strikeWeapon,enemyDef(e)))
+    let dmg = damageRoll(playerAtk() * artifactMeleeDamageMultiplier(e) * (strike.atkMultiplier ?? 1) *
+      weaponTypeDamageMultiplier(strikeType,e),
+      glancing ? effectiveDefense : weaponTypeDefense(strikeType,effectiveDefense), null, masterwork)
     if (masterwork) artifactAbilityMessage('masterwork', 'Masterwork guides your strike!', 'Your strike finds its mark!')
     const criticalRoll = chance(ArtifactOmens.adjustChance(playerCriticalHitChance(e,{meleeStrike:true,vengefulBonus,phantom:phantomOpening}) + tidefangBonus,luck))
     const critical = ArtifactOmens.playerCritical(!glancing,criticalRoll)
@@ -7229,6 +7281,7 @@
       log(`${critical ? 'Critical hit! ' : ''}You strike the ${e.name} with your ${weaponName} for ${dmg}.`, 'good')
     }
     ArtifactOmens.finishAttempt(luck)
+    applyWeaponTypeHitStatus(e,strikeType,effectiveDamage,glancing)
     // The bow holds a prepared arrow, never venom on its melee striking surface.
     if (!glancing && player.equip.weapon?.venomCoated && !equippedShortBow()) {
       const strength = player.equip.weapon.venomStrength || 'ordinary'
@@ -7283,6 +7336,7 @@
   }
 
   function enemyAttackPlayer(e, isExtraAttack = false, hitMultiplier = 1, charge = null, options = null) {
+    if (e.weaponStunActions > 0) return false
     if (e.nightDormant || nightEnemyAsleep(e) ||
         (surfaceFlightPaused(e) && !canStandAfterLanding(e.x, e.y))) return false
     if (ArtifactSpirits.isCommanded(e) || ArtifactSpirits.blocksEnemyActions() || ArtifactProfanum.cannotAct(e) || ArtifactProfanum.hidesFrom(e)) return false
@@ -7541,12 +7595,12 @@
     } else if (enemyImmunityActive(e) || (ArtifactSpirits.etherealBlocksWeapon(e, bow))) {
       log(`Your arrow passes harmlessly through the ${e.name}!`, 'bad')
       spawnDamageNumber(e.x, e.y, 'Immune!', RENDER_STYLE.damage.miss, deathFxDelay)
-    } else if (!masterwork && tryEvadePlayerAttack(e)) {
+    } else if (!masterwork && tryEvadePlayerAttack(e,weaponTypeDodgeMultiplier('piercing',e))) {
       trainCombatSkill('marksmanship', e)
       playLootSound('projectileMiss', deathFxDelay)
       ArtifactOmens.missed(e,'evaded')
       log(`Your arrow misses the dodging ${e.name}.`, 'info')
-    } else if (!masterwork && ArtifactOmens.playerMiss(Waterskins.adjustMiss(marksmanshipMissChance(missChance(playerSpd(), enemySpd(e))) -
+    } else if (!masterwork && ArtifactOmens.playerMiss(Waterskins.adjustMiss(marksmanshipMissChance(missChance(playerSpd(), enemySpd(e))) - weaponTypeHitBonus('piercing',e) -
         (playerHasArtifactAbility('deadeye') && playerHeldPosition() ? artifactRule('deadeye','hitBonus') : 0)))) {
       trainCombatSkill('marksmanship', e)
       playLootSound('projectileMiss', deathFxDelay)
@@ -7559,10 +7613,11 @@
       const glancing = !!armor && chance(missChance(playerSpd(), enemySpd(e)))
       const crystalMultiplier = ArtifactCraftwork.strikeMultiplier(bow,e)
       const atk = bowRangedAtk(bow), defense = ArtifactCraftwork.targetDefense(bow,enemyDef(e))
-      const rolls = [damageRoll(atk, defense, null, masterwork)]
+      const arrowDefense = () => glancing ? defense : weaponTypeDefense('piercing',defense)
+      const rolls = [damageRoll(atk, arrowDefense(), null, masterwork)]
       if (masterwork) artifactAbilityMessage('masterwork', 'Masterwork guides your arrow!', 'Your arrow finds its mark!')
       const critical = ArtifactOmens.playerCritical(!glancing,!glancing && chance(ArtifactOmens.adjustChance(shotCriticalChance,luck)))
-      if (focusedPair) rolls.push(damageRoll(atk, defense))
+      if (focusedPair) rolls.push(damageRoll(atk, arrowDefense()))
       const deadeyeBonus = playerHasArtifactAbility('deadeye') && playerHeldPosition()
         ? artifactRule('deadeye','damageBonus') : 0
       const strikeMultiplier = artifactPlayerStrikeMultiplier({ambusher:ambusherOpeningBonus}) *
@@ -7703,6 +7758,7 @@
   }
 
   function enemyRangedAttackPlayer(e, path = null, spellAttack = null) {
+    if (e.weaponStunActions > 0) return false
     if (e.nightDormant || nightEnemyAsleep(e) ||
         (surfaceFlightPaused(e) && !canStandAfterLanding(e.x, e.y))) return false
     if (ArtifactSpirits.isCommanded(e) || ArtifactSpirits.blocksEnemyActions() || ArtifactProfanum.cannotAct(e) || ArtifactProfanum.hidesFrom(e)) return false
@@ -8630,6 +8686,7 @@
   }
 
   function reactToInvisibleAttack(e, damage) {
+    if (e.weaponStunActions > 0) return false
     if (surfaceFlightPaused(e) && !canStandAfterLanding(e.x, e.y)) return false
     if (ArtifactSpirits.isCommanded(e) || ArtifactSpirits.blocksEnemyActions() || ArtifactProfanum.cannotAct(e) || player.hp<=0) return
     if (ArtifactOmens.enemyRooted(e) || e.fearTurns > 0) return // Zero-damage hits leave Fear in control of its action.
@@ -9502,7 +9559,7 @@
         for (const e of travelers) {
           if (e.alive && !e.nightDormant && !resolveNightSleep(e, atTurn) &&
               !ArtifactOmens.enemyRooted(e, atTurn) && !ArtifactProfanum.sleeping(e, atTurn) &&
-              !e.profanumBaitId && !e.wallAmbushHidden && !e.pendingAbility) {
+              !e.profanumBaitId && !e.wallAmbushHidden && !e.pendingAbility && !e.weaponStunActions) {
             surfaceTravelTurn = atTurn
             try {
               if (surfaceFlightPaused(e)) landActiveSurfaceFlyer(e)
@@ -9654,7 +9711,7 @@
     for(const e of enemies) {
       const z=e.level??0
       if(!e.alive||e.nightDormant||ArtifactOmens.enemyRooted(e)||ArtifactGeomancy.petrified(e)||ArtifactGeomancy.buried(e)||
-          Frostwalker.stranded(e)||
+          Frostwalker.stranded(e)||e.weaponStunActions>0||
           !adjacent.has(z)||e.aware||ArtifactProfanum.sleeping(e)||e.profanumBaitId||e.pendingAbility||
           e.wallAmbushHidden||enemyWanderMode(e)===false||
           (z===0&&enemyWanderMode(e)==='far')||
@@ -10042,6 +10099,29 @@
     enemy.poisonAppliedTurn = turnCount
   }
 
+  function tickEnemyBleeding() {
+    for (const enemy of enemies.slice()) {
+      if (ArtifactSpirits.linkDeathPending()) break
+      if (!enemy.alive || enemy.hp <= 0 || !presentOnCurrentLevel(enemy) ||
+          !(enemy.bleedDamageRemaining > 0) || enemyImmunityActive(enemy) ||
+          ArtifactGeomancy.buried(enemy) || turnCount <= enemy.bleedAppliedTurn + 1) continue
+      const damage = Math.min(enemy.bleedDamagePerTurn, enemy.bleedDamageRemaining)
+      enemy.bleedDamageRemaining -= damage
+      damageEnemyHp(enemy,damage,{playerCredit:true,periodic:true})
+      enemy.hp = Math.max(0,enemy.hp)
+      absorbEnemyFatalHit(enemy)
+      if (enemyIsVisibleOnMainView(enemy)) spawnDamageNumber(enemy.x,enemy.y,`-${damage}`,'#d76c65')
+      if (enemy.hp <= 0) {
+        log(`The ${enemy.name} bleeds to death.`, 'good')
+        killEnemy(enemy,true,'bleeding')
+      } else if (enemyIsVisibleOnMainView(enemy)) {
+        if (!enemy.bleedDamageRemaining) log(`The ${enemy.name} stops bleeding.`, 'info')
+        updateMobileInfoPanel(enemy.x,enemy.y)
+        showDesktopCombatTooltip(enemy)
+      }
+    }
+  }
+
   function tickEnemyPoison() {
     for (const enemy of enemies.slice()) {
       if (ArtifactSpirits.linkDeathPending()) break
@@ -10265,6 +10345,8 @@
     Waterskins.tickDrunk()
     tickEnemyPoison()
     if (player.hp<=0 || deathTransition) return
+    tickEnemyBleeding()
+    if (player.hp<=0 || deathTransition) return
     tickEnemyRegeneration()
     expireEnemyImmunities()
     if (player.speedPotionTurns > 0) {
@@ -10360,6 +10442,7 @@
       if (map !== turnMap || player.hp <= 0 || deathTransition) return
       if (!e.alive || !presentOnCurrentLevel(e) || e.summonedTurn === turnCount) continue
       if (ArtifactGeomancy.petrified(e) || ArtifactGeomancy.buried(e) || ArtifactProfanum.asleep(e) || ArtifactProfanum.skipProneAction(e)) continue
+      if (skipWeaponStunAction(e)) continue
       ArtifactOmens.clearPhantomTarget(e)
       ArtifactProfanum.observe(e)
       ArtifactProfanum.stopPlayingDeadPursuit(e)
@@ -19794,6 +19877,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       ${e.adaptiveEventId === 'beast_hunter' ? '<div class="pfx">Beast Hunter · tracks you from afar, but can lose the trail</div>' : ''}
       ${e.adaptiveEventId === 'undead_shield_hunter' ? `<div class="pfx" style="color:#c4d7e3">Shield guard · ${e.shieldGuardBroken ? 'broken, vulnerable to arrows' : `${AdaptivePlayerTrolling.shieldHunterRemaining(e)} arrow hits until broken; melee and spells bypass`}</div>` : ''}
       ${e.adaptiveEventId === 'debt_collector' && e.debtDemandState !== 'hostile' ? '<div class="pfx">Demands stolen dwarven loot</div>' : ''}
+      ${e.weaponStunActions > 0 ? `<div class="pfx" style="color:#efc77b">Stunned</div>` : ''}
+      ${e.bleedDamageRemaining > 0 ? `<div class="pfx" style="color:#d76c65">Bleeding</div>` : ''}
       ${e.poisonTurns > 0 ? `<div class="pfx" style="color:#52d778">Poisoned · ${e.poisonStrength === 'witch' ? 'up to ' : ''}${e.poisonTurns} turns (−${e.poisonStrength === 'witch' ? '3–6' : Math.round(e.poisonDamagePerTurn)} HP/turn, ${Math.round(e.poisonDamageRemaining)} HP remaining)</div>` : ''}
       ${ArtifactOmens.enemyRooted(e) ? `<div class="pfx">Rooted · ${e.omensRootUntil-turnCount} turns</div>` : ''}
       ${ArtifactOmens.enemyCursePenalty(e) ? `<div class="pfx">Cursed · ${e.omensCurseUntil-turnCount} turns (−2 ATK)</div>` : ''}

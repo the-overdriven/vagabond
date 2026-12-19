@@ -2071,12 +2071,13 @@ and uses the player's **final ATK** (the same ATK shown in the HUD, including
 the equipped weapon and other current ATK bonuses/penalties):
 
 ```text
-P(breach) = min(1, max(0, final ATK) / 100)
+P(breach) = min(1, breach ATK / 100)
+breach ATK = max(0, final ATK) × (1.25 for blunt weapons, otherwise 1)
 ```
 
-For example, a character at 18 final ATK has an 18% success chance per attempt,
-regardless of how much of that ATK comes from the equipped weapon itself. Each
-actual weapon-breach attempt, successful or not, also has an independent **25%
+For example, a character at 18 final ATK has an 18% success chance per attempt
+with a non-blunt weapon, or 22.5% with a blunt weapon. Each actual weapon-breach
+attempt, successful or not, also has an independent **25%
 chance** to Alarm one enemy: the nearest eligible non-Alarmed monster on the
 current level, with no distance limit. Distance ties resolve deterministically.
 Already Alarmed or otherwise ineligible monsters are skipped, so repeated noisy
@@ -2771,7 +2772,8 @@ turns**, leaving no permanent lock.
 
 A sealed entrance can alternatively be broken with an equipped weapon. It
 requires **two successful hits** across the pair of leaves with independent
-success per attempted action `P = min(0.50, playerBreachAtk() / 100)`.
+success per attempted action `P = min(0.50, playerBreachAtk() / 100)`. Blunt
+weapons increase the effective breach ATK by 25%.
 Failures consume a turn and use ordinary door-breach Alarm rolls. The two
 leaves share progress, so alternating them does not reset or duplicate work;
 no key can unlock the emergency seal. Fists can never breach it, so the visible
@@ -6532,8 +6534,8 @@ Examples:
 Final damage is then:
 
 ```text
-lowerSpread = max(1, mitigatedAtk × 0.30)
-upperSpread = max(2, mitigatedAtk × 0.20)
+lowerSpread = max(1, mitigatedAtk × 0.45)
+upperSpread = max(2, mitigatedAtk × 0.35)
 variance = triangular(-lowerSpread, peak = 0, +upperSpread)
 finalDamage = max(1, round(mitigatedAtk + variance))
 ```
@@ -6546,18 +6548,48 @@ The continuous triangular distribution peaks at zero adjustment: outcomes near
 mitigated ATK are more likely than extremes. Every damage roll consumes exactly
 one seeded RNG draw through the inverse CDF, independently of animations.
 
-The minimum spread of -1/+2 preserves the old range for weak attacks. At
-mitigated ATK 10 or higher, both proportional spreads apply and the range is
-0.7×–1.2×. The distribution is asymmetric: before rounding its mean is
-`mitigatedAtk + (upperSpread - lowerSpread) / 3`, approaching 0.9667× for strong
-attacks. It replaces the old uniform additive roll with mean +0.5 damage.
+The minimum spread of -1/+2 prevents very weak attacks from becoming fixed
+damage. Both proportional spreads apply above mitigated ATK 5.72, giving
+continuous bounds of 0.55×–1.35×. Before rounding, the asymmetric mean is
+`mitigatedAtk + (upperSpread - lowerSpread) / 3`, or 0.9667× for strong attacks.
+The upper bound is exclusive for ordinary rolls; a forced maximum can reach it.
 
 | Mitigated ATK | Lower/upper spread | Rounded ordinary damage range |
 |---|---|---|
 | 2 | -1 / +2 | 1–4 |
-| 3.33 | -1 / +2 | 2–5 |
-| 10 | -3 / +2 | 7–12 |
-| 50 | -15 / +10 | 35–60 |
+| 3.33 | -1.5 / +2 | 2–5 |
+| 10 | -4.5 / +3.5 | 6–13 |
+| 50 | -22.5 / +17.5 | 28–67 |
+
+### Weapon damage types
+
+Player attacks with equipped melee weapons and bow shots have hidden type-specific
+effects. They are excluded from equipment descriptions and reference damage
+previews. The beast category follows the living, non-humanoid classification.
+
+- **Blunt:** 15% effective ATK bonus against undead and constructs; 25% effective
+  ATK bonus when breaching doors.
+- **Slashing:** 15% effective ATK bonus against beasts.
+- **Piercing (including arrows):** Against actively flying enemies, 10 percentage
+  points less ordinary miss chance and two-thirds of their usual evasion chance.
+
+On a non-glancing piercing hit, a 20% roll ignores 25% of remaining effective
+positive DEF, after other defense reductions. Each arrow in a focused pair rolls
+separately. The existing invisibility miss floor and armor-glancing rules remain.
+
+On a damaging, non-glancing hit against a surviving, non-immune enemy:
+
+- Blunt weapons have a 5% chance to stun. Stun prevents the next enemy action,
+  including its prepared ability, and blocks evasion and unseen-hit reactions
+  until that action is skipped. It does not stack.
+- Slashing weapons have a 5% chance to cause bleeding on living enemies. Bleeding
+  uses the ordinary venom damage budget, tick size, delay, floor pause, immunity
+  pause and player kill credit. Reapplication refreshes the budget. It is
+  independent of poison, so both can affect the same creature at once.
+
+Bare fists and melee strikes with a bow do not receive weapon type affinities.
+Both statuses persist across saves and replay initialization. The actual status
+is visible, but its hidden proc chance is not displayed.
 
 The shared rule applies to player melee, enemy melee and fixed-ATK ranged shots.
 Charge/Enrage affect ATK before this roll; critical and armor-glancing rules
@@ -6586,10 +6618,8 @@ mitigatedAtk = 4 × 10 / (10 + 2)
 ```
 
 Before the final random variance and rounding, the attack therefore deals about
-**3.33 damage**. The minimum -1/+2 spread produces 2–5 rounded damage,
+**3.33 damage**. The -1.5/+2 spread produces 2–5 rounded damage,
 with a triangular peak near the mitigated value and a minimum final damage of 1.
-For this example, 2/3/4/5 damage occur with probabilities approximately
-0.93% / 43.06% / 44.44% / 11.57%.
 
 The same DEF calculation applies when the player attacks a Goblin: a player
 with ATK 4 hitting a Goblin with DEF 2 starts from the same `3.333...`
@@ -6602,7 +6632,7 @@ can also gain equipment bonuses.
 When player wearing a brass armor is hit: An enemy with 4 ATK has a mitigated
 ATK of 2 against brass armor. Damage then applies the triangular -1/+2 spread,
 so 4 ATK can deal 1–4 damage, with 2 damage occurring about 54.17% of the time.
-With 10 DEF, an enemy needs 5 ATK or more to guarantee at least 2 ordinary
+With 10 DEF, an enemy needs 6 ATK or more to guarantee at least 2 ordinary
 damage before glancing effects.
 
 ---
@@ -15630,7 +15660,7 @@ glow. Each has a **50%** chance, chosen once when the encounter is spawned:
   thereafter; damage variance remains ordinary.
 - **Unpredictable [species]:** Keeps the species' ordinary GRACE, but each
   landed normal melee strike varies between **25% and 175% of mitigated ATK**
-  (rather than the usual roughly −30%/+20% triangular spread). The triangular
+  (rather than the usual roughly −45%/+35% triangular spread). The triangular
   roll remains centered on mitigated ATK; it uses one seeded random draw, so
   damage is swingier without raising expected damage. Armor, critical hits,
   blocks and glancing hits still apply in their usual order.

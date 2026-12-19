@@ -184,6 +184,9 @@ describe('Dwarven Ruins locks, keys, gates and breaching', () => {
       cfg.breachAlarmChance = 0
       check(playerBreachAtk() === playerAtk() && playerBreachAtk() >= 100,
         'breach chance uses final player ATK rather than the equipped weapon raw ATK')
+      player.equip.weapon = {kind:'weapon', name:'Club', base:'Club', atk:1}
+      check(playerBreachAtk() === playerAtk() * 1.25,
+        'blunt weapon adds 25% to final breach ATK')
       const breachTurn = turnCount
       await tryMove(approach.dx, approach.dy)
       check(turnCount === breachTurn + 1, 'weapon breach attempt consumes exactly one turn')
