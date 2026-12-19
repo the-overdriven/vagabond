@@ -58,12 +58,16 @@ describe('Monster Haste, Champion inspiration and Nymph HealSelf', () => {
   it('shows Inspired on allied monster inspection and drops the buff when Champion dies', () => {
     cy.window().then(win => win.eval(`(() => {
       const leader=supportSpawn('Orc',38,40,'Champion')
-      const wolf=supportSpawn('Wolf',39,40)
+      const wolf=supportSpawn('Ratling',39,40)
+      const beast=supportSpawn('Wolf',39,39)
+      supportAssert(enemyAtk(beast)===beast.atk,'no cross-type inspiration')
       supportAssert(enemyAtk(wolf)===wolf.atk+2,'+2 atk')
       supportAssert(enemyDef(wolf)===wolf.def+1,'+1 def')
       supportAssert(tileInspectInfo(wolf.x,wolf.y).html.includes('Inspired'),'ally tooltip')
       supportAssert(!tileInspectInfo(leader.x,leader.y).html.includes('Inspired aura'),'no redundant leader aura tooltip')
-      leader.hp=0;killEnemy(leader,false)
+      const oldChance=chance
+      try {chance=p=>p===0.35;leader.hp=0;killEnemy(leader,false)} finally {chance=oldChance}
+      supportAssert(wolf.fearTurns>=4 && wolf.fearTurns<=6,'lost inspiration triggers fear')
       supportAssert(enemyAtk(wolf)===wolf.atk,'buff cleared')
       supportAssert(!tileInspectInfo(wolf.x,wolf.y).html.includes('Inspired'),'tooltip updated')
       render()

@@ -118,11 +118,10 @@ describe('Guaranteed Dwarven Throne Hall geometry', () => {
         check(gems.length>=2 && gems.length<=3 && new Set(gems.map(g=>keyXY(g.x,g.y))).size===gems.length,
           'two or three gems occupy separate treasury tiles')
         const royalChests = groundItems.filter(item => item.level === z && item.royalThroneChest).map(chestState)
-        const forward = [[0,-1],[1,0],[0,1],[-1,0]][hall.facing]
         check(royalChests.length === 1 && royalChests[0].tier === 5 &&
           !royalChests[0].artifactGuaranteed &&
-          royalChests[0].x === hall.thronePosition.x + 3*forward[0] &&
-          royalChests[0].y === hall.thronePosition.y + 3*forward[1],
+          royalChests[0].x === treasury.chest.x && royalChests[0].y === treasury.chest.y &&
+          [royalChests[0],...gems].every(p=>distance(p,treasury.door)>1),
           'royal chest behind throne is independent of separate artifact')
         check(enemies.filter(enemy => enemy.alive && enemy.level === z && enemy.prefix === 'Champion').length === 1,
           'the hall does not duplicate the floor Champion')

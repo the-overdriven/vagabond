@@ -98,7 +98,7 @@ describe('Tracking and beast evidence', () => {
     })()`))
   })
 
-  it('reanchors displaced homeReanchored surface monsters only when returning', () => {
+  it('reanchors all homeReanchored surface monsters only when returning', () => {
     cy.window().then(win => win.eval(`(() => {
       const displaced=trackEnemy({id:'reanchor',wander:'homeReanchored',x:50,y:50,
         homeX:40,homeY:40,homeRadius:2})
@@ -121,7 +121,7 @@ describe('Tracking and beast evidence', () => {
       trackAssert(displaced.homeX===50&&displaced.homeY===50,'distant anchor reset')
       const savedAnchor=buildSaveObject().enemies.find(e=>e.id===displaced.id)
       trackAssert(savedAnchor?.homeX===50&&savedAnchor?.homeY===50,'reanchored position serialized')
-      trackAssert(stillHome.homeX===59&&stillHome.homeY===59,'near anchor retained')
+      trackAssert(stillHome.homeX===60&&stillHome.homeY===60,'near anchor refreshed')
       trackAssert(returning.homeX===40&&roaming.homeX===40&&below.homeX===40&&dead.homeX===40,
         'other modes, levels and dead monsters untouched')
       trackAssert(rngState===beforeRng,'reanchoring does not use RNG')

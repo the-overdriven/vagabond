@@ -205,6 +205,20 @@ describe('Decorative caves and deep threat rarity', () => {
           check(furnitureSiteKeepsRoutes(floor.map,workshops[0].x,workshops[0].y),'Workshop does not block a passage')
           check(workshopSites(floor,level).some(p=>p.x===workshops[0].x&&p.y===workshops[0].y),
             'Workshop is in a reachable safe part of the correct structure')
+          const buffer=dwarvenDoorwayBuffer(floor)
+          const excluded=dwarvenObjectPlacementExclusions(floor)
+          check([...props,...groundItems.filter(g=>g.level===level)].every(p=>
+            !excluded.has(keyXY(p.x,p.y))), 'all generated props and loot leave doorways and Crusher paths clear')
+          if(floor.kind==='dwarvenRuins'){
+            const room=floor.rooms.find(r=>workshops[0].x>r.x&&workshops[0].x<r.x+r.w-1&&
+              workshops[0].y>r.y&&workshops[0].y<r.y+r.h-1)
+            check(room&&['Workshop','Forge','Armory','Storage'].includes(room.archetype),
+              'workshop is in an appropriate room, never a library or dormitory')
+          }
+          for(const stove of groundItems.filter(g=>g.level===level&&g.kind==='dwarvenstove')){
+            check(dwarvenWallAdjacent(floor.map,stove.x,stove.y)&&!buffer.has(keyXY(stove.x,stove.y)),
+              'stove stands against a solid wall away from doorways')
+          }
           check(props.filter(p=>p.kind==='alcohol-barrel').length>=decorCfg.dwarfBarrelsPerFloor,
             'fort and ruins floors have at least two barrels')
           check(props.filter(p=>p.kind==='alcohol-barrel').every(p=>p.alePortions===10 &&

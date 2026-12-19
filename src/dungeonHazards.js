@@ -34,9 +34,7 @@ const DungeonHazards = (() => {
     const entryPoints = [...(level.caves?.[0]?.entrances || []),...liftPoints(z)]
     const occupied = new Set(groundItems.filter(g => g.level === z).map(encode))
     for (const e of enemies) if (e.alive && e.level === z) occupied.add(encode(e))
-    const rooms = (level.rooms || []).filter(r => !r.stairRoom && r.optional && !r.onMainRoute && !r.gallery &&
-      !r.landmark && !r.vaultType && !['Prison','Kitchen'].includes(r.archetype) && !r.prisonCell &&
-      r.w >= 8 && r.h >= 8 && r.doorways?.length === 1 && r.doorways[0].length === 2 &&
+    const rooms = (level.rooms || []).filter(r => dwarvenGasRoomCandidate(r) &&
       !(level.vaults || []).some(v => v.roomId === r.id))
       .sort((a,b) => hash(z,0x5fac33a1,a.cx,a.cy) - hash(z,0x5fac33a1,b.cx,b.cy))
     for (const room of rooms) {
@@ -68,7 +66,7 @@ const DungeonHazards = (() => {
         const distances = search(chest)
         const valves = interior.filter(p => encode(p)!==encode(chest) &&
           distances.get(encode(p))>=2 && distances.get(encode(p))<=3 &&
-          entranceDistance(p)>=2 &&
+          doors.every(d=>Math.max(Math.abs(p.x-d.x),Math.abs(p.y-d.y))>1) &&
           around.some(([dx,dy]) => {const n={x:p.x+dx,y:p.y+dy};return encode(n)!==encode(chest)&&
             distances.has(encode(n))}))
           .sort((a,b) => hash(z,0x7ade2983,a.x,a.y)-hash(z,0x7ade2983,b.x,b.y))
@@ -107,7 +105,8 @@ const DungeonHazards = (() => {
         for(const d of doors) if(level.map[d.y][d.x]==='marble') level.map[d.y][d.x]='dwarvendoorclosed'
         level.map[valve.y][valve.x]='dwarvengasvalve'
         // A few vents by the walls communicate the trap BEFORE opening it.
-        const vents = interior.filter(p => encode(p)!==encode(chest) && encode(p)!==encode(valve) &&
+        const vents = interior.filter(p => doors.every(d=>Math.max(Math.abs(p.x-d.x),Math.abs(p.y-d.y))>1) &&
+          encode(p)!==encode(chest) && encode(p)!==encode(valve) &&
           (p.x===room.x+1||p.x===room.x+room.w-2||p.y===room.y+1||p.y===room.y+room.h-2) &&
           Math.abs(p.x-chest.x)+Math.abs(p.y-chest.y)>=2)
           .sort((a,b)=>hash(z,0x9fa76b2c,a.x,a.y)-hash(z,0x9fa76b2c,b.x,b.y)).slice(0,2)
@@ -140,7 +139,7 @@ const DungeonHazards = (() => {
     for (const trap of level.traps || []) banned.add(encode(trap.trigger))
     for (const p of groundItems) if (p.level === z) banned.add(encode(p))
     const rooms = (level.rooms || []).filter(r => !r.stairRoom && r.optional && !r.onMainRoute && !r.gallery &&
-      !r.landmark && !['Prison','Kitchen'].includes(r.archetype) && !r.prisonCell &&
+      !r.landmark && r.doorways?.length===1 && !['Prison','Kitchen','Workshop'].includes(r.archetype) && !r.prisonCell &&
       !(level.vaults || []).some(v => v.roomId === r.id) &&
       // Between two opposing original room walls, never a tiny isolated tile.
       ((r.w>=7 && r.w<=10 && r.h>=9) || (r.h>=7 && r.h<=10 && r.w>=9)))
@@ -196,7 +195,8 @@ const DungeonHazards = (() => {
       // Existing room geometry is authoritative; never fabricate an exit or
       // hide a chest beneath a wall/door to satisfy the reward requirement.
       const doors=(room.doorways || []).flat()
-      if (doors.length !== 2) continue
+      if (doors.length !== 2 || footprint.some(p=>doors.some(d=>
+        Math.max(Math.abs(p.x-d.x),Math.abs(p.y-d.y))<3))) continue
       const farEnd = [1,long-2].sort((a,b) => {
         const distance=row=>Math.min(...doors.map(d => {
           const p=acrossX?{x:room.x+1+Math.floor(width/2),y:room.y+1+row}:
@@ -520,6 +520,19 @@ const DungeonHazards = (() => {
     }
   }
 
+  // Open the same pairs of walls in reverse order, one stage per action.
+  // The terminal pinch is restored first; reopening never damages actors.
+  function retractCrusher(hazard, level) {
+    const stage = hazard.geometry.jawStages[--hazard.step]
+    playCrusherMovement(hazard,stage)
+    const restoring = new Set(stage.map(encode))
+    for (const p of hazard.geometry.baseTiles)
+      if (restoring.has(encode(p))) level.map[p.y][p.x]=p.tile
+    hazard.state=hazard.step===0?'cooldown':'retracting'
+    hazard.stateEnteredTurn=hazard.localTurn
+    minimapDirty=true;invalidateUndergroundFov();clearAutoPath()
+  }
+
   function onPlayerTurnConsumed(tick) {
     const level = activeLevel()
     if (!level) return
@@ -559,11 +572,8 @@ const DungeonHazards = (() => {
       if (hazard.type !== 'crusher') continue
       if (hazard.state === 'warning') {
         advanceCrusher(hazard)
-      } else if (hazard.state === 'impact') {
-        playCrusherMovement(hazard,hazard.geometry.dangerTiles)
-        for (const p of hazard.geometry.baseTiles) level.map[p.y][p.x]=p.tile
-        hazard.state='cooldown';hazard.stateEnteredTurn=hazard.localTurn
-        minimapDirty=true;invalidateUndergroundFov();clearAutoPath()
+      } else if (hazard.state === 'impact' || hazard.state === 'retracting') {
+        retractCrusher(hazard,level)
       } else if (hazard.state === 'cooldown' && hazard.localTurn-hazard.stateEnteredTurn >= crusherConfig().cooldownTurns) {
         hazard.state='idle'
         hazard.stateEnteredTurn=hazard.localTurn
@@ -604,15 +614,16 @@ const DungeonHazards = (() => {
         continue
       }
       if (h.type!=='crusher' || h.geometry.dangerTiles.length<15 ||
-        h.geometry.triggerTiles.length!==Math.max(5,Math.floor(crusherConfig().stripLength || 5)|1) || !['idle','warning','impact','cooldown'].includes(h.state) ||
+        h.geometry.triggerTiles.length!==Math.max(5,Math.floor(crusherConfig().stripLength || 5)|1) || !['idle','warning','impact','retracting','cooldown'].includes(h.state) ||
         !Number.isInteger(h.localTurn) ||
         !Number.isInteger(h.step) || h.step<0 || h.step>h.geometry.jawStages?.length ||
         !Array.isArray(h.geometry.jawStages) ||
         !Array.isArray(h.geometry.baseTiles) || h.geometry.dangerTiles.length!==h.geometry.baseTiles.length ||
+        (h.state==='retracting' && (h.step===0 || h.step===h.geometry.jawStages.length)) ||
         !h.geometry.rewardChest || contains(h.geometry.dangerTiles,h.geometry.rewardChest.x,h.geometry.rewardChest.y) ||
         !groundItems.some(g=>g.kind==='chest' && g.level===h.z && g.crusherReward===h.id &&
           g.x===h.geometry.rewardChest.x && g.y===h.geometry.rewardChest.y)) return false
-      const advanced=new Set((['warning','impact'].includes(h.state)?h.geometry.jawStages.slice(0,h.step):[]).flat().map(encode))
+      const advanced=new Set((['warning','impact','retracting'].includes(h.state)?h.geometry.jawStages.slice(0,h.step):[]).flat().map(encode))
       const terminal=h.state==='impact' ? new Set(h.geometry.triggerTiles.map(encode)) : new Set()
       if(!h.geometry.baseTiles.every(p=>level.map[p.y]?.[p.x]===
         (advanced.has(encode(p)) ? terminal.has(encode(p)) ? 'dwarvencrusherpinch' : 'dwarvencrusherjaw' : p.tile))) return false

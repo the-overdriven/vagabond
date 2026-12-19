@@ -23,7 +23,7 @@ const Mimics = (() => {
   }
   function protectedChest(g) {
     return g.kind !== 'chest' || g.opened || g.artifactGuaranteed ||
-      g.royalThroneChest || g.towerMazeTreasure || g.gasChamberId ||
+      g.royalThroneChest || g.ruinsTreasurePocket || g.towerMazeTreasure || g.gasChamberId ||
       g.crusherReward || g.progressionKey || g.galleryChest || g.vaultId ||
       g.prisonChest || g.galleryReward || g.galleryBonusChest
   }

@@ -139,6 +139,9 @@ describe('Dwarven Ruins rooms, vaults, and tactical encounters', () => {
                 'locked vault entrance is structurally locked')
               else check(entranceTiles.every(tile => tile === 'dwarvendoorclosed' || tile === 'dwarvendoorlocked'),
                 'closed vault entrance is structurally closed')
+              if(room.doorways.length>1)check(vault.doorRequirement==='closed' &&
+                room.doorways.flat().every(p=>level.map[p.y][p.x]==='dwarvendoorclosed'),
+                'through vault has unlocked closed doors at every entrance')
             }
             const entranceRange = cfg.vaults.definitions[vault.type].requiredEntrances
             check(room.connectionCount >= entranceRange[0] && room.connectionCount <= entranceRange[1],

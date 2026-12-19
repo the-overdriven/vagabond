@@ -25,7 +25,8 @@ context.fixture=require('./saves/Tester_start.json')
       if(!validateWorkshopCandidates())throw Error('placement preflight')
       return true
     }`)
-  assert.equal(run('assertWorkshops()'),true)
+  // Existing saves keep their original workshop positions. Assert the new
+  // placement rules after regenerating scenery on the test fixture.
   // Test the actual decoration pass on the restored global maps, not just
   // a handcrafted candidate list. Hash selection must not consume RNG.
   run('globalThis.genRng=rngState;spawnCaveDecorations();globalThis.firstProps=JSON.stringify(caveDecorations.filter(p=>p.kind==="workshop"));spawnCaveDecorations()')

@@ -35,7 +35,8 @@ async function main() {
     assert(run('ENEMY_TEMPLATE_BY_NAME[name].abilities.includes("haste")'),name+' gains haste')
   }
   assert(run('ENEMY_TEMPLATE_BY_NAME.Nymph.abilities.includes("healSelf")'))
-  reset();run('leader=addSupportEnemy("Orc",38,40,"Champion");ally=addSupportEnemy("Wolf",39,40);ally2=addSupportEnemy("Ratling",39,39);secondLeader=addSupportEnemy("Skeleton",38,39,"Champion")')
+  reset();run('leader=addSupportEnemy("Orc",38,40,"Champion");ally=addSupportEnemy("Ratling",39,40);wolf=addSupportEnemy("Wolf",40,39);ally2=addSupportEnemy("Orc",39,39);secondLeader=addSupportEnemy("Skeleton",38,39,"Champion")')
+  assert.equal(run('enemyAtk(wolf)'),run('wolf.atk'),'humanoid cannot inspire beast')
   const basic=run('ally.atk'),basicDef=run('ally.def')
   assert.equal(run('enemyAtk(ally)'),basic+2)
   assert.equal(run('enemyDef(ally)'),basicDef+1)
@@ -59,12 +60,49 @@ async function main() {
   const recipient=supportSave.enemies.find(e=>e.id===run('ally.id'))
   assert(!Object.hasOwn(recipient,'inspired'),'Derived aura does not persist on recipient')
   context.saved=supportSave
-  run('loadGameFromObject(saved,{isReplayInit:true});ally=enemies.find(e=>e.id===saved.enemies.find(e=>e.baseName==="Wolf").id)')
+  run('loadGameFromObject(saved,{isReplayInit:true});ally=enemies.find(e=>e.id===saved.enemies.find(e=>e.baseName==="Ratling").id)')
   assert.equal(run('enemyAtk(ally)'),basic+2,'aura restored from leader proximity')
-  run('leader=enemies.find(e=>e.prefix==="Champion" && e.baseName==="Orc");leader.hp=0;killEnemy(leader,false)')
+  run('chance=p=>p===0.35;leader=enemies.find(e=>e.prefix==="Champion" && e.baseName==="Orc");leader.hp=0;killEnemy(leader,false)')
   assert.equal(run('enemyAtk(ally)'),basic,'killing champion removes aura')
+  assert(run('ally.fearTurns>=4 && ally.fearTurns<=6'),'lost inspiration can cause fear')
   assert(run("logHistory.some(m=>m.includes('followers lose their inspiration'))"),'loss logged')
   console.log('PASS Inspired: +2 ATK/+1 DEF, no stacking, immediate removal, save/load, logs')
+
+  reset();run(`alpha=addSupportEnemy('Wolf',38,40);
+    pack=createSummonedEnemy(ENEMY_TEMPLATE_BY_NAME.Wolf,alpha,{x:39,y:40},{strength:0.5,wolfPackLeaderId:alpha.id});
+    stranger=addSupportEnemy('Wolf',40,39);leader=addSupportEnemy('Wolf',38,39,'Champion');
+    humanoid=addSupportEnemy('Orc',39,39)`)
+  assert.equal(run('enemyAtk(pack)'),run('pack.atk+2'),'beast inspires beast')
+  assert.equal(run('enemyAtk(humanoid)'),run('humanoid.atk'),'beast cannot inspire humanoid')
+  context.saved=JSON.parse(JSON.stringify(run('buildSaveObject()')))
+  run(`loadGameFromObject(saved,{isReplayInit:true});alpha=enemies.find(e=>e.id===saved.enemies[0].id);
+    pack=enemies.find(e=>e.wolfPackLeaderId===alpha.id);stranger=enemies.find(e=>e.id===saved.enemies[2].id);
+    chance=p=>p===0.50;alpha.hp=0;killEnemy(alpha,false)`)
+  assert(run('pack.fearTurns>=4 && pack.fearTurns<=6'),'pack morale persists through save')
+  assert.equal(run('stranger.fearTurns'),0,'unrelated wolves unaffected')
+  context.saved=JSON.parse(JSON.stringify(run('buildSaveObject()')))
+  run('loadGameFromObject(saved,{isReplayInit:true});pack=enemies.find(e=>e.wolfPackLeaderId)')
+  assert(run('pack.fearTurns>=4 && pack.fearTurns<=6'),'fear persists')
+  console.log('PASS Wolf pack: alpha identity and fear persist, unrelated wolves unaffected')
+  reset();run(`alpha=addSupportEnemy('Wolf',38,40);chance=p=>p===0.10;
+    if(!tryEnemySummon(alpha))throw Error('wolf failed to call its pack')`)
+  assert(run('enemies.length>1&&enemies.slice(1).every(e=>e.wolfPackLeaderId===alpha.id)'),
+    'actual summon path assigns pack membership')
+  reset();run(`leader=addSupportEnemy('Orc',38,40,'Champion');ally=addSupportEnemy('Ratling',39,40);
+    backup=addSupportEnemy('Orc',38,39,'Champion');chance=p=>p===0.35;
+    leader.hp=0;killEnemy(leader,false)`)
+  assert.equal(run('ally.fearTurns'),0,'surviving aura prevents morale loss')
+  assert.equal(run('enemyAtk(ally)'),run('ally.atk+2'),'backup aura stays active')
+  reset();run(`leader=addSupportEnemy('Orc',38,40,'Champion');ally=addSupportEnemy('Ratling',39,40);
+    leader.fearTurns=3;chance=p=>p===0.35;leader.hp=0;killEnemy(leader,false)`)
+  assert.equal(run('ally.fearTurns'),0,'already suppressed aura does not trigger morale loss')
+  reset();run(`near=addSupportEnemy('Orc',39,40);near.wander='homeReanchored';near.homeX=38;near.homeTileType='forest';
+    far=addSupportEnemy('Orc',37,40);far.wander='homeReanchored';far.homeX=30;
+    sleeper=addSupportEnemy('Orc',36,40);sleeper.wander='homeReanchored';sleeper.homeX=30;sleeper.nightDormant=true;
+    returning=addSupportEnemy('Orc',35,40);returning.wander='homeReturn';returning.homeX=30;
+    beforeAnchorRng=rngState;reanchorSurfaceHomeWanderers()`)
+  assert(run('near.homeX===39&&near.homeTileType==="grass"&&far.homeX===37&&sleeper.homeX===36&&returning.homeX===30&&beforeAnchorRng===rngState'),
+    'surface sync refreshes all homeReanchored anchors and terrain without RNG')
 
   for (const name of ['Gravehound','White Tiger']) {
     reset(); context.name=name

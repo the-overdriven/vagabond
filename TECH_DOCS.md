@@ -1183,7 +1183,11 @@ untouched. Crypt 2's legacy standalone map remains the exception and must not
 modify the ordinary grotto at the same depth. Removed underlay records are
 discarded. Saves and replays preserve cleared passages as ordinary terrain and
 store in-progress strike counts separately. Excavation takes no random roll.
-Generation treats uncleared rubble as solid when checking mandatory routes.
+On the lowest Ruins floor, concealed masonry can be excavated by the same
+Pickaxe interaction and strike rules. It looks and behaves like ordinary
+wall until excavated, never opens a required route, and uses the same saved
+underlay and strike state as rubble. Generation treats both uncleared rubble
+and false walls as solid when checking mandatory routes.
 Generated boulders and rubble leave progression tiles and the eight tiles around
 each mine shaft clear, and preserve the through-routes of Ruins trap triggers.
 
@@ -1942,12 +1946,17 @@ Ruins therefore remains the first content package, while dwarven tile art and
 story props stay content-specific instead of being baked into the reusable
 rules.
 
-Ordinary room entrances can receive dwarven doors. The generator now finds
-actual two-tile corridor crossings through each room perimeter and only places a
-door if closing both leaves makes the room interior unreachable from the floor
-entrance. A collapsed wall or alternate corridor cannot leave a decorative,
-pointless door. The default chance remains **45% per eligible entrance**; both
-leaves start closed. A closed door blocks movement, sight, and projectiles.
+Ordinary room entrances have a **90% chance** of receiving physical doors.
+The generator establishes room passages before rolling ordinary locks. Only
+structural two-leaf entrances to single-entry rooms, which isolate the room
+interior when both leaves close, are eligible for random locks. A collapsed wall
+or alternate corridor cannot leave a pointless lock. Structural doors start
+closed unless breached; nonstructural or secondary entrances receive unlocked,
+open doors
+on their own 90% roll. Barracks, dormitories and rooms with beds always
+receive doors unless the entrance is collapsed; late-added bedroom doors are
+closed unless their doorway is occupied. Special rooms retain their authored
+geometry. A closed door blocks movement, sight, and projectiles.
 Bumping an unlocked closed door opens that one leaf and consumes one player turn
 without moving the player; the next movement action can pass through it.
 Clicking/tapping an **adjacent** intact open wooden or barred prison door closes
@@ -1970,8 +1979,9 @@ Every Ruins floor now also contains one **two-leaf mandatory progression gate**
 on the route from its entrance to its deeper exit. The gate is selected only
 when closing both leaves genuinely disconnects those two points, so it cannot be
 bypassed through another corridor. Finished room perimeters have **only
-registered two-leaf entrances**: optional loop passages join the exterior of
-existing entrances instead of cutting through masonry. Post-collapse repairs
+registered entrances**: optional loop passages join the exterior of existing
+entrances, and eligible ordinary rooms can have secondary one- or two-leaf
+entrances. Post-collapse repairs
 preserve every room wall and authored opening, rerouting through safe rock or
 rejecting the floor attempt. Both generation and final stratum validation reject
 unregistered walkable gaps and verify intact progression gates against
@@ -2029,13 +2039,16 @@ cached underground FOV immediately, so sight through the new opening updates in
 the same action rather than waiting for player movement. Opening a barred cell
 door removes its movement barrier; sight and projectile lanes were already open.
 
-Each ordinary doorway that receives a door then has an independent **10% chance
-to be locked**. The roll is made once for the two-leaf doorway, never per leaf:
-when a doorway locks, **both adjacent leaves share one lock and one matching
-key**. This prevents a locked leaf from being bypassed simply by opening its
-sibling. Generated ordinary-door keys are placed only on marble reachable from
+An ordinary structural doorway that receives an intact door has a base
+**5% chance to be locked**, modified by room/vault archetype. The base combined
+door-and-lock chance is 90% × 5% = 4.5% before breach and archetype modifiers.
+The roll is made once per two-leaf doorway, never per leaf: when a doorway
+locks, **both adjacent leaves share one lock and one matching key**. This prevents
+a locked leaf from being bypassed by opening its sibling. Generated ordinary-door
+keys are placed only on marble reachable from
 the floor entrance while all generated locks are still closed, so a key cannot
-spawn behind its own lock or form a circular dependency with another lock. Each
+spawn behind its own lock or form a circular dependency with another lock.
+Unlocked doors count as traversable for this reachability check. Each
 generated ordinary key, progression-key source (including a Champion carrier or
 searchable remains), and internal prison-door key is assigned a **different
 room**. Ground keys appear inside actual non-stair rooms, not in corridors or
@@ -2366,22 +2379,22 @@ They spawn toward the rear of the hall outside the ordinary floor threat budget
 and grant ordinary XP and loot. Guards remain free to pursue the player.
 The hall does not lock during combat.
 
-The throne recipe is revision 3. The progression gate **cannot** occupy the
-throne entrance: it belongs on the mandatory route to the sealed mine. The
-throne hall can still have an ordinary closed or locked door under the normal
-doorway rules. Behind the throne, prison bars and a locked barred door enclose
-the royal chest and two or three random gems on separate tiles. The Lich carries
-the key for that door. The player can also breach it using the ordinary
-door-bashing rules. The treasury is optional and its door does not gate the mine
-route. The royal chest guarantees **one item plus 450–900 gold** before the
-world-gold multiplier. It has a **60%** chance of prefixed Tier-4 or Tier-5 gear
-and a **40%** chance of a tier-5-source artifact. It can therefore yield a second
-artifact on the floor, alongside the separate guaranteed artifact chest. As
-with ordinary chests, seeded gameplay RNG rolls the reward when opened. Saving
-and loading cannot respawn the chest or reroll its contents.
-This remains a landmark rather than a new boss or interactive throne. Landmark
-role positions, family assignments and enemy affiliations are persisted with
-existing room and monster records; loading never repopulates or rerolls the hall.
+The throne recipe is revision 3. The progression gate **cannot** occupy the throne
+entrance: it belongs on the mandatory route to the sealed mine. The throne hall can
+still have an ordinary closed or locked door under the normal doorway rules. Behind
+the throne, prison bars and a locked barred door enclose the royal chest and two or
+three random gems on separate tiles clear of the doorway. The Lich carries the key
+for that door. The player can also breach it using the ordinary door-bashing rules.
+The treasury is optional and its door does not gate the mine route. The royal chest
+guarantees **one item plus 450–900 gold** before the world-gold multiplier. It has
+a **60%** chance of prefixed Tier-4 or Tier-5 gear and a **40%** chance of a
+tier-5-source artifact. It can therefore yield a second artifact on the floor,
+alongside the separate guaranteed artifact chest. As with ordinary chests, seeded
+gameplay RNG rolls the reward when opened. Saving and loading cannot respawn the
+chest or reroll its contents. This remains a landmark rather than a new boss or
+interactive throne. Landmark role positions, family assignments and enemy
+affiliations are persisted with existing room and monster records; loading never
+repopulates or rerolls the hall.
 
 ### Rooms, vaults, tactical encounters and loot (v61)
 
@@ -2409,8 +2422,9 @@ The entrance Fort on z:-3 guarantees **one Kitchen with one Dwarven Stove**.
 Every deeper Dwarven Ruins floor independently has a **35% chance** to contain
 one Kitchen and stove, but never more than one per floor. Kitchens convert an
 ordinary non-Prison, non-vault room after the mandatory Prison quota is secured;
-an available Dining Hall is preferred. Each stove has preparation tables and a
-free approach from the room interior. Neither stair halls nor special chambers
+an available Dining Hall is preferred. Each stove is placed against an actual
+wall, away from doorways, with preparation tables and a free approach from
+the room interior. Neither stair halls nor special chambers
 are converted. There are **no stoves in the Dwarven Mines**. Kitchen furnishings
 and stove placement cannot replace stairs, progression keys, required rewards,
 trap mechanisms or tactical enemy positions. See Cooking and fireplace resting
@@ -2419,11 +2433,14 @@ traversal retains its existing exception) and are operated from an adjacent
 accessible tile rather than by standing on them.
 
 The Fort and each Ruins floor also contain exactly one **Dwarven Workshop**.
-It blocks movement and is used from an adjacent tile. Prefer a safe tile in a Workshop-archetype room, otherwise use other accessible
-parts of that dwarven structure. Placement avoids stair halls, special hazard
-rooms, trap mechanisms, reserved landings and existing objects. A free
-adjacent approach is guaranteed. Workshops are nonblocking world props on their
-actual Z-level, never separate maps. No Workshop is generated in the Mines.
+It blocks movement and is used from an adjacent tile. Ruins Workshops prefer
+a Workshop-archetype room and may otherwise use Forge, Armory or Storage.
+If needed, an ordinary room is designated as a Workshop before furnishing.
+Libraries, sleeping rooms, vaulted rooms, stairs, corridors and hazard rooms
+are excluded. The unthemed Fort uses broad room-floor patches rather than
+narrow corridors, outside its kitchen. Placement leaves a clear adjacent
+approach and avoids doorways, trap mechanisms, landings and other objects.
+Workshops occupy the actual Z-level; none are generated in the Mines.
 
 Each floor then selects **1–2 major vaults** from ten procedural concepts:
 fortified barracks, trapped armory, treasury, library archive, prison block,
@@ -2508,8 +2525,8 @@ The middle aisle is three tiles wide. Continuous iron bars divide it from
 **two long ranged-guard cells**, which connect to each other along the far
 wall in a U-shape. No side doors interrupt the bars. Instead, **one central
 iron-barred prison door** at the end of the aisle controls entry into the
-entire connected cell. The one guaranteed treasure chest sits immediately
-**behind that prison door**; there is no ordinary stone wall or ordinary
+entire connected cell. The guaranteed treasure chest sits inside the rear
+cell, clear of the doorway; there is no ordinary stone wall or ordinary
 wooden/stone reward door across the aisle. Eight-way movement cannot bypass
 the closed gate into the cells.
 
@@ -2582,7 +2599,21 @@ rock can safely be converted to marble. No room border, protected door,
 staircase or surrounding one-tile room buffer may be carved through. A one-cell
 bottleneck is still possible immediately against an authored door jamb; it is
 better to retain an isolated narrow part than create an accidental bypass around
-a gate or prison lock. This polishing is applied only to newly generated worlds,
+a gate or prison lock. After the progression gate and special room roles are
+chosen, but before ordinary locks, furniture and hazards, suitable ordinary
+rooms may connect to an existing adjacent corridor via a second one- or
+two-tile opening, on a **different wall** from the original entrance.
+Stair halls, prisons, landmarks, lock-required vaults, key chambers and
+mechanism rooms are excluded; retain a suitable single-entry gas chamber
+candidate. Thematic vaults such as library archives and fortified barracks can
+also gain a second entrance if their definition permits it. Vaults requiring
+closed doors retain a closed, unlocked door at every entrance.
+A through room cannot receive a random entrance lock, even if a secondary
+entrance starts blocked by rubble.
+The extra opening must preserve minimum walking separation and cannot connect
+regions previously separated by a protected door, even diagonally. On the
+lowest floor, one such secondary entrance may be blocked by rubble without
+closing its original route. This polishing is applied only to newly generated worlds,
 preserving save/replay coordinates without load-time rerolls.
 
 **Gameplay decisions and feedback:** The player can choose to investigate,
@@ -2598,14 +2629,19 @@ Crusher. The **30% floor selection chance** applies only to eligible floors
 not containing the dungeon's guaranteed gas chamber. Crusher encounters
 are placed away from mandatory progression, keys, stairs and protected vaults.
 Only a limited number of non-critical furnishings may be displaced to create
-a clear, legible crushing passage.
+a clear, legible crushing passage. The reserved chamber has its entrance
+on a short end. Every danger tile must be at least three Chebyshev tiles
+from either door leaf, leaving two safe rows between the door and the strip.
+A Crusher chamber has exactly one entrance; it cannot occupy a through room.
 
 **The Crusher is no longer a single-tile slab trap.** Two opposing original
 room walls contain **moving stone jaws**. Its whole threat strip is **five
 tiles long** and five to eight tiles wide, extending **all the way between
 those opposing walls** (at least 25 threatened floor squares). Visible
 pressure plates in the central lane and grooved entry tracks on the walls
-mark the mechanism. Any creature stepping on a plate arms it. A log and
+mark the mechanism. The full swept strip is reserved against all generated
+furniture, decorations and loot, even on unobstructed marble between the
+tracks and pressure plates. Any creature stepping on a plate arms it. A log and
 small active-status countdown warn the player; the former large
 `CRUSHER!` popup was removed.
 
@@ -2625,10 +2661,12 @@ at the final squeeze, never earlier. At the last step, a terminal strike state
 holds for one consumed player action so the center pressure plates visibly
 become two opposed wall faces with a narrow seam (the real stone-wall artwork is
 cropped horizontally or vertically based on jaw direction). This final held
-frame does **not** hit again. Then the jaws retract and the three-turn cooldown
-begins. All temporary walls are restored to their recorded pre-compression
-tiles; opening the inventory, animations, enemy bonus actions, reloading, and
-time spent on other z-levels never advance the mechanism.
+frame does **not** hit again. The jaws then retract one tile from each side per
+consumed player action, at the same speed as compression and in reverse order.
+Retraction deals no damage or displacement. The three-turn cooldown starts only
+when both jaws have fully retracted. Each step restores the original terrain;
+opening the inventory, animations, enemy bonus actions, reloading, and time
+spent on other z-levels never advance the mechanism.
 
 Only the **terminal collision**, when the opposing jaws seal the central
 squishing zone, causes damage. A caught player takes `ceil(0.80 × maximum HP)`,
@@ -2767,11 +2805,11 @@ shows the correct local cause.
 
 ### Dwarven Ruins integration rules and verification (v162)
 
-Ordinary room entrances remain **two-leaf doorways**. A crossfire gallery has
-one additional **single-leaf reward-alcove door** at the far end; it is not an
-ordinary room entrance and must not be counted when testing ordinary-door
-pairing. Tests identify both door categories from the generated room metadata
-rather than making assumptions about the parity of all closed-door tiles.
+Primary structural entrances are **two-leaf doorways**, while secondary
+ordinary entrances can have one or two leaves. A crossfire gallery has one
+additional **single-leaf reward-alcove door** at the far end; it is not
+an ordinary room entrance. Tests identify these categories from generated
+room metadata rather than assuming that all closed doors form pairs.
 Bumping an ordinary closed door still opens it in one consumed action; opened
 state persists through save/replay, and normal door closing remains available.
 The two leaves of an *active gas-chamber emergency seal* are a different
@@ -2842,7 +2880,9 @@ Room furniture is mechanical terrain. Barracks/dormitories use beds, libraries
 use sight-blocking shelves, dining halls use tables, storage/forge/workshops use
 crates, and prisons use bars. Beds (including bed barricades) and all other
 room-specific furniture are forbidden **anywhere inside a Ruins stair room**.
-The additional mechanically clear 3×3 stair landing rule remains unchanged.
+Dedicated downward stair halls have at most a **4×4 walkable interior**
+(6×6 including walls); the 3×3 clear stair landing remains mandatory.
+Entrance halls and the older Fort's existing descent retain their geometry.
 Other rooms may contain their normal furniture, even when they happen to be
 close to a staircase. Dwarven crates remain solid to movement and projectiles
 until destroyed by equipped-weapon strikes. Intact crates have **1 HP** and break in a single
@@ -2941,6 +2981,20 @@ has been removed; any additional fitted vault uses the normal weighted roll. The
 result should visibly read as a failed holdout: more broken defenses, bodies,
 rubble and improvised chokepoints, while the sealed lower transition still
 points only toward continued excavation in the future Deep Mines.
+The final floor attempts up to three additional small treasure chambers in
+unused rock: two hidden behind ordinary-looking false walls, one behind
+rubble. Each contains a normal depth-biased chest and one gem. They are
+optional and never overlap an existing room, mechanism, stair or mandatory
+route. Approximately half of chambers hidden behind walls, rounded randomly
+for odd counts, are opened by a wall-mounted lever instead of a Pickaxe.
+Rubble-blocked chambers always remain excavatable.
+Each lever stands in an accessible ordinary room on the same floor, at
+least three tiles from any doorway, and opens exactly one hidden wall.
+Lever-only walls cannot be mined. If no safe lever position exists, the
+wall remains breakable. Pulling a lever costs one turn, permanently opens
+its linked wall and leaves the lever pulled. Nothing identifies the linked
+wall to the player. Fewer chambers are placed if space is insufficient.
+Coordinates, opened terrain and rewards persist in save/load and replay.
 
 Ordinary Ruins loot uses a depth budget rather than one fixed chest:
 
@@ -3851,26 +3905,29 @@ bones), including at least one fishbone. Such refuse is a clue, not proof of
 present monsters: it is generated once from their initial placement and does not
 move with them or disappear when they die.
 
-Every Dwarven Fort and Ruins floor receives at least **two alcohol barrels on
-open floor and two carved reliefs on the walls**. Abandoned Mines have neither
-barrels nor dwarven wall reliefs; their decorations are instead wooden passage
-supports and occasional wall mushrooms on cave walls beside walkable passages.
-Mushrooms do not appear on mineral-bearing walls, leaving embedded crystals and
-mining clues unobscured. **Alcohol barrels and Workshops occupy solid,
-non-walkable floor positions** and must be inspected or operated from an
-accessible adjacent tile. Their generated positions preserve local bypass
-routes, entrances and stair connectivity on the shared Z level. Purely
-ornamental props do not block walking or vision. Alcohol barrels and
-Workshops have ASCII glyphs; purely decorative props remain tile-image-only.
-Discovered static scenery remains visible through fog of war, including when
-browsing with the camera. Decorative props, workshops, stoves, abandoned
-campfires, anvils and old remains are dimmed outside current sight. Tile-only
-ornaments remain tile-only. Remembered fires and torches do not emit light or
-animate. Chests remain visible except on floors where disguised creatures can
-move as chests; there all chests retain live-only visibility. Loose loot, fresh
-corpses and actors remain hidden. Undiscovered tiles and other floors are not
-revealed, and sight and interaction range are unchanged. Props are drawn below
-creatures and items.
+Every Dwarven Fort and Ruins floor receives at least **two alcohol barrels on open
+floor and two carved reliefs on the walls**. Abandoned Mines have neither barrels
+nor dwarven wall reliefs; their decorations are instead wooden passage supports and
+occasional wall mushrooms on cave walls beside walkable passages. Mushrooms do not
+appear on mineral-bearing walls, leaving embedded crystals and mining clues
+unobscured. **Alcohol barrels and Workshops occupy solid, non-walkable floor
+positions** and must be inspected or operated from an accessible adjacent tile.
+Their generated positions preserve local bypass routes, entrances and stair
+connectivity on the shared Z level. Generated furniture, loose items, chests and
+ornamental props (including wall decor) leave a one-tile buffer on all sides of
+every doorway, including diagonals and recorded open room entrances in the Ruins.
+Structural features such as bars and trap tiles are not furniture. The rule applies
+to initial placement, not items dropped during play. Purely ornamental props do not
+block walking or vision. Alcohol barrels and Workshops have ASCII glyphs; purely
+decorative props remain tile-image-only. Discovered static scenery remains visible
+through fog of war, including when browsing with the camera. Decorative props,
+workshops, stoves, abandoned campfires, anvils and old remains are dimmed outside
+current sight. Tile-only ornaments remain tile-only. Remembered fires and torches
+do not emit light or animate. Chests remain visible except on floors where
+disguised creatures can move as chests; there all chests retain live-only
+visibility. Loose loot, fresh corpses and actors remain hidden. Undiscovered tiles
+and other floors are not revealed, and sight and interaction range are unchanged.
+Props are drawn below creatures and items.
 
 Placement uses a stable hash of world seed, depth and coordinates, without
 consuming gameplay RNG. At eligible corners, webs have an 18% placement chance;
@@ -4752,7 +4809,7 @@ text.
 | Source | Activation | Result | Restriction |
 |---|---|---|---|
 | Gravehound, White Tiger — `haste` | 20% on eligible pursuit turns at least 3 tiles from the visible player | Move up to **2 tiles**, replacing normal chase and any same-turn attack | **5 complete turns** cooldown. Never exceeds two movement steps, cannot bypass closed doors, does not trigger while invisible/safe in sanctuary |
-| Champion prefix — **Inspired** | Continuous while alive | Every living **non-Champion** ally within 2 Chebyshev tiles gains **+2 ATK, +1 DEF** | Champion does not buff itself or other Champions. Multiple Champions do not stack; moving out of range or killing the source immediately removes the bonus |
+| Champion — Inspired | Continuous | +2 ATK, +1 DEF | See aura rules below |
 | Nymph — `healSelf` | 25% on eligible combat turns below **50% maximum HP** | Instead of an attack or chase, restore **25% max HP** (rounded up, capped at max HP): ordinary 28-HP Nymph heals 7 HP | **Once per lifetime**; successful use starts a 5-turn cooldown, but the one-use limit remains in force even afterward. Cannot heal while passive, asleep, concealed from the player, or in sanctuary |
 | Wyrdhag — `consumeHealingItem` | 10% on eligible combat turns below **50% maximum HP** | Consume one randomly chosen eligible item and spend the entire action: Healing Herb or Mushroom below 50% HP, Life Potion also eligible below 20% HP | **Once per lifetime**; cannot heal while passive, asleep, unable to see the player, or in sanctuary. Healing takes priority over wounded Flee on a successful roll |
 
@@ -4781,14 +4838,25 @@ to the player, but never attacks on that turn. Its log announces only a sprint
 visible at some point during the movement; floating text requires a visible
 destination. Unseen Haste does not reveal the creature or alter its behavior.
 
-Inspired modifies *effective* combat stats, after spawning/prefixes, rather than
-permanently adding ATK or DEF to monsters. It uses the same radius as the
-Champion's gold visual aura; buffed allies have a small golden star on the tile
-and an Inspired tooltip. The Champion can announce its inspiration upon spotting
-the player. The Champion tooltip omits its redundant aura summary; the Inspired
-status remains visible on affected followers. Defeating a visible Champion with
-followers gives a log and fading-aura popup. Nymph healing shows its exact HP
-gained; its spent use and Haste cooldown appear in monster inspection.
+Inspired modifies *effective* combat stats, after spawning/prefixes. Every
+living non-Champion ally of the same humanoid/non-humanoid type within two
+Chebyshev tiles gains +2 ATK and +1 DEF. Champions never buff one another.
+Auras do not stack and their bonuses end immediately when the source retreats,
+dies or moves out of range. Champions have a golden star; inspired followers
+have a star at 50% of the Champion's size and an Inspired tooltip. The Champion
+can announce its inspiration upon spotting the player. The Champion tooltip
+omits its redundant aura summary; the Inspired status remains visible on affected
+followers.
+Defeating a visible Champion with followers gives a log and fading-aura popup.
+Each living follower that loses its last inspiration has a **35%** chance to
+flee for **4–6 turns**. Wolves called by a slain alpha instead roll **50%**
+independently, even outside aura range on the same floor. Passive, undead,
+construct and already frightened monsters do not roll. The existing Fear rules
+govern retreat, cancellation by damage, visual marker and saved duration;
+moving away from a Champion or
+temporarily suppressing its aura does not trigger a morale roll. Nymph healing
+shows its exact HP gained; its spent use and Haste cooldown appear in monster
+inspection.
 
 `hasteReadyTurn`, `healSelfReadyTurn`, `healSelfUsed`, and `consumableHealUsed`
 belong to each enemy instance and are initialized for new spawns and
@@ -5329,7 +5397,9 @@ the summoner's prefix, gear, damage, or victory bonuses. Only HP, ATK, and DEF
 scale with `summonStrength`, rounded to the nearest integer; HP and ATK have a
 minimum of 1, DEF a minimum of 0. SPD and GRACE are unchanged. Summons have no
 gear or prefixes. They copy template abilities except `summon`, preventing
-recursive Wolf packs. Skeletons retain their normal shooter assignment chance.
+recursive Wolf packs. Called wolves retain their summoner ID through save/load
+and replay; only that pack leader’s death triggers their morale roll. Skeletons
+retain their normal shooter assignment chance.
 The Lich's chosen species is shared by the entire group; Ghouls use their normal
 template stats.
 
@@ -5721,10 +5791,11 @@ AGGRO +1
 
 ### Champion
 
-Champions also inspire non-Champion allies within a two-tile radius, granting
-+2 ATK and +1 DEF while the Champion remains alive, nearby, and out of retreat
-(see §20). A fleeing Champion loses its visible aura and its followers lose the
-inspiration bonuses until it recovers. The Champion retains its prefix stats.
+Champions inspire non-Champion allies of their own humanoid/non-humanoid type
+within a two-tile radius, granting +2 ATK and +1 DEF while the Champion
+remains alive, nearby, and out of retreat (see §20). A fleeing Champion loses
+its visible aura and its followers lose the inspiration bonuses until it
+recovers. The Champion retains its prefix stats.
 
 ```text
 HP ×1.6
@@ -6217,13 +6288,13 @@ floor during this pass and updated after each actor moves. Shared tiles retain
 their other occupants, and NPCs continue to block surface movement. These
 indexes are temporary and do not change trap avoidance, actor order or RNG.
 
-On returning to the surface, living `"homeReanchored"` surface monsters whose
-positions lie beyond their individual home radius reset their anchor to their
-current tile. Missing home anchors are initialized there as well. This
-re-anchoring is immediate, does not move the monsters or consume RNG, and occurs
-on both ordinary and batched surface synchronization (including replay).
-`"homeReturn"`, `"roam"`, `"far"`, and underground monsters keep their existing
-anchors and behavior. The refreshed anchors use the existing save fields.
+On returning to the surface, every living `"homeReanchored"` surface monster
+resets its home coordinates and home terrain to its current tile, including
+those still within their previous home radius or dormant during daylight.
+This does not move monsters or consume RNG and applies to ordinary and batched
+surface synchronization, including replay. `"homeReturn"`, `"roam"`, `"far"`
+and underground monsters keep their existing anchors and behavior. The
+refreshed anchors use the existing save fields.
 
 Surface monsters with `"far"` wandering remain active while the player explores
 underground or the tower. The game saves the global turn count on leaving the

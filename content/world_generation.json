@@ -1288,8 +1288,8 @@
         "selectionGuardLimit": 50
       },
       "doors": {
-        "ordinaryDoorChance": 0.45,
-        "ordinaryLockedDoorChance": 0.1,
+        "ordinaryDoorChance": 0.9,
+        "ordinaryLockedDoorChance": 0.05,
         "ordinaryBreachedDoorChance": 0.04,
         "progressionGatePreBreachedChance": 0.3,
         "breachAlarmChance": 0.25

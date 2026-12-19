@@ -2053,9 +2053,10 @@ function buildDwarvenRuin(targetLevel) {
       addEnemy(e)
     }
   }
+  const fortDoorBuffer=dwarvenDoorwayBuffer({map:cm})
   for (let i = 0; i < cfg.ruinPropAttempts; i++) {
     const x = randInt(minX + 2, maxX - 2), y = randInt(minY + 2, maxY - 2)
-    if (cm[y][x] === 'marble') groundItems.push({
+    if (cm[y][x] === 'marble' && !fortDoorBuffer.has(keyXY(x,y))) groundItems.push({
       x,
       y,
       kind: 'ruinprop',
@@ -2070,7 +2071,7 @@ function buildDwarvenRuin(targetLevel) {
   // offset could land on a wall or rubble after the fort was randomized.
   const anvilCandidates = []
   for (let y = minY + 1; y < maxY; y++) for (let x = minX + 1; x < maxX; x++) {
-    if (cm[y]?.[x] !== 'marble') continue
+    if (cm[y]?.[x] !== 'marble' || fortDoorBuffer.has(keyXY(x,y))) continue
     if (Math.abs(x - x0) + Math.abs(y - y0) < cfg.anvilMinGateDistance) continue
     if (groundItems.some(i => i.level === ruinLevel && i.caveIndex === dwarvenRuin.caveIndex && i.x === x && i.y === y)) continue
     anvilCandidates.push({x, y})
@@ -2087,7 +2088,7 @@ function buildDwarvenRuin(targetLevel) {
   })
   const ruinFloorSpots = []
   for (let yy = minY + 3; yy < maxY - 2; yy++) for (let xx = minX + 3; xx < maxX - 2; xx++) {
-    if (cm[yy][xx] === 'marble') ruinFloorSpots.push({x: xx, y: yy})
+    if (cm[yy][xx] === 'marble' && !fortDoorBuffer.has(keyXY(xx,yy))) ruinFloorSpots.push({x: xx, y: yy})
   }
   // A seeded Fisher-Yates shuffle keeps fort layout reproducible in saves/replays.
   const shuffledRuinSpots = ruinFloorSpots.slice()
@@ -2121,7 +2122,7 @@ function buildDwarvenRuin(targetLevel) {
       description: 'You find something resembling a wheelbarrow. It has not been used in years, yet its craftsmanship is exceptional and the material is unfamiliar. It looks surprisingly light - you could pick it up, though you are not sure why you would need it.'
     })
     const coinSpot = [[deepSpot.x - 1, deepSpot.y], [deepSpot.x + 1, deepSpot.y], [deepSpot.x, deepSpot.y - 1], [deepSpot.x, deepSpot.y + 1]]
-      .map(([x, y]) => ({x, y})).find(p => cm[p.y]?.[p.x] === 'marble')
+      .map(([x, y]) => ({x, y})).find(p => cm[p.y]?.[p.x] === 'marble' && !fortDoorBuffer.has(keyXY(p.x,p.y)))
     if (coinSpot) groundItems.push({
       x: coinSpot.x,
       y: coinSpot.y,
@@ -2136,7 +2137,7 @@ function buildDwarvenRuin(targetLevel) {
   // skeletons, separate from the decorative dwarven rubble remains.
   const skeletonSites = []
   for (let y = minY + 1; y < maxY; y++) for (let x = minX + 1; x < maxX; x++) {
-    if (cm[y]?.[x] !== 'marble') continue
+    if (cm[y]?.[x] !== 'marble' || fortDoorBuffer.has(keyXY(x,y))) continue
     if (groundItems.some(g => g.level === ruinLevel && g.caveIndex === dwarvenRuin.caveIndex && g.x === x && g.y === y)) continue
     skeletonSites.push({x, y})
   }
@@ -2161,7 +2162,7 @@ function buildDwarvenRuin(targetLevel) {
   }
   for (let i = 0; i < cfg.remainsAttempts; i++) {
     const x = randInt(minX + 2, maxX - 2), y = randInt(minY + 2, maxY - 2)
-    if (cm[y][x] === 'dwarvenrubble') groundItems.push({
+    if (cm[y][x] === 'dwarvenrubble' && !fortDoorBuffer.has(keyXY(x,y))) groundItems.push({
       x,
       y,
       kind: 'dwarvenremains',
@@ -2176,7 +2177,7 @@ function buildDwarvenRuin(targetLevel) {
   // The entrance Fort predates the themed Ruins room generator. Furnish one
   // enclosed, reachable room as a kitchen instead of scattering a loose stove.
   const fortReach = reachableFromGate()
-  const freeKitchenTile = p => cm[p.y]?.[p.x] === 'marble' &&
+  const freeKitchenTile = p => cm[p.y]?.[p.x] === 'marble' && !fortDoorBuffer.has(keyXY(p.x,p.y)) &&
     fortReach.has(keyXY(p.x,p.y)) &&
     !groundItems.some(g => g.level === ruinLevel && g.x === p.x && g.y === p.y) &&
     !enemies.some(e => e.alive && e.level === ruinLevel && e.x === p.x && e.y === p.y)
@@ -2187,11 +2188,18 @@ function buildDwarvenRuin(targetLevel) {
         p.y === room.y+1 || p.y === room.y+room.h-2))
     const pairs = []
     for (const stove of edge) {
+      if (!dwarvenWallAdjacent(cm,stove.x,stove.y) || !furnitureSiteKeepsRoutes(cm,stove.x,stove.y) ||
+          DIRS8.some(([dx,dy])=>{
+            const x=stove.x+dx,y=stove.y+dy
+            return (x===room.x||x===room.x+room.w-1||y===room.y||y===room.y+room.h-1) &&
+              cm[y]?.[x]==='marble'
+          })) continue
       if (![[0,1],[0,-1],[1,0],[-1,0]].some(([dx,dy]) => freeKitchenTile({x:stove.x+dx,y:stove.y+dy}))) continue
       for (const table of edge) {
         if (Math.max(Math.abs(stove.x-table.x),Math.abs(stove.y-table.y)) < 3) continue
         cm[table.y][table.x] = 'dwarventable'
-        const accessible = reachableFromGate().has(keyXY(stove.x,stove.y))
+        const accessible = reachableFromGate().has(keyXY(stove.x,stove.y)) &&
+          furnitureSiteKeepsRoutes(cm,stove.x,stove.y)
         cm[table.y][table.x] = 'marble'
         if (accessible) { pairs.push({stove,table}); break }
       }
@@ -2214,7 +2222,7 @@ function buildDwarvenRuin(targetLevel) {
 
 }
 
-function dungeonWalkDistances(cm, start, blocked = null) {
+function dungeonWalkDistances(cm, start, blocked = null, allowUnlockedDoors = false) {
   const DIRS4 = [[0, -1], [0, 1], [-1, 0], [1, 0]]
   const distances = new Map()
   const queue = [{x: start.x, y: start.y}]
@@ -2224,7 +2232,9 @@ function dungeonWalkDistances(cm, start, blocked = null) {
     for (const [dx, dy] of DIRS4) {
       const x = p.x + dx, y = p.y + dy, key = keyXY(x, y)
       if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H || distances.has(key) || blocked?.has(key)) continue
-      if (!TILE[cm[y]?.[x]]?.walk) continue
+      const tile = cm[y]?.[x]
+      if (!TILE[tile]?.walk && !(allowUnlockedDoors &&
+          ['dwarvendoorclosed','dwarvenprisondoorclosed','dwarvengateclosed'].includes(tile))) continue
       distances.set(key, nextDistance)
       queue.push({x, y})
     }
@@ -2306,7 +2316,7 @@ function planDwarvenCrossfireGallery(cm, room, protectedPoints = []) {
   const alarmTiles = [-1,0,1].map(offset => at(1,offset))
   const farDoor = at(interiorLength-1,0)
   const farBars = [at(interiorLength-1,-1),at(interiorLength-1,1)]
-  const chest = at(interiorLength,0)
+  const chest = at(interiorLength,2)
   // Five shooters per 30-tile bay; distribute them along the full length,
   // with their front rank one tile behind the bars. No extra free monsters.
   const shooterSpots = bays.map((bay, sideIndex) => {
@@ -2459,7 +2469,7 @@ function dwarvenRoyalTreasury(room, throne) {
     y:throne.y+depth*forward[1]+offset*side.y
   })
   const offsets = Array.from({length:halfWidth*2+1},(_,i)=>i-halfWidth)
-  return {door:at(2),chest:at(3),bars:offsets.filter(offset=>offset!==0).map(offset=>at(2,offset)),
+  return {door:at(2),chest:at(3,2),bars:offsets.filter(offset=>offset!==0).map(offset=>at(2,offset)),
     cells:offsets.map(offset=>at(3,offset))}
 }
 
@@ -2563,7 +2573,8 @@ function decorateDwarvenRoomTerrain(cm, room, progress = 0, finalFloor = false, 
   const finalBarricadeMultiplier = finalFloor ? (story.finalFloorBarricadeMultiplier ?? 1) : 1
   const doorwayKeys = new Set((room.doorways || []).flat().map(p => keyXY(p.x, p.y)))
   const protectedTile = p => reserved.has(keyXY(p.x, p.y)) ||
-    (room.prisonCellDoorCandidate && p.x === room.prisonCellDoorCandidate.x && p.y === room.prisonCellDoorCandidate.y) ||
+    (room.prisonCellDoorCandidate && Math.max(Math.abs(p.x-room.prisonCellDoorCandidate.x),
+      Math.abs(p.y-room.prisonCellDoorCandidate.y))<=1) ||
     Math.abs(p.x - room.cx) <= 1 && Math.abs(p.y - room.cy) <= 1 ||
     [...doorwayKeys].some(key => {
       const [x, y] = key.split(',').map(Number)
@@ -2667,10 +2678,11 @@ function addDwarvenRoomInternalLocks(cm, roomMetas, vaults, entry, floorZ, ordin
     }
     cm[door.y][door.x] = 'dwarvenprisondoorlocked'
     const keyId = dwarvenDungeonLockId(floorZ, 'door', [door])
-    const reachable = dungeonWalkDistances(cm, entry)
+    const reachable = dungeonWalkDistances(cm, entry, null, true)
+    const doorBuffer=dwarvenDoorwayBuffer({map:cm,rooms:roomMetas})
     const candidates = []
     for (const [key, distance] of reachable.entries()) {
-      if (distance <= 0 || reserved.has(key)) continue
+      if (distance <= 0 || reserved.has(key) || doorBuffer.has(key)) continue
       const [x,y] = key.split(',').map(Number)
       const keyRoom = dwarvenKeyRoomAt(roomMetas, x, y)
       if (!keyRoom || usedKeyRooms.has(keyRoom.id) || keyRoom.id === room.id) continue
@@ -3249,10 +3261,10 @@ function createDwarvenRuinsFloor(entry, floorIndex, floorCount, includeKitchen) 
   const cm = blankCaveMap()
   const overlayUnderlays = {}
 
-  let reservedHall = null, reservedGallery = null
+  let reservedHall = null, reservedGallery = null, reservedCrusher = null
   const carve = (x, y) => {
     if (x < minX || x > maxX || y < minY || y > maxY) return
-    if ([reservedHall,reservedGallery].some(room => room && x >= room.x && x < room.x+room.w &&
+    if ([reservedHall,reservedGallery,reservedCrusher].some(room => room && x >= room.x && x < room.x+room.w &&
         y >= room.y && y < room.y+room.h)) return
     cm[y][x] = 'marble'
   }
@@ -3400,6 +3412,15 @@ function createDwarvenRuinsFloor(entry, floorIndex, floorCount, includeKitchen) 
   const roomGraph = buildDungeonRoomGraph(rooms,roomGraphOptions)
   if (!roomGraph) return null
 
+  // The down-stair hall contains no furniture or encounter. Shrink the
+  // selected room in place before carving; keep its graph centre and allow
+  // a clear 3x3 landing inside at most 4x4 walkable interior tiles.
+  const downRoom = rooms[roomGraph.exitRoom]
+  downRoom.w = Math.min(downRoom.w,6)
+  downRoom.h = Math.min(downRoom.h,6)
+  downRoom.x = downRoom.cx-Math.floor(downRoom.w/2)
+  downRoom.y = downRoom.cy-Math.floor(downRoom.h/2)
+
   for (const r of rooms) {
     for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) carve(x, y)
   }
@@ -3408,6 +3429,7 @@ function createDwarvenRuinsFloor(entry, floorIndex, floorCount, includeKitchen) 
   // ordinary corridor brushes must respect the hall perimeter.
   reservedHall = hall
   reservedGallery = gallerySource
+  reservedCrusher = crusherSource
   const hallGeometry = hall ? dwarvenThroneHallGeometry(hall) : null
   const thronePosition = hall ? {
     x:hall.cx + hallGeometry.forward[0]*(Math.floor((hall.facing%2 ? hall.w : hall.h)/2)-4),
@@ -3431,12 +3453,27 @@ function createDwarvenRuinsFloor(entry, floorIndex, floorCount, includeKitchen) 
     }
     return room.galleryPort.outside
   }
+  // The Crusher must be entered along its length. Author a short-side
+  // two-leaf port so a corridor cannot put the jaws against a side entrance.
+  const crusherPortOutside = (room,other) => {
+    if (!room.crusherPort) {
+      const horizontal=room.w>room.h
+      const x=horizontal ? (other.cx<room.cx?room.x:room.x+room.w-1) : room.cx
+      const y=horizontal ? room.cy : (other.cy<room.cy?room.y:room.y+room.h-1)
+      const dx=horizontal ? (x===room.x?-1:1) : 0
+      const dy=horizontal ? 0 : (y===room.y?-1:1)
+      room.crusherPort={leaves:horizontal?[{x,y:y-1},{x,y}]:[{x:x-1,y},{x,y}],
+        outside:{x:x+dx,y:y+dy}}
+    }
+    return room.crusherPort.outside
+  }
   const connectRoomCenters = (a,b) => {
-    if (!hall && !gallerySource) {carveDungeonRoomConnection(carveWide,a,b,cfg);return true}
-    const from=a===hall ? hallPortOutside(b) : a===gallerySource ? galleryPortOutside(a,b) : {x:a.cx,y:a.cy}
-    const to=b===hall ? hallPortOutside(a) : b===gallerySource ? galleryPortOutside(b,a) : {x:b.cx,y:b.cy}
-    return carveReservedDungeonCorridor(carveWide,from,to,
-      {minX,minY,maxX,maxY},[hall,gallerySource].filter(Boolean))
+    if (!hall && !gallerySource && !crusherSource) {carveDungeonRoomConnection(carveWide,a,b,cfg);return true}
+    const port=(room,other)=>room===hall ? hallPortOutside(other) :
+      room===gallerySource ? galleryPortOutside(room,other) :
+      room===crusherSource ? crusherPortOutside(room,other) : {x:room.cx,y:room.cy}
+    return carveReservedDungeonCorridor(carveWide,port(a,b),port(b,a),
+      {minX,minY,maxX,maxY},[hall,gallerySource,crusherSource].filter(Boolean))
   }
 
   const parentByRoom = new Map()
@@ -3457,6 +3494,8 @@ function createDwarvenRuinsFloor(entry, floorIndex, floorCount, includeKitchen) 
     const candidates = []
     if (r === gallerySource && r.galleryPort) {
       candidates.push({leaves:r.galleryPort.leaves,score:1000})
+    } else if (r === crusherSource && r.crusherPort) {
+      candidates.push({leaves:r.crusherPort.leaves,score:1000})
     } else for (const side of ['left', 'right', 'top', 'bottom']) {
       const vertical = side === 'left' || side === 'right'
       const fixed = side === 'left' ? r.x : side === 'right' ? r.x + r.w - 1 :
@@ -3721,6 +3760,20 @@ function createDwarvenRuinsFloor(entry, floorIndex, floorCount, includeKitchen) 
     kitchen = pick(diningKitchens.length ? diningKitchens : kitchenCandidates)
     kitchen.archetype = 'Kitchen'
   }
+  // Ensure one actual Workshop room exists; do not fall back to a bedroom,
+  // library or corridor when the random archetypes leave no usable workshop.
+  const workshopRooms = ordinarySlots.filter(room=>!room.stairRoom && !room.vaultType &&
+    !room.gallery && !room.crusherReserved && !room.landmark &&
+    !['Prison','Kitchen'].includes(room.archetype))
+  if (!workshopRooms.some(room=>room.archetype==='Workshop')) {
+    if (!workshopRooms.length) return null
+    const suitable=workshopRooms.filter(room=>['Forge','Storage','Armory'].includes(room.archetype))
+    const preferred=suitable.length?suitable:workshopRooms.filter(room=>!['Barracks','Dormitory','Library'].includes(room.archetype))
+    const pool=preferred.length?preferred:workshopRooms
+    // Prefer a main-route chamber so later optional mechanisms need not share it.
+    const main=pool.filter(room=>room.onMainRoute)
+    pick(main.length?main:pool).archetype='Workshop'
+  }
   const roomCfg = WORLD_GEN_CONFIG.dungeons.dwarvenRuins.rooms?.archetypes || {}
   const vaultCfg = WORLD_GEN_CONFIG.dungeons.dwarvenRuins.vaults?.definitions || {}
   const keyCfg = WORLD_GEN_CONFIG.dungeons.dwarvenRuins.progressionKeys || {}
@@ -3771,14 +3824,31 @@ function createDwarvenRuinsFloor(entry, floorIndex, floorCount, includeKitchen) 
     }
   }
 
+  // Resolve ordinary room topology before rolling ordinary doors and locks.
+  // Gates, truly locked vaults and key chambers preserve their authored geometry.
+  const secondaryOpenings = openOrdinaryDwarvenRoomPassages(
+    cm, roomMetas, entry, exit, progressionKeyPlan, floorZ, finalFloor, overlayUnderlays)
+  for (const {room, leaves} of secondaryOpenings) doorways.push({room:room._source, leaves})
+  closeDwarvenThroughVaultEntrances(cm,roomMetas,vaults,progressionKeyPlan)
+  const ordinaryStructuralDoors = structuralDoors.filter(({leaves,room}) => {
+    if (leaves === gateDoorway) return false
+    const meta = roomMetaBySource.get(room)
+    // Through rooms must not require a random key, even if a secondary
+    // opening begins obstructed by excavatable rubble.
+    if (dwarvenOrdinaryThroughRoom(meta, progressionKeyPlan) && meta.doorways.length > 1)
+      return false
+    const blocked = new Set(leaves.map(p=>keyXY(p.x,p.y)))
+    return !dungeonWalkDistancesWithDoorTraversal(cm,entry,blocked,true)
+      .has(keyXY(room.cx,room.cy))
+  })
+
   // Ordinary doors roll once per physical two-leaf doorway. If that doorway
   // becomes locked, both leaves share the same derived lock ID so the player
   // cannot bypass the lock by using the adjacent leaf.
   const doorChance = doorCfg.ordinaryDoorChance ?? 0
   const lockedDoorChance = doorCfg.ordinaryLockedDoorChance ?? 0
   const ordinaryLocks = []
-  for (const {leaves: doorway, room} of structuralDoors) {
-    if (doorway === gateDoorway) continue
+  for (const {leaves: doorway, room} of ordinaryStructuralDoors) {
     if (doorway.length !== 2 || doorway.some(p => cm[p.y]?.[p.x] !== 'marble')) continue
     const meta = roomMetaBySource.get(room)
     const vault = vaults.find(candidate => candidate.roomId === meta?.id) || null
@@ -3817,12 +3887,13 @@ function createDwarvenRuinsFloor(entry, floorIndex, floorCount, includeKitchen) 
   // key from spawning behind its own door or behind another locked doorway,
   // eliminating circular key dependencies.
   const ordinaryKeys = []
+  const keyDoorBuffer = dwarvenDoorwayBuffer({map:cm,rooms:roomMetas})
   // Every generated key source has its own actual chamber. A key held by the
   // Champion or located in a designated side room reserves that chamber even
   // before the item (or enemy) is created.
   const usedKeyRooms = new Set(progressionKeyPlan?.targetRoomId ? [progressionKeyPlan.targetRoomId] : [])
   if (ordinaryLocks.length) {
-    const reachable = dungeonWalkDistances(cm, entry)
+    const reachable = dungeonWalkDistances(cm, entry, null, true)
     const reservedKeys = new Set()
     const candidates = []
     for (const [key, distance] of reachable.entries()) {
@@ -3835,7 +3906,7 @@ function createDwarvenRuinsFloor(entry, floorIndex, floorCount, includeKitchen) 
       if (roomMetas.some(room => room.stairRoom && x > room.x && x < room.x+room.w-1 &&
           y > room.y && y < room.y+room.h-1)) continue
       if ([entry, exit].some(stair => Math.max(Math.abs(x - stair.x), Math.abs(y - stair.y)) <= 1)) continue
-      if (doorways.some(({leaves}) => leaves.some(p => p.x === x && p.y === y))) continue
+      if (keyDoorBuffer.has(keyXY(x,y))) continue
       if (galleryRoom?.gallery && [galleryRoom.gallery.chest,...galleryRoom.gallery.aisle,
           ...galleryRoom.gallery.bays.flat()].some(p => p.x === x && p.y === y)) continue
       candidates.push({x, y, roomId:keyRoom.id})
@@ -3862,7 +3933,7 @@ function createDwarvenRuinsFloor(entry, floorIndex, floorCount, includeKitchen) 
       !roomMetas.some(room => room.stairRoom && x > room.x && x < room.x+room.w-1 &&
         y > room.y && y < room.y+room.h-1) &&
       [entry, exit].every(stair => Math.max(Math.abs(x - stair.x), Math.abs(y - stair.y)) > 1) &&
-      !doorways.some(({leaves}) => leaves.some(p => p.x === x && p.y === y)) &&
+      !keyDoorBuffer.has(keyXY(x,y)) &&
       !(galleryRoom?.gallery && [galleryRoom.gallery.chest,...galleryRoom.gallery.aisle,
         ...galleryRoom.gallery.bays.flat()].some(p => p.x === x && p.y === y))
     if (progressionKeyPlan.mode === 'lockedSideRoom') {
@@ -3880,7 +3951,7 @@ function createDwarvenRuinsFloor(entry, floorIndex, floorCount, includeKitchen) 
       const spot = pick(candidates)
       progressionKey = {...progressionKeyPlan, x:spot.x, y:spot.y}
     } else if (progressionKeyPlan.mode === 'remains') {
-      const reachable = dungeonWalkDistances(cm, entry)
+      const reachable = dungeonWalkDistances(cm, entry, null, true)
       const candidates = [...reachable.keys()].map(key => {
         const [x, y] = key.split(',').map(Number)
         const room = dwarvenKeyRoomAt(roomMetas, x, y)
@@ -3912,6 +3983,7 @@ function createDwarvenRuinsFloor(entry, floorIndex, floorCount, includeKitchen) 
     // Preserve a stone hearth and working space before furniture, tactical
     // positions, keys and rewards are finalized.
     const stoveCandidates = dwarvenRoomInterior(kitchen).filter(p => cm[p.y]?.[p.x] === 'marble' &&
+      dwarvenWallAdjacent(cm,p.x,p.y) && furnitureSiteKeepsRoutes(cm,p.x,p.y) &&
       !reserved.has(keyXY(p.x,p.y)) &&
       (p.x === kitchen.x+1 || p.x === kitchen.x+kitchen.w-2 ||
         p.y === kitchen.y+1 || p.y === kitchen.y+kitchen.h-2) &&
@@ -3919,7 +3991,7 @@ function createDwarvenRuinsFloor(entry, floorIndex, floorCount, includeKitchen) 
       [[0,1],[0,-1],[1,0],[-1,0]].some(([dx,dy]) => cm[p.y+dy]?.[p.x+dx] === 'marble'))
     if (!stoveCandidates.length) return null
     kitchen.stoveSpot = pick(stoveCandidates)
-    for (const [dx,dy] of [[0,0],[0,1],[0,-1],[1,0],[-1,0]])
+    for (let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++)
       reserved.add(keyXY(kitchen.stoveSpot.x+dx,kitchen.stoveSpot.y+dy))
   }
   for (const room of roomMetas) {
@@ -3987,6 +4059,10 @@ function createDwarvenRuinsFloor(entry, floorIndex, floorCount, includeKitchen) 
     for (const p of treasury.cells) reserved.add(keyXY(p.x,p.y))
   }
   if (!addDwarvenRoomInternalLocks(cm, roomMetas, vaults, entry, floorZ, ordinaryLocks, ordinaryKeys, reserved,usedKeyRooms)) return null
+  const finalDoorBuffer=dwarvenDoorwayBuffer({map:cm,rooms:roomMetas})
+  if (ordinaryKeys.some(p=>finalDoorBuffer.has(keyXY(p.x,p.y))) ||
+      (progressionKey?.x!=null && progressionKey?.y!=null &&
+       finalDoorBuffer.has(keyXY(progressionKey.x,progressionKey.y)))) return null
   if (!dwarvenLockLeavesAreUnambiguous(cm,ordinaryLocks,gateDoorway,gatePreBreached?null:gateKeyId)) return null
   if (roomMetas.filter(room => room.archetype === 'Prison').length < requiredPrisons) return null
   for (const room of roomMetas.filter(room => room.archetype === 'Prison' && !room.gallery)) {
@@ -4015,7 +4091,7 @@ function createDwarvenRuinsFloor(entry, floorIndex, floorCount, includeKitchen) 
 
   // Dressing, rubble and locks may reshape optional spaces, but may never
   // invalidate a mandatory key or the eventual route to the exit.
-  const closedReach = dungeonWalkDistances(cm, entry)
+  const closedReach = dungeonWalkDistances(cm, entry, null, true)
   if (progressionKey?.mode === 'remains' && !closedReach.has(keyXY(progressionKey.x, progressionKey.y))) return null
   if (ordinaryKeys.some(key => !closedReach.has(keyXY(key.x, key.y)))) return null
   const eventualReach = dungeonWalkDistancesWithDoorTraversal(cm, entry)
@@ -4060,7 +4136,8 @@ function createDwarvenRuinsFloor(entry, floorIndex, floorCount, includeKitchen) 
     const tacticalKeys = new Set(Object.values(artifactRoom.tacticalSlots || {}).flat().map(p => keyXY(p.x, p.y)))
     const artifactCandidates = dwarvenRoomInterior(artifactRoom).filter(p =>
       cm[p.y]?.[p.x] === 'marble' && eventualReach.has(keyXY(p.x, p.y)) &&
-      !reserved.has(keyXY(p.x, p.y)) && !tacticalKeys.has(keyXY(p.x, p.y)))
+      !reserved.has(keyXY(p.x, p.y)) && !tacticalKeys.has(keyXY(p.x, p.y)) &&
+      !finalDoorBuffer.has(keyXY(p.x,p.y)))
     if (!artifactCandidates.length) return null
     artifactSpot = pick(artifactCandidates)
   }
@@ -4126,7 +4203,7 @@ function createDwarvenRuinsFloor(entry, floorIndex, floorCount, includeKitchen) 
     _overlayUnderlays: overlayUnderlays,
     // Only needed during world creation; actors themselves persist in saves.
     _encounterRooms: serializableRooms,
-    _doorways: structuralDoors.map(d => ({leaves: d.leaves, room: {x:d.room.cx,y:d.room.cy}}))
+    _doorways: ordinaryStructuralDoors.map(d => ({leaves: d.leaves, room: {x:d.room.cx,y:d.room.cy}}))
   }
 }
 
@@ -4173,13 +4250,14 @@ function placeDwarvenRuinsLift(levelCount) {
 
   const endpointCandidates = (level, ground, requireWall, reachable = null) => {
     const out = []
+    const doorBuffer=dwarvenDoorwayBuffer(level)
     const reservedRooms = (level.rooms || []).filter(room => room.stairRoom || room.landmark || room.gallery || room.crusherReserved)
     const tacticalSlots = new Set((level.rooms || []).flatMap(room =>
       Object.values(room.tacticalSlots || {}).flat().map(p => keyXY(p.x, p.y))))
     const reserved = (x,y) => reservedRooms.some(room =>
       x >= room.x-2 && x <= room.x+room.w+1 && y >= room.y-2 && y <= room.y+room.h+1)
     for (let y = 1; y < MAP_H - 1; y++) for (let x = 1; x < MAP_W - 1; x++) {
-      if (reserved(x,y) || level.map[y]?.[x] !== 'marble' || ground.has(keyXY(x, y)) ||
+      if (reserved(x,y) || doorBuffer.has(keyXY(x,y)) || level.map[y]?.[x] !== 'marble' || ground.has(keyXY(x, y)) ||
           tacticalSlots.has(keyXY(x, y))) continue
       // Leave the stair landings unobstructed, including when the lift is
       // generated after the floor furniture and stair locations.
@@ -4191,7 +4269,7 @@ function placeDwarvenRuinsLift(levelCount) {
       if (![[0,-1],[1,0],[0,1],[-1,0]].some(([dx,dy]) =>
         level.map[y+dy]?.[x+dx] === 'marble' && !ground.has(keyXY(x+dx,y+dy)))) continue
       const wallNeighbors = [[0,-1],[1,0],[0,1],[-1,0]].map(([dx,dy]) => ({x:x+dx,y:y+dy}))
-        .filter(p => !reserved(p.x,p.y) && level.map[p.y]?.[p.x] === 'dwarvenwall')
+        .filter(p => !reserved(p.x,p.y) && !doorBuffer.has(keyXY(p.x,p.y)) && level.map[p.y]?.[p.x] === 'dwarvenwall')
       if (requireWall && !wallNeighbors.length) continue
       out.push({x, y, wallNeighbors})
     }
@@ -4201,7 +4279,7 @@ function placeDwarvenRuinsLift(levelCount) {
   // The upper platform belongs on the entrance side of D1's intact locks so
   // the unlocked lift is a true shortcut back toward the Fort, not a landing
   // point stranded behind D1's progression gate.
-  const upperReachable = dungeonWalkDistances(upperLevel.map, upperLevel.caves[0].entrances[0])
+  const upperReachable = dungeonWalkDistances(upperLevel.map, upperLevel.caves[0].entrances[0], null, true)
   const upperCandidates = endpointCandidates(upperLevel, upperGround, false, upperReachable)
   const upperByPosition = new Map(upperCandidates.map(p => [keyXY(p.x,p.y),p]))
   if (!upperByPosition.size) return false
@@ -4329,7 +4407,9 @@ function buildDwarvenRuinsStratum() {
       const landmark = level.landmarks[0]
       const hallRoom = level.rooms.find(room => room.id === landmark.roomId)
       const treasury = dwarvenRoyalTreasury(hallRoom,landmark.thronePosition)
-      const spots = treasury.cells.filter(p => p.x!==treasury.chest.x || p.y!==treasury.chest.y)
+      const doorBuffer=dwarvenDoorwayBuffer(level)
+      const spots = treasury.cells.filter(p => !doorBuffer.has(keyXY(p.x,p.y)) &&
+        (p.x!==treasury.chest.x || p.y!==treasury.chest.y))
       const gemKinds = ['quartz','amethyst','topaz','aquamarine','emerald','sapphire','ruby','amber']
       for (let i=0,count=randInt(2,3);i<count;i++) {
         const [spot] = spots.splice(randInt(0,spots.length-1),1)
@@ -7503,8 +7583,10 @@ function spawnDwarvenRuinsRoomProps(level, z) {
   }
   const stairLandings = (level.caves?.[0]?.entrances || []).flatMap(e => dwarvenStairLandingKeys(e.x, e.y))
   const stairLandingKeys = new Set(stairLandings)
+  const doorBuffer=dwarvenDoorwayBuffer(level)
   const roomSpots = (room, outsideCells = false) => dwarvenRoomInterior(room).filter(p =>
     level.map[p.y]?.[p.x] === 'marble' && !occupied.has(keyXY(p.x, p.y)) &&
+    !doorBuffer.has(keyXY(p.x,p.y)) &&
     (!room.landmark || (outsideCells && (() => {
       const forward = [[0,-1],[1,0],[0,1],[-1,0]][room.facing]
       const across = {x:forward[1],y:-forward[0]}
@@ -7540,7 +7622,8 @@ function spawnDwarvenRuinsRoomProps(level, z) {
     // because every good corpse location also overlaps a tactical slot.
     let spots = roomSpots(room).filter(inside)
     if (!spots.length) spots = dwarvenPrisonCellPoints(room).filter(p =>
-      level.map[p.y]?.[p.x] === 'marble' && !occupied.has(keyXY(p.x, p.y)))
+      level.map[p.y]?.[p.x] === 'marble' && !occupied.has(keyXY(p.x, p.y)) &&
+      !doorBuffer.has(keyXY(p.x,p.y)))
     if (!spots.length) continue
     const spot = pick(spots)
     if (chance(0.75) || cellChestCount >= baseChestAllowance) {
@@ -7632,11 +7715,12 @@ function spawnDwarvenRuinsChests() {
     const rooms = (level.rooms || level._encounterRooms || []).filter(room =>
       !room.stairRoom && !room.landmark && !room.gallery && !room.gasChamber && !room.crusherReserved)
     const vaultByRoom = new Map((level.vaults || []).map(vault => [vault.roomId, vault]))
+    const excluded=dwarvenObjectPlacementExclusions(level)
     const candidatesForRoom = room => {
       const spots = []
       for (let y = room.y + 1; y < room.y + room.h - 1; y++) for (let x = room.x + 1; x < room.x + room.w - 1; x++) {
         if (level.map[y]?.[x] !== 'marble' || !safeRoute.has(keyXY(x, y)) ||
-            stairLandings.has(keyXY(x, y)) ||
+            stairLandings.has(keyXY(x, y)) || excluded.has(keyXY(x,y)) ||
             Math.max(Math.abs(x - entry.x), Math.abs(y - entry.y)) <= cfg.entranceClearance ||
             !DungeonTraps.safeSpawn(x, y, z) ||
             enemies.some(e => e.alive && e.level === z && e.x === x && e.y === y) ||
@@ -7683,7 +7767,7 @@ function spawnDwarvenRuinsChests() {
     for (const room of (level.rooms || []).filter(room => room.gallery)) {
       if (!chance(crossfireCfg.bonusChestChance ?? 0)) continue
       const spots = room.gallery.aisle.filter(p => level.map[p.y]?.[p.x] === 'marble' &&
-        safeRoute.has(keyXY(p.x,p.y)) && !stairLandings.has(keyXY(p.x,p.y)) &&
+        !excluded.has(keyXY(p.x,p.y)) && safeRoute.has(keyXY(p.x,p.y)) && !stairLandings.has(keyXY(p.x,p.y)) &&
         DungeonTraps.safeSpawn(p.x,p.y,z) &&
         !enemies.some(e => e.alive && e.level === z && e.x === p.x && e.y === p.y) &&
         !groundItems.some(g => g.level === z && g.x === p.x && g.y === p.y) &&
@@ -7726,12 +7810,13 @@ function spawnDwarvenFortLifePotions() {
     ].map(item => keyXY(item.x,item.y)))
     const stairLandings = new Set(stairs.filter(Boolean).flatMap(stair => dwarvenStairLandingKeys(stair.x, stair.y)))
     const stairRooms = (level.rooms || []).filter(room => room.stairRoom)
+    const excluded=dwarvenObjectPlacementExclusions(level)
     const spots=[]
     for (const xy of reachable) {
       const [x,y] = xy.split(',').map(Number)
       if (x<1 || y<1 || x>=MAP_W-1 || y>=MAP_H-1 ||
         level.map[y]?.[x]!=='marble' ||
-        stairLandings.has(xy) ||
+        stairLandings.has(xy) || excluded.has(xy) ||
         stairRooms.some(room => x > room.x && x < room.x+room.w-1 &&
           y > room.y && y < room.y+room.h-1) ||
         Math.max(Math.abs(x-entry.x),Math.abs(y-entry.y)) < 5 ||
@@ -7911,6 +7996,266 @@ function validateDungeonStratumBasics(packageId) {
   return {ok:issues.length === 0,issues,contexts,levels:levels.map(entry => entry.level)}
 }
 
+// A furnished vault is not necessarily a locked chamber. Its configured
+// entrance count and door requirement, not the mere label, govern access.
+function dwarvenVaultAllowsThroughRoom(room) {
+  if (!room.vaultType) return true
+  const def=dungeonPackageConfig('dwarvenRuins')?.vaults?.definitions?.[room.vaultType]
+  return !!def && def.doorRequirement!=='locked' && (def.requiredEntrances?.[1] ?? 1)>=2
+}
+
+function dwarvenOrdinaryThroughRoom(room, progressionKey) {
+  return !room.stairRoom && !room.landmark && !room.gallery && !room.gasChamber &&
+    !room.crusherReserved && dwarvenVaultAllowsThroughRoom(room) && room.archetype !== 'Prison' &&
+    !room.internalLocks?.length && !room.internalDoors?.length &&
+    room.id !== progressionKey?.targetRoomId
+}
+
+// Closed (but unlocked) vaults keep their doors on every port, even when
+// the newly opened topology makes the old structural entrance nonessential.
+function closeDwarvenThroughVaultEntrances(cm, rooms, vaults, progressionKey) {
+  for (const room of rooms) {
+    if (!dwarvenOrdinaryThroughRoom(room,progressionKey) || (room.doorways?.length ?? 0)<2) continue
+    const vault=vaults.find(v=>v.roomId===room.id)
+    if (vault?.doorRequirement!=='closed') continue
+    for (const p of room.doorways.flat()) cm[p.y][p.x]='dwarvendoorclosed'
+    vault.entranceDoorLeaves=room.doorways[0].map(p=>({...p}))
+  }
+}
+
+// Same geometry criteria used by the later gas mechanism placement.
+function dwarvenGasRoomCandidate(room) {
+  return !room.stairRoom && room.optional && !room.onMainRoute && !room.gallery &&
+    !room.landmark && !room.vaultType && !['Prison','Kitchen','Workshop'].includes(room.archetype) &&
+    !room.prisonCell && room.w >= 8 && room.h >= 8 &&
+    room.doorways?.length === 1 && room.doorways[0].length === 2
+}
+
+// Establish ports while rooms are bare, before locks, furniture and hazards.
+function openOrdinaryDwarvenRoomPassages(cm, rooms, entry, exit, progressionKey, z,
+    finalFloor, overlayUnderlays) {
+  const contains = (r,x,y) => x >= r.x && x < r.x+r.w && y >= r.y && y < r.y+r.h
+  const acceptsSecondary = room => dwarvenOrdinaryThroughRoom(room, progressionKey) &&
+    room.doorways?.length === 1 &&
+    room.doorways[0].every(p => cm[p.y]?.[p.x] === 'marble')
+  const protectedDoorways = rooms.flatMap(room => (room.doorways || []).filter(leaves =>
+    !dwarvenOrdinaryThroughRoom(room,progressionKey) ||
+    leaves.some(p => ['dwarvengatelocked','dwarvengatebreached'].includes(cm[p.y]?.[p.x]))))
+  // Opening a wall must not merge the components on either side of any
+  // protected door, even diagonally. This also preserves pre-breached gates.
+  const cuts = protectedDoorways.map(leaves => {
+    const blocked = new Set(leaves.map(p => keyXY(p.x,p.y)))
+    return {blocked, reachable:dungeonWalkDistancesWithDoorTraversal(cm,entry,blocked,true)}
+  })
+  const minDistance = WORLD_GEN_CONFIG.dungeons.dwarvenRuins.layout.minimumEntranceExitWalkingDistance
+  const gasEligibleFloor = z <= (WORLD_GEN_CONFIG.dungeons.dwarvenRuins.timedHazards?.minimumZ ?? -5)
+  const gasCandidates = new Set(gasEligibleFloor ? rooms.filter(room=>dwarvenGasRoomCandidate(room) &&
+    room.doorways[0].every(p=>cm[p.y]?.[p.x]==='marble') &&
+    !(progressionKey?.mode==='lockedSideRoom' && room.id===progressionKey.targetRoomId)) : [])
+  const openings = []
+  for (const room of rooms) {
+    if (!acceptsSecondary(room)) continue
+    // Preserve the last available one-port gas chamber candidate.
+    if (gasCandidates.has(room) && gasCandidates.size <= 1) continue
+    const candidates = []
+    for (const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+      const wall = dx ? room.x+(dx>0?room.w-1:0) : room.y+(dy>0?room.h-1:0)
+      // Secondary entrances must use a different room wall.
+      if (room.doorways.flat().some(p=>(dx?p.x:p.y)===wall)) continue
+      const length = dx ? room.h : room.w
+      const valid = []
+      for (let offset=1; offset<length-1; offset++) {
+        const x = dx ? room.x+(dx>0?room.w-1:0) : room.x+offset
+        const y = dy ? room.y+(dy>0?room.h-1:0) : room.y+offset
+        const ox=x+dx, oy=y+dy
+        if (cm[y]?.[x] !== 'dwarvenwall' || cm[y-dy]?.[x-dx] !== 'marble' ||
+            cm[oy]?.[ox] !== 'marble' || rooms.some(r=>contains(r,ox,oy)) ||
+            room.doorways.flat().some(p=>Math.max(Math.abs(p.x-x),Math.abs(p.y-y))<=2) ||
+            [entry,exit].some(p=>Math.max(Math.abs(p.x-x),Math.abs(p.y-y))<=2)) continue
+        valid.push({x,y,offset})
+      }
+      for (let j=0;j<valid.length;j++) {
+        const p=valid[j], next=valid[j+1]
+        const leaves = next?.offset===p.offset+1 ? [p,next] : [p]
+        candidates.push(leaves.map(({x,y})=>({x,y})))
+      }
+    }
+    // Prefer a two-tile opening aligned with a two-tile corridor.
+    candidates.sort((a,b)=>b.length-a.length)
+    for (const leaves of candidates) {
+      for (const p of leaves) cm[p.y][p.x]='marble'
+      const added = new Set(leaves.map(p=>keyXY(p.x,p.y)))
+      const distance = dungeonWalkDistancesWithDoorTraversal(cm,entry).get(keyXY(exit.x,exit.y))
+      const safe = distance >= minDistance && cuts.every(cut => {
+        const after = dungeonWalkDistancesWithDoorTraversal(cm,entry,cut.blocked,true)
+        return [...after.keys()].every(k=>cut.reachable.has(k) || added.has(k))
+      })
+      if (!safe) {
+        for (const p of leaves) cm[p.y][p.x]='dwarvenwall'
+        continue
+      }
+      room.doorways.push(leaves)
+      gasCandidates.delete(room)
+      // Refresh each cut baseline; subsequent openings may not compound into
+      // an unintended bypass. The abstract graph still describes planned edges.
+      for (const cut of cuts)
+        cut.reachable=dungeonWalkDistancesWithDoorTraversal(cm,entry,cut.blocked,true)
+      openings.push({room,leaves})
+      break
+    }
+  }
+  // The deepest floor may have a collapsed secondary entrance. Its primary
+  // entrance remains usable; both leaves have their own real floor underlay.
+  const collapsible = openings.filter(({room}) =>
+    dungeonPackageConfig('dwarvenRuins')?.vaults?.definitions?.[room.vaultType]?.doorRequirement!=='closed')
+  if (finalFloor && collapsible.length) {
+    for (const p of collapsible.at(-1).leaves) {
+      cm[p.y][p.x]='dwarvenrubble'
+      overlayUnderlays[keyXY(p.x,p.y)]='marble'
+    }
+  }
+  return openings
+}
+
+// Structural entrances already rolled for physical doors. Roll only once for
+// other ports, including new secondary entrances. Bedrooms always have doors;
+// late placement adds no locks, and occupied ports must remain traversable.
+function furnishOrdinaryDwarvenDoors(level,z) {
+  const cm=level.map
+  const doorChance=WORLD_GEN_CONFIG.dungeons.dwarvenRuins.doors.ordinaryDoorChance
+  const rolled=new Set((level._doorways || []).flatMap(d=>d.leaves.map(p=>keyXY(p.x,p.y))))
+  const occupied=new Set([
+    ...groundItems.filter(g=>(g.level??0)===z),
+    ...enemies.filter(e=>e.alive&&(e.level??0)===z),
+    ...(level.traps || []).map(t=>t.trigger)
+  ].map(p=>keyXY(p.x,p.y)))
+  for (const room of level.rooms || []) {
+    if (room.stairRoom || room.gallery || room.landmark || room.gasChamber ||
+        room.crusherReserved || room.archetype==='Prison' ||
+        (room.vaultType && !dwarvenVaultAllowsThroughRoom(room))) continue
+    const bedroom=['Barracks','Dormitory'].includes(room.archetype) ||
+      dwarvenRoomInterior(room).some(p=>['dwarvenbed','dwarvenbedbarricade'].includes(cm[p.y]?.[p.x]))
+    for (const leaves of room.doorways || []) {
+      if (!leaves.every(p=>cm[p.y]?.[p.x]==='marble')) continue
+      if (!bedroom && (leaves.some(p=>rolled.has(keyXY(p.x,p.y))) || !chance(doorChance))) continue
+      const closed=bedroom && !leaves.some(p=>occupied.has(keyXY(p.x,p.y)))
+      for (const p of leaves) cm[p.y][p.x]=closed?'dwarvendoorclosed':'dwarvendooropen'
+    }
+  }
+}
+
+// A wall-mounted lever can be placed in any safe ordinary room on the floor,
+// not necessarily the nearest one. It replaces masonry, never walkable space.
+function dwarvenTreasureLeverCandidates(level,z) {
+  const cm=level.map,rooms=level.rooms || []
+  const entry=level.caves[0].entrances[0]
+  const reachable=DungeonTraps.safeReachable(cm,entry,new Set((level.traps || []).map(t=>keyXY(t.trigger.x,t.trigger.y))))
+  const occupied=new Set(groundItems.filter(p=>(p.level??0)===z).map(p=>keyXY(p.x,p.y)))
+  const allDoors=rooms.flatMap(r=>(r.doorways || []).flat())
+  const candidates=[]
+  for (const room of rooms) {
+    if (room.stairRoom || room.gallery || room.landmark || room.gasChamber ||
+        room.crusherReserved || room.archetype==='Prison' || room.vaultType) continue
+    for (const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+      const length=dx?room.h:room.w
+      for (let offset=1;offset<length-1;offset++) {
+        const x=dx?room.x+(dx>0?room.w-1:0):room.x+offset
+        const y=dy?room.y+(dy>0?room.h-1:0):room.y+offset
+        const ix=x-dx,iy=y-dy
+        if(cm[y]?.[x]!=='dwarvenwall' || cm[iy]?.[ix]!=='marble' ||
+          !reachable.has(keyXY(ix,iy)) || occupied.has(keyXY(x,y)) ||
+          tileUnderlays[`${z}:${keyXY(x,y)}`] ||
+          allDoors.some(p=>Math.max(Math.abs(p.x-x),Math.abs(p.y-y))<3) ||
+          (level.treasureLevers || []).some(l=>Math.max(Math.abs(l.lever.x-x),Math.abs(l.lever.y-y))<3)) continue
+        candidates.push({x,y})
+      }
+    }
+  }
+  return candidates
+}
+
+// A compact 3x3 treasure chamber, surrounded by untouched rock except for
+// its one authored wall. Only corridor faces outside all room footprints
+// qualify, keeping stair landings, vaults, cells and traps independent.
+function placeDwarvenRuinsTreasurePockets(level,z) {
+  const cm=level.map, rooms=level.rooms || []
+  const [entry,exit]=level.caves[0].entrances
+  const reachable=dungeonWalkDistancesWithDoorTraversal(cm,entry)
+  const nearRoom=(x,y)=>rooms.some(r=>x>=r.x-1&&x<=r.x+r.w&&y>=r.y-1&&y<=r.y+r.h)
+  const occupiedTiles=new Set([...groundItems,...enemies].filter(p=>(p.level??0)===z).map(p=>keyXY(p.x,p.y)))
+  const busy=new Set((level.traps || []).map(t=>keyXY(t.trigger.x,t.trigger.y)))
+  const gems=['quartz','amethyst','topaz','aquamarine','emerald','sapphire','ruby','amber']
+  const hiddenEntrances=[]
+  let count=0
+  for (const barrier of ['dwarvenwall','dwarvenrubble','dwarvenwall']) {
+    const candidates=[]
+    for (const k of reachable.keys()) {
+      const [x,y]=k.split(',').map(Number)
+      if (cm[y]?.[x]!=='marble'||nearRoom(x,y)||occupiedTiles.has(k)||busy.has(k)||
+          [entry,exit].some(p=>Math.max(Math.abs(x-p.x),Math.abs(y-p.y))<=3)) continue
+      for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        const at=(depth,side)=>({x:x+dx*depth-dy*side,y:y+dy*depth+dx*side})
+        const door=at(1,0), cells=[], ring=[]
+        if (cm[door.y]?.[door.x]!=='dwarvenwall' ||
+            tileUnderlays[`${z}:${keyXY(door.x,door.y)}`]) continue
+        let valid=true
+        for (let depth=1;depth<=5;depth++) for (let side=-2;side<=2;side++) {
+          const p=at(depth,side)
+          const tile=cm[p.y]?.[p.x]
+          if (p.x<=1||p.y<=1||p.x>=MAP_W-2||p.y>=MAP_H-2||
+              nearRoom(p.x,p.y)||!['cavewall','dwarvenwall'].includes(tile)||
+              occupiedTiles.has(keyXY(p.x,p.y)) || tileUnderlays[`${z}:${keyXY(p.x,p.y)}`])
+            valid=false
+          if (depth>=2&&depth<=4&&Math.abs(side)<=1) cells.push(p)
+          else if (p.x!==door.x||p.y!==door.y) ring.push(p)
+        }
+        // The middle three cells of the front ring (apart from the door)
+        // isolate diagonals, not just orthogonal movement.
+        if (valid) candidates.push({door,cells,ring,reward:at(3,0)})
+      }
+    }
+    if (!candidates.length) continue
+    const {door,cells,ring,reward}=pick(candidates)
+    for (const p of ring) cm[p.y][p.x]='dwarvenwall'
+    for (const p of cells) cm[p.y][p.x]='marble'
+    cm[door.y][door.x]=barrier
+    if (barrier==='dwarvenwall') hiddenEntrances.push(door)
+    tileUnderlays[`${z}:${keyXY(door.x,door.y)}`]='marble'
+    const common={level:z,levelKind:'chain',caveIndex:-1}
+    groundItems.push({...reward,...common,kind:'chest',opened:false,
+      tier:dungeonLootTier('dwarvenRuins',level.dungeonFloor-1),ruinsTreasurePocket:true,
+      ruinsTreasureEntrance:{...door}})
+    occupiedTiles.add(keyXY(reward.x,reward.y))
+    const gem=pick(cells.filter(p=>(p.x!==reward.x||p.y!==reward.y) &&
+      Math.max(Math.abs(p.x-door.x),Math.abs(p.y-door.y))>1))
+    groundItems.push({...gem,...common,kind:pick(gems)})
+    occupiedTiles.add(keyXY(gem.x,gem.y))
+    count++
+  }
+  // With an odd number, round up or down by a seeded coin flip: on average
+  // half of false-wall chambers are lever-controlled. Never convert rubble.
+  level.treasureLevers=[]
+  const hiddenCount=hiddenEntrances.length
+  const leverCount=Math.floor(hiddenCount/2)+(hiddenCount%2&&chance(0.5)?1:0)
+  for (let n=0;n<leverCount;n++) {
+    const candidates=dwarvenTreasureLeverCandidates(level,z)
+    if (!candidates.length) break // keep the pickaxe route when no safe wall exists
+    const entrance=hiddenEntrances.splice(randInt(0,hiddenEntrances.length-1),1)[0]
+    const lever=pick(candidates)
+    cm[lever.y][lever.x]='dwarvenlever'
+    delete tileUnderlays[`${z}:${keyXY(entrance.x,entrance.y)}`]
+    level.treasureLevers.push({lever:{...lever},entrance:{...entrance}})
+  }
+  return count
+}
+
+function finishDwarvenRuinsPassages() {
+  const floors=dungeonPackageLevels('dwarvenRuins')
+  const last=floors.at(-1)
+  for (const {level,z} of floors) furnishOrdinaryDwarvenDoors(level,z)
+  if (last) placeDwarvenRuinsTreasurePockets(last.level,last.z)
+}
+
 function validateDwarvenRuinsStratum() {
   const cfg = dungeonPackageConfig('dwarvenRuins') || {}
   const base = validateDungeonStratumBasics('dwarvenRuins')
@@ -7921,8 +8266,29 @@ function validateDwarvenRuinsStratum() {
       !fortStoves.every(g => g.x > fortKitchen.x && g.x < fortKitchen.x+fortKitchen.w-1 &&
         g.y > fortKitchen.y && g.y < fortKitchen.y+fortKitchen.h-1 &&
         deepLevels[1]?.map[g.y]?.[g.x] === 'marble' &&
+        dwarvenWallAdjacent(deepLevels[1].map,g.x,g.y) &&
+        furnitureSiteKeepsRoutes(deepLevels[1].map,g.x,g.y) &&
         dungeonWalkDistances(deepLevels[1].map,dwarvenRuin).has(keyXY(g.x,g.y))))
     issues.push('Dwarven Fort: expected exactly one reachable stove inside its kitchen')
+  for (const [i,level] of deepLevels.entries()) {
+    if (!['dwarvenFort','dwarvenRuins'].includes(level?.kind)) continue
+    const z=chainZForDepth(i+2), buffer=dwarvenDoorwayBuffer(level)
+    const object=groundItems.find(p=>p.level===z && buffer.has(keyXY(p.x,p.y)))
+    if (object) issues.push(`Dwarven floor ${z}: ${object.kind} beside a doorway`)
+    const danger=dwarvenCrusherFootprint(level)
+    const trappedObject=groundItems.find(p=>p.level===z && danger.has(keyXY(p.x,p.y)))
+    if (trappedObject) issues.push(`Dwarven floor ${z}: ${trappedObject.kind} inside the Crusher's path`)
+    const furniture=new Set(['dwarvenbed','dwarvenbedbarricade','dwarvenshelf','dwarventable',
+      'dwarvencrate','dwarvencratepieces','dwarvenstatue','dwarventhrone',
+      'dwarvenlever','dwarvengasvalve','dwarvengasvent'])
+    for (const xy of buffer) {
+      const [x,y]=xy.split(',').map(Number)
+      if (furniture.has(level.map[y]?.[x])) {
+        issues.push(`Dwarven floor ${z}: ${level.map[y][x]} beside a doorway`)
+        break
+      }
+    }
+  }
   let artifactCount = 0
   const eligible = base.contexts.filter(({z}) => z <= (cfg.timedHazards?.minimumZ ?? -5))
   const gasCount = eligible.reduce((total,{level}) => total +
@@ -7937,11 +8303,23 @@ function validateDwarvenRuinsStratum() {
   for (const context of base.contexts) {
     const {level,z,entry,exit,tag,floorIndex,trapSafe,floorGround} = context
     if (!entry || !exit) continue
+    const leverSafe=DungeonTraps.safeReachable(level.map,entry,new Set((level.traps || []).map(t=>keyXY(t.trigger.x,t.trigger.y))))
+    for (const {lever,entrance} of level.treasureLevers || []) {
+      if (level.map[lever.y]?.[lever.x]!=='dwarvenlever' ||
+          level.map[entrance.y]?.[entrance.x]!=='dwarvenwall' ||
+          tileUnderlays[tileUnderlayKey(entrance.x,entrance.y,z)] ||
+          !DIRS8.some(([dx,dy])=>leverSafe.has(keyXY(lever.x+dx,lever.y+dy))) ||
+          (level.rooms || []).flatMap(r=>(r.doorways || []).flat()).some(d=>
+            Math.max(Math.abs(d.x-lever.x),Math.abs(d.y-lever.y))<3))
+        issues.push(`${tag}: treasure lever lacks a safe, separate approach`)
+    }
     const kitchens = (level.rooms || []).filter(room => room.archetype === 'Kitchen')
     const stoves = floorGround.filter(item => item.kind === 'dwarvenstove')
     if (kitchens.length > 1 || stoves.length !== kitchens.length || !stoves.every(stove => {
       const room = kitchens[0]
       return room && stove.dungeonRoomId === room.id && room.stoveSpot?.x === stove.x &&
+        dwarvenWallAdjacent(level.map,stove.x,stove.y) &&
+        furnitureSiteKeepsRoutes(level.map,stove.x,stove.y) &&
         room.stoveSpot?.y === stove.y && level.map[stove.y]?.[stove.x] === 'marble' &&
         dungeonWalkDistancesWithDoorTraversal(level.map,entry).has(keyXY(stove.x,stove.y)) &&
         !groundItems.some(other => other !== stove && other.level === z && other.x === stove.x && other.y === stove.y)
@@ -7950,7 +8328,9 @@ function validateDwarvenRuinsStratum() {
       const reward=crusher.geometry.rewardChest
       const chests=floorGround.filter(g=>g.kind==='chest' && g.crusherReward===crusher.id)
       const room=level.rooms.find(r=>r.id===crusher.roomId)
-      if (!room || !reward || chests.length!==1 ||
+      if (!room || room.doorways?.length!==1 || !reward || chests.length!==1 ||
+          crusher.geometry.dangerTiles.some(p=>(room.doorways || []).flat().some(d=>
+            Math.max(Math.abs(p.x-d.x),Math.abs(p.y-d.y))<3)) ||
           chests[0].x!==reward.x || chests[0].y!==reward.y ||
           crusher.geometry.dangerTiles.some(p=>p.x===reward.x && p.y===reward.y) ||
           level.map[reward.y]?.[reward.x]!=='marble' ||
@@ -7968,6 +8348,8 @@ function validateDwarvenRuinsStratum() {
         stair.y > room.y && stair.y < room.y + room.h - 1)
       if (matching.length !== 1 || matching[0].archetype !== (position ? 'Stair Hall' : 'Entrance Hall'))
         issues.push(`${tag}: ${position ? 'down' : 'up'} staircase is not in an ordinary transit hall`)
+      else if (position && (matching[0].w>6 || matching[0].h>6))
+        issues.push(`${tag}: down-stair hall exceeds a 4x4 interior`)
     }
     for (const room of stairRooms) {
       if (room.vaultType || room.gallery || room.gasChamber || room.crusherReserved ||
@@ -8008,6 +8390,11 @@ function validateDwarvenRuinsStratum() {
       const entranceDoorLeaves = Array.isArray(vault.entranceDoorLeaves) && vault.entranceDoorLeaves.length
         ? vault.entranceDoorLeaves : (room.doorways || []).flat()
       const doorwayTiles = entranceDoorLeaves.map(p => level.map[p.y]?.[p.x])
+      if (room.doorways?.length>1 && def.doorRequirement==='closed' &&
+          room.doorways.flat().some(p=>level.map[p.y]?.[p.x]!=='dwarvendoorclosed'))
+        issues.push(`${tag}: through vault ${vault.id} needs unlocked closed doors at every entrance`)
+      if (room.doorways?.length>(def.requiredEntrances?.[1] ?? Infinity))
+        issues.push(`${tag}: vault ${vault.id} has too many physical entrances`)
       if (def.doorRequirement === 'locked' && (!doorwayTiles.length || !doorwayTiles.every(tile => tile === 'dwarvendoorlocked')))
         issues.push(`${tag}: vault ${vault.id} requires a locked entrance`)
       if (def.doorRequirement === 'closed' && (!doorwayTiles.length || !doorwayTiles.every(tile => tile === 'dwarvendoorclosed' || tile === 'dwarvendoorlocked')))
@@ -8019,6 +8406,22 @@ function validateDwarvenRuinsStratum() {
       const doorways=(room.doorways || []).map(leaves=>({leaves}))
       if(!dwarvenRoomPerimeterSealed(level.map,room,doorways))
         issues.push(`${tag}: room ${room.id} has an unregistered wall opening`)
+      for (const {leaves} of doorways) {
+        if (!leaves.some(p=>level.map[p.y]?.[p.x]==='dwarvendoorlocked')) continue
+        const blocked=new Set(leaves.map(p=>keyXY(p.x,p.y)))
+        const reachable=dungeonWalkDistancesWithDoorTraversal(level.map,entry,blocked,true)
+        if (dwarvenRoomInterior(room).some(p=>reachable.has(keyXY(p.x,p.y))))
+          issues.push(`${tag}: room ${room.id} has a bypassable entrance lock`)
+      }
+      if (dwarvenOrdinaryThroughRoom(room,level.progressionKey) && doorways.length>1 &&
+          doorways.some(({leaves})=>leaves.some(p=>level.map[p.y]?.[p.x]==='dwarvendoorlocked')))
+        issues.push(`${tag}: ordinary through room ${room.id} has a locked entrance`)
+      if (doorways.length>1) {
+        const sides=doorways.map(({leaves:[p]})=>
+          p.x===room.x?'W':p.x===room.x+room.w-1?'E':p.y===room.y?'N':'S')
+        if(new Set(sides).size!==sides.length)
+          issues.push(`${tag}: room ${room.id} has multiple entrances on one wall`)
+      }
     }
     const gateLeaves=[]
     for(let y=0;y<level.map.length;y++) for(let x=0;x<(level.map[y]?.length||0);x++)
@@ -8215,7 +8618,7 @@ function validateDwarvenRuinsStratum() {
           enemies.some(e=>e.alive && e.level===endpoint.z && e.x===endpoint.x && e.y===endpoint.y))
         issues.push('shortcut lift landing occupied at generation')
     }
-    if (upper && !dungeonWalkDistances(upper.map,upper.caves[0].entrances[0]).has(keyXY(x,y)))
+    if (upper && !dungeonWalkDistances(upper.map,upper.caves[0].entrances[0],null,true).has(keyXY(x,y)))
       issues.push('upper lift is beyond intact locks')
   }
   return {ok:issues.length === 0, issues}
@@ -8931,6 +9334,49 @@ function furnitureSiteKeepsRoutes(grid, x, y, blocked = new Set()) {
   return exits.every(([dx,dy])=>connected.has(keyXY(x+dx,y+dy)))
 }
 
+// Leave the immediate eight-neighbour approach of every door free of fixed
+// scenery, including open arches and collapsed secondary ports.
+function dwarvenDoorwayBuffer(layer) {
+  const keys=new Set()
+  const add=(x,y)=>{
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)
+      keys.add(keyXY(x+dx,y+dy))
+  }
+  for(const room of layer.rooms||[]) for(const p of (room.doorways||[]).flat()) add(p.x,p.y)
+  for(const room of layer.rooms||[]) if(room.prisonCellDoorCandidate)
+    add(room.prisonCellDoorCandidate.x,room.prisonCellDoorCandidate.y)
+  for(let y=0;y<layer.map.length;y++)for(let x=0;x<layer.map[y].length;x++)
+    if(layer.map[y][x]==='dwarvengate' || /^dwarven(?:door|prisondoor|gate)(?:open|closed|locked|breached)$/.test(layer.map[y][x])) add(x,y)
+  return keys
+}
+
+function dwarvenCrusherFootprint(layer) {
+  return new Set((layer.hazards || []).filter(h=>h.type==='crusher')
+    .flatMap(h=>h.geometry.dangerTiles.map(p=>keyXY(p.x,p.y))))
+}
+
+function dwarvenObjectPlacementExclusions(layer) {
+  const keys=dwarvenDoorwayBuffer(layer)
+  for (const xy of dwarvenCrusherFootprint(layer)) keys.add(xy)
+  return keys
+}
+
+function dwarvenWallAdjacent(cm,x,y) {
+  return [[0,-1],[0,1],[-1,0],[1,0]].some(([dx,dy])=>cm[y+dy]?.[x+dx]==='dwarvenwall')
+}
+
+// The unthemed Fort uses its actual floor geometry: corridors are 2-3 tiles
+// wide, so require a broad 4x4 floor patch rather than a narrow passage.
+function fortWorkshopRoomSite(fortMask,x,y) {
+  for(let oy=-3;oy<=0;oy++)for(let ox=-3;ox<=0;ox++){
+    let room=true
+    for(let dy=0;dy<4&&room;dy++)for(let dx=0;dx<4;dx++)
+      if(fortMask[y+oy+dy]?.[x+ox+dx]!=='marble') {room=false;break}
+    if(room)return true
+  }
+  return false
+}
+
 function workshopSites(layer,z) {
   const fort=layer.kind==='dwarvenFort'
   const descriptor=fort?layer.caves?.[dwarvenRuin?.caveIndex]:layer.caves?.[0]
@@ -8948,10 +9394,13 @@ function workshopSites(layer,z) {
   }
   // Avoid active hazard rooms instead of placing an interactive object among
   // gas vents or a crusher's moving tiles. Nothing modifies the terrain.
+  const suitable=new Set(['Workshop','Forge','Storage','Armory'])
   const excluded=(layer.rooms||[]).filter(r=>r.stairRoom || r.landmark || r.gallery ||
-    r.gasChamber || r.crusherReserved || r.vaultType || r.archetype==='Prison' ||
+    r.gasChamber || r.crusherReserved || r.vaultType || !suitable.has(r.archetype) ||
+    dwarvenRoomInterior(r).some(p=>['dwarvenbed','dwarvenbedbarricade','dwarvenshelf'].includes(cm[p.y]?.[p.x])) ||
     (layer.hazards||[]).some(h=>h.roomId===r.id))
-  const inside=(r,x,y)=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h
+  const inside=(r,x,y)=>x>r.x&&x<r.x+r.w-1&&y>r.y&&y<r.y+r.h-1
+  const doorBuffer=dwarvenDoorwayBuffer(layer)
   const entrances=(layer.caves||[]).flatMap(c=>c.entrances||[])
   const reachable=DungeonTraps.safeReachable(cm,start,blocked)
   const clearance=Crafting.clearance()
@@ -8960,13 +9409,19 @@ function workshopSites(layer,z) {
   const isSafe=(x,y)=>cm[y]?.[x]==='marble' && (!fortMask || fortMask[y]?.[x]==='marble') &&
     reachable.has(keyXY(x,y)) && !taken.has(keyXY(x,y)) && !blocked.has(keyXY(x,y)) &&
     !entrances.some(e=>Math.max(Math.abs(e.x-x),Math.abs(e.y-y))<=clearance) &&
+    !doorBuffer.has(keyXY(x,y)) &&
+    !DIRS8.some(([dx,dy])=>['dwarvenfortexit','dwarvenstairsup','dwarvenstairsdown',
+      'dwarvenminessealed'].includes(cm[y+dy]?.[x+dx])) &&
     !excluded.some(r=>inside(r,x,y))
   for (let y=1;y<MAP_H-1;y++) for (let x=1;x<MAP_W-1;x++) {
     if (!isSafe(x,y) || !furnitureSiteKeepsRoutes(cm,x,y,blocked) ||
         ![[0,-1],[0,1],[-1,0],[1,0]].some(([dx,dy])=>isSafe(x+dx,y+dy))) continue
     const room=rooms.find(r=>inside(r,x,y))
-    const kitchen=fort && descriptor.kitchenRoom && inside(descriptor.kitchenRoom,x,y)
-    const rank=room?.archetype==='Workshop'?0:room?1:kitchen?3:2
+    if (fort) {
+      if (!fortWorkshopRoomSite(fortMask,x,y) ||
+          (descriptor.kitchenRoom && inside(descriptor.kitchenRoom,x,y))) continue
+    } else if (!room) continue
+    const rank=room?.archetype==='Workshop'?0:1
     tiles.push({x,y,rank})
   }
   return tiles
@@ -8992,9 +9447,13 @@ function spawnNaturalDecorations(roll) {
     if(!furniture.has(g.level)) furniture.set(g.level,new Set())
     furniture.get(g.level).add(keyXY(g.x,g.y))
   }
+  const objectExclusions=new Map(deepLevels.flatMap((layer,i)=>
+    ['dwarvenFort','dwarvenRuins'].includes(layer?.kind)
+      ? [[chainZForDepth(i+2),dwarvenObjectPlacementExclusions(layer)]] : []))
   const add = (level, kind, site, caveIndex = -1) => {
     const id = `${level}:${keyXY(site.x,site.y)}`
-    if (used.has(id) || occupied.has(id)) return false
+    if (used.has(id) || occupied.has(id) ||
+        objectExclusions.get(level)?.has(keyXY(site.x,site.y))) return false
     if ((kind==='workshop' || kind==='alcohol-barrel') &&
         !furnitureSiteKeepsRoutes(deepLevels[-level-2].map,site.x,site.y,furniture.get(level))) return false
     caveDecorations.push({x:site.x,y:site.y,kind,level,
@@ -9187,7 +9646,13 @@ function spawnNaturalDecorations(roll) {
       roll(a.x,a.y,level+199)-roll(b.x,b.y,level+199) || a.y-b.y || a.x-b.x)
     if (!sites.some(site=>add(level,'workshop',site,layer.kind==='dwarvenFort'?dwarvenRuin.caveIndex:-1)))
       throw Error('No safe workshop site on dwarven floor '+level)
-    const barrels=scatter(level,'alcohol-barrel',floors,cfg.dwarfBarrelsPerFloor,80+i*5,5)
+    const excluded=objectExclusions.get(level)
+    const barrelSites=floors.filter(p=>!excluded.has(keyXY(p.x,p.y)) &&
+      !((layer.rooms||[]).some(r=>r.stairRoom && p.x>=r.x && p.x<r.x+r.w &&
+        p.y>=r.y && p.y<r.y+r.h)) &&
+      !DIRS8.some(([dx,dy])=>['dwarvenfortexit','dwarvenstairsup','dwarvenstairsdown',
+        'dwarvenminessealed'].includes(layer.map[p.y+dy]?.[p.x+dx])))
+    const barrels=scatter(level,'alcohol-barrel',barrelSites,cfg.dwarfBarrelsPerFloor,80+i*5,5)
     const reliefs=scatter(level,'dwarven-wall-relief',walls,cfg.dwarfReliefsPerFloor,81+i*5,5)
     if (layer.kind === 'dwarvenFort') {
       const northWalls = walls.filter(({x,y}) => layer.map[y+1][x] === 'marble')
@@ -9267,6 +9732,7 @@ function spawnCaveDecorations() {
     const layer = deepLevels[index]
     if (!layer?.map || !['dwarvenFort','dwarvenRuins'].includes(layer.kind)) continue
     const level = chainZForDepth(index + 2)
+    const excluded=dwarvenObjectPlacementExclusions(layer)
     const occupiedProps = new Set([...groundItems, ...enemies.filter(e => e.alive)]
       .filter(entity => entity.level === level).map(entity => keyXY(entity.x,entity.y)))
     const entrances = (layer.caves || []).flatMap(c => c.entrances || [])
@@ -9279,7 +9745,8 @@ function spawnCaveDecorations() {
       if (!vertical || !horizontal || roll(x,y,level) >= 0.35) continue
       const selected = roll(x+13,y+37,level) < 0.5 ? vertical : horizontal
       const key = `${level}:${keyXY(selected.x,selected.y)}`
-      if (used.has(key) || occupiedProps.has(keyXY(selected.x,selected.y))) continue
+      if (used.has(key) || occupiedProps.has(keyXY(selected.x,selected.y)) ||
+          excluded.has(keyXY(selected.x,selected.y))) continue
       // Wall-mounted decorations must not replace or obstruct their masonry.
       if (layer.map[selected.y]?.[selected.x] !== 'dwarvenwall') continue
       caveDecorations.push({...selected,kind:'web',level,levelKind:'chain',caveIndex:-1})

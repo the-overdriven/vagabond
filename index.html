@@ -1488,6 +1488,33 @@
     return true
   }
 
+  function ruinsTreasureLeverAt(x,y) {
+    if (currentZ>-4 || currentLevelKind()!=='chain') return null
+    const level=deepLevels[chainDepthForZ(currentZ)-2]
+    return level?.dungeonPackage==='dwarvenRuins' ?
+      (level.treasureLevers || []).find(l=>l.lever.x===x && l.lever.y===y) || null : null
+  }
+
+  function activateRuinsTreasureLeverAt(x,y) {
+    const link=ruinsTreasureLeverAt(x,y)
+    if (!link) return false
+    clearAutoPath()
+    if (map[y]?.[x]==='dwarvenleverpulled') {
+      log('The lever is already locked in place.','info')
+      render();updateTooltip();flushPendingMove()
+      return true
+    }
+    const {entrance}=link
+    if(map[y]?.[x]!=='dwarvenlever' || map[entrance.y]?.[entrance.x]!=='dwarvenwall') return false
+    const position={z:currentZ,levelKind:'chain'}
+    mutateGeomancyTile({...position,...entrance},'dwarvenwall','marble')
+    mutateGeomancyTile({...position,x,y},'dwarvenlever','dwarvenleverpulled')
+    consecutiveWaitTurns=0
+    log('You pull the lever. Stone grinds somewhere in the ruins.','info')
+    enemyTurn();npcTurn();updateHud();render();runAnimationLoop();updateTooltip();flushPendingMove()
+    return true
+  }
+
   function travelDwarvenLift() {
     const lift = dwarvenRuinsLiftShortcut()
     if (!lift) return false
@@ -2316,11 +2343,17 @@
     return 2 + ((Math.imul(x,73856093) ^ Math.imul(y,19349663) ^
       Math.imul(currentZ,83492791) ^ WORLD_SEED) & 1)
   }
+  function isRuinsFalseWall(x,y) {
+    return currentZ <= -4 && deepLevels[chainDepthForZ(currentZ)-2]?.dungeonPackage === 'dwarvenRuins' &&
+      map[y]?.[x] === 'dwarvenwall' &&
+      tileUnderlays[tileUnderlayKey(x,y,currentZ)] === 'marble'
+  }
+
   // 0 = unavailable; 1 = damaged but still blocks; 2 = fully cleared.
   // Only the final hit changes the real shared Z-level terrain and cave masks.
   function clearRubbleAt(x, y) {
     const rubble = map[y]?.[x]
-    if (rubble !== 'cryptrubble' && rubble !== 'dwarvenrubble') return 0
+    if (rubble !== 'cryptrubble' && rubble !== 'dwarvenrubble' && !isRuinsFalseWall(x,y)) return 0
     if (!player.inventory.some(item => item.kind === 'pickaxe')) return 0
     const underlayKey = tileUnderlayKey(x, y, currentZ)
     const floor = rubble === 'cryptrubble' ? 'crypt2floor' : tileUnderlays[underlayKey]
@@ -2335,7 +2368,7 @@
     }
     delete rubbleStrikes[key]
     map[y][x] = floor
-    if (rubble === 'dwarvenrubble') delete tileUnderlays[underlayKey]
+    if (rubble !== 'cryptrubble') delete tileUnderlays[underlayKey]
     const level = currentZ < 0 ? deepLevels[chainDepthForZ(currentZ) - 2] : null
     // Legacy Crypt 2 is a separate map. Never edit the normal z:-2
     // cave masks at the same coordinates when clearing crypt rubble.
@@ -5073,6 +5106,7 @@
       level: source.level, levelKind: source.levelKind, caveIndex: source.caveIndex,
       alive: true, aware: true, prefix: null, equipment: null,
       summonUsed: false, summonedTurn: turnCount,
+      wolfPackLeaderId: options.wolfPackLeaderId ?? null,
       artifactSoulGhost: options.artifactSoulGhost === true,
       soulVesselGhost: Number.isSafeInteger(options.soulVesselId), soulVesselId: options.soulVesselId ?? null,
     }
@@ -5139,7 +5173,8 @@
     const strength = casterTemplate.summonStrength ?? 1
     for (let i = 0; i < amount; i++) {
       const index = randInt(0, spots.length - 1), spot = spots.splice(index, 1)[0]
-      createSummonedEnemy(summonTemplate,enemy,spot,{strength})
+      createSummonedEnemy(summonTemplate,enemy,spot,{strength,
+        wolfPackLeaderId: casterTemplate.name === 'Wolf' && summonTemplate.name === 'Wolf' ? enemy.id : null})
     }
     enemy.summonUsed = true
     if (!enemy.aware) {
@@ -5304,6 +5339,7 @@
     enemy.immunityUsed = enemy.immunityUsed === true
     enemy.lowHpTeleportUsed = enemy.lowHpTeleportUsed === true
     enemy.immunityUntilTurn = Number.isInteger(enemy.immunityUntilTurn) ? Math.max(0, enemy.immunityUntilTurn) : 0
+    enemy.wolfPackLeaderId = enemy.wolfPackLeaderId ?? null
     enemy.fearTurns = Math.max(0, Math.floor(enemy.fearTurns || 0))
     enemy.artifactFearAuraOnly = enemy.artifactFearAuraOnly === true
     enemy.artifactFearAuraCheckedTurn = Number.isInteger(enemy.artifactFearAuraCheckedTurn) ? enemy.artifactFearAuraCheckedTurn : -1
@@ -7842,7 +7878,8 @@
     const indirectSpiritDeath=['soul_link','command','command_link','player_rupture'].includes(cause)
     const hiddenLinkedDeath=indirectSpiritDeath && !ArtifactSpirits.knownEndpoint(e)
     const visibleAtDeath = !hiddenLinkedDeath && presentOnCurrentLevel(e) && enemyIsVisibleOnMainView(e)
-    const inspiredNearby = e.prefix === 'Champion' && !championRetreating(e) && enemies.some(other => other !== e && other.alive && other.hp > 0 && other.prefix !== 'Champion' && presentOnCurrentLevel(other) && presentOnCurrentLevel(e) && Math.max(Math.abs(other.x-e.x), Math.abs(other.y-e.y)) <= INSPIRED_RADIUS)
+    const moraleTargets = leaderDeathMoraleTargets(e)
+    const inspiredNearby = moraleTargets.some(target => target.lostInspiration)
     if (!e.alive) {ArtifactOmens.forgetEnemy(e);return}
     const permanentStats = playerCredit || enemyArtifactLootEligible(e) ? enemyPermanentStats(e) : null
     const baseStrength = permanentStats ? monsterLootStrength(permanentStats) : 0
@@ -7875,6 +7912,7 @@
     }
     WanderingTravellers.recordDeath(e,playerCredit)
     e.alive = false
+    resolveLeaderDeathMorale(moraleTargets)
     if (visibleAtDeath) playLootSound('enemyDeath', deathFxDelay)
     ArtifactOmens.grimEnemyKilled(e) // Fulfill an existing survival pact even for a rewardless enemy.
     if (vesselGhost) ArtifactSpirits.recoverSoul(e)
@@ -9501,13 +9539,11 @@
   function reanchorSurfaceHomeWanderers() {
     if (!ENEMY_WANDER_LEASH) return
     for (const e of enemies) {
-      if (!e.alive || e.nightDormant || !isSurfaceEnemy(e) ||
+      if (!e.alive || !isSurfaceEnemy(e) ||
           enemyWanderMode(e) !== 'homeReanchored') continue
-      if (!Number.isFinite(e.homeX) || !Number.isFinite(e.homeY) ||
-          Math.max(Math.abs(e.x - e.homeX), Math.abs(e.y - e.homeY)) > enemyHomeRadius(e)) {
-        e.homeX = e.x
-        e.homeY = e.y
-      }
+      e.homeX = e.x
+      e.homeY = e.y
+      e.homeTileType = surfaceMap[e.y]?.[e.x] ?? e.homeTileType
     }
   }
 
@@ -13742,7 +13778,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       enemyTurn();npcTurn();updateHud();render();runAnimationLoop();updateTooltip();flushPendingMove()
       return
     }
-    if (['dwarvenlever', 'dwarvenleverpulled'].includes(map[ny]?.[nx]) && activateDwarvenLiftLeverAt(nx, ny)) return
+    if (['dwarvenlever','dwarvenleverpulled'].includes(map[ny]?.[nx]) &&
+      (activateRuinsTreasureLeverAt(nx,ny) || activateDwarvenLiftLeverAt(nx,ny))) return
     // A blocked progression gate needs tactile feedback, but never discloses
     // which lever moves it. Like bumping any impassable wall, it costs no turn.
     if (['towerentrancesealed', 'mazegatesealed'].includes(map[ny]?.[nx])) {
@@ -13855,7 +13892,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       flushPendingMove()
       return
     }
-    if (map[ny]?.[nx] === 'dwarvenrubble' || map[ny]?.[nx] === 'cryptrubble') {
+    const strikingFalseWall = player.inventory.some(item=>item.kind==='pickaxe') && isRuinsFalseWall(nx,ny)
+    if (map[ny]?.[nx] === 'dwarvenrubble' || map[ny]?.[nx] === 'cryptrubble' || strikingFalseWall) {
       clearAutoPath()
       if (!player.inventory.some(item => item.kind === 'pickaxe')) {
         log('You need a Pickaxe to clear the rubble.', 'info')
@@ -13871,7 +13909,9 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       consecutiveWaitTurns = 0
       if (!replayAnimationsDisabled && !replaySimulationMode)
         void animateAttackLunge(player.x, player.y, nx, ny)
-      log(result === 2 ? 'You clear the rubble with your Pickaxe.' :
+      if (strikingFalseWall)
+        log(result === 2 ? 'The masonry gives way.' : 'You strike the masonry with your Pickaxe.', result === 2 ? 'good' : 'info')
+      else log(result === 2 ? 'You clear the rubble with your Pickaxe.' :
         'You chip away at the rubble with your Pickaxe.', result === 2 ? 'good' : 'info')
       alarmEnemiesFromCrateStrike(nx, ny)
       enemyTurn();npcTurn();updateHud();render();runAnimationLoop();updateTooltip();flushPendingMove()
@@ -19057,11 +19097,13 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         ctx.fillText('🛡',vx+TILE_PX,vy+1)
         ctx.restore()
       }
-      if (inspiringChampionFor(e)) {
+      if (e.prefix === 'Champion' || inspiringChampionFor(e)) {
         ctx.save()
-        ctx.font = `bold ${Math.max(11,Math.round(TILE_PX*0.40))}px Consolas, monospace`
+        const starSize = Math.max(12, Math.round(TILE_PX * 0.40))
+        const leader = e.prefix === 'Champion'
+        ctx.font = `bold ${leader ? starSize : starSize / 2}px Consolas, monospace`
         ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'
-        ctx.lineWidth = 2; ctx.strokeStyle = ink('#21170e'); ctx.fillStyle = ink('#f4d176')
+        ctx.lineWidth = leader ? 2 : 1; ctx.strokeStyle = ink('#21170e'); ctx.fillStyle = ink('#f4d176')
         ctx.strokeText('✦',vx+1,vy+TILE_PX-1)
         ctx.fillText('✦',vx+1,vy+TILE_PX-1)
         ctx.restore()
@@ -20198,7 +20240,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       return
     }
     // Valve use is the same replayable movement interaction on desktop/mobile.
-    if (map[my]?.[mx] === 'dwarvengasvalve' &&
+    if ((map[my]?.[mx] === 'dwarvengasvalve' || ruinsTreasureLeverAt(mx,my)) &&
       Math.max(Math.abs(mx-player.x),Math.abs(my-player.y))===1) {
       clearAutoPath()
       void tryMove(mx-player.x,my-player.y)
@@ -20237,7 +20279,9 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     // direction-pad movement still explicitly mine it as before.
     if (map[my]?.[mx] !== 'boulder' &&
       Math.max(Math.abs(mx - player.x), Math.abs(my - player.y)) === 1 &&
-      (currentZ === 0 || undergroundTileVisible(mx, my)) && Mining.canTarget(mx, my)) {
+      (currentZ === 0 || undergroundTileVisible(mx, my)) &&
+      (Mining.canTarget(mx, my) || ['dwarvenrubble','cryptrubble'].includes(doorTile) ||
+        (player.inventory.some(item=>item.kind==='pickaxe') && isRuinsFalseWall(mx,my)))) {
       clearAutoPath()
       void tryMove(mx - player.x, my - player.y)
       return
@@ -24539,6 +24583,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       spawnDwarvenRuinsEncounters()
       spawnDwarvenMinesEncounters()
       const supplyIssue = spawnDwarvenRuinsChests()
+      finishDwarvenRuinsPassages()
 
       acceptedValidation = validateDwarvenRuinsStratum()
       if (acceptedValidation.ok && !validateWorkshopCandidates())

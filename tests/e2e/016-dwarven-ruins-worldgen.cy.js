@@ -144,6 +144,10 @@ describe('Persistent Dwarven Ruins stratum', () => {
         const workRoom=finalStairLevel.rooms.find(room=>workStair.x>=room.x&&workStair.x<room.x+room.w &&
           workStair.y>=room.y&&workStair.y<room.y+room.h)
         check(!!workRoom,'sealed stair belongs to a generated room')
+        for(const floor of ruins){
+          const room=floor.rooms.find(r=>r.archetype==='Stair Hall')
+          check(room && room.w<=6 && room.h<=6,'down-stair hall has at most a 4x4 interior')
+        }
         for(let y=workRoom.y;y<workRoom.y+workRoom.h;y++)for(let x=workRoom.x;x<workRoom.x+workRoom.w;x++)
           check(!['dwarvenbed','dwarvenbedbarricade','dwarvenshelf'].includes(finalStairLevel.map[y]?.[x]),
             'sealed Deep Mines room has no beds or bookshelves')
@@ -229,6 +233,63 @@ describe('Persistent Dwarven Ruins stratum', () => {
             check(dwarvenRoomPerimeterSealed(level.map, room,
               (room.doorways || []).map(leaves => ({leaves}))),
               'room perimeter has only declared door leaves: ' + room.id)
+          }
+          for (const room of level.rooms.filter(r=>r.doorways?.length>1)) {
+            check(dwarvenOrdinaryThroughRoom(room,level.progressionKey),
+              'only rooms that allow through access gain extra entrances')
+            const walls=room.doorways.map(leaves=>{
+              const p=leaves[0]
+              return p.x===room.x?'W':p.x===room.x+room.w-1?'E':p.y===room.y?'N':'S'
+            })
+            check(new Set(walls).size===walls.length, 'multiple entrances occupy different walls')
+            check(room.doorways.flat().every(p=>level.map[p.y][p.x]!=='dwarvendoorlocked'),
+              'ordinary through rooms never get a random entrance lock')
+          }
+          for (const room of level.rooms) for (const leaves of room.doorways||[]) {
+            if (!leaves.some(p=>level.map[p.y][p.x]==='dwarvendoorlocked')) continue
+            const blocked=new Set(leaves.map(p=>keyXY(p.x,p.y)))
+            const reachable=dungeonWalkDistancesWithDoorTraversal(level.map,up[0],blocked,true)
+            check(dwarvenRoomInterior(room).every(p=>!reachable.has(keyXY(p.x,p.y))),
+              'each randomly locked entrance isolates its room')
+          }
+          check(WORLD_GEN_CONFIG.dungeons.dwarvenRuins.doors.ordinaryDoorChance===0.9 &&
+            WORLD_GEN_CONFIG.dungeons.dwarvenRuins.doors.ordinaryLockedDoorChance===0.05,
+            'ordinary entrance door and lock rates preserve the expected lock count')
+          for (const room of level.rooms) {
+            if (room.stairRoom || room.gallery || room.landmark || room.gasChamber ||
+              room.crusherReserved || room.vaultType || room.archetype==='Prison') continue
+            const bedroom=['Barracks','Dormitory'].includes(room.archetype) ||
+              dwarvenRoomInterior(room).some(p=>['dwarvenbed','dwarvenbedbarricade'].includes(level.map[p.y]?.[p.x]))
+            if (bedroom) check(room.doorways.flat().every(p=>level.map[p.y][p.x]!=='marble'),
+              'bedrooms have doors or collapsed entrances')
+          }
+          for (const hazard of (level.hazards||[]).filter(h=>h.type==='crusher')) {
+            const room=level.rooms.find(r=>r.id===hazard.roomId)
+            check(room && room.doorways.length===1 && hazard.geometry.dangerTiles.every(p=>room.doorways.flat().every(d=>
+              Math.max(Math.abs(p.x-d.x),Math.abs(p.y-d.y))>=3)), 'crusher has two safe entry rows')
+            const footprint=dwarvenCrusherFootprint(level)
+            check([...groundItems,...caveDecorations].filter(p=>p.level===chainZForDepth(i+4))
+              .every(p=>!footprint.has(keyXY(p.x,p.y))), 'crusher sweep contains no generated objects')
+          }
+          if (i===ruins.length-1) {
+            const reachableBefore = dungeonWalkDistancesWithDoorTraversal(level.map,up[0],null,true)
+            const links=level.treasureLevers||[]
+            for (const chest of groundItems.filter(g=>g.ruinsTreasurePocket&&g.level===chainZForDepth(i+4))) {
+              const door=chest.ruinsTreasureEntrance
+              const link=door && links.find(l=>l.entrance.x===door.x&&l.entrance.y===door.y)
+              const underlay=door && tileUnderlays[tileUnderlayKey(door.x,door.y,chainZForDepth(i+4))]
+              check(door && ['dwarvenwall','dwarvenrubble'].includes(level.map[door.y][door.x]) &&
+                (link ? !underlay && level.map[link.lever.y][link.lever.x]==='dwarvenlever' : underlay==='marble'),
+                'secret chest has one lever-controlled or excavatable entrance')
+              check(!reachableBefore.has(keyXY(chest.x,chest.y)), 'treasure cannot be reached without opening')
+            }
+            for (const {lever} of links) {
+              check(level.rooms.flatMap(r=>(r.doorways||[]).flat()).every(d=>
+                Math.max(Math.abs(d.x-lever.x),Math.abs(d.y-lever.y))>=3),
+                'treasure lever is away from entrances')
+              check(DIRS8.some(([dx,dy])=>reachableBefore.has(keyXY(lever.x+dx,lever.y+dy))),
+                'treasure lever has a reachable approach')
+            }
           }
           if (lockedGate.length) {
             const blocked = new Set(lockedGate.map(p => keyXY(p.x,p.y)))

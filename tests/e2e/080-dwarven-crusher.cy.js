@@ -56,7 +56,14 @@ describe('Dwarven wall Crusher',()=>{
       turnCount++;DungeonHazards.onPlayerTurnConsumed(turnCount)
       turnCount++;DungeonHazards.onPlayerTurnConsumed(turnCount)
       turnCount++;DungeonHazards.onPlayerTurnConsumed(turnCount)
-      check(h.state==='cooldown' && player.hp===200,'retreat escapes all damage')
+      check(h.state==='retracting' && h.step===2 && player.hp===200,'first opening step')
+      check(map[12][12]==='dwarvencrusherplate' && map[12][11]==='dwarvencrusherjaw',
+        'only center row opens on first retraction')
+      turnCount++;DungeonHazards.onPlayerTurnConsumed(turnCount)
+      check(h.step===1 && h.state==='retracting' && map[12][10]==='dwarvencrusherjaw',
+        'second opening step leaves outer masonry')
+      turnCount++;DungeonHazards.onPlayerTurnConsumed(turnCount)
+      check(h.state==='cooldown' && h.step===0 && player.hp===200,'retreat escapes all damage')
       check(h.geometry.baseTiles.every(p=>map[p.y][p.x]===p.tile),'walls fully retract')
       return true
     })()`))
@@ -87,6 +94,23 @@ describe('Dwarven wall Crusher',()=>{
       check(player.hp===40 && restored.state==='impact','center eventually crushed for 80%')
       check(enemies[0].hp<=20 && enemies[1].hp<=80,
         'the final pinch damages normal and Champion monsters according to their caps')
+      const hp=player.hp, monsterHp=enemies.map(e=>e.hp)
+      turnCount++;DungeonHazards.onPlayerTurnConsumed(turnCount)
+      check(restored.state==='retracting' && restored.step===2,'first reverse step')
+      const openingSave=buildSaveObject()
+      loadGameFromObject(openingSave,{isReplayInit:true})
+      const opening=deepLevels[3].hazards[0]
+      check(opening.state==='retracting' && opening.step===2 &&
+        DungeonHazards.validate(deepLevels[3]),'mid-opening save restores wall geometry')
+      turnCount++;DungeonHazards.onPlayerTurnConsumed(turnCount)
+      check(opening.step===1 && opening.state==='retracting','opening continues from saved step')
+      turnCount++;DungeonHazards.onPlayerTurnConsumed(turnCount)
+      check(opening.step===0 && opening.state==='cooldown' && player.hp===hp &&
+        enemies.every((e,i)=>e.hp===monsterHp[i]),'fully opens with no additional damage')
+      for(let i=0;i<2;i++){turnCount++;DungeonHazards.onPlayerTurnConsumed(turnCount)}
+      check(opening.state==='cooldown','cooldown starts only after opening')
+      turnCount++;DungeonHazards.onPlayerTurnConsumed(turnCount)
+      check(opening.state==='idle','crusher re-arms after cooldown')
       return true
     })()`))
   })

@@ -252,6 +252,7 @@ It is unclear whether the first or second hit triggered Lifesteal.
 ☠️ Add an ability that increases damage against undead enemies.
 
 🔮 Add a new, weak AoE spell.
+all AoE effects should affect mimics in general.
 
 🌿 Add a special herb that allows Life Potions to be converted into a potion granting a permanent HP boost?
 !3 [herbs] 🌿 feat: add special herbs (akin to G2), placed in worldgen, not subject to foraging rng
@@ -357,9 +358,9 @@ The beasts have noticed your slaughter. A Hunting Manticore is tracking you!
 
 🌀 Add a teleport at the end of the Labyrinth that returns the player to the front of the Tower, outside it?
 
-🧱 On the lowest level of the Dwarven Fort, some rooms or passages could be blocked by rubble, since the player loots a Pickaxe on the preceding floor.
+✅ On the lowest level of the Dwarven Fort, some rooms or passages could be blocked by rubble, since the player loots a Pickaxe on the preceding floor.
 
-👻 Previous Owner: purchased artifacts should be excluded. Remember that it should affect mimics, and that all AoE effects should affect mimics in general.
+👻 Previous Owner: purchased artifacts should be excluded. 
 
 🏰 Take inspiration from Durlag's Tower?
 
@@ -389,7 +390,7 @@ A small, grotesque nocturnal household demon called Szpuk, inspired by obscure S
 
 Resolve the design questions in each item before implementation.
 
-- 📲 Add an automatic installation invitation when Vagabond is opened in a mobile browser. On supported Android browsers, offer a button that opens the native PWA installation prompt; on iOS, show Add to Home Screen instructions. Suppress the invitation for installed players and offer it again after seven days if dismissed.
+✅ Add an automatic installation invitation when Vagabond is opened in a mobile browser. On supported Android browsers, offer a button that opens the native PWA installation prompt; on iOS, show Add to Home Screen instructions. Suppress the invitation for installed players and offer it again after seven days if dismissed.
 
 - ↕️ Increase the vertical spacing between “Cursed world” and “Save replay” in the character setup UI (see attached screenshot).
 
@@ -443,13 +444,13 @@ Resolve the design questions in each item before implementation.
 
 - 🛡️ Add an immunity scroll: choose between invulnerability against the first 5 hits and timed invulnerability for the first 5 turns.
 
-- ☠️ Add protection against poison; define its source and whether it reduces or prevents poisoning.
+✅ Add protection against poison; define its source and whether it reduces or prevents poisoning.
 
 - 💥 Give a monster a much stronger attack every second attack; consider Vrakeber.
 
 - 🦔 Consider a passive Spineback-like creature that raises its spines instead of attacking and deals heavy retaliatory damage when struck in that state. That enforces timing in combat.
 
-- 🎛️ Add more levers and hidden rooms to the dwarven fort.
+✅️ Add more levers and hidden rooms to the dwarven fort.
 
 - 🪽 Make ranged attacks against flying monsters more punishing; clarify whether “harder shots” means greater damage or greater difficulty hitting them.
 

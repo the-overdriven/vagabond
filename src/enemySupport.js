@@ -34,18 +34,58 @@ function championRetreating(e) {
     enemyIsFleeing(e) || enemyShellRetreating(e) || !!e.collectiveMindRetreat
 }
 
-function inspiringChampionFor(e) {
+// A champion leads only its own body type, regardless of species.
+function championEligibleFollower(leader, other) {
+  return other !== leader && other.alive && other.hp > 0 &&
+    other.prefix !== 'Champion' && !!other.humanoid === !!leader.humanoid &&
+    presentOnCurrentLevel(other) &&
+    Math.max(Math.abs(leader.x-other.x),Math.abs(leader.y-other.y)) <= INSPIRED_RADIUS
+}
+
+function inspiringChampionFor(e, excludedLeader = null) {
   if (!e || !e.alive || e.hp <= 0 || e.prefix === 'Champion' || !presentOnCurrentLevel(e)) return null
-  return enemies.find(leader => leader !== e && leader.alive && leader.hp > 0 &&
+  return enemies.find(leader => leader !== excludedLeader && leader.alive && leader.hp > 0 &&
     leader.prefix === 'Champion' && !championRetreating(leader) && presentOnCurrentLevel(leader) &&
-    Math.max(Math.abs(leader.x-e.x), Math.abs(leader.y-e.y)) <= INSPIRED_RADIUS) || null
+    championEligibleFollower(leader,e)) || null
 }
 
 function inspiredAllyCount(leader) {
   if (!leader || !leader.alive || leader.hp <= 0 || leader.prefix !== 'Champion' || championRetreating(leader) || !presentOnCurrentLevel(leader)) return 0
-  return enemies.filter(other => other !== leader && other.alive && other.hp > 0 &&
-    other.prefix !== 'Champion' && presentOnCurrentLevel(other) &&
-    Math.max(Math.abs(leader.x-other.x),Math.abs(leader.y-other.y)) <= INSPIRED_RADIUS).length
+  return enemies.filter(other => championEligibleFollower(leader,other)).length
+}
+
+// The dying source may already have zero HP. Only allies actually losing
+// their last active aura are affected; a surviving pack member rolls once.
+function leaderDeathMoraleTargets(leader) {
+  if (!presentOnCurrentLevel(leader)) return []
+  const champion = leader.prefix === 'Champion' && !championRetreating(leader)
+  const alpha = (leader.baseName || leader.name) === 'Wolf'
+  if (!champion && !alpha) return []
+  return enemies.flatMap(other => {
+    if (other === leader || !other.alive || other.hp <= 0 || !presentOnCurrentLevel(other)) return []
+    const lostInspiration = champion && championEligibleFollower(leader,other) &&
+      !inspiringChampionFor(other,leader)
+    const lostAlpha = alpha && other.wolfPackLeaderId === leader.id
+    return lostInspiration || lostAlpha ? [{other,lostInspiration,lostAlpha}] : []
+  })
+}
+
+function resolveLeaderDeathMorale(targets) {
+  for (const {other,lostAlpha} of targets) {
+    if (!other.alive || other.hp <= 0 || other.fearTurns > 0 || enemyIsPassive(other) ||
+        other.family === 'undead' || other.family === 'construct' ||
+        !chance(lostAlpha ? 0.50 : 0.35)) continue
+    other.fearTurns = randInt(4,6)
+    other.artifactFearAuraOnly = false
+    wakeSleepingEnemy(other)
+    cancelPreparedEnemyAbility(other)
+    other.attackStart = undefined
+    other.farPath = null
+    if (enemyIsVisibleOnMainView(other)) {
+      log(`The ${other.name} loses its nerve and flees!`,'good')
+      spawnDamageNumber(other.x,other.y,'Fear!','#d99bff')
+    }
+  }
 }
 
 // One-time self heal. The cooldown is persisted like other ability deadlines,
