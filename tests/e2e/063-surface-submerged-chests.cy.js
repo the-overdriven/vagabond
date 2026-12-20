@@ -184,4 +184,51 @@ describe('Submerged surface treasure', () => {
     })()`))
   })
 
+  it('keeps remembered water chests half-submerged and static outside current sight', () => {
+    cy.window().then(win => win.eval(`(() => {
+      const previous = {map, groundItems, currentZ, camX, camY, discovered: discovered[20][20]}
+      const originalDrawSwimmingCreature = drawSwimmingCreature
+      const originalBob = submergedChestBobOffset
+      const check = (condition, message) => { if (!condition) throw Error(message) }
+      try {
+        map = Array.from({length:MAP_H}, () => Array(MAP_W).fill('grass'))
+        map[20][20] = 'water'
+        groundItems = [{x: 20, y: 20, kind: 'chest', tier: 2, opened: false}]
+        currentZ = 0
+        camX = 15
+        camY = 15
+        discovered[20][20] = true
+        const clips = []
+        let bobCalls = 0
+        submergedChestBobOffset = (...args) => {
+          bobCalls++
+          return originalBob(...args)
+        }
+        drawSwimmingCreature = (px, py, draw, visibleFraction) => {
+          const tx = Math.floor((px + TILE_PX / 2) / TILE_PX + camX)
+          const ty = Math.floor((py + TILE_PX / 2) / TILE_PX + camY)
+          if (tx === 20 && ty === 20) {
+            clips.push({terrain: map[ty]?.[tx], fraction: visibleFraction ?? 1 / 2})
+          }
+          return originalDrawSwimmingCreature(px, py, draw, visibleFraction)
+        }
+        drawRememberedScenery(() => false)
+        check(clips.length === 1 && clips[0].terrain === 'water' &&
+          clips[0].fraction === 1 / 2,
+          'remembered water chest uses the standard half-submerged clipping')
+        check(bobCalls === 0, 'remembered chests stay static outside current sight')
+      } finally {
+        drawSwimmingCreature = originalDrawSwimmingCreature
+        submergedChestBobOffset = originalBob
+        map = previous.map
+        groundItems = previous.groundItems
+        currentZ = previous.currentZ
+        camX = previous.camX
+        camY = previous.camY
+        discovered[20][20] = previous.discovered
+      }
+      return true
+    })()`))
+  })
+
 })

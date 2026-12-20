@@ -18505,18 +18505,20 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     for (const g of renderViewportObjects('ground')) {
       if (!rememberGroundObject(g) || !browseCameraKnown(g.x,g.y) || visibleAt(g.x,g.y)) continue
       const x = Math.round((g.x-camX)*TILE_PX), y = Math.round((g.y-camY)*TILE_PX)
-      const visual = RENDER_STYLE.groundItems[g.kind]
-      ctx.save()
-      if (g.looted || g.searched) ctx.filter = 'grayscale(0.7) brightness(0.8)'
-      const drawn = drawImageVisualWithShadow(x,y,visual,0.65)
-      ctx.restore()
-      if (drawn) continue
-      const glyph = groundGlyph(g)
-      if (!glyph) continue
-      ctx.save()
-      ctx.globalAlpha = 0.65
-      drawTile(x,y,glyph.ch,glyph.color,'transparent')
-      ctx.restore()
+      drawSwimmingCreature(x,y,()=>{
+        const visual = RENDER_STYLE.groundItems[g.kind]
+        ctx.save()
+        if (g.looted || g.searched) ctx.filter = 'grayscale(0.7) brightness(0.8)'
+        const drawn = drawImageVisualWithShadow(x,y,visual,0.65)
+        ctx.restore()
+        if (drawn) return
+        const glyph = groundGlyph(g)
+        if (!glyph) return
+        ctx.save()
+        ctx.globalAlpha = 0.65
+        drawTile(x,y,glyph.ch,glyph.color,'transparent')
+        ctx.restore()
+      })
     }
   }
 
