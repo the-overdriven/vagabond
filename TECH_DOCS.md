@@ -1820,8 +1820,11 @@ The character is drawn at its normal opacity, then the foreground tree is drawn
 once at 70% opacity, letting the character show through it. Other trees retain
 their normal opacity. Hovering the visible player or a grounded enemy beneath
 a forest, taiga or Ancient Forest tree temporarily reduces that canopy to
-**32% opacity**. The full canopy returns when the pointer leaves; hidden
-enemies stay hidden. Touch and ASCII modes do not have hover transparency.
+**32% opacity**. A visible, aware ground enemy hunting the player also reduces
+its canopy to **32% opacity** without requiring a hover, so aggroed enemies
+remain readable behind trees on touch and during movement. The full canopy
+returns when the pointer leaves and no hunting enemy is behind it; hidden or
+unaware enemies stay hidden. Touch and ASCII modes have no hover transparency.
 
 </details>
 
@@ -13201,10 +13204,12 @@ The hidden desktop side minimap is not repainted on mobile. Its dirty flag and
 player coordinates remain pending until it is visible again; opening the world
 map still renders independently. Idle surface terrain animation uses clipped
 damage regions around animated tiles, redrawing overlapping terrain and all
-upper layers in their normal order without a persistent scene cache. Underground
-views and unsettled cameras retain full rendering. Movement, effects, visibility
-changes and zoom continue through the full renderer with a shared frame
-timestamp.
+upper layers in their normal order without a persistent scene cache. Water
+cycles its eight frames at **220 ms per frame** (previously 110 ms), giving a
+slower surface ripple; other animated terrain keeps its configured cadence.
+Underground views and unsettled cameras retain full rendering. Movement,
+effects, visibility changes and zoom continue through the full renderer with a
+shared frame timestamp.
 
 At the end of a movement animation, buffered movement/automatic-path processing
 is scheduled as a timer task after the animation frame, rather than running the

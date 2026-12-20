@@ -1314,7 +1314,7 @@
         "img/tiles/water-frame-6.png",
         "img/tiles/water-frame-7.png"
       ],
-      "frameDuration": 110,
+      "frameDuration": 220,
       "transitionGrassEdgeImage": "img/tiles/water-grass-overlay-n.png",
       "transitionSandEdgeImage": "img/tiles/water-sand-overlay-n.png",
       "transitionSnowEdgeImage": "img/tiles/water-snow-overlay-n.png",

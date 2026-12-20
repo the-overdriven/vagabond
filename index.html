@@ -19685,7 +19685,14 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         const [mx, my] = key.split(',').map(Number)
         const playerBehindAncientTree = map[my]?.[mx] === 'ancientForest' &&
           Math.abs(viewPlayerX - mx) < 0.5 && Math.abs(viewPlayerY - my) < 0.5
-        drawTreeCanopyOverlayAt(mx, my, key === hoveredCanopyKey ? 0.32 : playerBehindAncientTree ? 0.7 : 1, timeStopped)
+        // A visible enemy actively hunting the player must stay readable even
+        // without a mouse hover (mobile, keyboard, or simply moving through a
+        // forest). Other hidden enemies keep the full opaque canopy.
+        const huntingEnemyBehindCanopy = renderEnemiesAt(mx, my).some(e => e.alive && e.aware &&
+          enemyCanBeSeen(e) && !enemyHasAbility(e, 'fly'))
+        drawTreeCanopyOverlayAt(mx, my,
+          key === hoveredCanopyKey || huntingEnemyBehindCanopy ? 0.32 :
+            playerBehindAncientTree ? 0.7 : 1, timeStopped)
       }
     }
     for (const visibleEnemy of visibleEnemies) {

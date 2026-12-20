@@ -459,7 +459,7 @@ describe('Tracking and beast evidence', () => {
     })()`))
   })
 
-  it('layers forest tracks below trees and fades canopies only over hovered visible ground actors', () => {
+  it('layers forest tracks below trees and fades canopies over hovered actors or hunting enemies', () => {
     cy.window().then(win => win.eval(`(() => {
       const original = {camX,camY,USE_TILE_IMAGES,lastMousePx,lastMousePy,
         drawBeastTracks,drawTreeCanopyOverlayAt,rng}
@@ -494,6 +494,16 @@ describe('Tracking and beast evidence', () => {
         trackAssert(hoveredTreeEntityTileKey()===null,'hidden enemy remains hidden')
         wolf.wallAmbushHidden=false;wolf.abilities=['fly']
         trackAssert(hoveredTreeEntityTileKey()===null,'flying enemy does not fade tree')
+        enemies=[trackEnemy({aware:true})]
+        events.length=0;lastMousePx=null;lastMousePy=null
+        renderScene(performance.now())
+        const huntingCanopy=events.find(e=>e[0]==='canopy')
+        trackAssert(huntingCanopy?.[1]===.32,'aware enemy behind tree fades canopy without hover')
+        enemies=[trackEnemy({aware:false})]
+        events.length=0
+        renderScene(performance.now())
+        const unawareCanopy=events.find(e=>e[0]==='canopy')
+        trackAssert(unawareCanopy?.[1]===1,'unaware enemy remains behind opaque canopy')
         enemies=[]
         events.length=0;lastMousePx=null;lastMousePy=null
         renderScene(performance.now())
