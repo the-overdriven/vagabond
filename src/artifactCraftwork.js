@@ -544,9 +544,13 @@ const ArtifactCraftwork = (() => {
     const impactDelay = beginFlyingWeaponAttack(weapon,target)
     if (!chance(armsRule('hitChanceByTier')[flyingTier(item)-1])) {
       spawnDamageNumber(target.x,target.y,'Miss!',RENDER_STYLE.damage.miss,impactDelay)
+      playLootSound('combatMiss',impactDelay)
       return
     }
-    if (tryEvadeMeleeAttack(target,{message:`The ${target.name} evades the flying ${item.name}.`,impactDelay})) return
+    if (tryEvadeMeleeAttack(target,{message:`The ${target.name} evades the flying ${item.name}.`,impactDelay})) {
+      playLootSound('combatMiss',impactDelay)
+      return
+    }
     if (enemyImmunityActive(target) || ArtifactSpirits.etherealBlocksWeapon(target,item,false)) {
       weapon.skipTargetId = target.id
       spawnDamageNumber(target.x,target.y,'Immune!',RENDER_STYLE.damage.miss,impactDelay)
@@ -554,6 +558,7 @@ const ArtifactCraftwork = (() => {
     }
     const atk = item.atk + (item.mod === 'atk' ? item.modAmt : 0)
     const damage = Math.round((armsRule('baseDamage') + armsRule('attackFactor')*atk) * strikeMultiplier(item,target))
+    playLootSound(meleeImpactCue(item),impactDelay)
     const lost = resolveArtifactSideHit(target,damage,armsPower,`The flying ${item.name} strikes the`,{
       onKillPowers:false,
       impactDelay,

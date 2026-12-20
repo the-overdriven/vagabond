@@ -2268,6 +2268,15 @@ at each endpoint. Combat interrupts the route; afterwards the guard rebuilds its
 path from its current tile toward the stored goal. Patrol state persists through
 save/load, world rotation and replay.
 
+While a living patrol guard on the current level is within **30 tiles**
+(Chebyshev distance), the player hears footsteps: the log shows `You hear
+someone's footsteps.` and one of five footstep clips plays. This cue is
+suppressed while any patrol guard is visible in the main view. It is also
+suppressed while the player is busy fighting: a hostile, non-commanded enemy
+on the current level is aware, alarmed or recently damaged, or auto-fight is
+active. After a cue plays, its cooldown suppresses the next 14 turns. The
+cooldown turn is saved with the player and restored for replay.
+
 A floor selects **2–4 dominant encounter families** (goblinoids, undead,
 marauders, or cave predators when their members are depth-eligible). Group
 membership lives on each template's `encounterGroup` field in
@@ -9765,6 +9774,10 @@ The weapon's base type determines which sound plays, including for enchanted
 gear and artifacts. Slashing critical hits choose between the shared 
 critical impact and a sword slice reserved for that outcome.
 Glancing blows and successful disarms have distinct cues. 
+Animated weapons from Call to Arms use the same weapon-type impact cue as
+ordinary melee hits, timed to their lunge impact; their misses and evades use
+the miss cue. Unseen patrol guards use their own five-variant footstep cue
+(see the corridor patrol rules in World Generation).
 Shield blocks select from six variants without immediate
 repeats and play at lower gain than ordinary combat effects. Drinking
 potions, water or ale shares one cue. Eating any food or herb shares another.

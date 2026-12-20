@@ -191,6 +191,7 @@ The game uses the Freesound MP3 preview as `audio/loot/872675_19311584-lq.mp3`.
 | voicebosch | `voicebosch-sword-block-the-ballad-of-blades-257226.mp3` |
 | freesound_community | `freesound_community-magic-strike-5856.mp3`, `freesound_community-eating-sound-effect-36186.mp3`, `freesound_community-quick-sword-draw-100618.mp3`, `freesound_community-slash1-94367.mp3` |
 | yodguard | `yodguard-potion-drink-3-540167.mp3`, `yodguard-inventory-open_close-3-540173.mp3`, `yodguard-shield_impact-6-382409.mp3` |
+| freesound_community | `freesound_community-concrete-footsteps-1-6265.mp3`, `freesound_community-footsteps-in-a-hallway-47842.mp3`, `freesound_community-footsteps-with-floor-creak-81239.mp3`, `freesound_community-male-foot-walk-marble-stereo-107845.mp3`, `freesound_community-footsteps-in-a-hallway-47842 (1).mp3` |
 
 | Pixabay uploader | Workshop, summoning and death sounds in `audio/sounds/` |
 | --- | --- |

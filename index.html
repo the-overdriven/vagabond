@@ -4713,6 +4713,7 @@
     curseDebuffs: [],
     lastPositionChangeTurn: -2,
     forestAmbushCooldownUntil: 0,
+    nextPatrolFootstepTurn: 0,
     cunning: ArtifactCunning.fresh(),
     artifactBraveryCharge: false,
     groundingArmed: false,
@@ -6586,6 +6587,17 @@
       LootAudio.play(cue, delay)
   }
 
+  function meleeDamageType(weapon) {
+    return weapon ? WEAPONS.find(base => base.name === weapon.base)?.dmgType : 'blunt'
+  }
+
+  function meleeImpactCue(weapon) {
+    const damageType = meleeDamageType(weapon)
+    return damageType === 'slashing' ? 'combatSlash' :
+      damageType === 'blunt' ? 'combatBlunt' :
+      damageType === 'piercing' ? 'combatPierce' : 'combatHit'
+  }
+
   function receiveLootGold(amount) {
     player.gold += amount
     if (amount > 0) playLootSound('gold')
@@ -7321,10 +7333,8 @@
         `Your weapon draws ${bloodPactCost} HP from you!`)
     }
     const weapon = player.equip.weapon
-    const damageType = weapon ? WEAPONS.find(base => base.name === weapon.base)?.dmgType : 'blunt'
-    const hitCue = damageType === 'slashing' ? 'combatSlash' :
-      damageType === 'blunt' ? 'combatBlunt' :
-      damageType === 'piercing' ? 'combatPierce' : 'combatHit'
+    const damageType = meleeDamageType(weapon)
+    const hitCue = meleeImpactCue(weapon)
     const criticalCue = damageType === 'slashing' ? 'combatSlashCritical' : 'combatCritical'
     playLootSound(critical ? criticalCue : glancing ? 'combatGlance' : hitCue)
     const pactFatal = player.hp <= 0
@@ -8336,6 +8346,7 @@
       spirits: ArtifactSpirits.freshState(),
       lastPositionChangeTurn: turnCount,
       forestAmbushCooldownUntil: 0,
+      nextPatrolFootstepTurn: 0,
       artifactBraveryCharge: false,
       groundingArmed: false,
       artifactRiposteReady: false, artifactRetributionStored: 0,
@@ -10397,6 +10408,38 @@
     return Math.min(0.50, Math.max(0, speedAdvantage) * 0.05)
   }
 
+  const PATROL_FOOTSTEP_RANGE = 30
+  const PATROL_FOOTSTEP_COOLDOWN_TURNS = 15
+
+  // Corridor guards keep their patrol marker even while fighting, so only
+  // living, active-level guards count as possible footstep sources.
+  function patrolGuard(e) {
+    return !!e && e.alive && e.hp > 0 && presentOnCurrentLevel(e) &&
+      enemyWanderMode(e) === 'patrol'
+  }
+
+  function playerIsBusyFighting() {
+    if (autoFight || autoFightExchangePending) return true
+    return enemies.some(e => e.alive && e.hp > 0 && presentOnCurrentLevel(e) &&
+      !enemyIsPassive(e) && !ArtifactSpirits.isCommanded(e) && !ArtifactWayfaring.truce(e) &&
+      (e.aware || e.alarmed || (e.lastHitTurn ?? -Infinity) >= turnCount - 1))
+  }
+
+  function updatePatrolFootsteps() {
+    if (player.hp <= 0 || deathTransition) return
+    if (turnCount < (player.nextPatrolFootstepTurn ?? 0)) return
+    const guards = enemies.filter(patrolGuard)
+    if (!guards.length) return
+    // Hearing a patrol is only a warning while no guard is on screen and the
+    // player is not already occupied by a fight.
+    if (guards.some(enemyIsVisibleOnMainView) || playerIsBusyFighting()) return
+    if (!guards.some(e => Math.max(Math.abs(e.x - player.x), Math.abs(e.y - player.y)) <=
+        PATROL_FOOTSTEP_RANGE)) return
+    player.nextPatrolFootstepTurn = turnCount + PATROL_FOOTSTEP_COOLDOWN_TURNS
+    log("You hear someone's footsteps.", 'info')
+    playLootSound('patrolFootsteps')
+  }
+
   function enemyTurn(reactedEnemy = null, playerMovement = null, bowShotTarget = null, preserveWindwalker = false, preserveEndurance = false) {
     if (ArtifactSpirits.flushLinkDeath()) return
     const chainAction=ArtifactOmens.ensureAction()
@@ -10409,6 +10452,7 @@
       ArtifactOmens.finishWorldTurn()
       ArtifactOmens.endAction(chainAction)
       if (turnCount > before) WanderingTravellers.advanceEscort()
+      if (turnCount > before) updatePatrolFootsteps()
     }
   }
 

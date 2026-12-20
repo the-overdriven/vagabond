@@ -211,6 +211,7 @@ function buildSaveObject() {
       godInvisible: player.godMode ? player.godInvisible !== false : false,
       lastPositionChangeTurn: player.lastPositionChangeTurn,
       forestAmbushCooldownUntil: player.forestAmbushCooldownUntil,
+      nextPatrolFootstepTurn: player.nextPatrolFootstepTurn ?? 0,
       artifactBraveryCharge: player.artifactBraveryCharge === true,
       groundingArmed: player.groundingArmed === true,
       artifactRiposteReady: player.artifactRiposteReady === true,
@@ -1073,6 +1074,7 @@ function loadGameFromObject(data, opts = {}) {
     }
 
   Object.assign(player, data.player)
+  player.nextPatrolFootstepTurn = data.player.nextPatrolFootstepTurn ?? 0
   restoreNewsMemory(data.newsMemory)
   player.wayfaring = structuredClone(data.player.wayfaring)
   player.omens = structuredClone(data.player.omens)

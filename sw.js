@@ -3,7 +3,7 @@
 const CACHE_PREFIX = 'vagabond-';
 const RELEASE = new URL(self.location.href).searchParams.get('release');
 const RELEASE_ID = /^[a-f0-9]{40}$/i.test(RELEASE || '') ? RELEASE : null;
-const CACHE_REVISION = 215;
+const CACHE_REVISION = 216;
 const CACHE_VERSION = CACHE_PREFIX + (RELEASE_ID || 'local-' + CACHE_REVISION);
 const PRECACHE = CACHE_VERSION + '-precache';
 const RUNTIME = CACHE_VERSION + '-runtime';
@@ -117,6 +117,11 @@ const PRECACHE_URLS = [
   './audio/sounds/yodguard-spider-attack-1-482542.mp3',
   './audio/sounds/spinopel-chop-wood-chips-411606s.mp3',
   './audio/sounds/freesound_community-sliding-noise-v2-83483.mp3',
+  './audio/sounds/freesound_community-concrete-footsteps-1-6265.mp3',
+  './audio/sounds/freesound_community-footsteps-in-a-hallway-47842.mp3',
+  './audio/sounds/freesound_community-footsteps-with-floor-creak-81239.mp3',
+  './audio/sounds/freesound_community-male-foot-walk-marble-stereo-107845.mp3',
+  './audio/sounds/freesound_community-footsteps-in-a-hallway-47842 (1).mp3',
   './audio/sounds/freesound_community-writingpensignaturepaper-102967s.mp3',
   './audio/sounds/tommasomotteran-game-over-orchestral-stinger-cartoon-defeat-546515.mp3',
   './audio/sounds/freesound_community-box-crash-106687.mp3',

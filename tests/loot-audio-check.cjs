@@ -101,7 +101,8 @@ test('loot audio unlock, priority, mute, background and persistent preference', 
     ['doorBash',/door-slam-172171-quieter|impact-cinematic-boom-02-487858/,2],
     ['combatBlunt',/bone-breaking-effect|punch-knuckle-blunt|punch-impact-hit-567196/,3],
     ['combatSlash',/slash1-94367|718259_|733887_|574821_/,4],
-    ['combatSlashCritical',/violent-sword-slice|punch-impact-hit-567196/,2]
+    ['combatSlashCritical',/violent-sword-slice|punch-impact-hit-567196/,2],
+    ['patrolFootsteps',/concrete-footsteps-1-6265|footsteps-in-a-hallway-47842|footsteps-with-floor-creak-81239|male-foot-walk-marble-stereo-107845/,5]
   ]) {
     const candidates=[...lootNames,...soundNames].filter(name=>pattern.test(name)).map(contents)
     assert.equal(candidates.length,count)
@@ -872,16 +873,21 @@ test('worker serves the regional soundtrack fallbacks and loot cues without a ne
   const sourceFiles = ['musicAudio.js','lootAudio.js']
   ctx.html=fs.readFileSync(path.join(root,'index.html'),'utf8')
   for (const name of sourceFiles) assert.ok(vm.runInContext('requiredFiles(html)',ctx).includes('./src/'+name))
-  assert.equal(assets.length,80)
+  assert.equal(assets.length,85)
   assert.ok(assets.includes('./audio/music/midnight-creeping.mp3'))
-  assert.equal(assets.filter(asset => asset.startsWith('./audio/sounds/')).length,77)
+  assert.equal(assets.filter(asset => asset.startsWith('./audio/sounds/')).length,82)
   for (const name of ['freesound_community-bing1-91919.mp3',
     'dragon-studio-wolf-howl-2-631469.mp3','ragecore29-htf-flesh-impact-1-480118.mp3',
     'freesound_community-writingpensignaturepaper-102967s.mp3',
     'freesound_community-army-rank-up-2-84543.mp3',
     'bryansantosbreton-segments-logos-gong-single-chime-176440s.mp3',
     'spinopel-chop-wood-chips-411606s.mp3',
-    'yodguard-spider-attack-1-482542.mp3','freesound_community-sliding-noise-v2-83483.mp3'])
+    'yodguard-spider-attack-1-482542.mp3','freesound_community-sliding-noise-v2-83483.mp3',
+    'freesound_community-concrete-footsteps-1-6265.mp3',
+    'freesound_community-footsteps-in-a-hallway-47842.mp3',
+    'freesound_community-footsteps-with-floor-creak-81239.mp3',
+    'freesound_community-male-foot-walk-marble-stereo-107845.mp3',
+    'freesound_community-footsteps-in-a-hallway-47842 (1).mp3'])
     assert.ok(assets.includes('./audio/sounds/'+name))
   assert.ok(assets.includes('./audio/music/rpg_ambience_-_exploration.mp3'))
   assert.ok(assets.includes('./audio/music/dark-fantasy-gothic-dungeon.mp3'))

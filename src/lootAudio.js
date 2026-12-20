@@ -89,6 +89,13 @@ const LootAudio = (() => {
     ['campfireLight', ['spinopel-chop-wood-chips-411606s.mp3']],
     ['spiderPull', ['yodguard-spider-attack-1-482542.mp3']],
     ['crusherMove', ['freesound_community-sliding-noise-v2-83483.mp3']],
+    ['patrolFootsteps', [
+      'freesound_community-concrete-footsteps-1-6265.mp3',
+      'freesound_community-footsteps-in-a-hallway-47842.mp3',
+      'freesound_community-footsteps-with-floor-creak-81239.mp3',
+      'freesound_community-male-foot-walk-marble-stereo-107845.mp3',
+      'freesound_community-footsteps-in-a-hallway-47842 (1).mp3'
+    ]],
     ['enemyDeath', [
       'universfield-character-fall-impact-352287.mp3',
       'universfield-fatal-body-fall-thud-352716.mp3',
@@ -98,6 +105,12 @@ const LootAudio = (() => {
   ])
   // Trades share the gold clips and variant history, not the loot priority lane.
   files.set('tradeGold', files.get('gold'))
+  // The two supplied hallway footstep files are byte-identical. Treat them as
+  // one recording for repeat avoidance while keeping both files as variants.
+  const sameClip = new Map([
+    ['freesound_community-footsteps-in-a-hallway-47842 (1).mp3',
+      'freesound_community-footsteps-in-a-hallway-47842.mp3']
+  ])
   const lootCues = new Set([1, 2, 3, 4, 'gearPickup', 'gold', 'tradeGold', 'paper', 'fallback',
     'arrows', 'bow', 'potion', 'key', 'gem', 'plants', 'corpseLoot'])
   const allFiles = new Map([...files].flatMap(([cue, names]) =>
@@ -105,7 +118,7 @@ const LootAudio = (() => {
   const actionCues = new Set([
     'bowDrop', 'crateBreak', 'pickaxe', 'waterFill', 'drink', 'eat', 'armorChange', 'weaponChange',
     'doorClose', 'doorBash', 'doorBreach', 'doorUnlock', 'doorOpen', 'doorLocked', 'bellRing', 'corpseLoot',
-    'workshopComplete', 'campfireLight'
+    'workshopComplete', 'campfireLight', 'patrolFootsteps'
   ])
   const lastVariant = new Map()
   const combatCues = new Set([
@@ -242,7 +255,10 @@ const LootAudio = (() => {
     if (!available.length) return
     const variantCue = cue === 'tradeGold' ? 'gold' : cue
     const last = lastVariant.get(variantCue)
-    const choices = available.length > 1 ? available.filter(name => name !== last) : available
+    const lastClip = sameClip.get(last) || last
+    let choices = available.length > 1
+      ? available.filter(name => (sameClip.get(name) || name) !== lastClip) : available
+    if (!choices.length) choices = available
     // Variant selection belongs to presentation, never the replay RNG.
     const name = choices.length === 1 ? choices[0] : choices[Math.floor(Math.random() * choices.length)]
     const overlaps = lane === 'combat'

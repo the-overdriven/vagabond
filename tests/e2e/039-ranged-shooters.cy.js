@@ -145,15 +145,19 @@ describe('Ranged shooter monster variants', () => {
       'the shared frame loop finishes the step')`))
     cy.window().then(win => win.eval(`(async () => {
       const originalChance=chance
+      const originalPlay=LootAudio.play, weaponSounds=[]
+      LootAudio.play=(cue,delay)=>weaponSounds.push([cue,delay])
       try {
         chance=p=>p===0.6
         await skipTurn()
-      } finally {chance=originalChance}
+      } finally {chance=originalChance;LootAudio.play=originalPlay}
       const swing=flyingWeaponAnims.get(spareDagger)
       rangedAssert(!flyingPrey.alive && !ArtifactCraftwork.weaponAt(38,40) && swing?.attack,
         'lethal damage resolves immediately and the swing keeps its sprite')
       rangedAssert(damageAnims.some(p=>p.x===37 && p.y===40 && p.color===RENDER_STYLE.damage.enemyHit && p.delay>0),
         'the ordinary damage number waits for impact')
+      rangedAssert(weaponSounds.some(([cue,delay])=>cue==='combatPierce'&&delay>0),
+        'the flying dagger hit plays its weapon-type impact cue at the lunge impact')
     })()`))
   })
 

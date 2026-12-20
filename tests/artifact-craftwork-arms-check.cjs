@@ -313,3 +313,40 @@ test('Call to Arms can fly off the existing tower roof and falls to the surface 
   `)
   assert.equal(run('groundItems.some(g=>g.item?.replayId==="wall-case")'),false,'solid masonry stops the drop before it reaches the surface')
 })
+
+test('Call to Arms impact, miss and evade cues follow the flying weapon', async () => {
+  await ready()
+  run(`for(let x=51;x<=53;x++) map[50][x]='grass'
+    map[51][53]=map[51][52]='grass'
+    globalThis.armsSounds=[];globalThis.armsPlay=LootAudio.play
+    LootAudio.play=(cue,delay)=>armsSounds.push([cue,delay])
+    replayAnimationsDisabled=false;replaySimulationMode=false;replayPlaying=false
+    globalThis.armsSoundChance=chance
+  `)
+  try {
+    for (const [base, cue] of [['Dagger','combatPierce'],['Short Sword','combatSlash'],['Club','combatBlunt']]) {
+      run(`clearEnemyAnims();enemies=[armedFoe('sound-${base}',53,50)]
+        player.animatedWeapons=[fly(armsGear(${JSON.stringify(base)}),52,50)]
+        rebuildActiveLevelOccupancy();armsSounds.length=0;chance=p=>p===0.6
+        ArtifactCraftwork.tickWeapons()`)
+      assert.deepEqual(JSON.parse(run('JSON.stringify(armsSounds)')),[[cue,run('ENEMY_MELEE_ANIM_MS/2')]],
+        base+' uses its weapon-type impact cue at the lunge impact')
+    }
+    run(`clearEnemyAnims();enemies=[armedFoe('sound-miss',53,50)]
+      player.animatedWeapons=[fly(armsGear('Dagger'),52,50)]
+      rebuildActiveLevelOccupancy();armsSounds.length=0;chance=()=>false
+      ArtifactCraftwork.tickWeapons()`)
+    assert.deepEqual(JSON.parse(run('JSON.stringify(armsSounds)')),
+      [['combatMiss',run('ENEMY_MELEE_ANIM_MS/2')]],'a miss uses the ordinary miss cue')
+
+    run(`clearEnemyAnims();enemies=[armedFoe('sound-evade',53,50,{abilities:['evades']})]
+      player.animatedWeapons=[fly(armsGear('Dagger'),52,50)]
+      rebuildActiveLevelOccupancy();armsSounds.length=0;chance=()=>true
+      ArtifactCraftwork.tickWeapons()`)
+    assert.equal(run('enemies[0].hp'),100)
+    assert.deepEqual(JSON.parse(run('JSON.stringify(armsSounds)')),
+      [['combatMiss',run('ENEMY_MELEE_ANIM_MS/2')]],'an evaded flying strike uses the miss cue')
+  } finally {
+    run('LootAudio.play=armsPlay;chance=armsSoundChance;clearEnemyAnims()')
+  }
+})
