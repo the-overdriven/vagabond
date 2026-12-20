@@ -351,6 +351,69 @@ function checkSurfaceCanopyInFog(check) {
   }
 }
 
+function checkRememberedGroundUnderCanopy(check) {
+  const x = player.x + 10, y = player.y
+  const key = keyXY(x, y)
+  const original = {tile: map[y]?.[x], seen: discovered[y]?.[x],
+    hadTree: grasslandTrees.has(key), groundItems, turnCount, images: USE_TILE_IMAGES,
+    godMode: player.godMode, camX, camY}
+  try {
+    check(original.tile !== undefined, 'canopy fog test tile exists')
+    turnCount = worldCycleStartTurn + 500
+    player.godMode = false
+    map[y][x] = 'forest'
+    discovered[y][x] = true
+    grasslandTrees.delete(key)
+    USE_TILE_IMAGES = true
+    groundItems = []
+    invalidateUndergroundFov()
+    stopCameraAnimation(); clearEnemyAnims(); lastMousePx = null; lastMousePy = null
+    renderScene(performance.now())
+    check(!undergroundTileVisible(x, y), 'canopy fog test tile is outside current sight')
+    const px = Math.round((x - camX) * TILE_PX), py = Math.round((y - camY) * TILE_PX)
+    check(px >= 0 && py >= 0 && px + TILE_PX <= canvas.width && py + TILE_PX <= canvas.height,
+      'canopy fog test tile lies on the canvas')
+    const before = ctx.getImageData(px, py, TILE_PX, TILE_PX).data.slice()
+    const rngBefore = rngState
+    groundItems = [{x, y, kind: 'chest', tier: 2, opened: false}]
+    renderScene(performance.now())
+    const after = ctx.getImageData(px, py, TILE_PX, TILE_PX).data.slice()
+    const visual = treeCanopyVisualAt(x, y)
+    const sprite = scaledVisualCanvas(resolveVisualImage(visual), visual.scale ?? 1,
+      visual.filter || '', visual.fit === 'contain')
+    const spriteAlpha = sprite.getContext('2d').getImageData(0, 0, sprite.width, sprite.height).data
+    const offset = Math.floor((TILE_PX - sprite.width) / 2)
+    let opaque = 0, opaqueChanged = 0, clearChanged = 0
+    for (let sy = 0; sy < TILE_PX; sy++) for (let sx = 0; sx < TILE_PX; sx++) {
+      const i = (sy * TILE_PX + sx) * 4
+      const ax = sx - offset, ay = sy - offset
+      const alpha = ax >= 0 && ay >= 0 && ax < sprite.width && ay < sprite.height
+        ? spriteAlpha[(ay * sprite.width + ax) * 4 + 3] : 0
+      const changed = before[i] !== after[i] || before[i + 1] !== after[i + 1] ||
+        before[i + 2] !== after[i + 2] || before[i + 3] !== after[i + 3]
+      if (alpha === 255) {
+        opaque++
+        if (changed) opaqueChanged++
+      } else if (alpha === 0 && changed) clearChanged++
+    }
+    check(opaque > 0, 'tree has opaque canopy pixels')
+    check(opaqueChanged === 0, 'remembered chest never paints over opaque tree canopy')
+    check(clearChanged > 0, 'remembered chest still shows through gaps in the canopy')
+    check(rngState === rngBefore, 'remembered canopy masking consumes no gameplay RNG')
+  } finally {
+    map[y][x] = original.tile
+    discovered[y][x] = original.seen
+    if (original.hadTree) grasslandTrees.add(key)
+    groundItems = original.groundItems
+    turnCount = original.turnCount
+    USE_TILE_IMAGES = original.images
+    player.godMode = original.godMode
+    camX = original.camX; camY = original.camY
+    invalidateUndergroundFov()
+    renderScene(performance.now())
+  }
+}
+
 function checkGodModeOutdoorFog(check) {
   const {x, y} = player
   const original = {godMode: player.godMode, turnCount, USE_TILE_IMAGES, fillRect: ctx.fillRect, alpha: ctx.globalAlpha, renderMinimap}

@@ -559,7 +559,7 @@ const DungeonHazards = (() => {
           }
         }
         for(const e of [...enemies]) {
-          if (!e.alive || !presentOnCurrentLevel(e) || !exposed(hazard,e.x,e.y) || enemyHasAbility(e, 'ethereal') || enemyImmunityActive(e)) continue
+          if (!e.alive || !presentOnCurrentLevel(e) || !exposed(hazard,e.x,e.y) || enemyHasAbility(e, 'ethereal') || enemyImmunityActive(e) || e.family === 'undead' || e.family === 'construct') continue
           const damage=damageFor(e),wasEnraged=enemyIsEnraged(e),visible=enemyIsVisibleOnMainView(e)
           damageEnemyHp(e,damage);absorbEnemyFatalHit(e);triggerEnemyShellRetreat(e);logEnemyEnrageTransition(e,wasEnraged)
           if(visible) spawnDamageNumber(e.x,e.y,damage,RENDER_STYLE.damage.enemyHit)

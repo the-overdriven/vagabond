@@ -198,13 +198,15 @@ describe('Active player statuses', () => {
     cy.window().then(win => win.eval('inspect()'))
     cy.get('#logpanel').should('contain.text', 'The morning sun hangs low in the east.')
     cy.window().then(win => expect(win.eval('turnCount')).to.equal(turn))
+    cy.viewport(1440, 900)
     cy.readFile('tests/helpers/day-night-checks.js', 'utf8').then(source =>
       cy.window().then(win => {
         win.eval(source)
         win.eval(
           'turnCount = worldCycleStartTurn + 500;' +
           "map[player.y][player.x + 2] = 'boulder';" +
-          'checkSurfaceCanopyInFog((ok, message) => { if (!ok) throw Error(message) })'
+          'checkSurfaceCanopyInFog((ok, message) => { if (!ok) throw Error(message) });' +
+          'checkRememberedGroundUnderCanopy((ok, message) => { if (!ok) throw Error(message) })'
         )
       }))
   })

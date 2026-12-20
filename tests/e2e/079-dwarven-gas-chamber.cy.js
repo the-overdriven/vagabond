@@ -62,19 +62,21 @@ describe('Sealed Dwarven gas chambers', () => {
     })()`))
   })
 
-  it('damages physical monsters but never ethereal creatures', () => {
+  it('damages living monsters but never ethereal, undead, or construct creatures', () => {
     cy.window().then(win=>win.eval(`(()=>{
       const h=deepLevels[3].hazards[0]
       const template={name:'Ghost',baseName:'Ghost',alive:true,level:-5,levelKind:'chain',
         x:13,y:13,hp:100,maxHp:100,atk:1,def:1,spd:1,grace:1,tier:2,
-        immunityUntilTurn:0,equipment:{weapon:null,armor:null,shield:null}}
-      enemies=[{...template,id:'gas-ghost',abilities:['ethereal']},
+        family:'living',immunityUntilTurn:0,equipment:{weapon:null,armor:null,shield:null}}
+      enemies=[{...template,id:'gas-ghost',family:'undead',abilities:['ethereal']},
+        {...template,id:'gas-skeleton',name:'Skeleton',baseName:'Skeleton',family:'undead',abilities:[]},
+        {...template,id:'gas-gargoyle',name:'Gargoyle',baseName:'Gargoyle',family:'construct',abilities:[]},
         {...template,id:'gas-physical',name:'Goblin',baseName:'Goblin',abilities:[]}]
       player.x=1;player.y=1
       h.state='active';h.stateEnteredTurn=0;h.localTurn=2
       turnCount++;DungeonHazards.onPlayerTurnConsumed(turnCount)
-      if(enemies[0].hp!==100 || enemies[1].hp>=100)
-        throw Error('ethereal gas immunity or physical gas damage broken')
+      if(enemies[0].hp!==100 || enemies[1].hp!==100 || enemies[2].hp!==100 || enemies[3].hp>=100)
+        throw Error('gas immunity for ethereal, undead or construct creatures, or living gas damage, is broken')
     })()`))
   })
   it('lets the Witch ward block player gas damage without stopping the chamber', () => {

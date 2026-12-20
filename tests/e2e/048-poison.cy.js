@@ -283,8 +283,11 @@ describe('Monster poison', () => {
       check(save.player.poisonTurns === player.poisonTurns, 'serialized poison')
       loadGameFromObject(save)
       check(player.poisonTurns === save.player.poisonTurns, 'restored poison')
+      damageAnims.length = 0
       tickPlayerPoison()
       check(player.hp === hp-1 && player.poisonTurns === save.player.poisonTurns-1, 'one damage and one tick')
+      check(damageAnims.length === 1 && damageAnims[0].amount === 1 &&
+        damageAnims[0].color === '#52d778', 'player poison damage number is green')
       player.lvl = 2; player.totalXpEarned = player.lastTempleHealXp
       player.hp = playerMaxHp(); player.poisonTurns = 5
       const earned = player.lastTempleHealXp

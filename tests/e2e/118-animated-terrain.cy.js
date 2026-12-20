@@ -147,7 +147,7 @@ describe('Animated terrain rendering', () => {
             const pixels = terrainPixels(surfaceGroundBlendCanvas(layout, 7, 0))
             if (!pixels.every((value, index) => index % 4 !== 3 || value === 255))
               throw Error('Transparent ground between ' + left + ' and ' + right)
-            if (right !== 'swamp') {
+            if (right !== 'swamp' || left === 'sand') {
               const source = name => terrainPixels(scaledVisualCanvas(
                 resolveVisualImage(RENDER_STYLE.terrainTiles[name]),1))
               const a = source(left), b = source(right)
@@ -155,7 +155,7 @@ describe('Animated terrain rendering', () => {
                 const matches = data => pixels[p] === data[p] && pixels[p+1] === data[p+1] &&
                   pixels[p+2] === data[p+2]
                 if (!matches(a) && (left === 'grass' || !matches(b)))
-                  throw Error('Dry terrain patches must retain original texture colors')
+                  throw Error('Hard-edged land patches must retain original texture colors')
               }
             }
             const repeated = terrainPixels(surfaceGroundBlendCanvas(layout, 15, 0))
@@ -163,6 +163,14 @@ describe('Animated terrain rendering', () => {
               throw Error('Unstable terrain pattern')
             count++
           }
+        }
+        const threeWay = ['sand','swamp','swamp','sand','sand','swamp','grass','grass','swamp']
+        threeWay.materialMasks = surfaceMaterialMasks(threeWay, 3)
+        const threeWaySample = dryGroundSampler(threeWay, 7, 0)
+        for (let y=0; y<TILE_PX; y++) for (let x=0; x<TILE_PX; x++) {
+          const value = threeWaySample((x + .5) / TILE_PX, (y + .5) / TILE_PX)
+          if (value.material === 1 && value.wet > 0)
+            throw Error('Sand must not soft-blend with swamp at a three-way junction')
         }
         return count
       })()`)

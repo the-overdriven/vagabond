@@ -858,14 +858,16 @@ During the last eight turns of dawn, terrain fog fades toward ordinary
 daylight. Creature visibility and targeting follow the expanding sight
 circle until daylight returns. Dusk changes sight alone.
 Night limits creature and item visibility, inspection, and selection of bow and
-auto-approach targets. Explored terrain remains on the map in shadow. The tree
-canopy layer drawn over surface actors, items and tracks uses the same visibility
-as those objects, so it cannot uncover trees or brighten explored tiles in fog.
-Discovery
-still uses the ordinary eight-tile surface limit and respects the narrowed
-sight lines. Indoor tower rules still apply. The summit and its view of the
-surface below also use the outdoor sight radius. Travel, combat and foraging
-bonuses and penalties apply only at **Z = 0**.
+auto-approach targets. Explored terrain remains on the map in shadow. The
+visible tree canopy layer drawn over surface actors, items and tracks uses the
+same visibility as those objects. Remembered ground objects beneath a tree are
+masked by the canopy's own alpha in tile mode, so trunks and foliage cover the
+remembered chest as they do in live view without brightening explored tiles.
+ASCII rendering has no separate canopy layer. Discovery still uses the ordinary
+eight-tile surface limit and respects the narrowed sight lines. Indoor tower
+rules still apply. The summit and its view of the surface below also use the
+outdoor sight radius. Travel, combat and foraging bonuses and penalties apply
+only at **Z = 0**.
 
 Turn-consuming actions that leave the player on the same tile still use the same
 presentation pipeline as movement. After enemy and NPC rules resolve, the shared
@@ -2773,9 +2775,10 @@ numerical DEF, dodge and armor glancing. The exposure test is performed
 **after** movement or an interaction, so stepping onto a broken/open doorway,
 opening the valve, or leaving the room ends damage for that action. There is
 no poison-status timer to cure. God Mode and one-use fatal-hit protection still
-apply. Monsters remaining inside also take environmental max-HP damage; deaths
-award no player XP or kill credit. The room vents by itself after **15 active
-turns**, leaving no permanent lock.
+apply. Living monsters remaining inside also take environmental max-HP damage;
+undead and construct monsters are immune to the gas. Deaths award no player XP
+or kill credit. The room vents by itself after **15 active turns**, leaving no
+permanent lock.
 
 A sealed entrance can alternatively be broken with an equipped weapon. It
 requires **two successful hits** across the pair of leaves with independent
@@ -5522,7 +5525,9 @@ Poison deals 1 HP at the start of each subsequent enemy turn, before freezing
 and regeneration. It remains active while waiting, invisible, on temple ground,
 or after changing levels. Entering Temple ground cures it. It can kill; death is
 recorded as poison and clears the status without crediting a monster victory.
-The application itself causes no immediate poison damage.
+The application itself causes no immediate poison damage. Each poison tick shows
+its damage as a green floating number above the player, matching the green
+damage numbers used for poisoned enemies.
 
 Drinking a **Venom Ward Potion** prepared by the Witch activates or refreshes
 the ward for **100 spent world turns**, including the drinking turn. Carrying
@@ -12878,19 +12883,23 @@ and hill variants, including snowy hills, darken at sunset (turn 500) and
 restore their daylight palettes at dawn (turn 0). Mixed shores that include
 grass follow the same cycle.
 
-Grass extends over snow and sand, and snow extends over sand. Each boundary
-has a continuous rim followed by intact texture patches across the first
-neighboring tile, fading into the second. Grass stays continuous beneath
-forest edges. Broad patches alternate with smoother stretches along each
-boundary. Their shape follows world coordinates across corners, three-way
-joins and zoom levels. Isolated dry material patches must cover at least 10%
-of a tile, counting connected visible area across tile boundaries after shore
-and river clipping. Adjacent undersized patches merge into a sufficiently
-large neighboring region. If an entire land island is smaller than the minimum,
-it uses a single dry material without changing the coastline. Swamp retains a
-wider soft transition. Its boundary centers share half their weight with
-adjacent dry materials. Water adds no land weight. Mixed banks use the same
-material field. Water and surface ice keep their full base texture. A continuous
+Grass extends over snow and sand, and snow extends over sand; swamp also
+extends over sand. Each boundary has a continuous rim followed by intact
+texture patches across the first neighboring tile, fading into the second.
+Grass stays continuous beneath forest edges. Broad patches alternate with
+smoother stretches along each boundary. Their shape follows world coordinates
+across corners, three-way joins and zoom levels. Isolated dry material patches
+must cover at least 10% of a tile, counting connected visible area across tile
+boundaries after shore and river clipping. Adjacent undersized patches merge
+into a sufficiently large neighboring region. If an entire land island is
+smaller than the minimum, it uses a single dry material without changing the
+coastline. Swamp retains a wider soft transition with grass and snow: its
+boundary centers share half their weight with those adjacent dry materials.
+Sand is the exception; it never soft-blends with swamp. Swamp covers sand
+using the same rim and intact texture patches as grass, while swamp centers
+carry no sand weight. Grass keeps rim priority where grass and swamp both
+border sand. Water adds no land weight. Mixed banks use the same material
+field. Water and surface ice keep their full base texture. A continuous
 contour interpolates neighboring land and water cells. Small world-coordinate
 variations break up straight banks, while each water tile keeps its center and
 mixed shores use the shared ground textures. A blend never exposes an ASCII

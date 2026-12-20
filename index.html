@@ -10189,7 +10189,7 @@
     absorbPlayerFatalDamage()
     if (damage) {
       log(`Poison deals ${damage} HP damage.`, 'bad')
-      spawnDamageNumber(player.x, player.y, damage, RENDER_STYLE.damage.playerHit)
+      spawnDamageNumber(player.x, player.y, damage, '#52d778')
     }
     checkPlayerHealthWarning()
     if (player.hp <= 0) {
@@ -15016,17 +15016,17 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     }
   }
 
-  function drawImageVisual(px, py, visual, alpha, monochrome = false) {
+  function drawImageVisual(px, py, visual, alpha, monochrome = false, targetCtx = ctx) {
     if (visual?.borderImage) {
       const base = {...visual, image: visual.borderImage, borderImage: null}
-      const drewBase = drawImageVisual(px, py, base, alpha, monochrome)
+      const drewBase = drawImageVisual(px, py, base, alpha, monochrome, targetCtx)
       const inset = Math.ceil(TILE_PX * 0.10)
-      ctx.save()
-      ctx.beginPath()
-      ctx.rect(px + inset, py + inset, TILE_PX - inset * 2, TILE_PX - inset * 2)
-      ctx.clip()
-      const drewCenter = drawImageVisual(px, py, {...visual, borderImage: null}, alpha, monochrome)
-      ctx.restore()
+      targetCtx.save()
+      targetCtx.beginPath()
+      targetCtx.rect(px + inset, py + inset, TILE_PX - inset * 2, TILE_PX - inset * 2)
+      targetCtx.clip()
+      const drewCenter = drawImageVisual(px, py, {...visual, borderImage: null}, alpha, monochrome, targetCtx)
+      targetCtx.restore()
       return drewBase || drewCenter
     }
     const image = resolveVisualImage(visual)
@@ -15041,38 +15041,38 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     // This is cosmetic; collision and damage already resolved on the turn.
     if (visual.opposingStoneFaces) {
       const band=Math.floor(TILE_PX*0.44)
-      ctx.save()
-      ctx.globalAlpha = alpha === undefined ? 1 : alpha
+      targetCtx.save()
+      targetCtx.globalAlpha = alpha === undefined ? 1 : alpha
       if (visual.stoneFacesAxis === 'y') {
-        ctx.drawImage(cached,0,0,TILE_PX,band,px,py,TILE_PX,band)
-        ctx.drawImage(cached,0,TILE_PX-band,TILE_PX,band,px,py+TILE_PX-band,TILE_PX,band)
+        targetCtx.drawImage(cached,0,0,TILE_PX,band,px,py,TILE_PX,band)
+        targetCtx.drawImage(cached,0,TILE_PX-band,TILE_PX,band,px,py+TILE_PX-band,TILE_PX,band)
       } else {
-        ctx.drawImage(cached,0,0,band,TILE_PX,px,py,band,TILE_PX)
-        ctx.drawImage(cached,TILE_PX-band,0,band,TILE_PX,px+TILE_PX-band,py,band,TILE_PX)
+        targetCtx.drawImage(cached,0,0,band,TILE_PX,px,py,band,TILE_PX)
+        targetCtx.drawImage(cached,TILE_PX-band,0,band,TILE_PX,px+TILE_PX-band,py,band,TILE_PX)
       }
-      ctx.restore()
+      targetCtx.restore()
       return true
     }
     const size = cached.width
     const x = px + (TILE_PX - size) / 2
     const y = py + (TILE_PX - size) / 2
     if (visual.quarterTurns) {
-      ctx.save();ctx.globalAlpha=a
-      ctx.translate(px+TILE_PX/2,py+TILE_PX/2)
-      ctx.rotate(visual.quarterTurns*Math.PI/2)
-      ctx.drawImage(cached,-size/2,-size/2)
-      ctx.restore();return true
+      targetCtx.save();targetCtx.globalAlpha=a
+      targetCtx.translate(px+TILE_PX/2,py+TILE_PX/2)
+      targetCtx.rotate(visual.quarterTurns*Math.PI/2)
+      targetCtx.drawImage(cached,-size/2,-size/2)
+      targetCtx.restore();return true
     }
     const transformed = a !== 1 || visual.flipX || visual.flipY
-    if (!transformed) { ctx.drawImage(cached, x, y); return true }
-    ctx.save()
-    ctx.globalAlpha = a
+    if (!transformed) { targetCtx.drawImage(cached, x, y); return true }
+    targetCtx.save()
+    targetCtx.globalAlpha = a
     if (visual.flipX || visual.flipY) {
-      ctx.translate(x + (visual.flipX ? size : 0), y + (visual.flipY ? size : 0))
-      ctx.scale(visual.flipX ? -1 : 1, visual.flipY ? -1 : 1)
-      ctx.drawImage(cached, 0, 0)
-    } else ctx.drawImage(cached, x, y)
-    ctx.restore()
+      targetCtx.translate(x + (visual.flipX ? size : 0), y + (visual.flipY ? size : 0))
+      targetCtx.scale(visual.flipX ? -1 : 1, visual.flipY ? -1 : 1)
+      targetCtx.drawImage(cached, 0, 0)
+    } else targetCtx.drawImage(cached, x, y)
+    targetCtx.restore()
     return true
   }
 
@@ -15589,7 +15589,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   function surfaceDryMaterialMask(masks) {
-    const bits = masks.reduce((union,mask) => union | mask,0) & 14
+    const bits = masks.reduce((union,mask) => union | mask,0) & 30
     return Boolean(bits & (bits-1))
   }
 
@@ -15726,6 +15726,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       const grass = names.indexOf('grass'), sand = names.indexOf('sand')
       const snow = names.indexOf('snow'), swamp = names.indexOf('swamp')
       const softBank = masks.some(mask => mask & (2 << swamp))
+      const softWet = [0,0,0,0,0,0,0,0,0]
       const centers = biomes.map((name,index) => {
         const own = names.indexOf(name)
         const weights = [0,0,0,0]
@@ -15733,13 +15734,23 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         const adjacent = masks[index] & ~(2 << own)
         const neighbors = names.map((_,k) => k).filter(k => adjacent & (2 << k))
         if (own === swamp) {
-          weights[swamp] = neighbors.length ? .5 : 1
-          for (const k of neighbors) weights[k] = .5/neighbors.length
+          const soft = neighbors.filter(k => k !== sand)
+          weights[swamp] = soft.length ? .5 : 1
+          softWet[index] = soft.length ? .5 : 0
+          for (const k of soft) weights[k] = .5/soft.length
           return weights
         }
-        weights[swamp] = neighbors.includes(swamp) ? .5 : 0
-        const dry = 1-weights[swamp]
-        const patches = neighbors.filter(k => k === grass || (own === sand && k === snow))
+        if (own === sand) {
+          const patches = neighbors.filter(k => k === grass || k === snow || k === swamp)
+          weights[own] = patches.length ? .5 : 1
+          for (const k of patches) weights[k] = .5/patches.length
+          return weights
+        }
+        const soft = neighbors.includes(swamp) ? .5 : 0
+        weights[swamp] = soft
+        softWet[index] = soft
+        const dry = 1-soft
+        const patches = neighbors.filter(k => k === grass)
         weights[own] = patches.length ? dry*.5 : dry
         for (const k of patches) weights[k] = dry*.5/patches.length
         return weights
@@ -15760,6 +15771,10 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
           const bottom = centers[base+3][k]*(1-fx) + centers[base+4][k]*fx
           weights[k] = top*(1-fy) + bottom*fy
         }
+        const wetTop = softWet[base]*(1-fx) + softWet[base+1]*fx
+        const wetBottom = softWet[base+3]*(1-fx) + softWet[base+4]*fx
+        const softWetWeight = wetTop*(1-fy) + wetBottom*fy
+        let hardSwamp = Math.max(0, weights[swamp]-softWetWeight)
         // Apply the snow rim first so grass wins at three-way corners.
         const dx = u+.5-ix, dy = v+.5-iy
         if (weights[snow] && weights[sand]) {
@@ -15767,29 +15782,55 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
           weights[sand] -= transfer
           weights[snow] += transfer
         }
+        if (hardSwamp > 0 && weights[sand]) {
+          const transfer = weights[sand]*rimCoverage(biomes,base,dx,dy,'swamp')
+          weights[sand] -= transfer
+          weights[swamp] += transfer
+          hardSwamp += transfer
+        }
         if (weights[grass] && (weights[sand] || weights[snow])) {
           const cover = rimCoverage(biomes,base,dx,dy,'grass')
           weights[grass] += (weights[sand]+weights[snow])*cover
           weights[sand] *= 1-cover
           weights[snow] *= 1-cover
         }
-        const dry = weights[0]+weights[1]+weights[2]
-        const wet = weights[swamp]
-        const total = dry+wet
+        let wet = Math.min(softWetWeight,weights[swamp])
+        let dry = weights[0]+weights[1]+weights[2]+hardSwamp
+        let total = dry+wet
         if (!total) return {material:-1,dry,wet,total}
 
         // Coherent thresholds pick whole patches of the original raster.
         // Sample in world space so the patches survive zoom and tile seams.
         let material = 0
-        if (dry && weights[0] !== dry) {
-          if (weights[1] === dry) material = 1
-          else if (weights[2] === dry) material = 2
+        if (dry) {
+          const dryWeights = [weights[0],weights[1],weights[2],hardSwamp]
+          const only = dryWeights.findIndex(weight => weight === dry)
+          if (only >= 0) material = only
           else {
             const wx = groundX+u, wy = groundY+v
-            const threshold = dryPatchThreshold(wx,wy)
-            const pick = threshold*dry
-            if (pick >= weights[0]) material = pick < weights[0]+weights[1] ? 1 : 2
+            const pick = dryPatchThreshold(wx,wy)*dry
+            let accumulated = 0
+            material = 3
+            for (let k=0;k<4;k++) {
+              accumulated += dryWeights[k]
+              if (pick < accumulated) { material = k; break }
+            }
           }
+        }
+        // A sand pixel never blends with swamp. Where a soft swamp share
+        // reaches sand at a grass/swamp junction, keep the coverage but pick
+        // either whole texture with the same coherent threshold field.
+        if (material === sand && wet > 0) {
+          const hardWeights = [weights[0],weights[1],weights[2],weights[swamp]]
+          let pick = dryPatchThreshold(groundX+u,groundY+v)*total
+          let accumulated = 0
+          material = 3
+          for (let k=0;k<4;k++) {
+            accumulated += hardWeights[k]
+            if (pick < accumulated) { material = k; break }
+          }
+          dry = total
+          wet = 0
         }
         return {material,dry,wet,total}
       }
@@ -15920,7 +15961,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       if (!patch) return pixel.material
 
       const group=[patch], visited=new Set(group)
-      const borders=[0,0,0], areas=[0,0,0]
+      const borders=[0,0,0,0], areas=[0,0,0,0]
       for (let i=0;i<group.length;i++) {
         const part=group[i]
         areas[part.material]+=part.area
@@ -18479,6 +18520,46 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         (currentZ === -1 || (currentZ <= -3 &&
           currentZ >= -(3+dungeonPackageLevels('dwarvenRuins').length)))))
   }
+
+  let rememberedCanopyBaseCanvas = null, rememberedCanopyBaseCtx = null
+  let rememberedCanopyMaskCanvas = null, rememberedCanopyMaskCtx = null
+  function drawRememberedGroundWithCanopy(g, x, y, draw) {
+    const canopy = USE_TILE_IMAGES ? treeCanopyVisualAt(g.x, g.y) : null
+    if (!canopy) { draw(); return }
+    const left = Math.max(0, x), top = Math.max(0, y)
+    const right = Math.min(canvas.width, x + TILE_PX), bottom = Math.min(canvas.height, y + TILE_PX)
+    if (right <= left || bottom <= top) return
+    if (!rememberedCanopyBaseCanvas) {
+      rememberedCanopyBaseCanvas = document.createElement('canvas')
+      rememberedCanopyMaskCanvas = document.createElement('canvas')
+      rememberedCanopyBaseCtx = optionalCanvasContext(rememberedCanopyBaseCanvas, 'remembered canopy base')
+      rememberedCanopyMaskCtx = optionalCanvasContext(rememberedCanopyMaskCanvas, 'remembered canopy mask')
+    }
+    if (!rememberedCanopyBaseCtx || !rememberedCanopyMaskCtx) { draw(); return }
+    const w = right - left, h = bottom - top
+    for (const target of [rememberedCanopyBaseCanvas, rememberedCanopyMaskCanvas]) {
+      if (target.width !== w || target.height !== h) { target.width = w; target.height = h }
+    }
+    rememberedCanopyBaseCtx.imageSmoothingEnabled = false
+    rememberedCanopyMaskCtx.imageSmoothingEnabled = false
+    rememberedCanopyBaseCtx.clearRect(0,0,w,h)
+    rememberedCanopyBaseCtx.drawImage(canvas,left,top,w,h,0,0,w,h)
+    draw()
+    // Restore the pre-item pixels through the canopy's own alpha mask. This
+    // keeps the fog dimming unchanged instead of painting a brighter canopy.
+    rememberedCanopyMaskCtx.globalCompositeOperation = 'source-over'
+    rememberedCanopyMaskCtx.clearRect(0,0,w,h)
+    rememberedCanopyMaskCtx.drawImage(rememberedCanopyBaseCanvas,0,0)
+    let masked = false
+    rememberedCanopyMaskCtx.globalCompositeOperation = 'destination-in'
+    try {
+      masked = drawImageVisual(left-x,top-y,canopy,1,false,rememberedCanopyMaskCtx)
+    } finally {
+      rememberedCanopyMaskCtx.globalCompositeOperation = 'source-over'
+    }
+    if (masked) ctx.drawImage(rememberedCanopyMaskCanvas,0,0,w,h,left,top,w,h)
+  }
+
   function drawRememberedScenery(visibleAt) {
     for (const prop of renderViewportObjects('decorations')) {
       if (!browseCameraKnown(prop.x,prop.y) || visibleAt(prop.x,prop.y)) continue
@@ -18505,7 +18586,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     for (const g of renderViewportObjects('ground')) {
       if (!rememberGroundObject(g) || !browseCameraKnown(g.x,g.y) || visibleAt(g.x,g.y)) continue
       const x = Math.round((g.x-camX)*TILE_PX), y = Math.round((g.y-camY)*TILE_PX)
-      drawSwimmingCreature(x,y,()=>{
+      const drawGroundItem = () => {
         const visual = RENDER_STYLE.groundItems[g.kind]
         ctx.save()
         if (g.looted || g.searched) ctx.filter = 'grayscale(0.7) brightness(0.8)'
@@ -18518,7 +18599,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         ctx.globalAlpha = 0.65
         drawTile(x,y,glyph.ch,glyph.color,'transparent')
         ctx.restore()
-      })
+      }
+      drawRememberedGroundWithCanopy(g,x,y,()=>drawSwimmingCreature(x,y,drawGroundItem))
     }
   }
 
