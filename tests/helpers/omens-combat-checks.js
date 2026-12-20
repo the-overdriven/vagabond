@@ -78,9 +78,10 @@ async function omensCombatChecks(fixture) {
     check(Math.abs(odds[0]-Math.max(0,missChance(enemySpd(a),playerSpd())-.05))<1e-8&&player.omens.borrowedLuck===1,'melee defense uses debt modifier')
     odds=rolls(true);enemyRangedAttackPlayer(b,null,DEATH_BOLT_CONFIG)
     check(Math.abs(odds[0]-Math.max(0,rangedDodgeChance(b)-.05))<1e-8&&!ArtifactOmens.luckStatus(),'last debt attempt applies to ranged defense')
-    player.omens.borrowedLuck=21;player.equip.weapon=makeShortBowItem();player.inventory.push(createItem('arrows',{count:3}));odds=rolls(false,false)
+    player.omens.borrowedLuck=21;player.equip.weapon=makeShortBowItem();player.inventory.push(createItem('arrows',{count:3}));odds=rolls(false,false,false)
     const bowCrit=playerCriticalHitChance(b)
-    check(shootEnemy(b)&&player.omens.borrowedLuck===20&&Math.abs(odds[1]-bowCrit-.1)<1e-8,'bow uses and spends the final Luck attempt')
+    // The second roll is the piercing defense roll; the third is the critical roll.
+    check(shootEnemy(b)&&player.omens.borrowedLuck===20&&Math.abs(odds[1]-.2)<1e-8&&Math.abs(odds[2]-bowCrit-.1)<1e-8,'bow uses and spends the final Luck attempt')
     a.immunityUntilTurn=turnCount+5;const immuneHp=a.hp
     chance=()=>{throw Error('immunity must not roll accuracy')}
     check(!await playerAttackEnemy(a,'grace')&&a.hp===immuneHp&&player.omens.borrowedLuck===19,'immunity consumes one direct attempt without any combat RNG')
@@ -147,8 +148,9 @@ async function omensCombatChecks(fixture) {
     a.immunityUntilTurn=turnCount+5;await playerAttackEnemy(a,'grace');check(player.omens.patientArmed,'immunity preserves armed power');a.immunityUntilTurn=0
     a.abilities=['evades'];rolls(true);await playerAttackEnemy(a,'grace');check(player.omens.patientArmed,'active evasion preserves armed power');a.abilities=[]
     damageRoll=()=>20;odds=rolls(false);check(await playerAttackEnemy(a,'grace')&&!player.omens.patientArmed&&odds.length===1,'armed attack skips accuracy but still rolls critical')
-    player.omens.patientFailures=5;ArtifactOmens.activate(0);player.equip.weapon=makeShortBowItem();player.inventory.push(createItem('arrows',{count:3}));odds=rolls(false)
-    check(shootEnemy(b)&&!player.omens.patientArmed&&odds.length===1,'bow also skips ordinary accuracy')
+    player.omens.patientFailures=5;ArtifactOmens.activate(0);player.equip.weapon=makeShortBowItem();player.inventory.push(createItem('arrows',{count:3}));odds=rolls(false,false)
+    check(shootEnemy(b)&&!player.omens.patientArmed&&odds.length===2&&Math.abs(odds[0]-.2)<1e-8,
+      'bow also skips ordinary accuracy and only rolls piercing defense and critical')
     // Record both active powers and a shot with a real RNG stream.
     reset('twist_of_fate','patient_fortune');for(const item of player.inventory)item.identified=true
     a=foe(44,40,{aware:false,spd:15});player.omens.patientFailures=5;player.equip.weapon=makeShortBowItem();player.inventory.push(createItem('arrows',{count:4}));rngState=894321

@@ -43,7 +43,7 @@ describe('Compact HUD buttons', () => {
         }
       }).and('have.attr', 'href').and('include', '/CREDITS.md')
       cy.get('#gameBuildVersion').should('be.visible').invoke('text')
-        .should('match', /^Version: (?:[a-f0-9]{7}|unknown)$/i)
+        .should('match', /^\| Version: (?:[a-f0-9]{7}|unknown)$/i)
       cy.get('#btnSound').should('be.visible').and('have.text', '🔊')
         .and('have.attr', 'aria-expanded', 'false')
       cy.get('#btnSound').click()

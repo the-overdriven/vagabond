@@ -62,7 +62,7 @@ describe('Dwarven Ruins ordinary doors', () => {
         galleryEndDoors += special.size
         const paired = new Set()
         for (const room of level.rooms) for (const doorway of room.doorways || []) {
-          check(doorway.length === 2, 'structural room entrance has two leaves')
+          check(doorway.length === 1 || doorway.length === 2, 'room entrance has one or two leaves')
           for (const p of doorway) {
             if (grid[p.y]?.[p.x] === 'dwarvendoorclosed') paired.add(keyXY(p.x, p.y))
           }

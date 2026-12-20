@@ -61,10 +61,10 @@ async function omensChainChecks(fixture) {
     reset();player.inventory.push(sample('second_chance'),sample('cruel_destiny'));player.equip.weapon=gear('poison')
     let a=foe();player.omens.cruelDestiny=[a.id]
     damageRoll=()=>20;canGetExtraWeaponAttack=()=>true
-    ArtifactOmens.beginAction();script(true,true,false,false,true,false,false,true)
+    ArtifactOmens.beginAction();script(true,true,false,false,false,true,false,false,false,false)
     check(await playerAttackEnemy(a),'ordinary strike succeeds after retry')
     check(a.hp===460&&a.poisonTurns>0&&!player.omens.cruelDestiny.length,'GRACE and poison resolved')
-    check(equal(calls[4],.5)&&equal(calls[7],.3),`Cruel Destiny + Chain then GRACE chain: ${calls}`)
+    check(equal(calls[5],.5)&&equal(calls[9],.3),`Cruel Destiny + Chain then GRACE chain: ${calls}`)
     player.inventory.push(sample('cursed_reflection'),sample('windwalker','Feather'))
     a.abilities=['root'];ArtifactOmens.beginAction();script(true,true,true)
     applyEnemyContactStatuses(a);ArtifactWayfaring.onDodge()

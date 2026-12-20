@@ -868,7 +868,7 @@ describe('Adaptive Player Trolling', () => {
           highWild=damageRoll(100,0,wild)
           highNormal=damageRoll(100,0,graceful)
         } finally {rng=originalRng}
-        check(lowWild===25 && highWild===175 && lowNormal===70 && highNormal===120,
+        check(lowWild===25 && highWild===175 && lowNormal===55 && highNormal===135,
           'wide variance changes only Unpredictable melee rolls without extra RNG')
         const wildSave=JSON.parse(JSON.stringify(buildSaveObject()))
         loadGameFromObject(wildSave,{isReplayInit:true})

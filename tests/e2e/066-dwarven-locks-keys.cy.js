@@ -240,8 +240,8 @@ describe('Dwarven Ruins locks, keys, gates and breaching', () => {
       check(TILE.dwarvendoorbreached.walk === true, 'breached ordinary door is walkable')
       check(RENDER_STYLE.terrainTiles.dwarvendoorlocked?.image === 'img/tiles/dwarven-door-closed.png', 'ordinary lock uses closed-door art')
       check(RENDER_STYLE.terrainTiles.dwarvendoorbreached?.image === 'img/tiles/dwarven-door-breached.png', 'breached-door art')
-      check(WORLD_GEN_CONFIG.dungeons.dwarvenRuins.doors.ordinaryLockedDoorChance === 0.10,
-        'ordinary procedural lock frequency is 10% per doorway pair')
+      check(WORLD_GEN_CONFIG.dungeons.dwarvenRuins.doors.ordinaryLockedDoorChance === 0.05,
+        'ordinary procedural lock frequency is 5% per doorway pair')
     })()`))
   })
   it('generates ordinary locks as shared two-leaf locks with entrance-reachable matching keys', () => {
@@ -312,7 +312,9 @@ describe('Dwarven Ruins locks, keys, gates and breaching', () => {
       check(ordinaryKeys.every(k => expectedIds.has(k.keyId)), 'ordinary keys use the shared pair lock ID')
       check(new Set(ordinaryKeys.map(k => k.keyId)).size === ordinaryKeys.length, 'ordinary lock keys are one-to-one')
 
-      const reachable = dungeonWalkDistances(level.map, level.caves[0].entrances[0])
+      // Closed unlocked doors can be opened, but locked doors still block the
+      // route when every lock is closed.
+      const reachable = dungeonWalkDistances(level.map, level.caves[0].entrances[0], null, true)
       check(ordinaryKeys.every(k => reachable.has(keyXY(k.x, k.y))),
         'every ordinary key is reachable from the entrance with all locks closed')
 
