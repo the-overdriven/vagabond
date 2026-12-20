@@ -1302,16 +1302,19 @@ terrain may apply an additional SPD penalty (see Snow / Cold).
 The HUD highlights effective player DEF/SPD in green with an upward arrow for
 terrain gains and red with a downward arrow for terrain losses. The status strip
 identifies the terrain and the effective changes while the modifier is active.
-Enemy inspection tooltips show effective stats without directional arrows; the
-existing **Terrain** line lists effective terrain modifiers, including on
-mobile. Numeric monster-prefix differences remain readable without arrow
-symbols. Effective monster stats, displayed bonuses and status-related stat
-values are rounded to whole numbers for inspection only; combat uses their
-unrounded values. The character sheet reflects the same changes on mobile stat
-rows. Directional HUD colors and arrows reflect actual effective changes after
-stat limits, not hypothetical raw bonuses. Terrain modifiers are derived from
-the current tile, not separate timed statuses; inspecting them never changes
-combat calculations, RNG, or replay state.
+Enemy inspection tooltips show effective stats without directional arrows. The
+**Terrain** line appears only when the current tile actually changes the
+monster's effective SPD or DEF, so harmless floors such as `cavefloor2` or an
+open dwarven door show no terrain line, and unrelated conditions such as Slow,
+Sunder or fractional prefix stats are never mislabelled as terrain. The line is
+also shown on mobile. Numeric monster-prefix differences remain readable
+without arrow symbols. Effective monster stats, displayed bonuses and
+status-related stat values are rounded to whole numbers for inspection only;
+combat uses their unrounded values. The character sheet reflects the same
+changes on mobile stat rows. Directional HUD colors and arrows reflect actual
+effective changes after stat limits, not hypothetical raw bonuses. Terrain
+modifiers are derived from the current tile, not separate timed statuses;
+inspecting them never changes combat calculations, RNG, or replay state.
 
 ---
 
@@ -5056,8 +5059,12 @@ created. Its ATK and flight duration are configurable in
 
 Immunity is a one-use protective cast per monster, never refreshed by healing.
 It blocks player melee and extra strikes, as well as dungeon spike and arrow
-traps, before damage, glancing or critical rolls. Death Shield remains unspent
-while immunity is active. The cast protects the next five player actions and
+traps, before damage, glancing or critical rolls. Immunity is reactive: the
+caster may choose it only on its own turn immediately after the turn in which
+it lost HP from a hit. A monster that has not been hit cannot raise immunity,
+and the opening closes again if its next turn passes without casting. Death
+Shield remains unspent while immunity is active. The cast protects the next
+five player actions and
 expires before monsters act on the fifth subsequent turn; its timer and
 ready/spent state appear in the inspected monster's tooltip. Active immunity
 also shows a violet rune on the creature in both tile and ASCII mode. Cast,
@@ -5647,7 +5654,10 @@ player in their reduced range wakes them immediately; invisibility, line of
 sight and forest concealment still apply. A landed hit or nearby combat alarm
 also wakes them. Waking restores flight and makes them Alarmed; they never
 return to sleep. Natural sleeping state persists through save and replay;
-loading never rerolls it. Profanum Sleep does not replace this state.
+loading never rerolls it. Profanum Sleep does not replace this state. The
+inspection tooltip adds `grounded` to a sleeping creature only when it is a
+flying species whose flight is actually suppressed; sleeping ground creatures
+show only `Sleeping`.
 
 Each active surface humanoid with safe dry footing and no active fight gets
 one **70% chance per night** to sleep. Undead, constructs and NPCs are excluded.
@@ -7892,6 +7902,9 @@ identification-dependent prices apply to gear and trinkets.
 Rush commits its cooldown on the first successful step. Cancelling beforehand
 is free. Each step resolves immediately, and traps, collapsing ice, forced
 movement and Rooted can end the sprint early. Rush grants no damage bonus.
+A Rush started from a Scroll of Rush labels its floating feedback **Rush**
+instead of the concealed generic **Magic!**; unidentified artifact sources
+keep the hidden label.
 
 Pilgrim and Expedition announce their reward before the XP gain and any
 resulting level-up messages.
@@ -11101,11 +11114,12 @@ Distance uses an 8-direction breadth-first search, so walls and other blocked
 terrain count properly rather than using straight-line distance. NPC path
 distance treats forest, river, water and shallow swamp pools as unavailable,
 matching their wandering restrictions. The Drunk keeps the wider random
-Temple-area placement. Village NPCs and the Fisherman Hermit never spawn on
-grassland-tree tiles; neighboring tree artwork does not exclude other tiles.
-Village NPC wandering avoids shallow swamp pools, forest, rivers, water and
-grass tiles with grassland-tree artwork. Wandering travellers also avoid
-shallow swamp pools. These restrictions apply when a
+Temple-area placement. No NPC spawns or wanders on a tile covered by tree
+artwork: forest, taiga, ancient forest, grassland trees and swamp dead trees
+all block static NPC placement and wandering. Neighboring tree artwork does
+not exclude other tiles. Wandering travellers also avoid shallow swamp pools,
+and their starting and destination tiles cannot have any tree canopy. These
+restrictions apply when a
 mined surface boulder reveals forbidden terrain. With no eligible adjacent
 terrain, an NPC waits rather than walking into the forest.
 Village NPCs wander only while the player is on the surface: turns spent in
@@ -11141,8 +11155,11 @@ carrying Dwarven Ale in a Waterskin. Giving her the **entire nonempty
 Waterskin** permanently unlocks services for that character. The player
 keeps neither the skin nor its remaining ale and does not become drunk.
 The first successful working after that offering is free, waiving all
-ingredients, scrolls and permanent HP. The gift is not tied to a particular
-dialogue line; failed or invalid attempts do not consume it. Later workings
+ingredients, scrolls and permanent HP. On that free enchantment the player can
+still pick an owned scroll to set the power's domain; the scroll is only read,
+not consumed, and an **Any domain** choice remains available. The gift is not
+tied to a particular dialogue line; failed or invalid attempts do not consume
+it. Later workings
 include curse lifting and enchantment as described under artifact rules,
 and two preparations: **1 Venom Gland + 1 ale portion** for a portable
 venom vial, or **1 Shed Skin + 1 ale portion** for a Venom Ward Potion.
@@ -14946,7 +14963,7 @@ traversal, placement rules and seeded random draws.
 | 4 | **Fireball Self-Harm** (`self_fireball`) | Damage yourself with **two separately cast Fireballs**. | A Scroll of Fireball appears in an accessible narrow underground corridor. |
 | 5 | **Venom Eater** (`venom_eater`) | Poison **10 distinct enemies**, or spend **5 venom coatings** on undead targets. | Venom Eater appears in deep ruins or mines from floor 2 onward; poisoned weapon hits heal it instead of poisoning. |
 | 6 | Champion Oculus | 4 scroll-invisible fights, 4 foes. | True Sight hunter. |
-| 7 | **Ancient Scarab** (`ancient_scarab`) | Dig **35 distinct sand tiles**, then dig another new sand tile. | A doubled-stat Champion Scarab emerges from sand. |
+| 7 | **Ancient Scarab** (`ancient_scarab`) | Dig **35 distinct sand tiles**, then dig another new sand tile. | A doubled-stat Ancient Scarab emerges from sand. |
 | 8 | **Trogloraptor Ambush** (`trogloraptor_ambush`) | Completely extract **12 mineral deposits**, then extract another. | A hidden Trogloraptor ambushes from an intact wall on a suitable mine floor. |
 | 9 | **Mushroom Prophet** (`mushroom_prophet`) | Collect **30 ordinary Mushrooms**. | A Mushroom Prophet appears near underground fungi and pauses to deliver a warning. |
 | 10 | **The Previous Owner** (`previous_owner`) | Carry **a non-purchased artifact named after a dwarf**, whether equipped or in inventory. | The actual named dwarf appears as a Ghost and pursues while the player possesses the artifact. |
@@ -15898,13 +15915,14 @@ is stored with the monster and restored with the ordinary enemy state.
 **Ancient Scarab:** In Cursed World, digging **35 different sand tiles**
 primes an encounter on the **next successful new sand dig** (the 36th). This
 is independent of the usual 2% ordinary Scarab dig result and does not replace
-normal buried loot. A single named **Champion Scarab** rises from reachable,
+normal buried loot. A single named **Ancient Scarab** rises from reachable,
 unoccupied sand **4–8 path steps** from the player, outside the Temple
 sanctuary. The ordinary Champion modifier is applied first; **HP, ATK, DEF
 and SPD are then doubled**, while GRACE and the other base properties remain
 unchanged. With the base Scarab stats, the special opponent has **38 HP,
-8 ATK, 12 DEF, 12 SPD**, retains the Champion **Inspired** aura, and keeps
-the visible *Champion Scarab* name rather than a duplicate prefix. It is
+8 ATK, 12 DEF, 12 SPD**. It keeps the Champion modifier's **Inspired** aura
+and internal prefix for combat rules, but its visible name and log message
+call it an **Ancient Scarab**, never a Champion Scarab. It is
 alerted immediately but does not take a free attack during the digging action
 that summons it. If no safe reachable sand exists within range, or the surface
 special-threat limit is full, the event is postponed to the next distinct dig.

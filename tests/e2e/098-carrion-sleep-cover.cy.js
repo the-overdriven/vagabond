@@ -103,6 +103,17 @@ describe('Carrion instinct, sleeping Wyverns and forest cover', () => {
       map[e.y][e.x]='grass'
       html=tileInspectInfo(e.x,e.y).html
       check(!html.includes('Terrain: Grass'),'grass no longer grants monster speed')
+      map[e.y][e.x]='cavefloor2'
+      html=tileInspectInfo(e.x,e.y).html
+      check(!html.includes('Terrain:'),'harmless deeper cave floor has no terrain line')
+      e.artifactSlowUntilTurn=turnCount+5
+      html=tileInspectInfo(e.x,e.y).html
+      check(!html.includes('Terrain:'),'a slow condition is not misreported as a terrain effect')
+      e.artifactSlowUntilTurn=0
+      map[e.y][e.x]='dwarvendooropen'
+      html=tileInspectInfo(e.x,e.y).html
+      check(!html.includes('Terrain:'),'an open dwarven door has no terrain line')
+      map[e.y][e.x]='grass'
       check(rngState===before,'terrain inspection consumes no RNG')
     })()`))
   })
@@ -140,6 +151,7 @@ describe('Carrion instinct, sleeping Wyverns and forest cover', () => {
       spawnPoint={x:120,y:120}
       const e=makeEnemy('Vulture',{x:43,y:50,tier:2})
       const wyvern=makeEnemy('Wyvern',{x:44,y:50,tier:3,sleeping:true})
+      const rat=makeEnemy('Giant Rat',{x:42,y:50,tier:1})
       player.inventory=[makeArtifactTrinket('Spoon',ARTIFACT_EFFECTS.find(v=>v.tier===3),0,'sleep')]
       player.wayfaring=ArtifactWayfaring.freshState()
       const originalTurn=enemyTurn
@@ -151,6 +163,9 @@ describe('Carrion instinct, sleeping Wyverns and forest cover', () => {
         for(const tiles of [false,true]){
           USE_TILE_IMAGES=tiles;render()
           check(tileInspectInfo(e.x,e.y).html.includes('Sleeping · grounded'),'inspect indicates spell sleep')
+          const ratHtml=tileInspectInfo(rat.x,rat.y).html
+          check(ArtifactProfanum.asleep(rat)&&ratHtml.includes('Sleeping')&&!ratHtml.includes('grounded'),
+            'a sleeping creature that never flew is not called grounded')
         }
         alarmEnemy(e);damageEnemyHp(e,0)
         check(ArtifactProfanum.asleep(e),'ordinary alarm and zero damage do not wake')

@@ -9099,11 +9099,25 @@ function clearGroundItemsUnderMerchant() {
     !((g.level ?? 0) === 0 && g.x === merchant.x && g.y === merchant.y))
 }
 
+// Mirrors the canopy overlay used by the renderer: forest tiles, lone
+// grassland trees and swamp dead trees hide any ground actor standing on
+// them. NPC spawn and wander checks must reject these tiles.
+function surfaceTreeCoverAt(x, y, terrain = surfaceMap) {
+  const tile = terrain?.[y]?.[x]
+  if (!tile) return false
+  if (grasslandTrees.has(keyXY(x, y))) return true
+  if (tile === 'forest' || tile === 'taiga' || tile === 'ancientForest') return true
+  if (tile !== 'swamp' && tile !== 'swamppool') return false
+  if (DIRS8.some(([dx, dy]) => terrain[y + dy]?.[x + dx] === 'witchhut')) return false
+  const treeChance = (tile === 'swamppool' ? 0.38 : 0.52) * 0.7
+  return worldDecorationRoll(x, y, 701) < treeChance
+}
+
 function npcCanTraverseSurface(x, y) {
   if (!isWalkable(x, y)) return false
   const tile = map[y][x]
   return tile !== 'river' && tile !== 'water' && tile !== 'swamppool' &&
-    !isLakeIce(tile) && tile !== 'forest'
+    !isLakeIce(tile) && tile !== 'forest' && !surfaceTreeCoverAt(x, y, map)
 }
 
 function templeNpcCandidates(maxDistance) {

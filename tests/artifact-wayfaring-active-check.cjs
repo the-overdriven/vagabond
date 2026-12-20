@@ -99,7 +99,10 @@ const eq=(code,val,msg)=>assert.deepEqual(JSON.parse(JSON.stringify(run(code))),
   eq('player.inventory[0].count',2);eq('turnCount',0)
   eq('ArtifactWayfaring.activate(0)',true)
   run('globalThis.queued=structuredClone(buildSaveObject());loadGameFromObject(queued,{isReplayInit:true})')
-  eq('ArtifactWayfaring.rushStep(1,0)',true);eq('player.inventory[0].count',1)
+  run(`window.__rushOriginalMessage=artifactAbilityMessage;window.__rushPopup=null;
+    artifactAbilityMessage=(...args)=>{if(args[0]==='rush')window.__rushPopup=args[5];return window.__rushOriginalMessage(...args)}`)
+  eq('ArtifactWayfaring.rushStep(1,0)',true);eq('player.inventory[0].count',1);eq('window.__rushPopup','Rush')
+  run('artifactAbilityMessage=window.__rushOriginalMessage')
   eq('ArtifactWayfaring.rushStep(1,0)',true);eq('player.inventory[0].count',1)
   eq('ArtifactWayfaring.finishRush()',true);eq('ArtifactWayfaring.cooldownRemaining("rush")',0)
   eq('ArtifactWayfaring.activate(0)',true);eq('ArtifactWayfaring.rushStep(1,0)',true)

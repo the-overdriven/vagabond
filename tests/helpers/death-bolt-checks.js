@@ -11,6 +11,8 @@ function deathBoltRulesCheck() {
     const lich=makeSpellTestEnemy('Lich', ['weaken','slow','disarm','dispel','deathBolt','immunity'],38,40)
     player.equip.weapon={kind:'weapon',name:'Sword',base:'Sword',atk:2}
     player.berryRegenTurns=8
+    // The Lich's reactive Immunity is only in the pool on the turn after a hit.
+    damageEnemyHp(lich,1);turnCount++
     let rollChoices=null
     pick=choices=>{rollChoices=choices;return 'deathBolt'}
     chance=p=>p===ENEMY_SPELL_CHANCE

@@ -1327,7 +1327,7 @@ describe('Adaptive Player Trolling', () => {
     })()`))
   })
 
-  it('summons exactly one double-strength Champion Scarab on the 36th different sand dig', () => {
+  it('summons exactly one double-strength Ancient Scarab on the 36th different sand dig', () => {
     cy.window().then(win => win.eval(`(() => {
       const check=(ok,msg)=>{if(!ok)throw Error(msg)}
       const before=JSON.parse(JSON.stringify(buildSaveObject()))
@@ -1361,10 +1361,10 @@ describe('Adaptive Player Trolling', () => {
         const scarabs=enemies.filter(e=>e.adaptiveEventId==='ancient_scarab')
         check(scarabs.length===1 && enemies.length===count+1,'36th real dig wakes one scarab')
         const scarab=scarabs[0]
-        check(scarab.name==='Champion Scarab' && scarab.prefix==='Champion' &&
+        check(scarab.name==='Ancient Scarab' && scarab.prefix==='Champion' &&
           scarab.baseName==='Scarab' && scarab.maxHp===38 && scarab.hp===38 &&
           scarab.atk===8 && scarab.def===12 && scarab.spd===12,
-          'Champion modifier is followed by doubling its core combat stats')
+          'Champion modifier is followed by doubling its core combat stats under the Ancient Scarab name')
         const range=Math.abs(scarab.x-player.x)+Math.abs(scarab.y-player.y)
         check(range>=4 && range<=8 && map[scarab.y][scarab.x]==='sand',
           'monster emerges at a safe, reachable sand position')
@@ -1377,7 +1377,7 @@ describe('Adaptive Player Trolling', () => {
         const saved=JSON.parse(JSON.stringify(buildSaveObject()))
         loadGameFromObject(saved)
         check(enemies.some(e=>e.adaptiveEventId==='ancient_scarab' && e.maxHp===38),
-          'Champion Scarab survives save/replay state restoration')
+          'Ancient Scarab survives save/replay state restoration')
         check(AdaptivePlayerTrolling.serialize().completed.includes('ancient_scarab'),
           'completion and count survive the save')
       } finally {

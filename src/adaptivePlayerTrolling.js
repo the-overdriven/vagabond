@@ -2456,9 +2456,10 @@ const AdaptivePlayerTrolling = (() => {
   }
 
   // The 36th distinct sand dig (and later attempts if no safe site exists)
-  // wakes a Scarab with Champion stats doubled. The visible name/prefix is
-  // still Champion, so its regular Champion aura and combat rules apply.
-  // The count advances only when the caller has marked a fresh sand tile.
+  // wakes an Ancient Scarab with Champion stats and aura doubled. The visible
+  // name stays Ancient Scarab rather than advertising the internal Champion
+  // prefix; combat rules still use that prefix. The count advances only when
+  // the caller has marked a fresh sand tile.
   function onNewSandDig(delayed = false) {
     if (!active() || unavailable('ancient_scarab') || currentZ !== 0 || player.hp <= 0) return false
     const settings = config.events.ancient_scarab
@@ -2494,7 +2495,7 @@ const AdaptivePlayerTrolling = (() => {
     if (!spots.length) return false
     if (deferThreat('ancient_scarab',{}, {beforeTurn:false,caveIndex:-1})) return true
     const pos=pick(spots)
-    const enemy={name:'Champion Scarab',baseName:tmpl.name,prefix:'Champion',
+    const enemy={name:'Ancient Scarab',baseName:tmpl.name,prefix:'Champion',
       adaptiveEventId:'ancient_scarab',tier:tmpl.tier,humanoid:false,
       hp:tmpl.hp,maxHp:tmpl.hp,atk:tmpl.atk,def:tmpl.def,spd:tmpl.spd,
       grace:tmpl.grace,aggro:Math.max(tmpl.aggro ?? AGGRO_RANGE, settings.maxSpawnDistance),
@@ -2512,7 +2513,7 @@ const AdaptivePlayerTrolling = (() => {
       occupied.delete(keyXY(pos.x,pos.y))
       return false
     }
-    log('The sand trembles. An ancient Champion Scarab has risen nearby!', 'bad')
+    log('The sand trembles. An Ancient Scarab has risen nearby!', 'bad')
     return true
   }
 

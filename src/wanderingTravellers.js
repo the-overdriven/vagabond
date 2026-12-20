@@ -247,7 +247,8 @@ const WanderingTravellers = (() => {
     })
   }
   function endpoint(p) {
-    return ["grass","sand","hill","snow","forest","taiga","ancientForest"].includes(map[p.y]?.[p.x])
+    return ["grass","sand","hill","snow","forest","taiga","ancientForest"].includes(map[p.y]?.[p.x]) &&
+      !surfaceTreeCoverAt(p.x,p.y,map)
   }
   function surfaceGroundTiles() {
     return new Set(groundItems.filter(g => onCurrentLevel(g)).map(g => keyXY(g.x, g.y)))

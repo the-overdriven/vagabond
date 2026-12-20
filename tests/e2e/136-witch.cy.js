@@ -144,6 +144,30 @@ describe('Witch conversations and workings', () => {
     })
   })
 
+  it('lets the first free enchantment choose a scroll before confirming the working', () => {
+    cy.window().then(win => win.eval(`(() => {
+      player.witchMet=true;player.witchUnlocked=true;player.witchFreeService=true
+      window.freeEnchantGear={...artifactGearBase('Dagger').base,kind:'weapon',base:'Dagger'}
+      window.freeEnchantScroll=createItem('scrollOfSleep')
+      player.inventory=[freeEnchantGear,freeEnchantScroll]
+      ensureReplayItemIds()
+      window.freeEnchantScrollDomain=Object.keys(ARTIFACT_ABILITIES.domains).find(domain=>
+        ARTIFACT_ABILITIES.domains[domain].includes(SpellScrolls.power(freeEnchantScroll)))
+      if(!openNpcMenu(npcs[0])) throw Error('Witch menu did not open')
+    })()`))
+    cy.get('#npcChoices').contains('button','Enchant equipment').click()
+    cy.get('#npcChoices').contains('button','Dagger').click()
+    cy.get('#npcChoices').contains('button','Scroll of Sleep').should('be.visible')
+    cy.get('#npcChoices').contains('button','Any domain').should('be.visible')
+    cy.get('#npcChoices').contains('button','Scroll of Sleep').click()
+    cy.window().should(win => {
+      expect(win.eval(`freeEnchantGear.kind==='artifact'&&freeEnchantGear.witchDomain===freeEnchantScrollDomain&&
+        ARTIFACT_ABILITIES.domains[freeEnchantGear.witchDomain].includes(freeEnchantGear.abilityId)&&
+        player.inventory.includes(freeEnchantScroll)&&player.inventory.includes(freeEnchantGear)&&
+        !player.witchFreeService`)).to.equal(true)
+    })
+  })
+
   it('excludes initial surface enemies up to 15 tiles from the house', () => {
     cy.window().then(win => win.eval(`(() => {
       const saved={map,surfaceMap,spawnPoint,enemies,occupied,grasslandTrees,

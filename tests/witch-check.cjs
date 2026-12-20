@@ -96,6 +96,24 @@ test('enchantments use the existing artifact powers across domains without rando
   assert.equal(run('player.inventory.some(i=>i.witchDomain&&artifactAbilityDomain(i)===i.witchDomain)'), true)
 })
 
+test('a free first enchantment lets the player pick a scroll to choose its domain', async () => {
+  await ready()
+  run(`player.witchMet=true;player.witchUnlocked=true;player.witchFreeService=true;
+    window.freeScrollGear=baseWitchGear('Dagger','weapon');
+    window.freeScroll=createItem('scrollOfSleep');
+    player.inventory=[freeScrollGear,freeScroll];ensureReplayItemIds();
+    window.freeScrollGearId=freeScrollGear.replayId;window.freeScrollId=freeScroll.replayId;
+    window.freeScrollDomain=Object.keys(ARTIFACT_ABILITIES.domains).find(domain=>
+      ARTIFACT_ABILITIES.domains[domain].includes(SpellScrolls.power(freeScroll)));
+    window.freeScrollStartHp=player.maxHp;`)
+  assert.equal(run("witchService('witchEnchant','inventory',freeScrollGearId,freeScrollId)"), true)
+  assert.equal(run(`freeScrollGear.kind==='artifact'&&freeScrollGear.identified&&
+    freeScrollGear.witchDomain===freeScrollDomain&&
+    ARTIFACT_ABILITIES.domains[freeScrollDomain].includes(freeScrollGear.abilityId)&&
+    player.maxHp===freeScrollStartHp&&!player.witchFreeService&&
+    player.inventory.includes(freeScroll)&&player.inventory.includes(freeScrollGear)`), true)
+})
+
 test('strong venom preserves its budget against weaker refreshes; ward protects but does not cure', async () => {
   await ready()
   run(`player.witchMet=true;player.witchUnlocked=true;player.witchFreeService=false;

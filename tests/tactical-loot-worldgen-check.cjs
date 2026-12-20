@@ -17,12 +17,27 @@ const assert=require('node:assert/strict')
         const stoves=groundItems.filter(g=>g.kind==='dwarvenstove'&&g.level===z)
         return kitchens.length<=1&&kitchens.length===stoves.length
       }) &&
-      groundItems.filter(g=>g.kind==='dwarvenstove').every(g=>g.level===-3||ruinsZs.has(g.level))
+      groundItems.filter(g=>g.kind==='dwarvenstove').every(g=>g.levelKind==='tower'||g.level===-3||ruinsZs.has(g.level))
   })()`),'one guaranteed Fort stove and at most one kitchen stove per Ruins floor')
+  assert(run(`(()=>{
+    const kitchen=(deepLevels[1].caves||[]).find(c=>c.kitchenRoom)?.kitchenRoom
+    const workshop=caveDecorations.find(p=>p.kind==='workshop'&&p.level===-3)
+    const inside=(r,p)=>!!r&&!!p&&p.x>r.x&&p.x<r.x+r.w-1&&p.y>r.y&&p.y<r.y+r.h-1
+    return !!kitchen&&!!workshop&&!inside(kitchen,workshop)&&
+      npcs.every(n=>!surfaceTreeCoverAt(n.x,n.y))
+  })()`),'Fort workshop never shares the kitchen, and no NPC spawns under tree canopy')
   run('rotateGeneratedWorld(1)')
   assert(run('validateDwarvenRuinsStratum().ok'),'kitchen positions remain valid after rotation')
+  assert(run(`(()=>{
+    const kitchen=(deepLevels[1].caves||[]).find(c=>c.kitchenRoom)?.kitchenRoom
+    const workshop=caveDecorations.find(p=>p.kind==='workshop'&&p.level===-3)
+    return !!kitchen&&!!workshop&&!(workshop.x>kitchen.x&&workshop.x<kitchen.x+kitchen.w-1&&
+      workshop.y>kitchen.y&&workshop.y<kitchen.y+kitchen.h-1)&&
+      npcs.every(n=>!surfaceTreeCoverAt(n.x,n.y))
+  })()`),'Fort kitchen separation and NPC canopy clearance survive rotation')
   run('loadGameFromObject(JSON.parse(JSON.stringify(buildSaveObject())),{isReplayInit:true})')
   assert(run('validateDwarvenRuinsStratum().ok'),'kitchen rooms and stoves survive save/load')
+  assert(run('npcs.every(n=>!surfaceTreeCoverAt(n.x,n.y))'),'NPC canopy clearance survives save/load')
   assert(run('isBigBellReachableFromTemple() && isSurfacePointReachableFromTemple(dwarvenRuin.x,dwarvenRuin.y)'),'surface quest and fort reachable')
   assert(run(`groundItems.filter(g=>g.level===undefined&&TACTICAL_CONSUMABLE_KINDS.includes(g.kind)).every(g=>TILE[surfaceMap[g.y]?.[g.x]]?.walk)`),'new loose drops valid on surface')
   console.log('PASS generated world '+seed+': ruins validation, fort/bell reachability, valid loose supplies')

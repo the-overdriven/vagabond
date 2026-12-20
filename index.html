@@ -3095,7 +3095,7 @@
     player.artifactReaperOriginId = null
   }
 
-  function artifactAbilityMessage(id, named, hidden, tone = 'good', popupDelay = 0) {
+  function artifactAbilityMessage(id, named, hidden, tone = 'good', popupDelay = 0, popupName = null) {
     const source = knownArtifactPowerItem(id)
     const power = artifactPowerHighlight(source)
     log(source ? named : hidden, tone, power ? [power] : [])
@@ -3103,7 +3103,7 @@
     // RNG nor advances combat time, and concealed powers remain unnamed.
     if (popupDelay !== null && !ARTIFACT_ABILITIES.abilities[id]?.logOnly && !replayAnimationsDisabled && !replaySimulationMode)
       spawnDamageNumber(player.x, player.y,
-        source ? (ARTIFACT_ABILITIES.abilities[id]?.name || 'Magic!') : 'Magic!',
+        popupName || (source ? (ARTIFACT_ABILITIES.abilities[id]?.name || 'Magic!') : 'Magic!'),
         tone === 'bad' ? '#e48b86' : '#e3c589', popupDelay, 1050)
   }
 
@@ -3751,6 +3751,7 @@
     const retained=enemy.hp<=0 && !enemy.deathShieldUsed && enemyHasAbility(enemy,'deathShield') ? 1 : Math.max(0,enemy.hp)
     const lost=Math.max(0,before-retained)
     if (lost>0) {
+      enemy.lastHitTurn = turnCount
       context.onDamage?.(lost)
       ArtifactProfanum.wake(enemy)
       if (nightEnemyAsleep(enemy)) wakeSleepingEnemy(enemy)
@@ -4950,6 +4951,23 @@
     return enemySlowed(e) ? slowedCombatSpeed(effective) : effective
   }
 
+  // Only report the part of the final stats that the current tile actually
+  // changes. Comparing against the raw sheet would blame unrelated conditions
+  // (slow, Sunder, prefixed or fractional stats) on harmless floors like an
+  // open dwarven door or the deeper cave floor.
+  function enemyTerrainStatChanges(e) {
+    const ordinaryWithoutTerrain = Math.max(1, e.spd)
+    const speedWithoutTerrain = ordinaryWithoutTerrain + rareStartledBonus(e, ordinaryWithoutTerrain)
+    const effectiveSpeedWithoutTerrain = enemySlowed(e)
+      ? slowedCombatSpeed(speedWithoutTerrain) : speedWithoutTerrain
+    const defenseWithoutTerrain = Math.max(0, enemyDefensiveBase(e) +
+      (inspiringChampionFor(e) ? INSPIRED_DEF : 0) - (e.artifactSunderStacks || 0))
+    return {
+      defense: Math.round(enemyDef(e)) - Math.round(defenseWithoutTerrain),
+      speed: Math.round(enemySpd(e)) - Math.round(effectiveSpeedWithoutTerrain),
+    }
+  }
+
   function playerMf() {
     let mf = player.baseMf + raceBonus('mf')
     for (const slot of ['weapon', 'shield', 'armor']) if (player.equip[slot] && player.equip[slot].mod === 'mf') mf += player.equip[slot].modAmt
@@ -5138,6 +5156,12 @@
     if (ability !== 'fly') return true
     if (ArtifactProfanum.sleeping(enemy, surfaceTravelTurn ?? turnCount)) return false
     return !surfaceFlightPaused(enemy) || !canStandAfterLanding(enemy.x, enemy.y)
+  }
+
+  // A grounded label belongs only on a flying species whose flight is
+  // currently suppressed (by sleep, night landing or a similar effect).
+  function enemyGroundedTooltip(enemy) {
+    return !!enemy?.abilities?.includes('fly') && !enemyHasAbility(enemy, 'fly')
   }
 
   // Shared monster spawn constructor. The species template supplies natural
@@ -5389,6 +5413,7 @@
     enemy.shieldGuardBroken = enemy.shieldGuardBroken === true
     enemy.deathShieldUsed = enemy.deathShieldUsed === true
     enemy.immunityUsed = enemy.immunityUsed === true
+    enemy.lastHitTurn = Number.isInteger(enemy.lastHitTurn) ? enemy.lastHitTurn : null
     enemy.lowHpTeleportUsed = enemy.lowHpTeleportUsed === true
     enemy.immunityUntilTurn = Number.isInteger(enemy.immunityUntilTurn) ? Math.max(0, enemy.immunityUntilTurn) : 0
     enemy.wolfPackLeaderId = enemy.wolfPackLeaderId ?? null
@@ -13045,13 +13070,13 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     }
     const ingredients = free ? [] : recipes[service].map(witchIngredient)
     const skin = !free && ['witchPoison','witchWard'].includes(service) ? witchAleSkin() : null
-    const scroll = !free && service === 'witchEnchant'
+    const scroll = service === 'witchEnchant' && scrollReplayId !== null
       ? player.inventory.find(item => item.replayId === scrollReplayId) : null
     const scrollDomain = scroll ? witchScrollDomain(scroll) : null
     if (ingredients.some(item => !item) ||
         (!free && ['witchPoison','witchWard'].includes(service) && !skin) ||
         (!free && service === 'witchEnchant' && scrollDomain === null) ||
-        (free && scrollReplayId !== null)) {
+        (service === 'witchEnchant' && scrollReplayId !== null && scrollDomain === null)) {
       log('The witch lacks what she needs for this working.', 'info')
       return false
     }
@@ -13066,7 +13091,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         if (source) player.curseDebuffs = player.curseDebuffs.filter(debuff => debuff.curseSourceId !== source)
         log(`The witch lifts the curse from ${target.name}.`, 'good')
       } else if (service === 'witchEnchant') {
-        const domain = free || !scrollDomain ? pick(Object.keys(ARTIFACT_ABILITIES.domains)) : scrollDomain
+        const domain = scrollDomain || pick(Object.keys(ARTIFACT_ABILITIES.domains))
         const powers = ARTIFACT_ABILITIES.domains[domain].filter(id => {
           const ability = ARTIFACT_ABILITIES.abilities[id]
           return ability?.enabled === true && ability.passive === true && !ability.workshop
@@ -13090,7 +13115,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       }
       for (const ingredient of ingredients) witchConsume(ingredient)
       if (skin && --skin.portions === 0) skin.liquid = 'empty'
-      if (scroll) {
+      if (scroll && !free) {
         if (SpellScrolls.power(scroll)) SpellScrolls.consume(scroll)
         else witchConsume(scroll)
       }
@@ -13125,12 +13150,14 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     }
     if (service === 'witchPoison' || service === 'witchWard') {
       button('Hand ingredients', () => witchService(service))
-    } else if (service === 'witchEnchant' && target && !player.witchFreeService) {
+    } else if (service === 'witchEnchant' && target) {
       ensureReplayItemIds()
       const scrolls = player.inventory.filter(item => witchScrollDomain(item) !== null)
       for (const scroll of scrolls)
         button(`${scroll.name} (${witchScrollDomain(scroll) || 'any domain'})`, () =>
           witchService(service,target.location,target.item.replayId,scroll.replayId))
+      if (player.witchFreeService)
+        button('Any domain', () => witchService(service,target.location,target.item.replayId))
     } else {
       ensureReplayItemIds()
       const targets = [
@@ -13142,7 +13169,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         : isConvertibleArtifactEquipment(item))
       for (const entry of targets)
         button(`${entry.item.name}${entry.location === 'inventory' ? '' : ' (equipped)'}`, () =>
-          service === 'witchEnchant' && !player.witchFreeService ? witchChooseService(service,entry) :
+          service === 'witchEnchant' ? witchChooseService(service,entry) :
             witchService(service,entry.location,entry.item.replayId))
     }
     button('Back', () => {
@@ -20052,12 +20079,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       const atkColor = effectiveEnemyAtk < playerAtk() ? 'var(--parchment-dim)' : 'white'
       const effectiveEnemyDef = enemyDef(e)
       const effectiveEnemySpeed = enemySpd(e)
-      const ordinarySpeedWithoutTerrain = Math.max(1, e.spd)
-      const terrainStatChanges = {
-        defense: Math.round(effectiveEnemyDef) - Math.round(Math.max(0, enemyDefensiveBase(e) +
-          (inspiringChampionFor(e) ? INSPIRED_DEF : 0) - (e.artifactSunderStacks || 0))),
-        speed: Math.round(effectiveEnemySpeed) - Math.round(ordinarySpeedWithoutTerrain + rareStartledBonus(e, ordinarySpeedWithoutTerrain)),
-      }
+      const terrainStatChanges = enemyTerrainStatChanges(e)
       const terrainInfo = terrainModifierText(terrainStatChanges)
       const terrainName = terrainDisplayName(map[e.y]?.[e.x])
       const terrainHtml = terrainInfo ? `<div class="pfx terrain-effect">Terrain: ${terrainName} · ${terrainInfo}</div>` : ''
@@ -20130,7 +20152,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       ${e.prefix !== 'Champion' && inspiringChampionFor(e) ? '<div class="pfx" style="color:#ebcc69">Inspired · +2 ATK, +1 DEF</div>' : ''}
       ${terrainHtml}
       ${enemyHasAbility(e, 'coward') ? '<div class="pfx">Coward</div>' : ''}
-      ${naturallySleeping(e) ? '<div class="pfx">Sleeping · AGGRO ×0.5 · grounded</div>' : ArtifactProfanum.asleep(e) ? '<div class="pfx">Sleeping · grounded</div>' : ''}
+      ${naturallySleeping(e) ? `<div class="pfx">Sleeping · AGGRO ×0.5${enemyGroundedTooltip(e) ? ' · grounded' : ''}</div>` : ArtifactProfanum.asleep(e) ? `<div class="pfx">Sleeping${enemyGroundedTooltip(e) ? ' · grounded' : ''}</div>` : ''}
       ${enemyCarrionInstinctActive(e) ? '<div class="crit">Carrion Instinct · active (+1 AGGRO, +25% ATK)</div>' : ''}
       ${boostHtml}${critHtml}${gangPower > 0 ? `<div class="crit" style="color:#d9b879">gang power (+${gangPower} ATK)</div>` : ''}${enemyIsFleeing(e) ? '<div class="crit" style="color:#d9b879">Fleeing</div>' : ''}${enemyIsEnraged(e) ? '<div class="crit" style="color:#e0473f">Enraged (ATK +25%)</div>' : ''}${e.alarmed ? '<div class="crit" style="color:#e0473f">Alarmed (AGGRO +2)</div>' : ''}${equipmentHtml}
       <div class="hprow">

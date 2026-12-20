@@ -678,7 +678,7 @@ const ArtifactWayfaring = (() => {
         SpellScrolls.startCooldown('rush',scroll)
         SpellScrolls.consume(scroll)
         playLootSound('magic')
-        artifactAbilityMessage('rush','Rush activated!','Magic!')
+        artifactAbilityMessage('rush','Rush activated!','Magic!','good',0,scroll?rule('rush','name'):null)
       }
       r.steps++
       const fromTile=map[player.y]?.[player.x]

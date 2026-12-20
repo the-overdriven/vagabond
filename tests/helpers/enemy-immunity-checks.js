@@ -6,10 +6,12 @@ async function enemyImmunityRulesCheck() {
     setupEnemySpellArena()
     const e=makeSpellTestEnemy('Skeleton',['immunity','deathShield'],39,40)
     check(ENEMY_TEMPLATE_BY_NAME.Lich.abilities.includes('immunity'),'Lich opts into generic immunity')
-    check(availableEnemySpells(e).includes('immunity'),'any species can use immunity')
+    check(!availableEnemySpells(e).includes('immunity'),'immunity is not offered before the caster is hit')
+    damageEnemyHp(e,1);turnCount++
+    check(availableEnemySpells(e).includes('immunity'),'immunity opens on the turn after a hit')
     chance=p=>p===ENEMY_SPELL_CHANCE;pick=a=>a[0]
     check(tryEnemySpell(e),'immunity casts from the shared spell pool')
-    check(e.immunityUsed&&enemyImmunityActive(e)&&e.immunityUntilTurn===5,'one-use immunity protects five actions')
+    check(e.immunityUsed&&enemyImmunityActive(e)&&e.immunityUntilTurn===turnCount+5,'one-use immunity protects five actions')
     check(damageAnims.some(a=>a.amount==='Immune!'),'cast is animated')
     check(!availableEnemySpells(e).includes('immunity'),'cannot cast again while active')
     const hp=e.hp
@@ -42,10 +44,15 @@ async function enemyImmunityRulesCheck() {
     const ai=makeSpellTestEnemy('Skeleton',['immunity'],39,40)
     chance=p=>p===ENEMY_SPELL_CHANCE
     pick=options=>options[0]
+    enemyTurn()
+    check(!ai.immunityUsed,'an unhurt caster cannot preemptively raise immunity')
+    setupEnemySpellArena()
+    const hurt=makeSpellTestEnemy('Skeleton',['immunity'],39,40)
+    damageEnemyHp(hurt,1)
     const playerHp=player.hp
     enemyTurn()
-    check(ai.immunityUsed&&ai.immunityUntilTurn===turnCount+5&&player.hp===playerHp,
-      'generic immunity cast by live AI replaces the adjacent melee attack')
+    check(hurt.immunityUsed&&hurt.immunityUntilTurn===turnCount+5&&player.hp===playerHp,
+      'immunity cast by live AI on the turn after a hit replaces the adjacent melee attack')
   }finally{chance=old.chance;pick=old.pick}
 }
 
@@ -76,15 +83,17 @@ async function enemyImmunityReplayCheck() {
   try {
     setupEnemySpellArena()
     const e=makeSpellTestEnemy('Skeleton',['immunity','deathShield'],39,40)
+    damageEnemyHp(e,1);turnCount++
     chance=p=>p===ENEMY_SPELL_CHANCE;pick=a=>a[0]
     check(tryEnemySpell(e),'setup cast')
     chance=old.chance;pick=old.pick
     const start=JSON.parse(JSON.stringify(buildSaveObject()))
     loadGameFromObject(start,{isReplayInit:true})
     replayAnimationsDisabled=true
-    check(enemies[0].immunityUntilTurn===5&&enemies[0].immunityUsed,'active deadline and consumed cast restore')
+    check(enemies[0].immunityUntilTurn===turnCount+5&&enemies[0].immunityUsed&&enemies[0].lastHitTurn===turnCount-1,
+      'active deadline, consumed cast and hit turn restore')
     const state=()=>JSON.stringify({turn:turnCount,player:[player.x,player.y,player.hp],
-      foes:enemies.map(x=>[x.id,x.hp,x.immunityUntilTurn,x.immunityUsed,x.deathShieldUsed])})
+      foes:enemies.map(x=>[x.id,x.hp,x.immunityUntilTurn,x.immunityUsed,x.deathShieldUsed,x.lastHitTurn])})
     rngState=87
     startReplayRecording()
     const trace=[]

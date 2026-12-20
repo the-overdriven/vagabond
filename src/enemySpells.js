@@ -94,7 +94,10 @@ function availableEnemySpells(e) {
   if (enemyHasAbility(e, 'dispel') && playerDispelTargets().length) spells.push('dispel')
   const distance = Math.max(Math.abs(e.x - player.x), Math.abs(e.y - player.y))
   if (enemyHasAbility(e, 'deathBolt') && distance > ATTACK_RANGE && clearProjectilePath(e)) spells.push('deathBolt')
-  if (enemyHasAbility(e, 'immunity') && !e.immunityUsed && !enemyImmunityActive(e)) spells.push('immunity')
+  // Immunity is a reaction to a fresh wound: it becomes available for the
+  // caster's turn immediately following the turn in which it lost HP.
+  if (enemyHasAbility(e, 'immunity') && !e.immunityUsed && !enemyImmunityActive(e) &&
+      e.lastHitTurn === turnCount - 1) spells.push('immunity')
   if (lowHpTeleportDestinations(e).length) spells.push('lowHpTeleport')
   if (enemySacrificeTargets(e).length) spells.push('sacrifice')
   return spells
