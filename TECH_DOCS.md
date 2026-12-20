@@ -1851,6 +1851,13 @@ a dead tree; the artwork is less crowded around the mushroom house.
 These decorations are coordinate-deterministic and cosmetic: they do not
 change collision, sight or pathfinding, and do not spend gameplay RNG.
 The house surroundings remain clear for its resident and approaches.
+One extra dry swamp tile beside the house is reserved for the Witch's
+cauldron, in addition to her own spawn tile. The cauldron is a fixed, blocking
+terrain prop on dry `swamp` ground adjacent to her; it never occupies
+`swamppool`, water or another prop's tile. It blocks movement and pathfinding,
+but not sight or projectiles. In tile mode its sprite draws over swamp ground;
+ASCII mode uses `⚱`. It adds no interaction, messages or gameplay RNG draws.
+The cauldron and its dry underlay rotate, save and load with the surface map.
 Snakes, Giant Spiders and Dreadlings can spawn in the swamp.
 
 </details>
@@ -10971,6 +10978,8 @@ At new-world generation, every named village NPC except the Drunk spawns within
 remote-location exceptions: the Witch starts beside the mushroom house in
 the swamp, on the same surface map. She wanders within one tile of her starting
 position under ordinary NPC movement rules, as the Hermit does near his hut.
+Her eligible wander tiles must also remain within one tile of her fixed
+cauldron, so she never leaves its side; the cauldron tile itself is blocked.
 Distance uses an 8-direction breadth-first search, so walls and other blocked
 terrain count properly rather than using straight-line distance. NPC path
 distance treats forest, river, water and shallow swamp pools as unavailable,

@@ -72,6 +72,50 @@ describe('Witch conversations and workings', () => {
     })
   }
 
+  for (const width of [1440,390]) {
+    it(`renders the blocking dry-swamp cauldron in tile and ASCII modes at ${width}px`, () => {
+      cy.viewport(width,900)
+      cy.window().then(win => {
+        const result=win.eval(`(()=>{
+          const old={USE_TILE_IMAGES,drawTerrainVisualStack,fillText:ctx.fillText,rng:rngState}
+          const x=41,y=39,k=keyXY(x,y),oldTile=map[y][x],oldUnder=tileUnderlays[k],oldSeen=discovered[y][x]
+          map[y][x]='witchcauldron';tileUnderlays[k]='swamp';discovered[y][x]=true
+          let tileDraws=0,asciiGlyphs=0
+          drawTerrainVisualStack=(...args)=>{
+            if(args[2]==='witchcauldron')tileDraws++
+            return old.drawTerrainVisualStack(...args)
+          }
+          ctx.fillText=function(text,...rest){
+            if(text==='⚱')asciiGlyphs++
+            return old.fillText.call(this,text,...rest)
+          }
+          try {
+            USE_TILE_IMAGES=true
+            stopCameraAnimation();snapCameraToPlayer();invalidateUndergroundFov();render()
+            const imageOk=!!resolveVisualImage(RENDER_STYLE.terrainTiles.witchcauldron)
+            const tileStackDraws=tileDraws
+            tileDraws=0;asciiGlyphs=0
+            USE_TILE_IMAGES=false;invalidateUndergroundFov();render()
+            return {imageOk,tileStackDraws,asciiGlyphs,walk:isWalkable(x,y),
+              rngUnchanged:rngState===old.rng,base:RENDER_STYLE.terrainTiles.witchcauldron.baseTileKey}
+          } finally {
+            USE_TILE_IMAGES=old.USE_TILE_IMAGES;drawTerrainVisualStack=old.drawTerrainVisualStack
+            ctx.fillText=old.fillText;map[y][x]=oldTile
+            if(oldUnder===undefined)delete tileUnderlays[k];else tileUnderlays[k]=oldUnder
+            if(oldSeen===undefined)delete discovered[y][x];else discovered[y][x]=oldSeen
+            invalidateUndergroundFov();render()
+          }
+        })()`)
+        expect(result.base).to.equal('swamp')
+        expect(result.imageOk).to.equal(true)
+        expect(result.tileStackDraws).to.be.greaterThan(0)
+        expect(result.asciiGlyphs).to.be.greaterThan(0)
+        expect(result.walk).to.equal(false)
+        expect(result.rngUnchanged).to.equal(true)
+      })
+    })
+  }
+
   it('only offers a drink while carrying Dwarven Ale', () => {
     cy.window().then(win => win.eval(`player.inventory=[];
       if(!openNpcMenu(npcs[0]))throw Error('Witch menu did not open')`))

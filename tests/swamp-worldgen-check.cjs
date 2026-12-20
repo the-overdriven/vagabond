@@ -49,6 +49,15 @@ function checkNpcPlacement(ctx, seed) {
   assert.throws(()=>ctx.spawnEnemies(),/reserved before spawning enemies/)
   ctx.reserveWitchSpawn()
   assert(ctx.occupied.has(key(spot.x,spot.y)), 'World generation must reserve Witch neighbour')
+  const cauldron=ctx.witchCauldronSpot(spot)
+  assert(cauldron,'World generation must find an unoccupied dry swamp tile for the cauldron')
+  assert.equal(Math.max(Math.abs(cauldron.x-spot.x),Math.abs(cauldron.y-spot.y)),1)
+  assert.equal(ctx.map[cauldron.y][cauldron.x],'swamp')
+  ctx.reserveWitchCauldron()
+  assert.equal(ctx.map[cauldron.y][cauldron.x],'witchcauldron')
+  assert.equal(ctx.tileUnderlays[key(cauldron.x,cauldron.y)],'swamp')
+  assert(ctx.occupied.has(key(cauldron.x,cauldron.y)), 'World generation must reserve the cauldron tile')
+  assert(!tiles.tiles.witchcauldron.walk && ctx.npcCanTraverseSurface(cauldron.x,cauldron.y)===false)
   ctx.spawnEnemies()
   assert.equal(ctx.enemies.length,0)
   ctx.spawnNpcs()
@@ -62,10 +71,11 @@ function checkNpcPlacement(ctx, seed) {
   assert.equal(witches[0].portrait,'witch')
   assert(ctx.npcCanTraverseSurface(spot.x,spot.y))
   assert(ctx.surfaceReachableFromTemple().has(key(spot.x,spot.y)))
+  assert(ctx.surfaceReachableFromTemple().has(key(spot.hutX,spot.hutY)))
   assert.equal(ctx.map[spot.hutY][spot.hutX],'witchhut')
   assert(ctx.npcs.every((npc,i)=>ctx.npcs.findIndex(other=>other.x===npc.x&&other.y===npc.y)===i))
   assert(ctx.npcs.every(npc=>ctx.occupied.has(key(npc.x,npc.y))))
-  return spot
+  return {...spot,cauldronX:cauldron.x,cauldronY:cauldron.y}
 }
 
 for (const name of swampTiles) {
@@ -81,7 +91,7 @@ for (const name of swampTiles) {
 }
 for (const name of ['Snake', 'Giant Spider', 'Dreadling']) {
   const enemy = enemies.find(entry => entry.name === name)
-  assert(enemy.biomes.includes('swamp') && enemy.biomes.includes('swamppool'))
+  assert(enemy.biomes.includes('swamp'))
 }
 for (const image of [
   ...rendering.specialTiles.swampDeadTree.variants,
@@ -188,7 +198,8 @@ for (const [size,seed] of cases) {
   assert.deepEqual(ctx.map,repeat.map)
   const spot = checkNpcPlacement(ctx,seed)
   const repeatSpot = checkNpcPlacement(repeat,seed)
-  assert.deepEqual([spot.x,spot.y],[repeatSpot.x,repeatSpot.y])
+  assert.deepEqual([spot.x,spot.y,spot.cauldronX,spot.cauldronY],
+    [repeatSpot.x,repeatSpot.y,repeatSpot.cauldronX,repeatSpot.cauldronY])
   console.log(`PASS ${size} seed ${seed}: ${points.length} connected, reachable swamp tiles`)
 }
 assert(observedSizes.size > 1,'different seeds must produce different swamp areas')

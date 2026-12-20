@@ -893,6 +893,7 @@ function generateMap() {
   freezeSurfaceLakes()
   meltSurroundedLakeIce()
   reserveWitchSpawn()
+  reserveWitchCauldron()
 }
 
 // Picks the sand tile the treasure map's X marks. Chosen once per world so
@@ -1097,6 +1098,7 @@ function placeSwamp() {
       grasslandTrees.delete(key)
       map[p.y][p.x] = p === hut ? 'witchhut' :
         ((p.x === hut.x && p.y === hut.y - 1) ||
+        (p.x === hut.x + 1 && p.y === hut.y) ||
         worldDecorationRoll(p.x, p.y, 603) >= cfg.poolFraction) ? 'swamp' : 'swamppool'
     }
     for (const p of lakeCells) map[p.y][p.x] = 'swamppool'
@@ -5783,6 +5785,30 @@ function reserveWitchSpawn() {
     throw new Error('No safe swamp neighbour to reserve for the Witch.')
   occupied.add(keyXY(spot.x, spot.y))
   return spot
+}
+
+function witchCauldronSpot(spot = witchSpawnSpot()) {
+  if (!spot) return null
+  for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]) {
+    const x = spot.x + dx, y = spot.y + dy, key = keyXY(x, y)
+    if (occupied.has(key) || grasslandTrees.has(key) || map[y]?.[x] !== 'swamp') continue
+    return {x, y}
+  }
+  return null
+}
+
+function reserveWitchCauldron() {
+  const spot = witchSpawnSpot()
+  if (!spot || !occupied.has(keyXY(spot.x, spot.y)))
+    throw new Error('The Witch spawn must be reserved before reserving her cauldron.')
+  const site = witchCauldronSpot(spot)
+  if (!site) throw new Error('No unoccupied swamp ground next to the Witch for her cauldron.')
+  const key = keyXY(site.x, site.y)
+  tileUnderlays[key] = 'swamp'
+  map[site.y][site.x] = 'witchcauldron'
+  if (surfaceMap && surfaceMap !== map) surfaceMap[site.y][site.x] = 'witchcauldron'
+  occupied.add(key)
+  return site
 }
 
 function spawnEnemies() {

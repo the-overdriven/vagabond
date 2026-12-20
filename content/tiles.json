@@ -133,6 +133,13 @@
       "mini": "#28443d",
       "walk": true
     },
+    "witchcauldron": {
+      "ch": "⚱",
+      "color": "#c6a77d",
+      "bg": "#172820",
+      "mini": "#8a6438",
+      "walk": false
+    },
     "hill": {
       "ch": "∩",
       "color": "#6f6959",
@@ -831,6 +838,7 @@
     "swamp": "X",
     "swamppool": "Y",
     "witchhut": "Z",
+    "witchcauldron": "l",
     "hill": "h",
     "mountain": "m",
     "volcano": "V",
@@ -941,6 +949,7 @@
     "swamp": "a dark marsh thick with reeds, mushrooms, and dead trees",
     "swamppool": "a shallow, murky swamp pool; its soft bottom is still walkable",
     "witchhut": "a mushroom-shaped witch's house rising from the swamp",
+    "witchcauldron": "a squat iron cauldron, green broth steaming inside",
     "hill": "a rugged hill",
     "mountain": "an impassable mountain",
     "volcano": "a smoking volcano, its red throat glowing beneath the ash",

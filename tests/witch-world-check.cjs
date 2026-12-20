@@ -25,6 +25,10 @@ const {run} = require('./helpers/node-game-runtime.cjs')
       for (let y=0;y<MAP_H;y++) for (let x=0;x<MAP_W;x++)
         if (surfaceMap[y][x]==='witchhut') huts.push({x,y})
       const witch=npcs.filter(n=>n.name==='Witch'), hut=huts[0]
+      const cauldrons=[]
+      for (let y=0;y<MAP_H;y++) for (let x=0;x<MAP_W;x++)
+        if (surfaceMap[y][x]==='witchcauldron') cauldrons.push({x,y})
+      const cauldron=cauldrons[0]
       const points=[[1,0],[-1,0],[0,1],[0,-1]]
       return {hutCount:huts.length,witchCount:witch.length,static:!!witch[0]?.static,
         adjacent:hut && witch[0] && points.some(([dx,dy])=>
@@ -40,6 +44,21 @@ const {run} = require('./helpers/node-game-runtime.cjs')
           g.x===witch[0].x && g.y===witch[0].y),
         otherNpcOverlap:witch[0] && npcs.some(n=>n!==witch[0] &&
           n.x===witch[0].x && n.y===witch[0].y),
+        cauldronCount:cauldrons.length,
+        cauldronAdjacent:hut && cauldron && witch[0] &&
+          Math.max(Math.abs(cauldron.x-witch[0].x),Math.abs(cauldron.y-witch[0].y))===1,
+        cauldronGround:cauldron && tileUnderlays[keyXY(cauldron.x,cauldron.y)],
+        cauldronBlocks:cauldron && TILE.witchcauldron.walk===false &&
+          !isWalkable(cauldron.x,cauldron.y) && !npcCanTraverseSurface(cauldron.x,cauldron.y),
+        cauldronUnoccupied:cauldron && !enemies.some(e=>e.alive && e.level===0 &&
+          e.x===cauldron.x && e.y===cauldron.y) && !groundItems.some(g=>
+          (g.level??0)===0 && g.x===cauldron.x && g.y===cauldron.y) && !npcs.some(n=>
+          n.x===cauldron.x && n.y===cauldron.y) && !caveDecorations.some(p=>
+          (p.level??0)===0 && p.x===cauldron.x && p.y===cauldron.y),
+        cauldronPosition:cauldron && [cauldron.x,cauldron.y],
+        hutPosition:hut && [hut.x,hut.y],
+        cauldronRoutesIntact:witch[0] &&
+          surfaceReachableFromTemple().has(keyXY(witch[0].x,witch[0].y)),
         hasCave:surfaceMap.some(row=>row.includes('caveentrance')),
         hasFort:surfaceMap.some(row=>row.includes('dwarvengate')),
         hasBell:surfaceMap.some(row=>row.includes('bigbell')),
@@ -57,6 +76,12 @@ const {run} = require('./helpers/node-game-runtime.cjs')
     assert.equal(result.enemyOverlap,false,'no enemy on Witch')
     assert.equal(result.itemOverlap,false,'no ground item on Witch')
     assert.equal(result.otherNpcOverlap,false,'no NPC on Witch')
+    assert.equal(result.cauldronCount,1,'one Witch cauldron')
+    assert.equal(result.cauldronAdjacent,true,'cauldron stands next to the Witch')
+    assert.equal(result.cauldronGround,'swamp','cauldron replacement records dry swamp ground')
+    assert.equal(result.cauldronBlocks,true,'cauldron blocks movement and NPC pathing')
+    assert.equal(result.cauldronUnoccupied,true,'cauldron does not overlap another surface object')
+    assert.equal(result.cauldronRoutesIntact,true,'mandatory surface routes remain intact past the cauldron')
     assert.equal(result.hasCave,true,'cave entrance survives')
     assert.equal(result.hasFort,true,'Dwarven Fort gate survives')
     assert.equal(result.hasBell,true,'Big Bell survives')
@@ -67,6 +92,9 @@ const {run} = require('./helpers/node-game-runtime.cjs')
       assert.equal(run('JSON.stringify(npcs.filter(n=>n.name==="Witch").map(n=>[n.x,n.y]))'),
         JSON.stringify([result.position]),
         'load preserves the same Witch position')
+      assert.equal(run(`JSON.stringify((()=>{const c=[],h=[];for(let y=0;y<MAP_H;y++)for(let x=0;x<MAP_W;x++){if(surfaceMap[y][x]==='witchcauldron')c.push([x,y]);if(surfaceMap[y][x]==='witchhut')h.push([x,y])}return {cauldron:c,hut:h}})())`),
+        JSON.stringify({cauldron:[result.cauldronPosition],hut:[result.hutPosition]}),
+        'load preserves the adjacent cauldron and house')
       run('delete window.savedWitchWorld')
     }
     console.log(`PASS world ${size}/${seed} (${traits.join(',') || 'no traits'}): Witch at ${result.position}`)

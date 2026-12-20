@@ -489,6 +489,30 @@ test('Witch uses the one-tile NPC leash and shallow pools cost three speed', asy
   assert.equal(result,true,'Witch should actually wander')
 })
 
+test('Witch remains adjacent to her fixed cauldron and cannot enter its tile', async () => {
+  await ready()
+  run(`occupied.add(keyXY(41,40));
+    for(let y=38;y<=42;y++)for(let x=39;x<=43;x++){
+      surfaceMap[y][x]='swamp';grasslandTrees.delete(keyXY(x,y))
+    }
+    surfaceMap[40][42]='witchcauldron';tileUnderlays[keyXY(42,40)]='swamp';ENEMY_WANDER_CHANCE=1`)
+  const result=run(`(()=>{
+    let moved=false
+    for(let i=0;i<80;i++){
+      const before=keyXY(npcs[0].x,npcs[0].y)
+      npcTurn()
+      moved ||= before!==keyXY(npcs[0].x,npcs[0].y)
+      if(Math.max(Math.abs(npcs[0].x-42),Math.abs(npcs[0].y-40))>1)
+        throw Error('Witch wandered away from her cauldron')
+      if(surfaceMap[npcs[0].y][npcs[0].x]==='witchcauldron'||isWalkable(42,40))
+        throw Error('Witch entered or cauldron became walkable')
+    }
+    return moved
+  })()`)
+  assert.equal(result,true,'Witch should wander only among tiles next to the cauldron')
+  assert.equal(run("TILE.witchcauldron.ch==='⚱'&&RENDER_STYLE.terrainTiles.witchcauldron.baseTileKey==='swamp'"),true)
+})
+
 
 test('dry patch minimum counts connected pixels across tile seams', async () => {
   await ready()

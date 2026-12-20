@@ -29,6 +29,9 @@ The Gravedigger tends graves and is connected to the mysteries surrounding the c
 ### Drunk
 The Drunk wanders near the village and speaks of the missing bell.
 
+### Witch
+The Witch lives apart from the village in a mushroom-shaped house in the swamp, her iron cauldron set on the dry ground beside her.
+
 ## Races
 
 ### Humans

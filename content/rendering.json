@@ -1355,6 +1355,11 @@
       "baseTileKey": "swamp",
       "scale": 1
     },
+    "witchcauldron": {
+      "image": "img/tiles/witch-cauldron.png",
+      "baseTileKey": "swamp",
+      "scale": 1
+    },
     "taiga": {
       "image": "img/tiles/taiga-tree.png",
       "scale": 1

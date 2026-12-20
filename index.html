@@ -6005,6 +6005,14 @@
   // check as enemy wandering. Do this check BEFORE chance() so distant NPCs
   // do not consume RNG and shift the deterministic replay stream.
 
+  function witchCauldronPosition() {
+    for (let y = 0; y < MAP_H; y++) {
+      const x = map[y]?.indexOf('witchcauldron') ?? -1
+      if (x >= 0) return {x, y}
+    }
+    return null
+  }
+
   function npcTurn() {
     const npcDiag = []
     if (replayPlaying) {
@@ -6021,6 +6029,7 @@
     }
     WanderingTravellers.regionalSpawn()
     let travellerThreats
+    const witchCauldron = npcs.some(n => n.name === 'Witch') ? witchCauldronPosition() : null
     for (let npcIndex = 0; npcIndex < npcs.length; npcIndex++) {
       const n = npcs[npcIndex]
       const before = replayPlaying ? replayRngIndex : null
@@ -6098,6 +6107,8 @@
           if (nx === player.x && ny === player.y) continue
           if (!npcCanTraverseSurface(nx, ny) || grasslandTrees.has(keyXY(nx, ny))) continue
           if (occupied.has(keyXY(nx, ny))) continue
+          if (witchCauldron && n.name === 'Witch' &&
+              Math.max(Math.abs(nx - witchCauldron.x), Math.abs(ny - witchCauldron.y)) > 1) continue
           options.push({x: nx, y: ny})
         }
       }
@@ -15265,7 +15276,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (tileKey === 'water' || tileKey === 'river' || tileKey === 'frozenriver' ||
         tileKey === 'swamppool' || isLakeIce(tileKey)) return null
     if (['grass','sand','snow'].includes(tileKey)) return tileKey
-    if (tileKey === 'swamp' || tileKey === 'witchhut') return 'swamp'
+    if (tileKey === 'swamp' || tileKey === 'witchhut' || tileKey === 'witchcauldron') return 'swamp'
     if (['forest','ancientForest'].includes(tileKey)) return 'grass'
     if (tileKey === 'taiga') return 'snow'
     if (tileKey === 'hill' || tileKey === 'boulder') return surfaceRockGroundAt(tx, ty, terrain)
@@ -15364,7 +15375,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   // frame without a central terrain setter.
   const SURFACE_BAKE_CHUNK = 8
   // These tiles resolve their visible biome without consulting tileUnderlays.
-  const surfaceBakeSimpleTiles = new Set(['grass','sand','snow','swamp','witchhut',
+  const surfaceBakeSimpleTiles = new Set(['grass','sand','snow','swamp','witchhut','witchcauldron',
     'forest','ancientForest','taiga','water','swamppool','lava','ice','crackingice'])
   const surfaceBake = {chunks:new Map(), bytes:0, frame:0, active:false,
     deadline:Infinity, surface:null, underlays:null, seed:null, styles:null,
