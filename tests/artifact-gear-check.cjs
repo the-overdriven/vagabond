@@ -1776,7 +1776,7 @@ test('artifact activations log and animate while concealing unidentified powers'
   })()`)
   assert.deepEqual(JSON.parse(JSON.stringify(feedback)), {
     known: {message:'Shadow Strike awakens!',popup:'Shadow Strike'},
-    hidden: {message:'Your weapon stirs!',popup:'Magic!'}
+    hidden: {message:'Your weapon stirs!',popup:'Shadow Strike'}
   })
 })
 

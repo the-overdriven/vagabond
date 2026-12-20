@@ -196,7 +196,8 @@ const ArtifactOmens = (() => {
     if (visibleTarget && !replayAnimationsDisabled && !replaySimulationMode) {
       const duration=220
       spawnProjectileAnim(projectilePathBetween(player.x,player.y,e.x,e.y),'omenReflection',duration)
-      spawnDamageNumber(e.x,e.y,playerKnowsArtifactAbility(id)?'Reflected!':'Magic!','#c7a5f6',duration)
+      spawnDamageNumber(e.x,e.y,playerKnowsArtifactAbility(id)?'Reflected!':
+        (ARTIFACT_ABILITIES.abilities[id]?.name||'Reflected!'),'#c7a5f6',duration)
     }
     return true
   }

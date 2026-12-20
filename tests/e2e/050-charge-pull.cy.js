@@ -309,7 +309,7 @@ describe('Charge and Pull terrain rules', () => {
           rushCheck(sounds.some(s=>s.cue==='spiderPull' && s.delay>0),'sound follows queued web throw')
           rushCheck(player.x===(zero?40:38),'resisted displacement resolves immediately')
           const web=damageAnims.find(p=>p.amount==='Web!')
-          const resist=damageAnims.find(p=>p.amount===(zero?'Magic!':'Escape Artist'))
+          const resist=damageAnims.find(p=>p.amount==='Escape Artist')
           rushCheck(!!web && !!resist && web.delay>SPIDER_WEB_THROW_MS,'queued web and resistance text')
           const webEnd=web.start+web.delay+web.duration
           rushCheck(resist.start+resist.delay>=webEnd,'resistance starts only after Web! fades')

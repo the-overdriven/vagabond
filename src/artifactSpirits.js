@@ -341,7 +341,8 @@ const ArtifactSpirits = (() => {
     if (!player.inventory.includes(item)) return
     log(item.identified?known:hidden,tone)
     if (!replayAnimationsDisabled && !replaySimulationMode)
-      spawnDamageNumber(player.x,player.y,item.identified?popup:'Magic!','#B4D7FF')
+      spawnDamageNumber(player.x,player.y,item.identified?popup:
+        (ARTIFACT_ABILITIES.abilities[item.abilityId]?.name||'Soul Vessel'),'#B4D7FF')
   }
   function captureSoul(enemy) {
     const template=enemyTemplateForSavedEnemy(enemy)

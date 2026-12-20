@@ -87,7 +87,7 @@ const eq=(code,val,msg)=>assert.deepEqual(JSON.parse(JSON.stringify(run(code))),
     eq('pullLogs.some(message=>message.includes("resists the pull")||message.includes("resist the pull"))',true)
     if(animated) {
       eq(`(() => {const web=damageAnims.find(p=>p.amount==='Web!'),
-        resist=damageAnims.find(p=>p.amount===${JSON.stringify(hidden?'Magic!':'Escape Artist')});
+        resist=damageAnims.find(p=>p.amount===${JSON.stringify('Escape Artist')});
         return !!web && !!resist && web.delay>SPIDER_WEB_THROW_MS &&
           resist.start+resist.delay>=web.start+web.delay+web.duration && resist.x===player.x})()`,true)
     } else eq('damageAnims.length',0)

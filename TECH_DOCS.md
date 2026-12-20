@@ -7902,9 +7902,10 @@ identification-dependent prices apply to gear and trinkets.
 Rush commits its cooldown on the first successful step. Cancelling beforehand
 is free. Each step resolves immediately, and traps, collapsing ice, forced
 movement and Rooted can end the sprint early. Rush grants no damage bonus.
-A Rush started from a Scroll of Rush labels its floating feedback **Rush**
-instead of the concealed generic **Magic!**; unidentified artifact sources
-keep the hidden label.
+Animated feedback names the triggering artifact power. A Rush started from a
+Scroll of Rush or a wand labels it **Rush**; every other scroll, wand or
+artifact power likewise shows its ability name instead of a generic
+**Magic!** popup.
 
 Pilgrim and Expedition announce their reward before the XP gain and any
 resulting level-up messages.
@@ -8578,7 +8579,8 @@ Directional signs use one of eight directions and are drawn five tiles away,
 with stable coordinate tie-breaking and a visual offset when signs overlap.
 They stay inside the viewport and may appear over walls or unknown terrain.
 Appearance of a sign produces one message and popup; unchanged signs never
-repeat the message. Hidden artifact names remain concealed.
+repeat the message. Hidden artifact names remain concealed in the message
+log; the animated popup still names the triggering power.
 
 A successful dream opens a remote vision of the actual target level and
 stops queued rest. Creatures are visible in the vision until the next turn;
@@ -9426,8 +9428,9 @@ save/load and deterministic replay. Current XP, level, MF, combat skills, gear,
 terrain and awareness determine the new derived bonuses without new timer
 states or extra rolls during rendering. The once-rolled Berserker modifier is
 part of the saved artifact. Successful ability triggers are communicated
-through the normal message log and animated combat popups; both keep hidden
-ability identities concealed until identification. The popups never determine
+through the normal message log and animated combat popups. The message log
+keeps hidden ability identities concealed until identification, while animated
+popups always name the triggering ability. The popups never determine
 gameplay outcomes. Enemy Fear uses the same status and rules
 whether caused by an artifact or a scroll, including its countdown and
 interruptions from damage. Range and adjacency do not cross Z levels.

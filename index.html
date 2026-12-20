@@ -3098,12 +3098,15 @@
   function artifactAbilityMessage(id, named, hidden, tone = 'good', popupDelay = 0, popupName = null) {
     const source = knownArtifactPowerItem(id)
     const power = artifactPowerHighlight(source)
-    log(source ? named : hidden, tone, power ? [power] : [])
+    const abilityName = ARTIFACT_ABILITIES.abilities[id]?.name || 'Magic!'
+    // Animated feedback always names the power. The message log keeps its
+    // concealed wording for unidentified artifacts, except old callers whose
+    // hidden text was only the generic placeholder.
+    log(source || hidden === 'Magic!' ? named : hidden, tone, power ? [power] : [])
     // The normal damage-text animator is presentation only; it neither rolls
-    // RNG nor advances combat time, and concealed powers remain unnamed.
+    // RNG nor advances combat time.
     if (popupDelay !== null && !ARTIFACT_ABILITIES.abilities[id]?.logOnly && !replayAnimationsDisabled && !replaySimulationMode)
-      spawnDamageNumber(player.x, player.y,
-        popupName || (source ? (ARTIFACT_ABILITIES.abilities[id]?.name || 'Magic!') : 'Magic!'),
+      spawnDamageNumber(player.x, player.y, popupName || abilityName,
         tone === 'bad' ? '#e48b86' : '#e3c589', popupDelay, 1050)
   }
 
