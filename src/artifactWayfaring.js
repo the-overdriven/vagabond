@@ -103,7 +103,8 @@ const ArtifactWayfaring = (() => {
           (saved.rush.scrollReplayId!==undefined &&
             (typeof saved.rush.scrollReplayId!=='string' || !saved.rush.scrollReplayId ||
               (!saved.rush.steps && !inventory?.some(item=>item.replayId===saved.rush.scrollReplayId &&
-                SpellScrolls.power(item)==='rush' && item.count>0)))))) ||
+                SpellScrolls.power(item)==='rush' &&
+                (Wands.isKind(item.kind) ? item.uses>0 : item.count>0))))))) ||
         (saved.farsight!==null && (!validPosition(saved.farsight) || saved.farsight.x<0 || saved.farsight.y<0 ||
           !Number.isInteger(saved.farsight.size) || saved.farsight.size<rule('farsight','baseSize') || saved.farsight.size>rule('farsight','maxSize') ||
           !Number.isInteger(saved.farsight.until) || saved.farsight.until<0)) ||

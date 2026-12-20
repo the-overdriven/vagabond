@@ -99,7 +99,7 @@ let replayRngCallers = []
        path (movement/combat/loot/etc.) reproduces the exact same run. */
 // v2 records non-turn NPC service interactions (e.g. opening the Herbalist)
 // because they mutate talkFreezeTurns and therefore affect future RNG consumption.
-const REPLAY_VERSION = 73
+const REPLAY_VERSION = 75
 const REPLAY_ACTION_DELAY_MS = 99
 // const REPLAY_ACTION_DELAY_MS = 169
 
@@ -208,7 +208,7 @@ function recordReplayAction(action) {
   }
   if (['useItem','callToArms','shieldsUp'].includes(action.type)) {
     const item=player.inventory[action.idx]
-    if (SpellScrolls.power(item) && (action.type!=='useItem' || itemDefinition(item.kind).spellAction===action.action))
+    if (SpellScrolls.replayPower(item) && (action.type!=='useItem' || SpellScrolls.actionForItem(item)===action.action))
       action.spellKind=item.kind
   }
   // Browsing the Herbalist records only the adaptive visit, not a chosen action.
@@ -586,6 +586,15 @@ async function resolveReplayAction(action) {
           const laterIds = new Set(activeReplay.actions.slice(replayActionIndex).filter(a => a.type === 'useItem' && a.action === 'identifyArtifact' && a.replayId).map(a => a.replayId))
           idx = player.inventory.findIndex(item => item?.kind === 'artifact' && !item.identified && !laterIds.has(item.replayId))
         }
+      } else if (action.action === 'identifyWand') {
+        if (Number.isInteger(action.idx)) {
+          const indexedItem = player.inventory[action.idx]
+          if (Wands.isKind(indexedItem?.kind) && !indexedItem.identified) idx = action.idx
+        }
+        if (idx < 0 && action.replayId) {
+          idx = player.inventory.findIndex(item => item?.replayId === action.replayId &&
+            Wands.isKind(item?.kind) && !item.identified)
+        }
       } else {
         // For legacy recordings, the recorded slot is the compatibility anchor.
         // Use it first when it still contains a usable item; replay IDs are then
@@ -612,8 +621,8 @@ async function resolveReplayAction(action) {
       const fn = action.action === 'identifyArtifact' ? identifyArtifact
         : Object.hasOwn(ITEM_ACTION_HANDLERS, action.action) ? ITEM_ACTION_HANDLERS[action.action] : null
       if (!fn) return replayDesync(`Replay desynchronized: unknown item action ${action.action}.`)
-      const result=await fn(idx, action.action==='geomancyPower' ? action.direction : ['spiritsPower','profanumPower','cunningPower'].includes(action.action) ? action.option : undefined)
-      if (action.spellKind && result===false) return replayDesync('Replay desynchronized: invalid spell scroll activation.')
+      const result=await fn(idx, action.action==='geomancyPower' ? action.direction : ['spiritsPower','profanumPower','cunningPower','wandSpell'].includes(action.action) ? action.option : undefined)
+      if (action.spellKind && result===false) return replayDesync('Replay desynchronized: invalid spell activation.')
       if (action.action==='cunningPower' && !result) return replayDesync('Replay desynchronized: invalid Cunning activation.')
       if (action.action==='profanumPower' && !result) return replayDesync('Replay desynchronized: invalid Profanum activation.')
       if (['fillWaterskin','drinkWaterskin','emptyWaterskin'].includes(action.action) && result===false)

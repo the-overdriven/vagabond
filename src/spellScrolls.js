@@ -8,6 +8,19 @@ const SpellScrolls = (() => {
     cunning:'cunningPower', spirits:'spiritsPower', omens:'omensPower', craftwork:'craftworkPower'
   }
 
+  function actionForPower(id) {
+    const domain = Object.keys(domainActions).find(name =>
+      ARTIFACT_ABILITIES.domains?.[name]?.includes(id))
+    return domain ? domainActions[domain] : null
+  }
+
+  function powerDescription(id) {
+    const ability = ARTIFACT_ABILITIES.abilities[id]
+    return id === 'destinys_chosen'
+      ? ability.description.replace(/^Earn \d+ XP to prepare one prophecy\. Use it/, 'Read this scroll')
+      : ability.description.replace(/ Recovers after \d+ turns\.$/, '')
+  }
+
   function chestTable(chest, ruins) {
     let previous = 0
     const entries = chest.table.map(({upTo,...entry}) => {
@@ -43,9 +56,7 @@ const SpellScrolls = (() => {
       const inexpensive = domain==='profanum' || domain==='wayfaring'
       const value = inexpensive ? 70+.2*(ability.priceBonus-100) : 120+.48*(ability.priceBonus-300)
       const baseValue = Math.round(value/10)*10
-      const description = id==='destinys_chosen'
-        ? ability.description.replace(/^Earn \d+ XP to prepare one prophecy\. Use it/, 'Read this scroll')
-        : ability.description.replace(/ Recovers after \d+ turns\.$/, '')
+      const description = powerDescription(id)
       items[kind] = {name:'Scroll of '+ability.name,description,
         icon:'img/icons/scroll-'+id.replaceAll('_','-')+'.svg',
         category:'supplies',stackable:true,baseValue,sellValue:baseValue/2,
@@ -56,8 +67,16 @@ const SpellScrolls = (() => {
     chestTables = [chestTable(loot.chestLoot,false),chestTable(loot.chestLoot,true)]
   }
 
-  const power = item => item?.kind && itemDefinition(item.kind)?.spellPower
+  const power = item => Wands.isKind(item?.kind)
+    ? Wands.artifactSpellFor(item.kind)
+    : (item?.kind && itemDefinition(item.kind)?.spellPower)
+  const replayPower = item => Wands.isKind(item?.kind)
+    ? Wands.spellFor(item.kind)
+    : power(item)
   const isKind = kind => Boolean(itemDefinition(kind)?.spellPower)
+  const actionForItem = item => Wands.isKind(item?.kind)
+    ? Wands.actionForItem(item)
+    : (item?.kind && itemDefinition(item.kind)?.spellAction) || null
   const trinketSource = item => Boolean(power(item) || (item?.kind==='artifact' && item.artifactSlot==='trinket'))
   const readySource = item => Boolean(power(item) || item?.identified)
   const powerId = item => power(item) || item?.abilityId
@@ -84,7 +103,7 @@ const SpellScrolls = (() => {
 
   function replaySource(action) {
     const matches = item => item?.kind === action.spellKind &&
-      (action.type==='useItem' ? itemDefinition(item.kind)?.spellAction===action.action :
+      (action.type==='useItem' ? actionForItem(item)===action.action :
         power(item)===(action.type==='callToArms' ? 'call_to_arms' : 'shields_up'))
     const owned = player.inventory.find(item => item.replayId===action.replayId)
     if (owned) return matches(owned) ? owned : null
@@ -95,6 +114,10 @@ const SpellScrolls = (() => {
   }
 
   function consume(item) {
+    if (Wands.isKind(item?.kind)) {
+      Wands.consumeUse(item)
+      return
+    }
     if (!power(item)) return
     const idx = player.inventory.indexOf(item)
     if (idx<0 || item.count<=0) throw new Error('Spell scroll is no longer in the inventory')
@@ -103,7 +126,7 @@ const SpellScrolls = (() => {
     AdaptivePlayerTrolling.onScrollInventoryChanged()
   }
 
-  return {configure,power,powerId,definition,trinketSource,readySource,isKind,cooldownRemaining,startCooldown,consume,roll,libraryKind,replaySource,
+  return {configure,actionForPower,powerDescription,power,replayPower,powerId,actionForItem,definition,trinketSource,readySource,isKind,cooldownRemaining,startCooldown,consume,roll,libraryKind,replaySource,
     chestEntries:ruins => chestTables[Number(ruins)],
     rareReward:() => roll(5,kinds.filter(kind => priceBonus(kind)>=config.mazeMinPriceBonus)),
     rollMerchant:() => chance(config.merchantChance),

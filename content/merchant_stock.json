@@ -49,6 +49,10 @@
       "gearCategories": ["oneHandedMelee", "twoHandedMelee", "bow", "shield", "armor"]
     }
   },
+  "wands": {
+    "_note": "Each newly generated world adds this many random, unidentified wands to the village Merchant's finite stock.",
+    "count": 1
+  },
   "scrolls": {
     "idScroll": {
       "kind": "idscroll",

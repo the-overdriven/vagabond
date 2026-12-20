@@ -906,5 +906,105 @@
       }
     ],
     "droppable": false
+  },
+  "gnarledWand": {
+    "name": "Gnarled Wand",
+    "description": "A twisted wand of dark wood. Its enchantment is unidentified, but the wand can still be used.",
+    "icon": "img/icons/wand-gnarled.png",
+    "category": "supplies",
+    "stackable": false,
+    "sellValue": 120,
+    "baseValue": 300,
+    "wand": true,
+    "actions": [
+      {
+        "label": "Use",
+        "handler": "useWand"
+      },
+      {
+        "label": "Identify",
+        "handler": "identifyWand"
+      }
+    ]
+  },
+  "amethystWand": {
+    "name": "Amethyst Wand",
+    "description": "A violet amethyst set into a short wooden wand. Its enchantment is unidentified, but the wand can still be used.",
+    "icon": "img/icons/wand-amethyst.png",
+    "category": "supplies",
+    "stackable": false,
+    "sellValue": 120,
+    "baseValue": 300,
+    "wand": true,
+    "actions": [
+      {
+        "label": "Use",
+        "handler": "useWand"
+      },
+      {
+        "label": "Identify",
+        "handler": "identifyWand"
+      }
+    ]
+  },
+  "sapphireWand": {
+    "name": "Sapphire Wand",
+    "description": "A deep blue sapphire set into a short wooden wand. Its enchantment is unidentified, but the wand can still be used.",
+    "icon": "img/icons/wand-sapphire.png",
+    "category": "supplies",
+    "stackable": false,
+    "sellValue": 120,
+    "baseValue": 300,
+    "wand": true,
+    "actions": [
+      {
+        "label": "Use",
+        "handler": "useWand"
+      },
+      {
+        "label": "Identify",
+        "handler": "identifyWand"
+      }
+    ]
+  },
+  "emeraldWand": {
+    "name": "Emerald Wand",
+    "description": "A vivid green emerald set into a short wooden wand. Its enchantment is unidentified, but the wand can still be used.",
+    "icon": "img/icons/wand-emerald.png",
+    "category": "supplies",
+    "stackable": false,
+    "sellValue": 120,
+    "baseValue": 300,
+    "wand": true,
+    "actions": [
+      {
+        "label": "Use",
+        "handler": "useWand"
+      },
+      {
+        "label": "Identify",
+        "handler": "identifyWand"
+      }
+    ]
+  },
+  "rubyWand": {
+    "name": "Ruby Wand",
+    "description": "A crimson ruby set into a short wooden wand. Its enchantment is unidentified, but the wand can still be used.",
+    "icon": "img/icons/wand-ruby.png",
+    "category": "supplies",
+    "stackable": false,
+    "sellValue": 120,
+    "baseValue": 300,
+    "wand": true,
+    "actions": [
+      {
+        "label": "Use",
+        "handler": "useWand"
+      },
+      {
+        "label": "Identify",
+        "handler": "identifyWand"
+      }
+    ]
   }
 }

@@ -21,6 +21,7 @@ const OnlineRecordDetails = (() => {
   }
 
   function unidentifiedName(item) {
+    if (Wands.isKind(item?.kind)) return Wands.displayName({kind:item.kind, identified:false})
     const noun = text(item.noun, text(item.base, '')).trim()
     if (noun) return `Unidentified ${noun}`
     const name = text(item.name, '').trim()
@@ -33,6 +34,8 @@ const OnlineRecordDetails = (() => {
 
   function publicItem(item) {
     if (!isUnidentified(item)) return item
+    if (Wands.isKind(item.kind))
+      return {kind:item.kind, identified:false, name:unidentifiedName(item), stat_line:'???'}
     const noun = text(item.noun, text(item.base, '')).trim()
     return {kind:'artifact', identified:false, ...(noun ? {noun} : {}),
       name:unidentifiedName(item), stat_line:'???'}

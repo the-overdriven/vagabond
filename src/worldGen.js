@@ -8891,6 +8891,7 @@ function spawnGroundStuff() {
       groundItems.push({...spot,kind:dropKind})
     }
   }
+  groundItems.push(...Wands.looseWandDrops(spots))
   // A handful of equipment pieces are buried beneath surface sand. Their
   // positions and items are fixed during world generation; digging merely
   // reveals the predetermined object rather than rolling forage loot.

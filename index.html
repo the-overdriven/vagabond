@@ -1003,6 +1003,8 @@
     SpellScrolls.configure(content.lootTables, ARTIFACT_ABILITIES, content.items)
     validateItemDefinitions(content.items)
     ITEM_DEFINITIONS = content.items
+    WandSpells.configure(content.lootTables.wands.newSpells)
+    Wands.configure(content.lootTables.wands, ARTIFACT_ABILITIES, content.items)
     Crafting.configure(content.crafting)
     LOOSE_CONSUMABLE_VARIANTS = content.lootTables.looseConsumableVariants
     LOOSE_SCROLL_VARIANTS = content.lootTables.looseScrollVariants
@@ -2450,6 +2452,8 @@
 <script src="src/fov.js"></script>
 <script src="src/replay.js"></script>
 <script src="src/version.js"></script>
+<script src="src/wands.js"></script>
+<script src="src/wandSpells.js"></script>
 <script src="src/spellScrolls.js"></script>
 <script src="src/artifactWayfaring.js"></script>
 <script src="src/artifactGeomancy.js"></script>
@@ -4229,6 +4233,7 @@
 
   function artifactDisplayName(it) {
     if (Waterskins.isSkin(it)) return Waterskins.name(it)
+    if (Wands.isKind(it?.kind)) return Wands.displayName(it)
     if (it.kind !== 'artifact') return it.name
     return it.identified ? it.name : ('Unidentified ' + it.noun)
   }
@@ -4307,6 +4312,52 @@
     if (!canUseItemsWhileSwimming()) return
     ensureArtifactOwnerLore(it)
     logArtifactInspection(it, 'info')
+  }
+
+  function useWand(idx) {
+    const item = player.inventory[idx]
+    if (!item || !Wands.isKind(item.kind)) return false
+    const action = SpellScrolls.actionForItem(item)
+    return action && ITEM_ACTION_HANDLERS[action]
+      ? ITEM_ACTION_HANDLERS[action](idx)
+      : false
+  }
+
+  function identifyWand(idx) {
+    const it = player.inventory[idx]
+    if (!it || !Wands.isKind(it.kind) || it.identified) return false
+    if (!canUseItemsWhileSwimming()) return false
+    const scroll = player.inventory.find(item => item.kind === 'idscroll')
+    if (!scroll && !player.godMode) {
+      log(`You turn the ${it.name} over in your hands. Its magic is still hidden; you need a Scroll of Identification to reveal it.`, 'info')
+      return false
+    }
+    ensureReplayItemIds()
+    const scope = recordReplayAction({type:'useItem', action:'identifyWand', idx, replayId:it.replayId})
+    try {
+      if (!player.godMode) {
+        playLootSound('magic')
+        AdaptivePlayerTrolling.onScrollUsed('idscroll')
+        scroll.count = (scroll.count || 1) - 1
+        if (scroll.count <= 0) {
+          const scrollIdx = player.inventory.indexOf(scroll)
+          if (scrollIdx >= 0) player.inventory.splice(scrollIdx, 1)
+        }
+      }
+      it.identified = true
+      const name = Wands.spellName(Wands.spellFor(it.kind))
+      log(`You examine the ${it.name} closely... it is a wand of ${name}!`, 'good')
+      log(Wands.description(it), 'info')
+      consumeItemTurn()
+      return true
+    } finally { finishRecordedReplayAction(scope) }
+  }
+
+  function inspectWand(idx) {
+    const it = player.inventory[idx]
+    if (!it || !Wands.isKind(it.kind) || !it.identified) return
+    if (!canUseItemsWhileSwimming()) return
+    log(Wands.description(it), 'info')
   }
 
   function forEachActiveArtifact(fn) {
@@ -4511,6 +4562,7 @@
 
   function itemStatLine(it) {
     if (Waterskins.isSkin(it)) return Waterskins.statLine(it)
+    if (Wands.isKind(it.kind)) return Wands.statLine(it)
     if (itemDefinition(it.kind)?.effect?.cookedRecovery !== undefined) return `${Campfires.foodRecovery(it.kind)} HP over time; faster while resting`
     const parts = []
 
@@ -6490,6 +6542,7 @@
     if (quality > 1 && (monsterDrop || chest)) return quality
     if (item.rangedAtk) return 'bow'
     if (quality) return monsterDrop ? quality : 'gearPickup'
+    if (Wands.isKind(item.kind)) return 'magic'
     const {kind} = item
     if (isScrollKind(kind) || ['treasuremap','tauntingNote','dwarvenTradeLedger'].includes(kind)) return 'paper'
     if (kind.toLowerCase().endsWith('potion')) return 'potion'
@@ -6620,6 +6673,16 @@
       }
       noteLootSound({kind:'mushroom'})
       report(`${enemyLootSubject(e)} dropped ${mushroomCount} mushroom${mushroomCount === 1 ? '' : 's'}.`, 'loot')
+    }
+
+    if (Wands.isCaster(e) && chance(Wands.casterDropChance())) {
+      const wand = createItem(Wands.rollKind())
+      const label = artifactDisplayName(wand)
+      if (onGround) placeEnemyLootOnGround(e, wand)
+      else carryItem(wand)
+      reportLoot(`${enemyLootSubject(e)} dropped ${label}.`, wand, label)
+      showRareDrop(true)
+      noteLootSound(wand, true)
     }
 
     // Gold drops from enemies have been disabled (per design decision) -
@@ -10814,6 +10877,10 @@
     cunningPower: (idx,option) => ArtifactCunning.activate(idx,option),
     craftworkPower: idx => SpellScrolls.power(player.inventory[idx])==='call_to_arms'
       ? ArtifactCraftwork.callToArms(player.inventory[idx]) : ArtifactCraftwork.raiseShields(player.inventory[idx]),
+    useWand: idx => useWand(idx),
+    wandSpell: (idx, option) => WandSpells.activate(idx, option),
+    identifyWand: idx => identifyWand(idx),
+    inspectWand: idx => inspectWand(idx),
     potion: idx => usePotion(idx),
     speedpotion: idx => useSpeedPotion(idx),
     strangeGreenPotion: idx => useStrangeGreenPotion(idx),
@@ -10938,7 +11005,9 @@
     if (definition.stackable) item.count = 1
     if (kind==='waterskin') Object.assign(item,Waterskins.initial())
     if (definition.description) item.description = definition.description
-    return Object.assign(item, structuredClone(overrides), {kind})
+    Object.assign(item, structuredClone(overrides), {kind})
+    if (Wands.isKind(kind)) Wands.prepare(item)
+    return item
   }
 
   function carryItem(item) {
@@ -11094,15 +11163,19 @@
   function appendGeomancyDirections(row,id,idx) {
     // Directions are ordinary inventory buttons: touch-friendly,
     // no native prompt or unreplayable keyboard state.
+    const item = player.inventory[idx]
+    const hiddenWand = !!item && Wands.isKind(item.kind) && !item.identified
     const directions = new Map([['-1,-1','↖'],['0,-1','↑'],['1,-1','↗'],
       ['-1,0','←'],['1,0','→'],['-1,1','↙'],['0,1','↓'],['1,1','↘']])
     for(const direction of (id==='stone_circle' ?
       ArtifactGeomancy.availableCircleDirections() : ArtifactGeomancy.availablePressDirections())) {
       const dirBtn=document.createElement('button')
       dirBtn.textContent=directions.get(direction.join(','))
-      dirBtn.title=id==='stone_circle' ? 'Leave an opening in this direction' : 'Push the boulder in this direction'
+      dirBtn.title=hiddenWand ? 'Choose a direction'
+        : id==='stone_circle' ? 'Leave an opening in this direction' : 'Push the boulder in this direction'
       dirBtn.setAttribute('aria-label',
-        (id==='stone_circle'?'Stone Circle opening ':'Stonepress direction ')+direction.join(','))
+        (hiddenWand ? 'Direction ' :
+          id==='stone_circle'?'Stone Circle opening ':'Stonepress direction ')+direction.join(','))
       dirBtn.type='button'
       dirBtn.onclick=event=>{
         event.stopPropagation()
@@ -11119,7 +11192,7 @@
 
   function appendSpellScrollRead(row,item,idx,action,button) {
     const id=SpellScrolls.power(item)
-    button.textContent='Read'
+    button.textContent=Wands.isKind(item.kind) ? 'Use' : 'Read'
     if (action==='profanumPower') button.disabled ||= !ArtifactProfanum.canActivate(idx)
     if (id==='impersonation') {
       button.onclick=()=>{
@@ -11138,7 +11211,33 @@
     }
   }
 
+  function appendWandActions(row, item, idx) {
+    const action = SpellScrolls.actionForItem(item)
+    if (!action) return
+    const use = document.createElement('button')
+    use.textContent = 'Use'
+    use.title = item.identified ? 'Cast this wand\'s spell and spend one use'
+      : 'Use this wand without identifying it first'
+    use.onclick = () => ITEM_ACTION_HANDLERS[action](idx)
+    row.appendChild(use)
+    appendSpellScrollRead(row, item, idx, action, use)
+    if (action === 'wandSpell') use.disabled ||= !WandSpells.canActivate(item)
+    const info = document.createElement('button')
+    if (item.identified) {
+      info.textContent = 'Inspect'
+      info.title = 'Inspect the wand'
+      info.onclick = () => ITEM_ACTION_HANDLERS.inspectWand(idx)
+    } else {
+      info.textContent = 'Identify'
+      info.title = player.godMode ? 'Identify (free in God Mode)'
+        : 'Identify (requires a Scroll of Identification)'
+      info.onclick = () => ITEM_ACTION_HANDLERS.identifyWand(idx)
+    }
+    row.appendChild(info)
+  }
+
   function appendItemActions(row, item, idx) {
+    if (Wands.isKind(item.kind)) return appendWandActions(row, item, idx)
     for (const action of itemDefinition(item.kind).actions) {
       if ((action.handler === 'dropCrystal' || action.handler === 'dropItem') && !canDropInventoryItem(item)) continue
       const btn = document.createElement('button')
@@ -11149,7 +11248,7 @@
       if (action.handler === 'dropCrystal' || action.handler === 'dropItem')
         btn.classList.add('inventory-drop-btn')
       row.appendChild(btn)
-      if (itemDefinition(item.kind).spellAction === action.handler)
+      if (SpellScrolls.actionForItem(item) === action.handler && !Wands.isKind(item.kind))
         appendSpellScrollRead(row,item,idx,action.handler,btn)
     }
   }
@@ -12188,16 +12287,28 @@
         } else {
           rewardCue = (CHEST_LOOT_HANDLERS[reward.result] || CHEST_LOOT_HANDLERS.idscroll)(chestTier, mf, reward.entry)
         }
-        playLootSound(rewardCue)
-
         Campfires.findFlint(0.005)
         if (chance(0.005)) { addPotato(); log('You find a Potato tucked away in the chest.', 'loot') }
+        if (g.wandKind && Wands.isKind(g.wandKind)) {
+          const wand = addInventoryItem(g.wandKind)
+          const label = artifactDisplayName(wand)
+          lastLootResult = `${lastLootResult} Beside it lies ${label}.`
+          if (!suppressLootLog) lootLog(`You also find ${label} in the chest.`, wand, label)
+          rewardCue = LootAudio.preferred(rewardCue, lootCue(wand, chestTier, false, {chest:true}))
+        }
+        playLootSound(rewardCue)
         spawnPickupAnim(g)
         groundItems.splice(i, 1)
       } else if (g.kind === 'deadbody' || g.kind === 'playerremains' || g.kind === 'stolenloot') {
         continue
       } else if (g.kind === 'skeleton' || g.kind === 'dwarvenremains' || g.kind === 'ruinprop' || g.kind === 'anvil' || Campfires.isFire(g) || g.kind === 'explorerremains') {
         continue
+      } else if (Wands.isKind(g.kind)) {
+        const wand = addInventoryItem(g.kind)
+        playLootSound(lootCue(wand))
+        log(`You pick up the ${artifactDisplayName(wand)}.`, 'loot')
+        spawnPickupAnim(g)
+        groundItems.splice(i, 1)
       } else if (TACTICAL_CONSUMABLE_KINDS.includes(g.kind) || SpellScrolls.isKind(g.kind)) {
         receiveLootItem(g.kind)
         log(`You pick up a ${itemDefinition(g.kind).name}.`, 'loot')
@@ -17511,7 +17622,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   function animationsPending() {
-    return !!moveAnim || enemyAttackPresentationPending() || flyingWeaponAnims.size > 0 || playerProjectileDodges.length > 0 || rareStampedeAnims.length > 0 || enemyAnimsPending() || npcAnimsPending() || fxAnims.length > 0 || soundAnims.length > 0 || damageAnims.length > 0 || projectileAnims.length > 0 || fireballAnims.length > 0 || aftershockShakeAnims.length > 0 || ArtifactGeomancy.earthmawAnimating()
+    return !!moveAnim || enemyAttackPresentationPending() || flyingWeaponAnims.size > 0 || playerProjectileDodges.length > 0 || rareStampedeAnims.length > 0 || enemyAnimsPending() || npcAnimsPending() || fxAnims.length > 0 || soundAnims.length > 0 || damageAnims.length > 0 || projectileAnims.length > 0 || fireballAnims.length > 0 || aftershockShakeAnims.length > 0 || ArtifactGeomancy.earthmawAnimating() || WandSpells.animating()
   }
 
   // A single shared rAF loop drives every in-progress animation. Having one loop
@@ -19628,6 +19739,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     }
     ArtifactProfanum.drawTripwire()
     drawFireballPresentation(now)
+    WandSpells.draw(now)
     // Damage and healing feedback is screen-facing: render it after sprites,
     // telegraphs, darkness and rectangular range overlays, never underneath them.
     layoutDamageNumbers(now)
@@ -19889,6 +20001,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   function groundItemLabel(g) {
     if (g.kind === 'droppeditem' && Waterskins.isSkin(g.item)) return Waterskins.name(g.item)
+    if (g.kind === 'droppeditem' && Wands.isKind(g.item?.kind)) return artifactDisplayName(g.item)
+    if (Wands.isKind(g.kind)) return Wands.displayName({kind:g.kind, identified:false})
     if (g.kind === 'droppeditem') return g.item
       ? (g.item.kind === 'artifact' ? g.item.noun || g.item.base || 'Artifact' : g.item.base || g.item.name || 'Item') : 'Dropped Item'
     if (g.kind === 'deadbody' && g.adaptiveEventId === 'early_descent') return 'Fresh Skeletal Remains'
@@ -21760,6 +21874,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         nm.appendChild(detail)
       }
       if (TACTICAL_CONSUMABLE_KINDS.includes(it.kind)) nm.title = itemDefinition(it.kind).description
+      if (Wands.isKind(it.kind)) nm.title = Wands.description(it)
       row.appendChild(nm)
       if (cookedFood && it.kind !== 'roastedMeat') {
         const detail = nm.querySelector('.inventory-food-detail')
@@ -22160,6 +22275,12 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       const pool = WEAPONS.filter(base => base.tier === tier)
       merchantStock.push({...baseWeaponItem(pick(pool)), merchantPrice})
     }
+  }
+
+  function initializeMerchantWands() {
+    const cfg = MERCHANT_STOCK_CONFIG.wands
+    if (!cfg || !cfg.count) return
+    for (let i = 0; i < cfg.count; i++) merchantStock.push(createItem(Wands.rollKind()))
   }
 
   function ensureMerchantStock() {
@@ -24805,6 +24926,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       }
       populateTower()
       TowerMaze.populate()
+      Wands.markGeneratedChests(groundItems)
       Mimics.initialize()
       rotateGeneratedWorld(randInt(0, 3))
       initializeDwarvenCrates()
@@ -24832,6 +24954,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       initializeMerchantFiniteItems()
       initializeMerchantArtifacts()
       initializeMerchantTierWeapons()
+      initializeMerchantWands()
       stopDeathTransition()
       stopAttackAnimation()
       snapCameraToPlayer()

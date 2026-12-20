@@ -178,5 +178,91 @@
       {"kind":"scrollOfChaos","weight":1},
       {"kind":"scrollOfFireball","weight":1}
     ]
+  },
+  "wands": {
+    "_note": "Each game assigns the five kinds distinct spells from this pool without replacement. The assignment is derived from the world seed and character id, never from the live RNG stream. Ordinary chest marks and loose placements are fixed at world generation.",
+    "kinds": ["gnarledWand", "amethystWand", "sapphireWand", "emeraldWand", "rubyWand"],
+    "spellPool": [
+      "rush", "blink", "phantom_trail", "farsight", "backtrack",
+      "stonemaker", "stone_circle", "grounding", "sounding_stone",
+      "false_alarm", "playing_dead", "chameleon", "grease", "sleep",
+      "whirling_razor", "springplate",
+      "borrowed_luck", "twist_of_fate", "wheel_of_fortune", "command",
+      "arcane_missiles", "chain_lightning", "frost_lance",
+      "crimson_siphon", "thunderclap"
+    ],
+    "featuredSpells": [
+      "arcane_missiles", "chain_lightning", "frost_lance",
+      "crimson_siphon", "thunderclap"
+    ],
+    "newSpells": {
+      "arcane_missiles": {
+        "kind": "arcane_missiles",
+        "name": "Arcane Missiles",
+        "description": "Hurl three homing bolts at one visible enemy within 6 tiles. They deal 12–21 damage in total and ignore armor.",
+        "range": 6,
+        "minDamage": 12,
+        "maxDamage": 21,
+        "color": "#c7a4ff",
+        "sound": "magic"
+      },
+      "chain_lightning": {
+        "kind": "chain_lightning",
+        "name": "Chain Lightning",
+        "description": "Strike one visible enemy within 5 tiles for 8–14 damage, then arc to up to 2 other visible enemies within 3 tiles for 60% damage. Ignores armor. Targets standing in water take 50% more damage.",
+        "range": 5,
+        "minDamage": 8,
+        "maxDamage": 14,
+        "chainCount": 2,
+        "chainRange": 3,
+        "chainMultiplier": 0.6,
+        "waterMultiplier": 1.5,
+        "color": "#9fe8ff",
+        "sound": "magic"
+      },
+      "frost_lance": {
+        "kind": "frost_lance",
+        "name": "Frost Lance",
+        "description": "Fire a piercing lance of ice along a line of up to 5 tiles. Every visible enemy in its path takes 8–14 damage and is slowed for 3 turns. Ignores armor.",
+        "range": 5,
+        "minDamage": 8,
+        "maxDamage": 14,
+        "slowTurns": 3,
+        "color": "#b7e9ff",
+        "sound": "magic"
+      },
+      "crimson_siphon": {
+        "kind": "crimson_siphon",
+        "name": "Crimson Siphon",
+        "description": "Drain one visible enemy within 5 tiles for 8–14 damage that ignores armor. Heal for half the damage actually dealt.",
+        "range": 5,
+        "minDamage": 8,
+        "maxDamage": 14,
+        "healFraction": 0.5,
+        "color": "#ff7285",
+        "sound": "magic"
+      },
+      "thunderclap": {
+        "kind": "thunderclap",
+        "name": "Thunderclap",
+        "description": "Damage every visible enemy within 2 tiles for 8–14 damage, ignoring armor. You are not harmed.",
+        "radius": 2,
+        "minDamage": 8,
+        "maxDamage": 14,
+        "color": "#ffe27a",
+        "sound": "geomancy"
+      }
+    },
+    "usesMin": 5,
+    "usesMax": 10,
+    "looseCount": 3,
+    "chestChanceByTier": {
+      "1": 0.03,
+      "2": 0.04,
+      "3": 0.05,
+      "4": 0.06,
+      "5": 0.07
+    },
+    "casterDropChance": 0.15
   }
 }

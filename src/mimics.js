@@ -96,6 +96,7 @@ const Mimics = (() => {
     } else loot.items.push(createItem(result))
     if (chance(0.005)) loot.items.push(createItem('flint'))
     if (chance(0.005)) loot.items.push(createItem('potato'))
+    if (chest.wandKind && Wands.isKind(chest.wandKind)) loot.items.push(createItem(chest.wandKind))
     return loot
   }
 
@@ -241,7 +242,8 @@ const Mimics = (() => {
       // These are precisely the pre-rolled contents of the disguised chest.
       if(isStackableKind(item.kind))addInventoryItem(item.kind,{count:item.count||1})
       else carryItem(item)
-      const label = item.kind === 'artifact' ? artifactDisplayName(item) : item.name || itemDefinition(item.kind)?.name || item.kind
+      const label = (item.kind === 'artifact' || Wands.isKind(item.kind))
+        ? artifactDisplayName(item) : item.name || itemDefinition(item.kind)?.name || item.kind
       lootLog(`The ${e.name} contained ${label}.`,item,label)
       if (visibleAtDeath) {
         const cue = lootCue(item, item.rangedAtk ? e.tier : 0, false, {monsterDrop:true})

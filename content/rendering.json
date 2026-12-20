@@ -383,6 +383,36 @@
       "color": "#ff6755",
       "image": "img/tiles/potion-of-berserk.png",
       "scale": 0.9
+    },
+    "gnarledWand": {
+      "glyph": "/",
+      "color": "#b58a5c",
+      "image": "img/icons/wand-gnarled.png",
+      "scale": 0.72
+    },
+    "amethystWand": {
+      "glyph": "/",
+      "color": "#c48cff",
+      "image": "img/icons/wand-amethyst.png",
+      "scale": 0.72
+    },
+    "sapphireWand": {
+      "glyph": "/",
+      "color": "#6aa8ff",
+      "image": "img/icons/wand-sapphire.png",
+      "scale": 0.72
+    },
+    "emeraldWand": {
+      "glyph": "/",
+      "color": "#5fd18c",
+      "image": "img/icons/wand-emerald.png",
+      "scale": 0.72
+    },
+    "rubyWand": {
+      "glyph": "/",
+      "color": "#ff6f6f",
+      "image": "img/icons/wand-ruby.png",
+      "scale": 0.72
     }
   },
   "enemies": {

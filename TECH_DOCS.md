@@ -7084,23 +7084,25 @@ Without an override the icon is `img/icons/<kind>.svg`. Explicit item-icon
 overrides may use either `.svg` or `.png` and may point to local `img/icons/` or
 `img/tiles/` assets. The Dwarven Key deliberately reuses its ground tile
 (`img/tiles/dwarven-key.png`) in inventory so ground and inventory visuals stay
-consistent.
+consistent. Wand entries set `wand: true`; their spell identity and uses live on
+the item instance rather than in catalog effect values (see §47).
 
 Actions name approved JavaScript handlers; JSON contains no executable rules.
 Inventory buttons and replay item-use actions share that handler registry.
 Handlers retain turn costs, swimming restrictions, quest consequences, and
 replay recording. An empty actions list means no special inventory action beyond
 Drop: raw potatoes are cooking ingredients in Supplies, valuables are Other, and
-Identification scrolls are used through an artifact's identification button. The
-Black Key remains in inventory when equipped and uses its special Equip/Unequip
-action.
+Identification scrolls are used through an artifact or wand identification
+button. The Black Key remains in inventory when equipped and uses its special
+Equip/Unequip action.
 
 Item creation uses the catalog's defaults. Instances retain their counts,
 replay IDs, and unique data such as generated tombstone inscriptions; actions
 and effect definitions are not copied into saves. Stackable kinds merge by kind,
 while tombstones and other non-stackable objects retain separate identities.
-Catalog loading and item creation consume no gameplay RNG. Carried modifiers
-apply once per present kind; carrying the bell gives SPD −5.
+Catalog loading consumes no gameplay RNG; wand creation rolls their 5–10 uses
+from the seeded RNG. Carried modifiers apply once per present kind; carrying the
+bell gives SPD −5.
 
 Every eligible backpack item has a **Drop** action, including gear, unidentified
 artifacts, tools and progression keys. Each action places one item or one unit
@@ -7113,12 +7115,13 @@ floor; the **forage key (F)** collects the dropped item or stack in one turn. It
 does not auto-pick up on movement. A dropped worn Black Key is automatically
 unequipped. Crystals retain their existing mineral floor art, light emission and
 collection rules. Ground-item labels and hover tooltips show an item's base type
-only, not its unidentified artifact status or generated modifier prefix. Ground
-tile icons show the equipment base or trinket form. In ASCII mode, gear keeps
-its ordinary equipment symbol and trinkets use a neutral object symbol. Picking
-an item up reveals ordinary gear prefixes, while artifact identity follows the
-existing identification rules. Environmental ground objects are identified by
-their specific Inspect descriptions.
+only, not its unidentified artifact status or generated modifier prefix;
+unidentified wands are labeled as unidentified. Ground tile icons show the
+equipment base or trinket form. In ASCII mode, gear keeps its ordinary equipment
+symbol and trinkets use a neutral object symbol. Picking an item up reveals
+ordinary gear prefixes, while artifact identity follows the existing
+identification rules. Environmental ground objects are identified by their
+specific Inspect descriptions.
 
 Drop locations and probabilities stay in `loot_tables.json` and world-generation
 configuration. Merchant quantities and purchase prices stay in
@@ -9551,6 +9554,14 @@ The Thief roll is based on the species, including after a monster has used
 its theft ability. These chances are per loot-eligible death and do not scale
 with Magic Find.
 
+Monsters whose abilities include any shared monster-spell ability (`weaken`,
+`slow`, `disarm`, `dispel`, `deathBolt`, `immunity`, `lowHpTeleport`, or
+`sacrifice`) have an independent **15%** chance to drop one random wand when
+they die through ordinary loot processing. This roll is separate from species
+loot, Magic Find, and artifact drops, and follows the normal adjacent-award or
+ground-drop rules. The thief drop rule, summoning, and non-spell abilities do
+not qualify a monster for this roll.
+
 The following **32 non-humanoid species** always drop raw meat on death
 (except deaths that suppress ordinary loot), with fixed quantities:
 
@@ -9962,10 +9973,19 @@ The surface and underground areas contain chests. Generated chests, potions and
 scrolls cannot occupy the same tile on the same level/map. Every newly opened
 chest also has an independent **0.5%** chance to contain a Flint Stone,
 including guaranteed equipment/artifact chests. This extra roll leaves the
-ordinary chest reward probabilities unchanged. Surface loose supplies sample
-legal, unoccupied ground-item positions without replacement, preserving
-configured counts while enough valid positions exist. Cave loot already reserves
-each selected position. Runtime drops are unaffected. Loose scrolls of
+ordinary chest reward probabilities unchanged. Generated ordinary chests are
+also marked for one bonus wand at generation, with a tier-based chance of
+**3% / 4% / 5% / 6% / 7%** for tiers 1–5. The mark is saved on the chest and
+opening it grants the unidentified wand alongside the normal reward without
+changing the reward table's category probabilities. Special reward chests
+marked `artifactGuaranteed`, royal treasury, labyrinth treasure, vault, gallery,
+trap-chamber, crusher and progression chests are excluded. A Mimic made from a
+marked chest keeps the wand in its fixed contents, like the existing Flint
+Stone and Potato bonuses; the extra Fort chests created during Mimic setup are
+not marked. Surface loose supplies sample legal, unoccupied ground-item
+positions without replacement, preserving configured counts while enough valid
+positions exist. Cave loot already reserves each selected position. Runtime
+drops are unaffected. Loose scrolls of
 Identification, Invisibility, Fear, Chaos, Fireball and Homecoming are collected
 when the player steps onto them, just like other loose consumables; their
 inventory stacks and save/replay behavior follow the ordinary item rules. The
@@ -10027,6 +10047,7 @@ Chest loot can include:
 - Life Potions
 - Scrolls of Invisibility
 - Potions of Speed
+- Wands
 - Scrolls of Identification
 
 Chest tier affects loot.
@@ -10191,8 +10212,16 @@ Loose consumables include:
 - Life Potions
 - Scrolls of Invisibility
 - Potions of Speed
+- Wands
 
 They are picked up by walking over them.
+
+Each generated surface world places up to **3 loose, unidentified wands** on
+legal, unoccupied ground positions after the ordinary loose supplies. Their
+positions and kinds use a side-effect-free hash of `WORLD_SEED` and tile
+coordinates, so they do not change the ordinary supply budget or advance the
+world-generation RNG. The resulting ground items are saved and picked up
+like other loose supplies.
 
 ---
 
@@ -10541,11 +10570,91 @@ clears an eligible debuff without an XP charge or a world turn and leaves any
 prepared artifact prophecy intact. The inventory’s **?** button writes the
 spell description to the message log, adjusted for the scroll’s rules.
 
+## Wands
+
+Five kinds exist: Gnarled, Amethyst, Sapphire, Emerald, and Ruby. Wands reuse
+the existing spell handlers for their utility powers, including their targeting,
+cancellation, turn cost, status restrictions and output messages. Five new
+wand-only damage spells use the dedicated `WandSpells` handler described below.
+Wands have no artifact cooldown; each successful activation spends one of the
+wand's uses instead.
+
+Each newly created wand rolls **5–10 uses** and starts unidentified. Successful
+activation spends one use and identifies the wand, revealing its spell; a
+failed or cancelled activation spends no use and keeps it unidentified. Rush
+spends its first use only on the first successful step. When the last use is
+spent, the wand is removed from the inventory. Each item stores its own
+`uses`, `maxUses` and `identified` state.
+
+Each game assigns the five kinds distinct spells drawn without replacement
+from a pool of existing enabled powers plus five new wand-only damage spells.
+At least one featured new damage spell is included among the five kinds: if
+the shuffle selects none, its last slot is swapped with the first featured
+spell in the remainder. The mapping is a deterministic shuffle derived from
+saved `WORLD_SEED` and `player.characterId` through a side-effect-free hash.
+Loading the same game or replay therefore reproduces the same mapping without
+consuming gameplay RNG; a new character, including one reusing a permadeath
+world, gets a new assignment. The pool and tuning live under `wands` in
+`content/loot_tables.json`; names, icons, values and actions live in
+`content/items.json`.
+
+An unidentified wand can be used directly from the inventory. Its **Use**
+button calls the matching artifact-domain handler for an existing power, or
+`WandSpells` for a new damage spell; replay records the `useItem` action with
+the wand kind as `spellKind`. Before identification the inventory shows
+**Unidentified `<kind>`** and does not reveal the spell.
+After identification it shows **`<kind>` of `<spell>`**, its spell description,
+and its remaining uses. **Identify** consumes one Scroll of Identification and
+one turn when the player owns one (or is in God Mode); otherwise it only logs
+a hint and changes nothing. Identification preserves all uses. An unidentified
+wand's tooltip describes the object and says it can be used, without naming
+its spell. Direction and targeting controls also use generic labels until the
+spell is committed.
+
+### Wand damage spells
+
+The five new spells are defined under `wands.newSpells` and implemented by
+`src/wandSpells.js`. They are not artifact abilities, never enter the scroll
+catalog, and have no cooldown. A successful cast spends one use, rolls damage
+through the normal seeded RNG, ignores numeric DEF, respects enemy immunity and
+Death Shield, and uses the ordinary spell hit, alarm, status and death callbacks.
+Canceled or invalid targeting spends nothing. All five damage spells are
+included in `featuredSpells`; the assignment rule above guarantees at least one
+of them in every game.
+
+- **Single-target burst:** one visible enemy within 6 tiles on a clear line;
+  12–21 damage to that enemy.
+- **Chain:** one visible enemy within 5 tiles; up to two jumps to the nearest
+  visible enemy within 3 tiles of the previous target, with sight. Deals 8–14
+  to the first target and 60% (rounded) per jump; a water-standing target
+  takes 50% more.
+- **Piercing line:** straight eight-direction line of 1–5 visible, clear
+  tiles containing at least one visible enemy. Deals 8–14 to every enemy in
+  the segment and slows each survivor by 10% for 3 turns.
+- **Life drain:** one visible enemy within 5 tiles on a clear line. Deals
+  8–14 damage and restores half the HP actually lost, capped by missing HP.
+- **Self-centered burst:** every visible enemy within 2 tiles with clear
+  sight; never the player. Deals 8–14 to each enemy.
+
+Line sight checks use the shared fireball wall/corner rules and require known,
+visible tiles. The chain always starts at the aimed enemy and prefers the
+nearest eligible jump, breaking distance ties by row and then column. Slow uses
+the existing saved `enemy.artifactSlowUntilTurn` deadline, so it persists and
+ticks without a new timer. Life drain uses `healPlayer`, so normal healing
+hooks and caps apply; it never heals more than the target actually lost.
+
+Wand spells reuse the shared target mode via `fireballAim.wandSpell`. Canvas
+overlays and short projectile/burst animations are owned by `WandSpells`; they
+are presentation-only, skipped in replay simulation or disabled-animation mode,
+and pruned by current map key. The `wandSpell` useItem action records the target
+as `option:{x,y}` (omitted for the self-centered burst), so replay repeats the
+same targeting and rolls.
+
 ## Scroll of Identification
 
-Identifies an artifact. The Merchant starts with twelve at 100g each. Like
-other ordinary scroll stock, it is finite and a sold-out entry does not refill
-through save/load or stock initialization.
+Identifies one artifact or wand. The Merchant starts with twelve at 100g each.
+Like other ordinary scroll stock, it is finite and a sold-out entry does not
+refill through save/load or stock initialization.
 
 ## Healing Herb
 
@@ -11931,6 +12040,14 @@ exhausted stack remains in saved stock with count zero and is hidden from trade.
 Restoration does not replenish it. Selling a scroll back adds exactly one; an
 empty stack cannot be purchased.
 
+Each newly generated world also adds **one random unidentified wand** to the
+Merchant's finite stock. Every wand kind is equally likely, and the item uses
+its catalog price of **300g** and sell value of **120g**. The guaranteed slot
+is configured as `wands.count` in `content/merchant_stock.json` and is drawn
+once during new-world initialization. Save loads, replay initialization, and
+a new character reusing a permadeath world preserve the existing stock and do
+not add another wand.
+
 During new-world NPC placement, Merchant candidate tiles are rejected if a
 surface ground item already occupies that coordinate. As a compatibility guard,
 loading a save removes any surface ground item found directly under the
@@ -12451,6 +12568,11 @@ recorded initial state.
 
 Loading a save therefore continues the random sequence rather than resetting it.
 
+Wand assignment, generated chest wand marks and loose-wand placement use
+separate deterministic hashes of saved state and do not consume `rng()`.
+Wand damage spells roll each target's damage through `randInt` in sorted
+target order, before any hit callbacks, so those draws are recorded normally.
+
 **RNG state is gameplay state.**
 
 ---
@@ -12509,6 +12631,16 @@ Optional cave metadata stored in existing cave descriptors does not require a
 new format. Incompatible required fields and terrain encodings require a
 save-version bump; incompatible replay rules require a replay or save
 version bump.
+
+Wands add no top-level save field. Each wand's `uses`, `maxUses` and
+`identified` state travel inside the existing inventory, ground-item, stock
+and remains item objects; `wandKind` travels on generated ordinary chests.
+The per-game spell mapping is recomputed from saved `WORLD_SEED` and
+`player.characterId` with a side-effect-free hash, so restoration and replay
+initialize the identical assignment without rerolling or consuming RNG. The
+new damage spells add no saved fields; their slow effect uses the existing
+`artifactSlowUntilTurn` enemy deadline and their targeting is encoded in the
+replay action rather than live UI state.
 
 The loader retains its exact-version check; this does not introduce migration
 or acceptance of differently numbered saves.
@@ -13608,7 +13740,7 @@ NPC- or feature-specific where the corresponding general system remains absent.
 **Items, NPCs and mysteries**
 
 - [x] Loot, chests, equipment modifiers, artifacts, identification and curses
-- [x] Consumables, regeneration, speed and invisibility
+- [x] Consumables, wands, regeneration, speed and invisibility
 - [x] Old Hunter quests, rare hunt, beast trails and Echo-Blight Horn
 - [x] Fisherman Hermit/Empty Nets quest and Swimming lesson
 - [x] Gravedigger, Drunk, Merchant/trading, Herbalist/services and Ancient Lich
@@ -14118,13 +14250,20 @@ not raw keyboard events. Current action types are:
 - `equip` / `unequip` - equipment changes;
 - `blackKey` - Black Key equip/unequip state change;
 - `openCasket` - opening the Old Rotten Casket;
-- `useItem` - consumable use and artifact identification.
+- `useItem` - consumable and wand use, plus artifact or wand identification.
 
 Inventory-dependent actions carry a stable `replayId` for the relevant item.
 Array indices are retained as fallbacks for compatibility, but playback first
 resolves the recorded item identity so inventory reordering from previous
 actions does not silently target a different item. Replay IDs are assigned to
 gameplay items and persist through saves/replays.
+
+Wand activations reuse the spell handler's `useItem` action and add
+`spellKind` with the wand kind. Wand-only damage spells use action `wandSpell`;
+aimed casts add `option:{x,y}`, while the self-centered burst omits it. Playback
+resolves the wand by `replayId` even while it is unidentified, so using an
+unknown wand and a later scroll identification replay through the same
+item-state transitions as live play.
 
 Actions are recorded from the actual gameplay functions shared by keyboard,
 mouse/canvas, and touch input. UI-only input, held modifiers, CapsLock,

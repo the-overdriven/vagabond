@@ -155,10 +155,20 @@ function setFireballTarget(x, y) {
   fireballAim.x = x; fireballAim.y = y; fireballAim.confirmed = false
   const cast = document.getElementById('fireballCast')
   const hint = document.getElementById('fireballHint')
+  const hiddenWand = Wands.isKind(fireballAim.item?.kind) && !fireballAim.item.identified
+  if (fireballAim.wandSpell) {
+    const valid = WandSpells.validTarget(fireballAim.wandSpell, x, y)
+    cast.disabled = !valid
+    cast.textContent = 'Use'
+    hint.textContent = WandSpells.targetHint(fireballAim.wandSpell, valid, hiddenWand)
+    render()
+    return
+  }
   if (fireballAim.cunning) {
     cast.disabled = !ArtifactCunning.targetCells(fireballAim.cunning,x,y).length
     cast.textContent = 'Use'
-    hint.textContent = fireballAim.cunning === 'whirling_razor' ? 'Choose the end of the lane.' : 'Choose a free tile.'
+    hint.textContent = hiddenWand ? 'Choose a target.'
+      : fireballAim.cunning === 'whirling_razor' ? 'Choose the end of the lane.' : 'Choose a free tile.'
     render()
     return
   }
@@ -166,9 +176,10 @@ function setFireballTarget(x, y) {
     const {profanum,anchor} = fireballAim
     cast.disabled = !ArtifactProfanum.targetCells(profanum,x,y,anchor).length
     cast.textContent = profanum==='tripwire' && !anchor ? 'Choose support' : 'Use'
-    hint.textContent = profanum==='false_alarm' ? 'Choose a visible 2×2 area.'
-      : profanum==='grease' ? 'Choose where to spread the grease.'
-      : anchor ? 'Choose the second support.' : 'Choose the first support.'
+    hint.textContent = hiddenWand ? 'Choose a target area.'
+      : profanum==='false_alarm' ? 'Choose a visible 2×2 area.'
+        : profanum==='grease' ? 'Choose where to spread the grease.'
+          : anchor ? 'Choose the second support.' : 'Choose the first support.'
     render()
     return
   }
@@ -191,7 +202,8 @@ function cancelFireballTargeting() {
 
 async function castAimedFireball() {
   if (!fireballAim) return false
-  const {item, sacrifice, x, y, profanum, anchor, cunning} = fireballAim
+  const {item, sacrifice, x, y, profanum, anchor, cunning, wandSpell} = fireballAim
+  if (wandSpell) return WandSpells.cast(player.inventory.indexOf(item), wandSpell, {x,y})
   if (cunning) return ArtifactCunning.activate(player.inventory.indexOf(item),{x,y})
   if (profanum) {
     if (!ArtifactProfanum.targetCells(profanum,x,y,anchor).length) return false
@@ -486,7 +498,7 @@ function drawFireballPresentation(now) {
       ctx.strokeStyle = '#ffd48a'
       ctx.strokeRect((anchor.x-camX)*TILE_PX+2,(anchor.y-camY)*TILE_PX+2,TILE_PX-4,TILE_PX-4)
     }
-  } else if (fireballAim) {
+  } else if (fireballAim && !fireballAim.wandSpell) {
     for(let y=player.y-6;y<=player.y+6;y++) for(let x=player.x-6;x<=player.x+6;x++) {
       if(!validFireballTarget(x,y))continue
       ctx.fillStyle='rgba(255,160,60,0.07)'

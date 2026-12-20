@@ -474,3 +474,6 @@ Enchanted melee weapons and bows may possess martial or archery powers. Armor an
 
 ## Potions and scrolls
 Life Potions restore health, while Potions of Speed grant swiftness. Magical scrolls include Invisibility, Homecoming, Wayfaring, Fireball, Fear, Chaos and Identification. Scrolls of Identification reveal the nature of mysterious enchanted objects.
+
+## Wands
+Wands are short wooden instruments set with twisted wood or gemstones: gnarled, amethyst, sapphire, emerald and ruby. Their spells are not fixed from one game to the next, and a wand's enchantment stays unknown until it is identified. Even an unidentified wand can be used; its spell reveals itself when the wand is spent. Every wand holds only a limited number of uses. Some wands carry direct destructive magic that can burn through a fight as surely as a blade.

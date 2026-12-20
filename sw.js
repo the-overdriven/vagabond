@@ -3,7 +3,7 @@
 const CACHE_PREFIX = 'vagabond-';
 const RELEASE = new URL(self.location.href).searchParams.get('release');
 const RELEASE_ID = /^[a-f0-9]{40}$/i.test(RELEASE || '') ? RELEASE : null;
-const CACHE_REVISION = 213;
+const CACHE_REVISION = 215;
 const CACHE_VERSION = CACHE_PREFIX + (RELEASE_ID || 'local-' + CACHE_REVISION);
 const PRECACHE = CACHE_VERSION + '-precache';
 const RUNTIME = CACHE_VERSION + '-runtime';
@@ -176,6 +176,11 @@ const PRECACHE_URLS = [
   './img/icons/scroll-unbuckle.svg',
   './img/icons/scroll-wheel-of-fortune.svg',
   './img/icons/scroll-whirling-razor.svg',
+  './img/icons/wand-gnarled.png',
+  './img/icons/wand-amethyst.png',
+  './img/icons/wand-sapphire.png',
+  './img/icons/wand-emerald.png',
+  './img/icons/wand-ruby.png',
   './img/icons/life-potion.png',
   './img/cursors/red-sword.svg',
   './img/cursors/red-arrow.svg?v=20261107-slim-nock',
