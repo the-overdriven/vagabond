@@ -49,9 +49,9 @@ test('permanent snapshot keeps fractional equipment, racial/level bonuses and pe
   assert.deepEqual(plain(ctx.playerPermanentStats()), {atk:6.25,def:11.5,spd:3.5,grace:5.5})
   assert.equal(rules.strength(ctx.playerPermanentStats()), 26.75)
   ctx.player.race = 'catling'
-  assert.equal(ctx.playerPermanentStats().spd, 8.5)
+  assert.equal(ctx.playerPermanentStats().spd, 7.5)
   ctx.player.race = 'orc'
-  assert.equal(ctx.playerPermanentStats().atk, 11.25)
+  assert.equal(ctx.playerPermanentStats().atk, 10.25)
   ctx.player.race = 'dwarf'
   assert.equal(ctx.playerPermanentStats().def, 16.5)
 })

@@ -176,7 +176,7 @@ chasing the player).**
 
 ## Catling
 
-**+3 SPD, plus +1 SPD at levels 5, 10, 15, ...**
+**+2 SPD, plus +1 SPD at levels 5, 10, 15, ...**
 
 ## Dwarf
 
@@ -184,7 +184,7 @@ chasing the player).**
 
 ## Orc
 
-**+3 ATK, plus +1 ATK at levels 5, 10, 15, ...**
+**+2 ATK, plus +1 ATK at levels 5, 10, 15, ...**
 
 ## Leprechaun
 
@@ -487,10 +487,11 @@ On level-up:
 Therefore, the level-based SPD gains occur at levels 2, 4, 6, 8, etc., while
 level-based GRACE gains occur at levels 5, 10, 15, 20, etc.
 
-Racial scaling is `3 + floor(level / 5)` in the race's specialty stat. It stacks
-with ordinary level gains. Death can create XP debt but does not lower level,
-so it does not remove racial milestones. New characters restart at +3.
-Ancestral Spirit artifact ability doubles the racial component, including these 
+Racial scaling is `2 + floor(level / 5)` for Catling SPD and Orc ATK, and
+`3 + floor(level / 5)` for Dwarf DEF. It stacks with ordinary level gains.
+Death can create XP debt but does not lower level, so it does not remove racial
+milestones. New characters restart at +2 SPD/ATK or +3 DEF respectively.
+Ancestral Spirit artifact ability doubles the racial component, including these
 milestones, without doubling ordinary level gains or equipment bonuses.
 
 Monster kill XP uses permanent combat stats and an additive bonus for each
@@ -8877,7 +8878,8 @@ own race, not total stats or the full consumable multiplier.
 | Race | Enhanced racial gift |
 |---|---|
 | Human | +40% XP |
-| Orc / Dwarf / Catling | `2 × (3 + floor(level / 5))` ATK / DEF / SPD respectively |
+| Orc / Catling | `2 × (2 + floor(level / 5))` ATK / SPD respectively |
+| Dwarf | `2 × (3 + floor(level / 5))` DEF |
 | Leprechaun | +10 MF |
 | Elf | +4 GRACE; ordinary weapon affinity and forest-ambush protection unchanged |
 | Halfling | −2 enemy AGGRO, +40 percentage points forest concealment |

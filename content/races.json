@@ -17,9 +17,9 @@
     "id": "catling",
     "name": "Catling",
     "avatar": "catling.jpg",
-    "bonus": "+3 SPD, +1 SPD every 5 levels",
+    "bonus": "+2 SPD, +1 SPD every 5 levels",
     "stats": {
-      "spd": 3
+      "spd": 2
     },
     "levelStat": "spd"
   },
@@ -37,9 +37,9 @@
     "id": "orc",
     "name": "Orc",
     "avatar": "orc.jpg",
-    "bonus": "+3 ATK, +1 ATK every 5 levels",
+    "bonus": "+2 ATK, +1 ATK every 5 levels",
     "stats": {
-      "atk": 3
+      "atk": 2
     },
     "levelStat": "atk"
   },

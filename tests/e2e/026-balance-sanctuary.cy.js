@@ -44,10 +44,10 @@ describe('Gear balance, racial growth, death shields and sanctuary', () => {
         'tier one stays intact, tier two receives +2 ATK, and higher tiers scale before the bonus')
       const originalPopup=showLevelUpPopup;let shown
       showLevelUpPopup=g=>shown=g
-      try {for(const [race,stat] of [['orc','atk'],['dwarf','def'],['catling','spd']]){
+      try {for(const [race,stat,initial] of [['orc','atk',2],['dwarf','def',3],['catling','spd',2]]){
         player.race=race;player.lvl=4;player.xp=0
-        check(raceBonus(stat)===3,'old initial racial bonus')
-        gainXp(xpToNext(4));check(player.lvl===5&&raceBonus(stat)===4&&shown[stat]===1,'fifth-level bonus and notification')
+        check(raceBonus(stat)===initial,'initial racial bonus')
+        gainXp(xpToNext(4));check(player.lvl===5&&raceBonus(stat)===initial+1&&shown[stat]===1,'fifth-level bonus and notification')
         const before=raceBonus(stat);player.lvl=10;check(raceBonus(stat)===before+1,'tenth-level bonus')
       }}finally{showLevelUpPopup=originalPopup}
     })()`))

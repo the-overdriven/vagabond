@@ -26,7 +26,7 @@ async function spiritsChecks(fixture) {
     check(enabled.every(id=>artifactAbilityPool(item('Idol')).includes(id)),'union includes every enabled Spirits power')
     check(artifactAbilityPool({...item('Lantern'),tier:5}).includes('command'),'Command enemy tier cap does not affect artifact generation')
     const ancestral=sample('ancestral_spirit');ancestral.identified=false;ancestral.curse=null
-    for(const [race,stat,get,expected] of [['orc','atk',()=>raceBonus('atk'),7],['dwarf','def',()=>raceBonus('def'),7],['catling','spd',()=>raceBonus('spd'),7],['leprechaun','mf',()=>raceBonus('mf'),5],['elf','grace',()=>raceGrace(),2],['halfling','aggro',()=>raceAggroMod(),-1]]){
+    for(const [race,stat,get,expected] of [['orc','atk',()=>raceBonus('atk'),6],['dwarf','def',()=>raceBonus('def'),7],['catling','spd',()=>raceBonus('spd'),6],['leprechaun','mf',()=>raceBonus('mf'),5],['elf','grace',()=>raceGrace(),2],['halfling','aggro',()=>raceAggroMod(),-1]]){
       player.race=race;player.inventory=[];check(get()===expected,race+' baseline');player.inventory=[ancestral,ancestral];check(get()===2*expected,race+' doubles only racial component')
     }
     player.race='human';check(Math.abs(xpMultiplier()-1.4)<1e-8,'human XP')
