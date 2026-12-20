@@ -5811,6 +5811,25 @@ function reserveWitchCauldron() {
   return site
 }
 
+// Shared same-species bodyguard spawning for surface and dungeon encounters:
+// ordinary unbranded nearby members, no recursion, optional chance roll.
+function spawnBodyguardGroup(leader, tmpl, {chanceValue, countRange, nearbySpots, spawnMember}) {
+  if (!(chanceValue > 0) || !Array.isArray(countRange)) return 0
+  if (chanceValue < 1 && !chance(chanceValue)) return 0
+  const lo = Math.max(1, Math.floor(countRange[0] ?? 1))
+  const hi = Math.max(lo, Math.floor(countRange[1] ?? lo))
+  const count = randInt(lo, hi)
+  let spawned = 0
+  for (let n = 0; n < count; n++) {
+    const options = nearbySpots()
+    if (!options.length) break
+    const spot = pick(options)
+    if (!spawnMember(spot)) break
+    spawned++
+  }
+  return spawned
+}
+
 function spawnEnemies() {
   const cfg = WORLD_GEN_CONFIG.surfaceEnemies
   const weights = cfg.tierWeights // tier 1..5
@@ -5921,13 +5940,12 @@ function spawnEnemies() {
     // own species. These occupy separate real tiles, never inherit a prefix,
     // and cannot recursively form another escort group.
     if (!championEscort && e.prefix === 'Champion' && tmpl.tier >= 1 && tmpl.tier <= 3) {
-      const count = randInt(2, 3)
-      for (let n = 0; n < count; n++) {
-        const options = nearbyGroupSpots(tmpl, e)
-        if (!options.length) break // do not force illegal habitat or occupy a tile twice
-        const spot = pick(options)
-        if (!spawnOneFromTemplate(tmpl, null, spot, true)) break
-      }
+      spawnBodyguardGroup(e, tmpl, {
+        chanceValue: 1,
+        countRange: [2, 3],
+        nearbySpots: () => nearbyGroupSpots(tmpl, e),
+        spawnMember: spot => spawnOneFromTemplate(tmpl, null, spot, true)
+      })
     }
     return e
   }
@@ -5950,6 +5968,7 @@ function spawnEnemies() {
       }
     return spots
   }
+
 
   // Packs are additional monsters: never reduce the usual world population.
   for (let i = 0; i < total; i++) {
@@ -6992,13 +7011,13 @@ function dungeonEncounterTemplatesForDepth(packageId, z, cfg, hooks = {}) {
 }
 
 function dungeonEncounterFamilies(eligible, cfg) {
-  const byName = new Map((eligible || []).map(tmpl => [tmpl.name, tmpl]))
   const families = []
-  for (const [id, def] of Object.entries(cfg?.families || {})) {
-    const members = (def.members || []).map(name => byName.get(name)).filter(Boolean)
+  const pool = eligible || []
+  for (const [id, weight] of Object.entries(cfg?.familyWeights || {})) {
+    const members = pool.filter(tmpl => tmpl.encounterGroup === id)
     if (!members.length) continue
     const common = members.filter(tmpl => (tmpl.rarity ?? 1) > (cfg.dominantRarityCutoff ?? 0.1))
-    families.push({id, weight: Number(def.weight ?? 1), members, commonMembers: common})
+    families.push({id, weight: Number(weight ?? 1), members, commonMembers: common})
   }
   if (!families.length) {
     for (const tmpl of eligible || []) {
@@ -7024,6 +7043,10 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
   const growthMin = cfg.densityGrowthRange?.[0] ?? 0.10
   const growthMax = cfg.densityGrowthRange?.[1] ?? growthMin
   const densityGrowth = growthMin + rng() * Math.max(0, growthMax - growthMin)
+  const championRange = Array.isArray(cfg.championsPerFloorRange) ? cfg.championsPerFloorRange : [1, 1]
+  const minChampions = Math.max(1, Math.floor(championRange[0] ?? 1))
+  const maxChampions = Math.max(minChampions, Math.floor(championRange[1] ?? minChampions))
+  let previousChampionCount = maxChampions
   const prefixNames = Object.keys(ENEMY_PREFIXES).filter(name => name !== 'Champion')
   const minSpacing = Math.max(1, cfg.minSpacing ?? 3)
   const tacticalMinSpacing = Math.max(1, cfg.tacticalMinSpacing ?? 1)
@@ -7062,6 +7085,14 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
 
   for (let floorIndex = 0; floorIndex < ruins.length; floorIndex++) {
     const {level, z} = ruins[floorIndex]
+    // Roll each floor independently, but never let a deeper floor exceed
+    // 1.5x the previous floor's Champion count.
+    const championCap = floorIndex === 0
+      ? maxChampions
+      : Math.min(maxChampions, Math.floor(previousChampionCount * 1.5))
+    const championCount = randInt(minChampions, Math.max(minChampions, championCap))
+    previousChampionCount = championCount
+    level.expectedChampions = championCount
     const {eligible, families} = dungeonEncounterFamiliesForDepth(packageId, z, cfg, hooks)
     if (!eligible.length || !families.length) continue
 
@@ -7088,9 +7119,20 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
     }
     if (!safeTiles.length) continue
 
+    const patrolCfg = cfg.corridorPatrols || {}
+    const patrolRange = Array.isArray(patrolCfg.countRange) ? patrolCfg.countRange : [1, 4]
+    const patrolMin = Math.max(1, Math.floor(patrolRange[0] ?? 1))
+    const patrolMax = Math.max(patrolMin, Math.floor(patrolRange[1] ?? patrolMin))
+    const patrolCount = randInt(patrolMin, patrolMax)
+    const patrolPool = eligible.filter(tmpl => tmpl.humanoid &&
+      !(tmpl.abilities || []).some(ability => ability === 'fly' || ability === 'ethereal'))
+    const cheapestPatrolCost = patrolPool.length
+      ? Math.min(...patrolPool.map(tmpl => Math.max(1, tmpl.tier))) : 0
+    const patrolReserveCost = patrolCount * cheapestPatrolCost
+
     let threatBudget = Math.max(1, Math.round(
       walkableTiles.length / Math.max(1, cfg.baseTilesPerEnemy ?? 75) *
-      (1 + floorIndex * densityGrowth)
+      Math.pow(1 + densityGrowth, floorIndex)
     ))
 
     const dominantPool = families.filter(family => family.commonMembers.length)
@@ -7116,7 +7158,6 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
     // species when all ordinary families are represented on this floor.
     // Every ambient roll compares rarity against the full eligible pool.
     const roamerPool = eligible
-    const championCount = Math.max(1, Math.floor(cfg.championsPerFloor ?? 1))
     const championFamily = pickWeighted(dominant, family => Math.max(0.0001, family.weight))
     const championTemplate = chooseMember(championFamily, 'champion') || championFamily.commonMembers[0]
     const cheapestDominant = dominant.reduce((sum, family) => sum + Math.min(...family.commonMembers.map(tmpl => Math.max(1, tmpl.tier))), 0)
@@ -7144,8 +7185,8 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
     const championReserveCost = Math.max(1, championTemplate.tier) * 2 * championCount
     const ambientReserveCost = Math.max(10, cheapestDominant + cheapestRoamer + 4)
     threatBudget = Math.max(threatBudget,
-      championReserveCost + cheapestDominant + cheapestRoamer + guaranteedShooterCost,
-      reservedShooterCount * cheapestShooter + championReserveCost + throneReserveCost + ambientReserveCost)
+      championReserveCost + cheapestDominant + cheapestRoamer + guaranteedShooterCost + patrolReserveCost,
+      reservedShooterCount * cheapestShooter + championReserveCost + throneReserveCost + ambientReserveCost + patrolReserveCost)
     if (!Number.isFinite(threatBudget)) {
       for (const room of ordinaryPrisonRooms) room.prisonPopulationFailed = true
       continue
@@ -7207,7 +7248,7 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
 
     // Do not override wandering for tactical roles: addEnemy applies each
     // species mode and home radius, including underground far -> roam.
-    const spawnTemplate = (tmpl, spot, prefix = null, role = 'any', familyId = null, roomId = null, vaultId = null) => {
+    const spawnTemplate = (tmpl, spot, prefix = null, role = 'any', familyId = null, roomId = null, vaultId = null, bodyguard = false) => {
       if (!spot || !naturalSpawnEligible(tmpl)) return false
       const enemy = {
         name: tmpl.name,
@@ -7250,7 +7291,7 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
       }
       // All ordinary roles use the same equipment preparation, with the
       // actual ranged role and selected prefix known before the gear rolls.
-      if (!prefix) {
+      if (!prefix && !bodyguard) {
         const prefixChance = Math.min(cfg.prefixChanceCap ?? 1, (cfg.prefixBaseChance ?? 0) + floorIndex * (cfg.prefixGrowthPerFloor ?? 0))
         if (prefixNames.length && chance(prefixChance)) prefix = pick(prefixNames)
       }
@@ -7263,10 +7304,75 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
       }
       addEnemy(enemy)
       if (familyId) spawnedFamilies.add(familyId)
+      if (!bodyguard && enemy.prefix) spawnBodyguards(enemy, tmpl, familyId, roomId, vaultId)
       return enemy
     }
 
     let spent = 0
+    const spawnBodyguards = (leader, tmpl, familyId, roomId, vaultId) => {
+      const bgCfg = cfg.bodyguards || {}
+      const isChampion = leader.prefix === 'Champion'
+      const chanceValue = Number(isChampion
+        ? (bgCfg.championExtraChance ?? 0)
+        : (bgCfg.prefixedChance ?? 0))
+      const range = isChampion ? bgCfg.championExtraCountRange : bgCfg.prefixedCountRange
+      const radius = Math.max(1, Math.floor(bgCfg.radius ?? 3))
+      const cost = Math.max(1, tmpl.tier)
+      const room = roomId ? roomById.get(roomId) : null
+      const inRoom = p => !room || (p.x > room.x && p.x < room.x + room.w - 1 &&
+        p.y > room.y && p.y < room.y + room.h - 1)
+      return spawnBodyguardGroup(leader, tmpl, {
+        chanceValue,
+        countRange: range,
+        nearbySpots: () => {
+          let candidates = safeTiles.filter(p => validSpot(p, true) &&
+            Math.max(Math.abs(p.x - leader.x), Math.abs(p.y - leader.y)) <= radius)
+          if (room) {
+            const inside = candidates.filter(inRoom)
+            if (inside.length) candidates = inside
+          }
+          return candidates
+        },
+        spawnMember: spot => {
+          if (spent + Math.max(1, tmpl.tier) + cost > threatBudget) return false
+          const guard = spawnTemplate(tmpl, claimSpot(spot), null,
+            'group', familyId, roomId, vaultId, true)
+          if (!guard) return false
+          spent += cost
+          return true
+        }
+      })
+    }
+    const corridorClearance = Math.max(0, Math.floor(cfg.corridorDoorClearance ?? 2))
+    const doorwayLeaves = rooms.flatMap(room => (room.doorways || []).flat())
+    const corridorSites = safeTiles.filter(p =>
+      !rooms.some(room => p.x >= room.x && p.x < room.x + room.w &&
+        p.y >= room.y && p.y < room.y + room.h) &&
+      !doorwayLeaves.some(leaf => Math.max(Math.abs(leaf.x-p.x), Math.abs(leaf.y-p.y)) <= corridorClearance))
+    // Dedicated humanoid corridor patrols are funded before room encounters
+    // so every floor gets its rolled 1-4 guards. Each walks a stored
+    // two-point route while idle and resumes after combat from its current tile.
+    const patrolMinDistance = Math.max(1, Math.floor(patrolCfg.minDistance ?? 6))
+    for (let n = 0; n < patrolCount && patrolPool.length; n++) {
+      const affordable = patrolPool.filter(tmpl => Math.max(1, tmpl.tier) <= threatBudget - spent)
+      if (!affordable.length) break
+      const starts = corridorSites.filter(p => validSpot(p))
+      if (!starts.length) break
+      const tmpl = pickWeighted(affordable, candidate => Math.max(0.0001, candidate.rarity ?? 1))
+      const start = pick(starts)
+      const far = corridorSites.filter(p => Math.max(Math.abs(p.x - start.x), Math.abs(p.y - start.y)) >= patrolMinDistance)
+      const end = pick(far.length ? far : corridorSites)
+      const guard = spawnTemplate(tmpl, claimSpot(start), null, 'corridorPatrol', null, null, null)
+      if (!guard) break
+      guard.wander = 'patrol'
+      guard.patrolPoints = [{x:start.x, y:start.y}, {x:end.x, y:end.y}]
+      guard.patrolGoal = 1
+      guard.patrolPath = null
+      // Keep the turnaround tile clear for the patrol rather than letting a
+      // random roamer permanently block its destination.
+      usedPositions.add(keyXY(end.x, end.y))
+      spent += Math.max(1, tmpl.tier)
+    }
     // One real shooter for each six usable bay tiles. They are funded FIRST,
     // before the ordinary floor population; never place decorative stand-ins.
     for (const room of galleryRooms) {
@@ -7487,7 +7593,7 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
       const escortSpot = takeRoleSpot(championRoom, 'group') || takeRoleSpot(championRoom, 'frontline') ||
         takeSpot(championRoom, false, true) || takeSpot(null, false, true) || takeSpot()
       if (escortSpot && spawnTemplate(tmpl, escortSpot, null, 'group', family.id,
-        championRoom?.id || null, vaultId)) spent += Math.max(1, tmpl.tier)
+        championRoom?.id || null, vaultId, true)) spent += Math.max(1, tmpl.tier)
     }
 
     // Make every selected family visible even if the tactical vaults happened
@@ -7532,12 +7638,6 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
     // leaving long passages empty even when the floor has ample walkable area.
     // Candidate order comes from the stable row-major safeTiles scan; only the
     // seeded dungeon RNG chooses the species and a final position.
-    const corridorClearance = Math.max(0, Math.floor(cfg.corridorDoorClearance ?? 2))
-    const doorwayLeaves = rooms.flatMap(room => (room.doorways || []).flat())
-    const corridorSites = safeTiles.filter(p =>
-      !rooms.some(room => p.x >= room.x && p.x < room.x + room.w &&
-        p.y >= room.y && p.y < room.y + room.h) &&
-      !doorwayLeaves.some(leaf => Math.max(Math.abs(leaf.x-p.x), Math.abs(leaf.y-p.y)) <= corridorClearance))
     const corridorShare = Math.max(0, Math.min(0.5,
       (cfg.corridorBudgetShare ?? 0) + floorIndex * (cfg.corridorBudgetGrowthPerFloor ?? 0)))
     const corridorTarget = Math.round(threatBudget * corridorShare)
@@ -8000,7 +8100,9 @@ function validateDungeonStratumBasics(packageId) {
     const floorEnemies = enemies.filter(enemy => enemy.alive && (enemy.level ?? 0) === z)
     context.floorEnemies = floorEnemies
     const champions = floorEnemies.filter(enemy => enemy.prefix === 'Champion')
-    const expectedChampions = Math.max(1,Math.floor(cfg.encounters?.championsPerFloor ?? 1))
+    const expectedChampions = Number.isInteger(level.expectedChampions)
+      ? level.expectedChampions
+      : Math.max(1, Math.floor(cfg.encounters?.championsPerFloorRange?.[0] ?? 1))
     if (champions.length !== expectedChampions) issues.push(`${tag}: expected ${expectedChampions} champion, found ${champions.length}`)
     for (const enemy of floorEnemies) {
       if (!TILE[level.map[enemy.y]?.[enemy.x]]?.walk) issues.push(`${tag}: enemy ${enemy.id || enemy.name} on invalid terrain`)

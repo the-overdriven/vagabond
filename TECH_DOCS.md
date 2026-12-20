@@ -2234,23 +2234,22 @@ now precaches the trap module and images for offline play.
 
 ### Dwarven Ruins encounters (batch 6)
 
-Each floor has a coherent seeded population. After the Ruins footprint was
-expanded, the former **65 walkable tiles per threat point** left the larger
-floors noticeably empty. The budget is now:
+Each floor has a coherent seeded population. The budget is:
 
 ```text
-threat budget = round(walkable tiles / 17 × (1 + floorIndex × growth))
-growth = one seeded value in [0.20, 0.25] for the entire stratum
+threat budget = round(walkable tiles / 17 × (1 + growth)^floorIndex)
+growth = one seeded value in [0.40, 0.60] for the entire stratum
 ```
 
-`floorIndex` begins at zero on D1; for an equally sized floor, D1 gains about
-**3.8×** the former base budget, while deeper floors grow faster than before
-(former growth: **10–15% per floor**). Each enemy still costs its normal tier
-in threat points, so the precise monster-count increase depends on the species
-mix; no species stats, loot, XP values or Champion count are multiplied.
-The minimum budget still supports the required family mix and Champion escort.
-More enemies increase the *total* obtainable combat XP and monster drops, even
-though individual rewards and placed chest/loot budgets are unchanged.
+`floorIndex` begins at zero on D1. Each deeper equally sized floor therefore
+gets **40–60% more budget than the previous floor** (compound growth), replacing
+the former linear 20–25% steps. Each enemy still costs its normal tier in
+threat points, so the precise monster-count increase depends on the species
+mix; no species stats, loot, XP values or Champion count are multiplied by
+growth. The minimum budget still supports the required family mix and Champion
+escorts. More enemies increase the *total* obtainable combat XP and monster
+drops, even though individual rewards and placed chest/loot budgets are
+unchanged.
 
 The organized room budget targets **70%** (formerly **82%**), though required
 Champion and tactical encounters can exceed this slice. A separate corridor
@@ -2262,10 +2261,20 @@ remainder can appear as ordinary ambient roamers. Both corridor and room spawns
 preserve entrance clearance, trap safety, terrain eligibility, spawn spacing and
 obstacle rules. Corridor placements reuse the existing wandering and persistence
 rules with the tactical role label `corridor`; they do not create new tile or
-status types.
+status types. In addition, every floor rolls **1–4 dedicated humanoid corridor
+patrols** (non-flying, non-ethereal) before room staffing. Each patrol stores
+two corridor endpoints and continuously walks between them while idle, reversing
+at each endpoint. Combat interrupts the route; afterwards the guard rebuilds its
+path from its current tile toward the stored goal. Patrol state persists through
+save/load, world rotation and replay.
 
 A floor selects **2–4 dominant encounter families** (goblinoids, undead,
-marauders, or cave predators when their members are depth-eligible). Organized
+marauders, or cave predators when their members are depth-eligible). Group
+membership lives on each template's `encounterGroup` field in
+`content/enemy_templates.json`; `world_generation.json` stores only the
+per-group `familyWeights`. The template's broad `family` (`living`, `undead`,
+`construct`) remains the immunity/interaction category and is independent of
+the encounter group (Gargoyle is a construct in the marauders group). Organized
 rooms, Champions and their escorts select only common family members, whose
 `rarity` is **greater than 0.1** (`dominantRarityCutoff`). Rarity still weights
 those common members relative to one another. Species at or below that cutoff,
@@ -2277,27 +2286,42 @@ has one fiftieth of the selection weight of an otherwise eligible `1.0` species
 in these global draws. This is a relative weight, not a 2% spawn chance.
 **Ultra-rare beasts never spawn in the Dwarven Fort or Dwarven Ruins**,
 including corridor and ambient encounters, regardless of biome or depth. Other
-rare species remain eligible under the normal habitat and tier rules. Family
-member lists are only thematic candidates; they cannot override habitat, depth
-or ultra-rare exclusions. Themed room populations remain predictable while
-wandering encounters can occasionally be exceptional. **All** Ruins enemies use
-their species' normal idle wandering mode and home radius, including Champions,
-escorts, ranged backliners and other tactical room/vault guards. Roles determine
-initial positions and shooter selection, not stationary behavior; `far` still
-becomes `roam` underground and normal active-range/terrain limits apply. The
-configured default is exactly **one Champion per floor**, usually spawning with
-an escort in a remote or tactical room. Other prefixes begin at **11%**, rise by
-**2.5 percentage points per floor**, and cap at **28%**; random prefix rolls
-exclude Champion.
+rare species remain eligible under the normal habitat and tier rules. An
+encounter group cannot override habitat, depth or ultra-rare exclusions. Themed
+room populations remain predictable while wandering encounters can occasionally
+be exceptional. Except for dedicated
+corridor patrols, **all** Ruins enemies use their species' normal idle wandering
+mode and home radius, including Champions, escorts, ranged backliners and other
+tactical room/vault guards. Roles determine initial positions and shooter
+selection, not stationary behavior; `far` still becomes `roam` underground and
+normal active-range/terrain limits apply. Champion count is rolled independently
+for **each floor** from **1–5**, but a floor may never exceed
+`floor(previous floor's count × 1.5)`, capped at 5; a first floor that rolls 1
+therefore keeps deeper floors at 1. Each Champion usually spawns with an escort
+in a remote or tactical room. Other prefixes begin at **11%**, rise by **2.5
+percentage points per floor**, and cap at **28%**; random prefix rolls exclude
+Champion. A non-Champion prefixed enemy has a **35%** chance to bring **1–2**
+ordinary same-species bodyguards, and each Champion has the same **35%** chance
+for **1–2 extra** bodyguards beyond its guaranteed escort. Bodyguards carry no
+prefix, stay near their leader in the same room when possible, and spend the
+same threat budget. Surface Champion escorts and Ruins bodyguards use the same
+shared same-species bodyguard-group helper; only legal spot lookup and the
+chance/count configuration differ.
 
 Ordinary cave species may appear when their tier's depth permits it. Species
 without the `cave` biome must opt in using a `z-N` biome tag, meaning depth N or
 deeper. If present, this tag is always a minimum depth, even for cave species.
-Current tier thresholds are tier 2–3 at D1 (z:-4), tier 4 from z:-6. These tags
-only affect dungeon eligibility; names, stats and ordinary surface biomes stay
-intact. Entrances keep an eight-tile enemy clearance. Encounter spawns also
-avoid trap triggers and emitters within the configured two-tile trap clearance,
-existing objects and other monsters.
+Current tier thresholds are tier 2–3 at D1 (z:-4), tier 4 from z:-6 and tier 5
+from z:-7. Species depth unlocks live on the normal `biomes` array in
+`content/enemy_templates.json`: Mummy, Gargoyle and Harpy carry `z-5`, while
+Oculus, Cyclops, Serpent Queen and Gorgon carry `z-7` with their configured
+rarity unchanged. Gargoyle's old `z-6` tag becomes `z-5`. Because these are
+ordinary `z-N` biome tags, they follow the same global minimum-depth rule as
+every other dungeon species at depth N or deeper. These tags only affect
+dungeon eligibility; names, stats and ordinary surface biomes stay intact.
+Entrances keep an eight-tile enemy clearance. Encounter spawns also avoid trap
+triggers and emitters within the configured two-tile trap clearance, existing
+objects and other monsters.
 
 A fleeing creature that actually moves on a Ruins floor may warn nearby
 eligible monsters within the normal five-tile Alarmed range. The closest
@@ -2381,15 +2405,16 @@ in other rooms.
 The hall's own tactical slots are measured relative to its entrance: two frontline
 flankers near column gaps, two supporting defenders farther back, a far-side
 ranged slot when the chosen encounter family includes a shooter, and a position for
-the existing guaranteed Champion. Guards use one of the floor's already-selected
+a guaranteed Champion. Guards use one of the floor's already-selected
 encounter families and spend the **current depth threat budget**; when no shooter
 is available, the backline is omitted rather than inventing a ranged species.
 The Champion and its existing escort may defend the throne instead of a fitted
 vault, unless the Champion must carry a progression key elsewhere. The floor
-still has exactly one guaranteed Champion and retains the same encounter-family
-count, wander/Alarmed rules, ordinary chest budget. In addition, the royal
-treasury is protected by **2–3 extra Tier-4 enemies** plus one Lich moved from
-the surface outside the ordinary guard budget. The Lich takes the closest legal
+still has its world-rolled number of guaranteed Champions and retains the same
+encounter-family count, wander/Alarmed rules and ordinary chest budget. In
+addition, the royal treasury is protected by **2–3 extra Tier-4 enemies** plus
+one Lich moved from the surface outside the ordinary guard budget. The Lich
+takes the closest legal
 position to the throne or chest, with other guards placed farther from both.
 The Tier-4 enemies come from the depth-eligible common pool (`rarity > 0.1`).
 They spawn toward the rear of the hall outside the ordinary floor threat budget
@@ -3050,11 +3075,12 @@ entrance/exit separation, room/vault connectivity, trap-safe mandatory
 traversal, solvable key dependencies, the Champion guarantee, valid enemy
 terrain/clearance, ground-object conflicts, nonempty sealed prison cells with no
 eight-direction bypass routes, exactly one final-floor artifact, occupied
-throne-hall frontline/support slots, the one-Champion-per-floor budget, the lift
-endpoints and the sealed Deep Mines continuation. Structural floor failures are
-retried by the floor generator; a late population failure discards the world
-attempt and regenerates it, up to **5 configured attempts**, including late
-rejections for unreachable tower sites or missing opposite-edge traveller routes.
+throne-hall frontline/support slots, the world-rolled Champion-per-floor budget,
+the lift endpoints and the sealed Deep Mines continuation. Structural floor
+failures are retried by the floor generator; a late population failure
+discards the world attempt and regenerates it, up to **5 configured attempts**,
+including late rejections for unreachable tower sites or missing opposite-edge
+traveller routes.
 Each attempt starts with the configured, unrotated dimensions. Enemy IDs restart
 for every discarded attempt so the number of retries cannot alter stable IDs or
 replay ordering in the accepted world.

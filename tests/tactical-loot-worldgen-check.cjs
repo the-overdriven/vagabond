@@ -26,6 +26,16 @@ const assert=require('node:assert/strict')
     return !!kitchen&&!!workshop&&!inside(kitchen,workshop)&&
       npcs.every(n=>!surfaceTreeCoverAt(n.x,n.y))
   })()`),'Fort workshop never shares the kitchen, and no NPC spawns under tree canopy')
+  assert(run(`(()=>{
+    const ruins=deepLevels.filter(l=>l.dungeonPackage==='dwarvenRuins')
+    return ruins.every(layer=>{
+      const z=-(layer.dungeonFloor+3)
+      const patrols=enemies.filter(e=>e.alive&&e.level===z&&e.wander==='patrol')
+      return patrols.length>=1&&patrols.length<=4&&patrols.every(e=>
+        ENEMY_TEMPLATE_BY_NAME[e.baseName]?.humanoid===true&&
+        Array.isArray(e.patrolPoints)&&e.patrolPoints.length===2)
+    })
+  })()`),'every Ruins floor has 1-4 humanoid corridor patrols with two-point routes')
   run('rotateGeneratedWorld(1)')
   assert(run('validateDwarvenRuinsStratum().ok'),'kitchen positions remain valid after rotation')
   assert(run(`(()=>{

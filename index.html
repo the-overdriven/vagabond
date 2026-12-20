@@ -9146,7 +9146,7 @@
     if (!e) return defaultEnemyWanderMode()
     if (e.wander === 'home') return 'homeReanchored' // legacy save/template alias
     if (e.wander === false || e.wander === 'homeReanchored' || e.wander === 'homeReturn' ||
-      e.wander === 'roam' || e.wander === 'far') return e.wander
+      e.wander === 'roam' || e.wander === 'far' || e.wander === 'patrol') return e.wander
     return defaultEnemyWanderMode()
   }
 
@@ -9733,11 +9733,57 @@
     return false
   }
 
+  // Corridor patrols follow a stored two-point route. Paths are rebuilt lazily
+  // on the active map (never at worldgen time), so rotation, save/load and a
+  // guard displaced by combat all resume from the guard's current position.
+  function enemyPatrolWander(e) {
+    const points = Array.isArray(e.patrolPoints) ? e.patrolPoints : null
+    if (!points || points.length < 2) return false
+    if (!Number.isInteger(e.patrolGoal) || e.patrolGoal < 0 || e.patrolGoal >= points.length)
+      e.patrolGoal = 1
+    const target = points[e.patrolGoal]
+    if (!target) return false
+    if (e.x === target.x && e.y === target.y) {
+      e.patrolGoal = e.patrolGoal === 0 ? 1 : 0
+      e.patrolPath = null
+      return false
+    }
+    if (!Array.isArray(e.patrolPath) || !e.patrolPath.length ||
+        Math.max(Math.abs(e.patrolPath[0].x - e.x), Math.abs(e.patrolPath[0].y - e.y)) !== 1) {
+      const path = enemyBuildFarPath(e, target.x, target.y)
+      if (!path || !path.length) { e.patrolPath = null; return false }
+      e.patrolPath = path
+    }
+    const step = e.patrolPath[0]
+    if (!step || (step.x === player.x && step.y === player.y) || occupied.has(keyXY(step.x, step.y)) ||
+        !enemyCanPathThrough(e, step.x, step.y) || enemyWanderTrapBlocked(e, map, step.x, step.y)) {
+      e.patrolPath = null
+      return false
+    }
+    if (enemyOpenDoorInsteadOfMove(e, step.x, step.y)) {
+      e.patrolPath.shift()
+      return true
+    }
+    occupied.delete(keyXY(e.x, e.y))
+    const fromX = e.x, fromY = e.y
+    e.x = step.x
+    e.y = step.y
+    occupied.add(keyXY(e.x, e.y))
+    e.patrolPath.shift()
+    finishEnemyMove(e, fromX, fromY)
+    if (e.x === target.x && e.y === target.y) {
+      e.patrolGoal = e.patrolGoal === 0 ? 1 : 0
+      e.patrolPath = null
+    }
+    return true
+  }
+
   function enemyWander(e) {
     if (e.nightDormant || surfaceFlightPaused(e) || nightEnemyAsleep(e)) return false
     const mode = enemyWanderMode(e)
     if (mode === false) return false
     if (mode === 'far') return enemyFarWander(e)
+    if (mode === 'patrol') return enemyPatrolWander(e)
     if (!chance(ENEMY_WANDER_CHANCE)) return false
 
     const isHomeReanchored = mode === 'homeReanchored'

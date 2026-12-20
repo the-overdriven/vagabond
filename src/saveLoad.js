@@ -152,6 +152,7 @@ function buildSaveObject() {
       vaults: structuredClone(lvl.vaults || []),
       landmarks: structuredClone(lvl.landmarks || []),
       encounterFamilies: Array.isArray(lvl.encounterFamilies) ? lvl.encounterFamilies.slice() : [],
+      expectedChampions: Number.isInteger(lvl.expectedChampions) ? lvl.expectedChampions : null,
       artifactRoomId: lvl.artifactRoomId || null,
       discovered: encodeBoolGrid(lvl.discovered),
     })),
@@ -420,6 +421,9 @@ function buildSaveObject() {
       wander: enemyWanderMode(e),
       homeRadius: Number.isFinite(e.homeRadius) ? e.homeRadius : null,
       farPath: e.farPath ? e.farPath.map(step => ({...step})) : null,
+      patrolPoints: Array.isArray(e.patrolPoints) ? e.patrolPoints.map(p => ({x:p.x, y:p.y})) : null,
+      patrolPath: Array.isArray(e.patrolPath) ? e.patrolPath.map(p => ({x:p.x, y:p.y})) : null,
+      patrolGoal: Number.isInteger(e.patrolGoal) ? e.patrolGoal : null,
       farTargetX: Number.isInteger(e.farTargetX) ? e.farTargetX : null,
       farTargetY: Number.isInteger(e.farTargetY) ? e.farTargetY : null,
       farPrevX: Number.isInteger(e.farPrevX) ? e.farPrevX : null,
@@ -933,6 +937,9 @@ function loadGameFromObject(data, opts = {}) {
       encounterFamilies: Array.isArray(lvlData.encounterFamilies)
         ? lvlData.encounterFamilies.slice()
         : (Array.isArray(lvlCaves[0]?.encounterFamilies) ? lvlCaves[0].encounterFamilies.slice() : []),
+      expectedChampions: Number.isInteger(lvlData.expectedChampions)
+        ? lvlData.expectedChampions
+        : (Number.isInteger(lvlCaves[0]?.expectedChampions) ? lvlCaves[0].expectedChampions : null),
       artifactRoomId: lvlData.artifactRoomId || lvlCaves[0]?.artifactRoomId || null,
       ...(dungeonFloor !== null ? {dungeonFloor, floorCount, progress} : {})
     }
@@ -1387,6 +1394,9 @@ function loadGameFromObject(data, opts = {}) {
       farPrevX: level >= 0 && Number.isInteger(e.farPrevX) ? e.farPrevX : null,
       farPrevY: level >= 0 && Number.isInteger(e.farPrevY) ? e.farPrevY : null,
       farPath: e.farPath ? e.farPath.map(step => ({...step})) : null,
+      patrolPoints: Array.isArray(e.patrolPoints) ? e.patrolPoints.map(p => ({x:p.x, y:p.y})) : null,
+      patrolPath: Array.isArray(e.patrolPath) ? e.patrolPath.map(p => ({x:p.x, y:p.y})) : null,
+      patrolGoal: Number.isInteger(e.patrolGoal) ? e.patrolGoal : null,
       fleeingHoly: !!e.fleeingHoly,
       ...rareFleeDefaults(e),
       shooterAbility: typeof e.shooterAbility === 'string' ? e.shooterAbility : null,

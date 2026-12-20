@@ -312,7 +312,10 @@ describe('Dwarven Ruins encounter progression', () => {
           const champions = mobs.filter(e => e.prefix === 'Champion')
           const species = new Set(mobs.map(e => e.baseName || e.name))
 
-          check(champions.length === cfg.championsPerFloor, 'configured Champion count per Ruins floor')
+          check(champions.length === level.expectedChampions && champions.length >= 1 &&
+            champions.length <= 5, 'per-floor rolled Champion count')
+          if (i > 0) check(champions.length <= Math.floor(ruins[i - 1].expectedChampions * 1.5),
+            'deeper floor never has more than 1.5x the previous floor Champions')
           if (i === ruins.length-1) {
             const hall = level.rooms.find(room => room.landmark === 'throneHall')
             const defenders = mobs.filter(enemy => enemy.dungeonRoomId === hall?.id)
