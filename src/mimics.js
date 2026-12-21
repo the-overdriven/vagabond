@@ -200,7 +200,7 @@ const Mimics = (() => {
       Math.min(1,(dungeonPackageConfig('dwarvenRuins')?.encounters?.prefixBaseChance||0.1)+
       Math.max(0,-chest.level-4)*(dungeonPackageConfig('dwarvenRuins')?.encounters?.prefixGrowthPerFloor||0))
     if(chance(prefixChance)) {
-      const names=Object.keys(ENEMY_PREFIXES)
+      const names=Object.keys(ENEMY_PREFIXES).filter(name=>name!=='Champion')
       if(names.length) {const prefix=pick(names);e.prefix=prefix;e.prefixBase=prefixBaseStats(e)
         applyEnemyPrefix(e,prefix);e.name=prefix+' '+e.name}
     }

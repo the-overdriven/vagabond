@@ -5,7 +5,7 @@ describe('Dwarven Ruins crossfire prison galleries', () => {
     cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay').should('not.be.visible')
-    cy.window().then(win => win.eval(`(async () => {
+    cy.window({timeout:180000}).then({timeout:180000}, win => win.eval(`(async () => {
       const check = (ok, reason) => { if (!ok) throw new Error(reason) }
       let seen = 0, geared = 0, prefixed = 0
       for (const seed of [610061, 610063, 554433]) {

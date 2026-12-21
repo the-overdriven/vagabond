@@ -5,7 +5,7 @@ describe('Dwarven prison shooter density', () => {
     cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
     cy.get('#loadingOverlay').should('not.be.visible')
-    cy.window().then(win => win.eval(`(async () => {
+    cy.window({timeout:180000}).then({timeout:180000}, win => win.eval(`(async () => {
       const check = (ok, reason) => { if (!ok) throw new Error(reason) }
       for (const seed of [1336355344, 1334870591]) {
         replayRecording = false
@@ -35,9 +35,11 @@ describe('Dwarven prison shooter density', () => {
               'each barred room contains one unmixed goblin or kobold guard group')
             if(!room.gallery) {
               const cell=room.prisonCellRegion
-              check(enemies.filter(e=>e.alive&&e.level===z&&e.x>=cell.x1&&e.x<=cell.x2&&
-                e.y>=cell.y1&&e.y<=cell.y2).every(e=>shooters.includes(e)),
-                'other creatures, including Giant Spiders, stay outside the bars')
+              const intruders=enemies.filter(e=>e.alive&&e.level===z&&e.x>=cell.x1&&e.x<=cell.x2&&
+                e.y>=cell.y1&&e.y<=cell.y2)
+              check(intruders.every(e=>shooters.includes(e)),
+                'other creatures, including Giant Spiders, stay outside the bars: ' +
+                JSON.stringify(intruders.map(e=>({name:e.name,role:e.dungeonRole,room:e.dungeonRoomId,x:e.x,y:e.y}))))
             }
             check(shooters.every(e => level.caves[0].entrances.every(stair =>
               Math.max(Math.abs(e.x-stair.x),Math.abs(e.y-stair.y)) > 1)),

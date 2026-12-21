@@ -2054,6 +2054,8 @@ transition from sight-blocking to open or breached terrain invalidates the
 cached underground FOV immediately, so sight through the new opening updates in
 the same action rather than waiting for player movement. Opening a barred cell
 door removes its movement barrier; sight and projectile lanes were already open.
+Ordinary creatures do not occupy the enclosed side of a barred prison cell.
+Only the barred room's assigned ranged guards may stand in that cell.
 
 An ordinary structural doorway that receives an intact door has a base
 **5% chance to be locked**, modified by room/vault archetype. The base combined
@@ -2290,7 +2292,8 @@ those common members relative to one another. Species at or below that cutoff,
 including `rarity: 0.02`, may instead appear among unthemed corridor and ambient
 wanderers. Both roaming selections use the **full depth-eligible species pool**,
 not just the selected dominant families or their leftovers, and use each
-species' configured rarity as a direct relative weight. Thus a `0.02` species
+species' configured rarity as a direct relative weight. A selected wandering
+leader can also bring ordinary same-species escorts. Thus a `0.02` species
 has one fiftieth of the selection weight of an otherwise eligible `1.0` species
 in these global draws. This is a relative weight, not a 2% spawn chance.
 **Ultra-rare beasts never spawn in the Dwarven Fort or Dwarven Ruins**,
