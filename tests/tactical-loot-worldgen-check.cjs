@@ -15,7 +15,9 @@ const assert=require('node:assert/strict')
         const z=-(l.dungeonFloor+3)
         const kitchens=l.rooms.filter(r=>r.archetype==='Kitchen')
         const stoves=groundItems.filter(g=>g.kind==='dwarvenstove'&&g.level===z)
-        return kitchens.length<=1&&kitchens.length===stoves.length
+        return l.importedDungeonLevel
+          ? kitchens.length===0&&stoves.length<=1
+          : kitchens.length<=1&&kitchens.length===stoves.length
       }) &&
       groundItems.filter(g=>g.kind==='dwarvenstove').every(g=>g.levelKind==='tower'||g.level===-3||ruinsZs.has(g.level))
   })()`),'one guaranteed Fort stove and at most one kitchen stove per Ruins floor')
@@ -57,9 +59,9 @@ const assert=require('node:assert/strict')
     WORLD_GEN_CONFIG.dungeons.dwarvenRuins.kitchenChance=${kitchenChance};enemies=[];groundItems=[];occupied=new Set()`)
   await run('generateNewWorld()')
   assert(run('validateDwarvenRuinsStratum().ok'),'valid floor layouts with forced kitchen probability '+kitchenChance)
-  assert(run(`deepLevels.filter(l=>l.dungeonPackage==='dwarvenRuins').every(l=>
+  assert(run(`deepLevels.filter(l=>l.dungeonPackage==='dwarvenRuins' && !l.importedDungeonLevel).every(l=>
     l.rooms.filter(r=>r.archetype==='Kitchen').length===${kitchenChance})`),
-    'forced kitchen probability '+kitchenChance+' controls every deeper floor')
+    'forced kitchen probability '+kitchenChance+' controls every generated Ruins floor')
  }
  run('WORLD_GEN_CONFIG.dungeons.dwarvenRuins.kitchenChance=0.35')
  console.log('PASS guaranteed Fort stove and optional Ruins kitchens at 0%, 35%, and 100%')

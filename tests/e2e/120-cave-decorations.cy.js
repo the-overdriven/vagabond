@@ -200,6 +200,28 @@ describe('Decorative caves and deep threat rarity', () => {
               'wall mushrooms never overlap mineral-bearing mine walls')
             continue
           }
+          if (dwarvenRuinsImportedSource(floor)) {
+            const importedWorkshops=props.filter(p=>p.kind==='workshop')
+            check(importedWorkshops.length===1,'one Workshop on the imported DF floor')
+            check(floor.map[importedWorkshops[0].y]?.[importedWorkshops[0].x]==='marble' &&
+              furnitureSiteKeepsRoutes(floor.map,importedWorkshops[0].x,importedWorkshops[0].y),
+              'imported Workshop stands on reachable marble and does not block a passage')
+            const excluded=dwarvenObjectPlacementExclusions(floor)
+            const buffer=dwarvenDoorwayBuffer(floor)
+            check([...props,...groundItems.filter(g=>g.level===level)].every(p=>
+              !excluded.has(keyXY(p.x,p.y))), 'imported props and loot leave doorways clear')
+            for(const stove of groundItems.filter(g=>g.level===level&&g.kind==='dwarvenstove')){
+              check(dwarvenWallAdjacent(floor.map,stove.x,stove.y)&&!buffer.has(keyXY(stove.x,stove.y)),
+                'imported stove stands against a solid wall away from doorways')
+            }
+            check(props.filter(p=>p.kind==='alcohol-barrel').length>=decorCfg.dwarfBarrelsPerFloor,
+              'imported floor has at least two ale barrels')
+            check(props.filter(p=>p.kind==='dwarven-wall-relief').length>=decorCfg.dwarfReliefsPerFloor,
+              'imported floor has at least two wall reliefs')
+            check(props.filter(p=>p.kind==='dwarven-wall-torch').length>=1,
+              'imported floor has wall torches')
+            continue
+          }
           const workshops=props.filter(p=>p.kind==='workshop')
           check(workshops.length===1,'one Workshop per inhabited dwarven floor')
           check(furnitureSiteKeepsRoutes(floor.map,workshops[0].x,workshops[0].y),'Workshop does not block a passage')

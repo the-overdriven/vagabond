@@ -73,6 +73,7 @@ const {run,context}=require('./helpers/node-game-runtime.cjs')
        throw Error('ordinary door and lock rates must be 90% and 5%')
      for(const [i,floor] of deepLevels.entries()) {
        if(!['dwarvenFort','dwarvenRuins'].includes(floor.kind))continue
+       if(dwarvenRuinsImportedSource(floor))continue
        const floorZ=chainZForDepth(i+2), buffer=dwarvenDoorwayBuffer(floor)
        const props=caveDecorations.filter(p=>p.level===floorZ&&['workshop','alcohol-barrel'].includes(p.kind))
        const excluded=dwarvenObjectPlacementExclusions(floor)
@@ -92,7 +93,7 @@ const {run,context}=require('./helpers/node-game-runtime.cjs')
            throw Error('stove not against a wall or too near a door')
        }
      }
-     for(const {level:floor} of floors) {
+     for(const {level:floor} of floors.filter(({level})=>!dwarvenRuinsImportedSource(level))) {
        const entry=floor.caves[0].entrances[0]
        const stairRoom=floor.rooms.find(r=>r.archetype==='Stair Hall')
        if(!stairRoom||stairRoom.w>6||stairRoom.h>6)throw Error('oversized descent hall')

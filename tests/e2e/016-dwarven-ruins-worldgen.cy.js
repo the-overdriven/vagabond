@@ -17,7 +17,7 @@ describe('Persistent Dwarven Ruins stratum', () => {
     {seed: 424242, traits: ['underkings_legacy']}
   ]) {
     const traitLabel = fixture.traits.length ? ` with ${fixture.traits.join(', ')}` : ''
-    it(`generates a reachable persistent 3-5 floor chain for seed ${fixture.seed}${traitLabel}`, () => {
+    it(`generates a reachable persistent 4-6 floor chain for seed ${fixture.seed}${traitLabel}`, () => {
       cy.window().then(win => win.eval(`(async () => {
         const check = (ok, msg) => { if (!ok) throw new Error(msg) }
         const seed = ${fixture.seed}
@@ -35,7 +35,11 @@ describe('Persistent Dwarven Ruins stratum', () => {
         await generateNewWorld()
 
         const ruins = deepLevels.filter(level => level.dungeonPackage === 'dwarvenRuins')
-        check(ruins.length >= 3 && ruins.length <= 5, 'Dwarven Ruins floor count is 3-5')
+        const generatedRuins = ruins.filter(level => !level.importedDungeonLevel)
+        check(generatedRuins.length >= 3 && generatedRuins.length <= 5,
+          'Dwarven Ruins contain 3-5 procedurally generated floors')
+        check(ruins.length === generatedRuins.length + 1 && ruins.at(-2).importedDungeonLevel,
+          'the imported DF floor is always the penultimate Ruins floor')
         for (const level of ruins) for (const room of level.rooms.filter(room => room.landmark === 'throneHall'))
           for (const point of Object.values(room.tacticalSlots).flat())
             check(level.map[point.y]?.[point.x] === 'marble', 'Throne Hall guard slots stay clear')
@@ -144,7 +148,7 @@ describe('Persistent Dwarven Ruins stratum', () => {
         const workRoom=finalStairLevel.rooms.find(room=>workStair.x>=room.x&&workStair.x<room.x+room.w &&
           workStair.y>=room.y&&workStair.y<room.y+room.h)
         check(!!workRoom,'sealed stair belongs to a generated room')
-        for(const floor of ruins){
+        for(const floor of generatedRuins){
           const room=floor.rooms.find(r=>r.archetype==='Stair Hall')
           check(room && room.w<=6 && room.h<=6,'down-stair hall has at most a 4x4 interior')
         }
@@ -173,6 +177,48 @@ describe('Persistent Dwarven Ruins stratum', () => {
           check(level.floorCount === ruins.length, 'floor count metadata is stable')
           check(Math.abs(level.progress - expectedProgress) < 1e-12, 'normalized floor progress')
           check(level.caveMaps.length === 1 && level.map === level.caveMaps[0], 'single persistent terrain object')
+          if (level.importedDungeonLevel) {
+            check(up.length === 1 && down.length === 1 && sealed.length === 0,
+              'imported floor exposes exactly one connected entrance and exit')
+            check(level.caves[0].importedDungeonSource?.id === level.importedDungeonSource?.id &&
+              level.caves[0].importedDungeonSource?.file === level.importedDungeonSource?.file,
+              'imported source metadata survives with the level and its cave descriptor')
+            check(level.rooms.length === 0 && level.roomGraph === null &&
+              (level.vaults || []).length === 0 && (level.landmarks || []).length === 0,
+              'imported floor carries no procedural room, vault or landmark metadata')
+            check(Array.isArray(level.traps) && level.traps.length <= 10,
+              'imported floor receives only the configured corridor trap allowance')
+            const inferredDoors = level.importedDungeonSource.doors || []
+            check(inferredDoors.length > 0 &&
+              inferredDoors.every(door => door.leaves.every(leaf => level.map[leaf.y]?.[leaf.x] === 'dwarvendoorclosed')),
+              'the DF exporter has no door objects, so the generator fills its qualifying wall openings')
+            check(positions(level.map, 'dwarvendoorclosed').length ===
+              inferredDoors.reduce((count, door) => count + door.leaves.length, 0),
+              'every inferred door leaf is materialised exactly once')
+            check(['dwarvenbed', 'dwarventable', 'dwarvenshelf', 'dwarvencrate']
+              .every(kind => positions(level.map, kind).length > 0),
+              'imported floor is furnished with beds, tables, shelves and smashable crates')
+            const importedItems = groundItems.filter(item => item.level === z)
+            check(['chest', 'dwarvenstove', 'anvil', 'dwarvenremains', 'skeleton']
+              .every(kind => importedItems.some(item => item.kind === kind)) &&
+              (level.crates || []).length === positions(level.map, 'dwarvencrate').length,
+              'imported floor has treasure, stove, anvil, both remains kinds and initialized crates')
+            const importedDecorations = caveDecorations.filter(prop => prop.level === z)
+            check(['workshop', 'alcohol-barrel', 'dwarven-wall-torch', 'dwarven-wall-relief']
+              .every(kind => importedDecorations.some(prop => prop.kind === kind)),
+              'imported floor receives a workshop, barrels, wall torches and carved reliefs')
+            const importedEntry = level.caves[0].entrances[0], importedExit = level.caves[0].entrances[1]
+            check(DungeonTraps.safeReachable(level.map, importedEntry,
+              new Set(level.traps.map(t => keyXY(t.trigger.x, t.trigger.y)))).has(keyXY(importedExit.x, importedExit.y)),
+              'imported floor keeps a trap-safe route from entry to exit')
+            check(level.importedDungeonSource.crop.w >= 80 &&
+              level.importedDungeonSource.crop.h >= 80,
+              'the DF export keeps its whole reachable hall network rather than a narrow route strip')
+            const previousDown = positions(ruins[i - 1].map, 'dwarvenstairsdown')[0]
+            check(previousDown.x === up[0].x && previousDown.y === up[0].y,
+              'imported entrance shares global X/Y with the preceding floor exit')
+            continue
+          }
           check(Array.isArray(level.rooms) && level.rooms.length >= WORLD_GEN_CONFIG.dungeons.dwarvenRuins.layout.minimumEntranceExitRoomGraphDistance +
             1 + WORLD_GEN_CONFIG.dungeons.dwarvenRuins.layout.optionalBranchCountRange[0],
             'expanded floor retains main route and four or more optional rooms')
@@ -401,7 +447,7 @@ describe('Persistent Dwarven Ruins stratum', () => {
     })
   }
 
-  it('covers fixed 3-, 4-, and 5-floor strata with graph, lift, and final-transition invariants', () => {
+  it('covers fixed 3-, 4-, and 5-generated-floor strata plus the imported level', () => {
     cy.window().then(win => win.eval(`(async () => {
       const check = (ok, msg) => { if (!ok) throw new Error(msg) }
       const cfg = WORLD_GEN_CONFIG.dungeons.dwarvenRuins
@@ -418,14 +464,20 @@ describe('Persistent Dwarven Ruins stratum', () => {
         rngState = WORLD_SEED
         await generateNewWorld()
         const ruins = dungeonPackageLevels('dwarvenRuins')
-        check(ruins.length === fixture.count, 'fixed seed produces requested ' + fixture.count + '-floor stratum')
-        check(ruins.every(({level}) => level.roomGraph.graphDistance >= cfg.layout.minimumEntranceExitRoomGraphDistance),
-          'every forced-count floor satisfies room-graph separation')
+        const generated = ruins.filter(({level}) => !level.importedDungeonLevel)
+        check(generated.length === fixture.count && ruins.length === fixture.count + 1,
+          'fixed seed produces requested ' + fixture.count + ' generated floors plus the imported DF floor')
+        check(generated.every(({level}) => level.roomGraph.graphDistance >= cfg.layout.minimumEntranceExitRoomGraphDistance),
+          'every generated floor satisfies room-graph separation')
+        check(ruins.at(-2).level.importedDungeonLevel,
+          'the extra floor remains penultimate at every forced generated count')
         check(ruins.at(-1).level.map.some(row => row.includes('dwarvenminessealed')),
           'every forced-count stratum ends at the sealed Mines continuation')
         const lift = dungeonShortcutById(cfg.shortcut.id)
         check(!!lift && lift.packageId === 'dwarvenRuins', 'forced-count stratum owns one package-tagged lift shortcut')
-        check(lift.lower.floor >= Math.max(2,Math.ceil(fixture.count*cfg.shortcut.targetFloorProgressRange[0])) && lift.lower.floor <= fixture.count, 'lift target remains inside the configured depth range')
+        check(lift.lower.floor >= Math.max(2,Math.ceil((fixture.count+1)*cfg.shortcut.targetFloorProgressRange[0])) && lift.lower.floor <= fixture.count+1, 'lift target remains inside the configured total-depth range')
+        check(!ruins[lift.lower.floor - 1].level.importedDungeonLevel,
+          'the lift never overwrites the imported floor')
         check(lift.upper.x===lift.lower.x && lift.upper.y===lift.lower.y, 'all generated lifts preserve X/Y')
         for(let z=lift.upper.z-1;z>lift.lower.z;z--)
           check(depthUndergroundMap(chainDepthForZ(z))[lift.upper.y][lift.upper.x]==='dwarvenliftshaft','intermediate floor reserves the enclosed shaft')

@@ -147,7 +147,8 @@ async function trapGenerationChecks(seed=12345,count=3,traits=[]) {
   const ruins=()=>deepLevels.filter(l=>l.dungeonPackage==='dwarvenRuins')
   const summarize=()=>JSON.stringify(ruins().map(l=>({terrain:encodeTileGrid(l.map,'#'),traps:l.traps})))
   const original=summarize()
-  check(ruins().length===count,'requested ruins floor count')
+  check(ruins().length===count+1 && ruins().at(-2).importedDungeonLevel,
+    'requested generated floor count plus the penultimate imported DF floor')
   for(let i=2;i<2+ruins().length;i++){
     const l=deepLevels[i],z=chainZForDepth(i+2),entry=l.caves[0].entrances[0]
     check(l.traps.length>=0&&l.traps.length<=10,'configured trap cap with safe-route fallback')

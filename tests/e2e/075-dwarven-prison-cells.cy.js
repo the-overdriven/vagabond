@@ -23,6 +23,11 @@ describe('Dwarven Ruins populated prison cells', () => {
         for (let i = 0; i < deepLevels.filter(level => level.dungeonPackage === 'dwarvenRuins').length; i++) {
           const level = deepLevels.filter(level => level.dungeonPackage === 'dwarvenRuins')[i]
           const z = chainZForDepth(i + 4)
+          if (level.importedDungeonLevel) {
+            check((level.rooms || []).length === 0 && (level.vaults || []).length === 0,
+              'imported DF floor has no generated prison or other room descriptors')
+            continue
+          }
           const items = groundItems.filter(g => (g.level ?? 0) === z)
           const mobs = enemies.filter(e => e.alive && e.level === z)
           const cells = (level.rooms || []).filter(room => room.archetype === 'Prison')

@@ -890,6 +890,8 @@
       crafting: 'crafting.json',
       mapConfig: 'map_config.json',
       worldGeneration: 'world_generation.json',
+      dwarvenRuinsLevelIndex: 'levels/index.json',
+      dwarvenRuinsSymbolMap: 'levels/symbols.json',
       miningConfig: 'mining_config.json',
       caveSilhouettes: 'cave_silhouettes.json',
       worldTraits: 'world_traits.json',
@@ -993,6 +995,9 @@
     TILE_DESC = content.tiles.tileDesc
     TERRAIN_SPEED = content.tiles.terrainSpeed
     TERRAIN_DEFENSE = content.tiles.terrainDefense
+    await DwarvenRuinsLevels.configureFromIndex(content.dwarvenRuinsLevelIndex,
+      content.dwarvenRuinsSymbolMap,
+      file => readStartupResource('content/levels/' + file, response => response.json()))
     SELL_VALUE_BY_TIER = content.lootTables.sellValues.byTier
     ITEM_BASE_VALUES = content.lootTables.baseValues
     if (!ITEM_BASE_VALUES || Object.values(ITEM_BASE_VALUES).some(v => !Number.isFinite(v) || v < 0) ||
@@ -2428,6 +2433,7 @@
 </script>
 <script src="src/pwaUpdates.js"></script>
 <script src="src/caveSilhouettes.js"></script>
+<script src="src/dfLevels.js"></script>
 <script src="src/worldGen.js"></script>
 <script src="src/tower.js"></script>
 <script src="src/towerMaze.js"></script>

@@ -471,9 +471,14 @@ describe('Dwarven Ruins locks, keys, gates and breaching', () => {
           await generateNewWorld()
 
           const ruinsLevels = deepLevels.filter(level => level.dungeonPackage === 'dwarvenRuins')
-          check(ruinsLevels.length === 3, mode + ': all three forced ruins floors exist')
+          check(ruinsLevels.length === 4 && ruinsLevels.at(-2).importedDungeonLevel,
+            mode + ': three generated Ruins floors plus the penultimate imported DF floor exist')
           for (let i = 0; i < ruinsLevels.length; i++) {
             const level = ruinsLevels[i]
+            if (level.importedDungeonLevel) {
+              check(level.progressionKey == null, mode + ': imported DF floor has no generated progression gate')
+              continue
+            }
             const z = chainZForDepth(i + 4)
             check(level.progressionKey?.mode === mode, mode + ': intact floor uses forced progression-key mode')
             const clearance = activeCfg.traps.spawnClearance

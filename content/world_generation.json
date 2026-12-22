@@ -612,6 +612,9 @@
   "dungeons": {
     "dwarvenRuins": {
       "lockNamespace": "dwarven",
+      "importedLevel": {
+        "enabled": true
+      },
       "kitchenChance": 0.35,
       "levelCountRange": [
         3,

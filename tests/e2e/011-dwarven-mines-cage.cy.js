@@ -21,8 +21,10 @@ describe('Dwarven Mines haulage cage', () => {
 
       const mine=dungeonPackageLevels('dwarvenMines')
       const cage=dwarvenMinesCageShortcut()
-      check(cage && cage.upper.z===-9 && cage.lower.z===mine.at(-1).z,'fixed upper and generated lower endpoints')
-      check(dungeonPackageLevels('dwarvenRuins').at(-1).z===-8,'five Ruins floors transition directly into z:-9')
+      const firstMineZ=dwarvenMinesFirstZ()
+      check(cage && cage.upper.z===firstMineZ && cage.lower.z===mine.at(-1).z,'actual upper and generated lower endpoints')
+      check(dungeonPackageLevels('dwarvenRuins').at(-1).z===-9,'six Ruins floors end at z:-9 after the imported DF floor')
+      check(firstMineZ===-10,'the six-floor Ruins move the first Mine floor down to z:-10')
       check(!cage.unlocked && minePackageConfig().floorCounts.includes(mine.length),'cage starts locked')
       check(mine[0].level.map[cage.upper.y][cage.upper.x]==='minecageupperoff','top sprite is locked')
       check(mine.at(-1).level.map[cage.lower.y][cage.lower.x]==='minecageloweroff','bottom sprite is locked')
@@ -64,7 +66,7 @@ describe('Dwarven Mines haulage cage', () => {
       inspect()
       check(cage.unlocked && turnCount===1 && currentZ===cage.lower.z,'bottom unlock costs one turn without travel')
       check(map[player.y][player.x]==='minecageloweron','unlocked lower tile changes')
-      check(depthUndergroundMap(9)[cage.upper.y][cage.upper.x]==='minecageupperon','unlocked upper tile changes')
+      check(depthUndergroundMap(Math.abs(firstMineZ))[cage.upper.y][cage.upper.x]==='minecageupperon','unlocked upper tile changes')
       check(RENDER_STYLE.terrainTiles.minecageupperon.image==='img/tiles/haulage-cage-upper.png' &&
         RENDER_STYLE.terrainTiles.minecageloweron.image==='img/tiles/haulage-cage-lower.png',
         'unlocked positions show different supplied graphics')
@@ -81,7 +83,7 @@ describe('Dwarven Mines haulage cage', () => {
         'rope shaft tiles remain aligned after restoring the saved world')
       const beforeTravel=turnCount
       inspect()
-      check(currentZ===-9 && turnCount===beforeTravel,'lower cage skips all intermediate mine floors')
+      check(currentZ===firstMineZ && turnCount===beforeTravel,'lower cage skips all intermediate mine floors')
       const t=ENEMY_TEMPLATE_BY_NAME['Giant Rat']
       const blocker=addEnemy({...t,x:cage.lower.x,y:cage.lower.y,level:cage.lower.z,levelKind:'chain',alive:true,hp:t.hp,maxHp:t.hp})
       const rngBeforeTravel=rngState

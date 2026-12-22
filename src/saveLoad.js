@@ -138,6 +138,8 @@ function buildSaveObject() {
       mineMineralBudget: lvl.mineMineralBudget ?? null,
       caveMaps: lvl.caveMaps.map(cm => cm ? encodeTileGrid(cm, '#') : null),
       dungeonPackage: lvl.dungeonPackage || lvl.caves?.[0]?.dungeonPackage || null,
+      importedDungeonLevel: !!lvl.importedDungeonLevel,
+      importedDungeonSource: structuredClone(lvl.importedDungeonSource || null),
       traps: structuredClone(lvl.traps || []),
       hazards: structuredClone(lvl.hazards || []),
       treasureLevers: structuredClone(lvl.treasureLevers || []),
@@ -922,6 +924,8 @@ function loadGameFromObject(data, opts = {}) {
       discovered: lvlDiscovered,
       kind: lvlData.kind || (isDwarvenRuins ? 'dwarvenRuins' : isMine ? 'dwarvenMines' : levelIndex === 1 ? 'dwarvenFort' : 'caves'),
       dungeonPackage: lvlData.dungeonPackage || lvlCaves[0]?.dungeonPackage || null,
+      importedDungeonLevel: !!lvlData.importedDungeonLevel,
+      importedDungeonSource: structuredClone(lvlData.importedDungeonSource || null),
       mineUpstairs: structuredClone(lvlData.mineUpstairs || null),
       mineDownstairs: structuredClone(lvlData.mineDownstairs || null),
       mineCagePad: structuredClone(lvlData.mineCagePad || null),
@@ -945,6 +949,46 @@ function loadGameFromObject(data, opts = {}) {
       ...(dungeonFloor !== null ? {dungeonFloor, floorCount, progress} : {})
     }
   })
+
+  // Older imported Ruins saves inferred doors with the obsolete, stricter
+  // rule. Add missing doors in place while preserving every opened/breached
+  // door and every other terrain change already recorded in the save.
+  if (typeof DwarvenRuinsLevels !== 'undefined')
+    for (let levelIndex = 0; levelIndex < deepLevels.length; levelIndex++) {
+      const level = deepLevels[levelIndex]
+      DwarvenRuinsLevels.repairPassages(level)
+      DwarvenRuinsLevels.repairFortifications(level)
+      if (level.importedDungeonLevel) {
+        const meta = level.importedDungeonSource, entrances = level.caves?.[0]?.entrances || []
+        // Saves written while carved passages still used walkable marble
+        // centres are migrated to the complete rubble collapse now.
+        if (meta?.carvedPassage?.length && entrances.length === 2) {
+          const sdx = meta.exit.x - meta.entry.x, sdy = meta.exit.y - meta.entry.y
+          const wdx = entrances[1].x - entrances[0].x, wdy = entrances[1].y - entrances[0].y
+          let turns = -1
+          for (let t = 0; t < 4; t++) {
+            const rx = t === 0 ? sdx : t === 1 ? -sdy : t === 2 ? -sdx : sdy
+            const ry = t === 0 ? sdy : t === 1 ? sdx : t === 2 ? -sdy : -sdx
+            if (rx === wdx && ry === wdy) { turns = t; break }
+          }
+          if (turns >= 0) for (const p of meta.carvedPassage) {
+            const dx = p.x - meta.entry.x, dy = p.y - meta.entry.y
+            const rx = turns === 0 ? dx : turns === 1 ? -dy : turns === 2 ? -dx : dy
+            const ry = turns === 0 ? dy : turns === 1 ? dx : turns === 2 ? -dy : -dx
+            const wx = entrances[0].x + rx, wy = entrances[0].y + ry
+            if (level.map[wy]?.[wx] === 'marble') level.map[wy][wx] = 'dwarvenrubble'
+          }
+        }
+        // Run door inference after all terrain repairs: add doorway panels
+        // that now qualify and remove old dead-end doors with solid wall on
+        // one side (or with a flanking wall surrounded on the wrong sides).
+        DwarvenRuinsLevels.repairDoors(level)
+        const z = chainZForDepth(levelIndex + 2)
+        for (let y = 0; y < level.map.length; y++) for (let x = 0; x < level.map[y].length; x++)
+          if (level.map[y][x] === 'dwarvenrubble')
+            tileUnderlays[tileUnderlayKey(x, y, z)] = 'marble'
+      }
+    }
 
   dungeonShortcuts = structuredClone(data.dungeonShortcuts)
 

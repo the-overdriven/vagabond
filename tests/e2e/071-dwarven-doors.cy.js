@@ -32,6 +32,7 @@ describe('Dwarven Ruins ordinary doors', () => {
       let galleryEndDoors = 0
       for (let floorIndex = 0; floorIndex < ruins.length; floorIndex++) {
         const level = ruins[floorIndex]
+        if (level.importedDungeonLevel) continue
         const grid = level.map
         const floorZ = chainZForDepth(floorIndex+4)
         const keySpots = [...(level.ordinaryKeys || []),

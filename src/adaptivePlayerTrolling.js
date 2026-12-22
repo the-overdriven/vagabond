@@ -3657,7 +3657,7 @@ const AdaptivePlayerTrolling = (() => {
       const encounterCfg=packageId ? dungeonPackageConfig(packageId)?.encounters : null
       if (packageId==='dwarvenMines' && encounterCfg) {
         // Mines use floor-indexed species groups, not the ruins' tier minima.
-        const firstZ=dungeonPackageConfig(packageId).firstZ
+        const firstZ=dwarvenMinesFirstZ()
         const floorIndex=firstZ-currentZ
         const weights=encounterCfg.groupWeights?.[floorIndex] || []
         const groups=['early','middle','late']

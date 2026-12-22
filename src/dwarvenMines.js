@@ -11,6 +11,14 @@ function dwarvenMinesCageShortcut() {
   return dungeonShortcutById(id)
 }
 
+// Mines normally start at z:-9. A six-floor Ruins stratum ends at z:-9, so
+// that world pushes its Mines one level deeper instead of overwriting the
+// last Ruins floor. Existing shorter Ruins strata keep the fixed -9.
+function dwarvenMinesFirstZ() {
+  const lastRuins=dungeonPackageLevels('dwarvenRuins').at(-1)
+  return Math.min(minePackageConfig()?.firstZ ?? -9,(lastRuins?.z ?? -2)-1)
+}
+
 function mineUnusedChainLevel() {
   const cm = blankCaveMap()
   return {
@@ -282,11 +290,12 @@ function placeDwarvenMinePickaxe(ruins) {
   const reachable=dungeonWalkDistances(level.map,start)
   const blocked=new Set(groundItems.filter(g=>g.level===z).map(g=>keyXY(g.x,g.y)))
   const stairs=new Set((level.caves[0]?.entrances||[]).map(p=>keyXY(p.x,p.y)))
+  const doorBuffer=dwarvenDoorwayBuffer(level)
   const available=[]
   for(let y=1;y<MAP_H-1;y++)for(let x=1;x<MAP_W-1;x++){
     const key=keyXY(x,y)
     if(level.map[y][x]!=='marble'||blocked.has(key)||stairs.has(key)||!reachable.has(key)||
-      !DungeonTraps.safeSpawn(x,y,z,'chain'))continue
+      doorBuffer.has(key)||!DungeonTraps.safeSpawn(x,y,z,'chain'))continue
     if(Math.max(Math.abs(x-start.x),Math.abs(y-start.y))<6)continue
     available.push({x,y})
   }
@@ -305,10 +314,11 @@ function buildDwarvenMinesStratum() {
   const last=ruins[ruins.length-1]
   const sealed=last&&minePlacedStair(last.level,'dwarvenminessealed')
   if(!sealed)return false
+  const firstZ=Math.min(cfg.firstZ,last.z-1)
   const count=pickWeighted(cfg.floorCounts.map((n,i)=>({n,weight:cfg.floorCountWeights[i]})),e=>e.weight).n
   // Mine depths are reserved in the global chain; do not overwrite an
   // existing dungeon if another package is ever added at these depths.
-  if(deepLevels.length>Math.abs(cfg.firstZ)-2)return false
+  if(deepLevels.length>Math.abs(firstZ)-2)return false
   const mine=[]
   for(let index=0;index<count;index++){
     let level=null
@@ -321,22 +331,22 @@ function buildDwarvenMinesStratum() {
   if(!mineAlignCageShaft(mine))return false
   if(!mineFloodSideChambers(mine))return false
   Mining.generate(mine)
-  // The Ruins jump to the fixed first mine depth from their actual final floor.
-  while(deepLevels.length<Math.abs(cfg.firstZ)-2)deepLevels.push(mineUnusedChainLevel())
+  // The Ruins jump to the first mine depth from their actual final floor.
+  while(deepLevels.length<Math.abs(firstZ)-2)deepLevels.push(mineUnusedChainLevel())
   for(const level of mine)deepLevels.push(level)
-  last.level.mineTransitions={...(last.level.mineTransitions||{}),down:{z:cfg.firstZ,...sealed}}
+  last.level.mineTransitions={...(last.level.mineTransitions||{}),down:{z:firstZ,...sealed}}
   mine[0].mineTransitions.up={z:last.z,...sealed}
   for(let index=1;index<count;index++){
     const above=mine[index-1],below=mine[index]
-    const aboveZ=cfg.firstZ-index+1,belowZ=cfg.firstZ-index
+    const aboveZ=firstZ-index+1,belowZ=firstZ-index
     above.mineTransitions.down={z:belowZ,...above.mineDownstairs}
     below.mineTransitions.up={z:aboveZ,...below.mineUpstairs}
   }
   const upper=mine[0].mineCagePad,lower=mine[count-1].mineCagePad
   dungeonShortcuts.push({
     id:cfg.shortcut.id,packageId:'dwarvenMines',kind:'haulageCage',unlocked:false,
-    upper:{floor:1,z:cfg.firstZ,x:upper.x,y:upper.y},
-    lower:{floor:count,z:cfg.firstZ-count+1,x:lower.x,y:lower.y}
+    upper:{floor:1,z:firstZ,x:upper.x,y:upper.y},
+    lower:{floor:count,z:firstZ-count+1,x:lower.x,y:lower.y}
   })
   return placeDwarvenMinePickaxe(ruins)
 }

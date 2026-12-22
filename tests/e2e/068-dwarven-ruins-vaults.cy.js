@@ -52,7 +52,8 @@ describe('Dwarven Ruins rooms, vaults, and tactical encounters', () => {
         await generateNewWorld()
 
         const ruins = deepLevels.filter(level => level.dungeonPackage === 'dwarvenRuins')
-        check(ruins.length === fixture.count, 'forced fixture floor count generated')
+        check(ruins.length === fixture.count + 1 && ruins.at(-2).importedDungeonLevel,
+          'forced generated floor count plus the penultimate imported DF floor')
         const ruinsZs = new Set(ruins.map((_, i) => chainZForDepth(i + 4)))
         const towerStoves = groundItems.filter(g => g.kind === 'dwarvenstove' && g.levelKind === 'tower')
         check(towerStoves.length <= 1 &&
@@ -69,13 +70,24 @@ describe('Dwarven Ruins rooms, vaults, and tactical encounters', () => {
           const rooms = level.rooms || []
           const kitchens = rooms.filter(room => room.archetype === 'Kitchen')
           const stoves = groundItems.filter(g => g.kind === 'dwarvenstove' && g.level === z)
-          check(kitchens.length <= 1 && kitchens.length === stoves.length &&
-            stoves.every(stove => kitchens[0]?.id === stove.dungeonRoomId),
-            'Ruins floors have zero or one kitchen with exactly one corresponding stove')
           const vaults = level.vaults || []
           const mobs = enemies.filter(e => e.alive && (e.level ?? 0) === z)
           const decorativeRemains = groundItems.filter(g => g.level === z && g.kind === 'dwarvenremains')
           const ambientSkeletons = groundItems.filter(g => g.level === z && g.kind === 'skeleton' && !g.dungeonKey)
+          if (level.importedDungeonLevel) {
+            check(rooms.length === 0 && vaults.length === 0,
+              'imported DF floor keeps room and vault generation out of its layout')
+            check(stoves.length >= 1, 'imported floor is dressed with a cooking stove without a room descriptor')
+            const supplies = groundItems.filter(g => g.level === z && g.fortSupply)
+            check(supplies.length >= 1 && supplies.length <= 2 && supplies.every(g => g.kind === 'potion'),
+              'imported floor receives its loose Life Potions')
+            check((level.encounterFamilies || []).length >= 2 && (level.encounterFamilies || []).length <= 4,
+              'imported floor still selects two to four encounter families')
+            continue
+          }
+          check(kitchens.length <= 1 && kitchens.length === stoves.length &&
+            stoves.every(stove => kitchens[0]?.id === stove.dungeonRoomId),
+            'generated Ruins floors have zero or one kitchen with exactly one corresponding stove')
           const remainsBaseMin = cfg.story.remainsPerFloorRange[0]
           const remainsProgress = dungeonProgressMultiplier(cfg.story.remainsProgressMultiplierRange, level.progress, 1)
           const remainsMultiplier = level.progress >= 1

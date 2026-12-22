@@ -41,7 +41,9 @@ describe('Dwarven Ruins shortcut lift', () => {
       const upperReachable = dungeonWalkDistances(deepLevels[2].map, deepLevels[2].caves[0].entrances[0])
       check(upperReachable.has(keyXY(lift.upper.x, lift.upper.y)),
         'D1 platform stays on the entrance side of intact locks')
-      check(lift.lower.floor >= 3 && lift.lower.floor <= 5, 'five-floor target is chosen from D3-D5')
+      check(lift.lower.floor >= 3 && lift.lower.floor <= 6, 'six-floor target is chosen from D3-D6')
+      check(!dungeonPackageLevels('dwarvenRuins')[lift.lower.floor - 1].level.importedDungeonLevel,
+        'the imported DF floor is never overwritten by a lift endpoint')
       check(lift.lower.z === chainZForDepth(lift.lower.floor + 3), 'lower floor z matches floor metadata')
       check(lift.upper.x === lift.lower.x && lift.upper.y === lift.lower.y, 'platforms share global X/Y')
       for(let z=lift.upper.z-1;z>lift.lower.z;z--)

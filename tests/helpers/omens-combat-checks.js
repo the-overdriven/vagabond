@@ -323,7 +323,7 @@ async function omensCombatChecks(fixture) {
     check(!!site,'fixture has a tower floor');Object.assign(player,site)
     habitatOptions=ArtifactOmens.wheelOutcomes().summons
     check(habitatOptions.length>0&&habitatOptions.every(o=>towerEncounterRoster(2).includes(o.template.name)&&o.spots.every(p=>towerInterior(p.x,p.y))),'tower wheel cannot pick a surface species or tile')
-    wheelSetup();const cfg=minePackageConfig();currentZ=cfg.firstZ-1;currentCave=-1
+    wheelSetup();const cfg=minePackageConfig();currentZ=dwarvenMinesFirstZ()-1;currentCave=-1
     map=Array.from({length:MAP_H},()=>Array(MAP_W).fill('cavewall'))
     for(let y=38;y<=42;y++)for(let x=38;x<=42;x++)map[y][x]='cavefloor2'
     deepLevels[chainDepthForZ(currentZ)-2]={map,caves:[],dungeonPackage:'dwarvenMines'}

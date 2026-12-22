@@ -645,7 +645,7 @@ const ArtifactOmens = (() => {
       candidates=candidates.filter(t=>currentZ===-1?(shallow.has(t.name)||enemyBiomes(t).includes('cave')):
         ecosystem.allowedSpecies.includes(t.name)&&!ecosystem.excludedSpecies.includes(t.name))
     } else if (habitat==='dwarvenMines') {
-      const cfg=minePackageConfig(),ec=cfg.encounters,index=cfg.firstZ-currentZ
+      const cfg=minePackageConfig(),ec=cfg.encounters,index=dwarvenMinesFirstZ()-currentZ
       const names=index===0?[...ec.respiteSpecies,'Giant Spider']:[...(ec.deeperRespiteSpecies||[]),
         ...['early','middle','late'].flatMap((key,i)=>ec.groupWeights[index]?.[i]>0?ec.groups[key]:[])]
       // Xibal's ordinary mine spawn requires flooded terrain; the wheel

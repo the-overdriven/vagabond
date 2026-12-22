@@ -98,7 +98,7 @@ Caves descend beneath the surface into dark chambers and passages. Deeper cavern
 The Dwarven Fort is an underground stronghold reached through a gate on the surface. Its marble floors, columns, statues, rubble, anvil, wheelbarrow and enormous gold coin testify to dwarven craftsmanship. Ghosts haunt the complex.
 
 ## Dwarven Ruins
-Beneath the Fort lie extensive ruined halls, corridors, vaults and a throne hall. Collapsed masonry, ancient defenses and dangerous inhabitants make the ruins hazardous. The ruins lead toward the old mining complex.
+Beneath the Fort lie extensive ruined halls, corridors, vaults and a throne hall. Collapsed masonry, ancient defenses and dangerous inhabitants make the ruins hazardous. Just before the throne hall, some of the deepest halls preserve fragments of older dwarf-fortress layouts, with old stairways cut short and corridors ending in raw stone. The ruins lead toward the old mining complex.
 
 ## Dwarven Mines
 The mines extend deep beneath the ruins. Their narrow excavated passages, rough stairs, mineral seams, boulders and rubble distinguish them from the marble halls above. Crystals and other minerals remain in the rock. Dangerous creatures inhabit the deeper workings.

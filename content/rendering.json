@@ -1537,6 +1537,11 @@
       "baseTileKey": "marble",
       "scale": 1
     },
+    "dwarvenfortification": {
+      "image": "img/tiles/tower-battlement.png",
+      "baseTileKey": "marble",
+      "scale": 1
+    },
     "dwarvenspikes": {
       "image": "img/tiles/dwarven-floor-trap-0.png",
       "activeImage": "img/tiles/dwarven-floor-trap-1.png",

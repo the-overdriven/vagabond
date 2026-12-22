@@ -28,7 +28,7 @@ describe('Guaranteed Dwarven Throne Hall geometry', () => {
         await generateNewWorld()
 
         const ruins = deepLevels.filter(level => level.dungeonPackage === 'dwarvenRuins')
-        check(ruins.length >= 3 && ruins.length <= 5, 'supported ruins floor count')
+        check(ruins.length >= 4 && ruins.length <= 6, 'supported total ruins floor count')
         ruins.slice(0, -1).forEach(level => {
           check(!(level.landmarks || []).length, 'no landmark outside the final Ruins floor')
         })

@@ -30,7 +30,8 @@ describe('Mine-only encounters and darkness', () => {
       check(cfg.encounters.guaranteeEachSpecies && names.length===19 && new Set(names).size===19,
         'all 19 unique species have a guaranteed encounter')
       const mine=dungeonPackageLevels('dwarvenMines')
-      const monsters=enemies.filter(e=>e.alive && e.level<=-9 && names.includes(e.baseName) && e.levelKind==='chain')
+      const firstMineZ=dwarvenMinesFirstZ()
+      const monsters=enemies.filter(e=>e.alive && e.level<=firstMineZ && names.includes(e.baseName) && e.levelKind==='chain')
       check(monsters.filter(e=>e.humanoid).every(e=>
         ['Wyrdhag','Naledi','Troglodyte','Cave Troll'].includes(e.baseName)),
         'only the four humanoid mine species can receive ordinary equipment')
@@ -53,7 +54,7 @@ describe('Mine-only encounters and darkness', () => {
       check(RENDER_STYLE.terrainTiles.minestairsup.baseTileKey==='cavefloorBrown' &&
         RENDER_STYLE.terrainTiles.minestairsdown.baseTileKey==='cavefloorBrown',
         'stair sprites sit on the same brown cave floor as the mine')
-      const respite=enemies.filter(e=>e.alive&&e.level===-9)
+      const respite=enemies.filter(e=>e.alive&&e.level===firstMineZ)
       check(respite.length>0 && respite.every(e=>['Giant Rat','Giant Bat','Scarab','Giant Spider'].includes(e.baseName)),
         'first floor is a respite with ordinary weak fauna')
       check(respite.filter(e=>e.baseName==='Giant Spider').length<=1,'respite has no spider packs')
@@ -470,7 +471,7 @@ describe('Mine-only encounters and darkness', () => {
       check(seam,'obvious mineable wall has a traversable approach')
       const from=[[0,-1],[1,0],[0,1],[-1,0]].map(([dx,dy])=>({x:seam.x+dx,y:seam.y+dy}))
         .find(p=>reachable.has(keyXY(p.x,p.y)))
-      enemies=enemies.filter(e=>e.level!==-9) // isolate the mining turn path from ordinary combat
+      enemies=enemies.filter(e=>e.level!==firstMineZ) // isolate the mining turn path from ordinary combat
       player.x=from.x;player.y=from.y
       player.miningTutorialSeen=false
       addInventoryItem('pickaxe')

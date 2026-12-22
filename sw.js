@@ -3,7 +3,7 @@
 const CACHE_PREFIX = 'vagabond-';
 const RELEASE = new URL(self.location.href).searchParams.get('release');
 const RELEASE_ID = /^[a-f0-9]{40}$/i.test(RELEASE || '') ? RELEASE : null;
-const CACHE_REVISION = 216;
+const CACHE_REVISION = 228;
 const CACHE_VERSION = CACHE_PREFIX + (RELEASE_ID || 'local-' + CACHE_REVISION);
 const PRECACHE = CACHE_VERSION + '-precache';
 const RUNTIME = CACHE_VERSION + '-runtime';
@@ -285,6 +285,21 @@ function requiredFiles(html) {
   return [...files];
 }
 
+// The imported DF level documents are data dependencies listed by the
+// checked-in level catalog rather than literal filenames in index.html.
+async function importedLevelFiles(signal) {
+  const res = await checkedResponse('./content/levels/index.json', signal);
+  const catalog = await res.json();
+  const files = [];
+  for (const entry of Array.isArray(catalog?.levels) ? catalog.levels : []) {
+    const file = entry?.file;
+    if (typeof file !== 'string' || !file || /[\\?#\0]/.test(file) || file.startsWith('/') ||
+        file.split('/').some(part => !part || part === '.' || part === '..')) continue;
+    files.push('./content/levels/' + file);
+  }
+  return files;
+}
+
 async function pool(values, fn) {
   let next = 0;
   await Promise.all(Array.from({length: Math.min(8, values.length)}, async () => {
@@ -302,6 +317,8 @@ async function installRelease() {
     const response = await checkedResponse('./index.html', controller.signal);
     const html = await response.clone().text();
     const core = requiredFiles(html);
+    for (const path of await importedLevelFiles(controller.signal))
+      if (!core.includes(path)) core.push(path);
     await cache.put(shell, response);
     await pool(core, async path => {
       const res = await checkedResponse(path, controller.signal);

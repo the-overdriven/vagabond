@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "description": "Decoded Dwarf Fortress exports used for the imported Dwarven Ruins floor. Each world chooses one of these levels with its own seeded RNG.",
+  "symbols": "symbols.json",
+  "levels": [
+    {
+      "id": "dorenrazot-z8.json",
+      "name": "dorenrazot-z8.json",
+      "file": "dorenrazot-z8.json"
+    }
+  ]
+}

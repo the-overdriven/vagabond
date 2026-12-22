@@ -47,6 +47,7 @@ function worker() {
       const file = decodeURIComponent(url.pathname.slice('/vagabond/'.length))
       if (state.missing === file || !fs.existsSync(path.join(root, file))) return new Response('', {status: 404})
       if (file === 'index.html') return new Response(fs.readFileSync(path.join(root, file), 'utf8'))
+      if (file === 'content/levels/index.json') return new Response(fs.readFileSync(path.join(root, file), 'utf8'))
       return new Response('current:' + file)
     }
   })
@@ -96,9 +97,12 @@ function page(current, deployed, online = true) {
   await w.event('install')
   const current = await w.caches.open('vagabond-' + release + '-precache')
   assert.match(await (await current.match(base + 'index.html')).text(), /pwaUpdates/)
+  const levelCatalog = JSON.parse(fs.readFileSync(path.join(root, 'content/levels/index.json'), 'utf8'))
   for (const file of ['src/wrestler.js', 'src/monsterStatuses.js', 'src/playerStatus.js',
     'src/rareFlee.js', 'src/pwaUpdates.js', 'src/spellScrolls.js', 'content/artifact_nouns.json',
     'content/races.json', 'content/player_visuals.json', 'content/loot_tables.json',
+    'content/levels/index.json', 'content/levels/symbols.json',
+    ...levelCatalog.levels.map(entry => 'content/levels/' + entry.file),
     fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/href="(css\/style\.css[^"]*)"/)[1]]) {
     assert.ok(await current.match(base + file), file + ' required offline')
   }

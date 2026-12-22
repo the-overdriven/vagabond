@@ -682,6 +682,14 @@
       "projectileBlock": false,
       "blocksSight": false
     },
+    "dwarvenfortification": {
+      "ch": "╬",
+      "color": "#999999",
+      "bg": "#302d2a",
+      "walk": false,
+      "projectileBlock": false,
+      "blocksSight": false
+    },
     "dwarvenspikes": {
       "ch": "^",
       "color": "#ceae79",
@@ -912,6 +920,7 @@
     "dwarvencrate": "╖",
     "dwarvencratepieces": "╚",
     "dwarvenprisonbars": "╘",
+    "dwarvenfortification": "Θ",
     "dwarvenspikes": "┰",
     "dwarvenpressureplate": "┱",
     "dwarvenarrowwall": "┲",
@@ -1024,6 +1033,7 @@
     "dwarvencrate": "a reinforced storage crate too heavy to shift",
     "dwarvencratepieces": "broken boards and iron bands from a smashed dwarven crate",
     "dwarvenprisonbars": "iron prison bars dividing the old cell block",
+    "dwarvenfortification": "dwarven arrow loops cut through the old stone; they stop movement but leave sight and missile lanes open",
     "dwarvenspikes": "small holes in the marble conceal reusable spikes; any creature stepping here triggers them",
     "dwarvenpressureplate": "a hidden pressure plate connected to wall arrow slits; any creature stepping here fires the mechanism",
     "dwarvenarrowwall": "arrow slits cut into the dwarven wall; a nearby pressure plate fires down their lane",

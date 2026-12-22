@@ -304,7 +304,8 @@ describe('Dwarven Ruins encounter progression', () => {
 
         const cfg = WORLD_GEN_CONFIG.dungeons.dwarvenRuins.encounters
         const ruins = deepLevels.filter(level => level.dungeonPackage === 'dwarvenRuins')
-        check(ruins.length === fixture.count, 'configured floor count generated')
+        check(ruins.length === fixture.count + 1 && ruins.at(-2).importedDungeonLevel,
+          'configured generated floor count plus the penultimate imported DF floor')
         for (let i = 0; i < ruins.length; i++) {
           const level = ruins[i]
           const z = chainZForDepth(i + 4)

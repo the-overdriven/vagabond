@@ -1917,26 +1917,96 @@ descriptors on z:-1 or z:-2; the normal caves on those depths keep only their
 own passages.
 
 Every generated world also places one dedicated dwarven descent on a distant,
-reachable marble tile inside D0. It leads into a persistent **3–5-floor**
-Dwarven Ruins stratum generated at the same time as the world. The new floors
-continue the generic depth chain from **z:-4** downward: three floors end at
-z:-6 and five floors end at z:-8. Each intermediate floor has one dedicated
-up stair and one dedicated down stair; the coordinates match across adjacent
-levels so changing depth does not move the player laterally. The final floor
-replaces its down stair with the visible **Collapsed Mine Stairway** toward
-the future Deep Mines. A cave-in blocks descent; inspecting it describes the
-ruined passage without changing level.
+reachable marble tile inside D0. It leads into a persistent Dwarven Ruins
+stratum generated at the same time as the world: **3–5 procedurally generated
+floors plus one imported Dwarf Fortress floor**, for **4–6 total floors**. The
+extra floor is always the **penultimate** Ruins floor. Floors continue the
+generic depth chain from **z:-4** downward; the largest result ends at z:-9.
+Each floor has one dedicated up stair and one dedicated down stair; the
+coordinates match across adjacent levels, so changing depth never moves the
+player laterally. The final generated floor replaces its down stair with the
+visible **Collapsed Mine Stairway** toward the Deep Mines. A cave-in blocks
+descent; inspecting it describes the ruined passage without changing level.
 
-The stratum length and every layout decision use the seeded game RNG. Floor
-metadata includes its 1-based dungeon floor, total floor count, and normalized
-progress:
+### Imported DF floor
+
+`content/levels/index.json` lists decoded exports from the user's Dwarf
+Fortress game; `content/levels/symbols.json` maps each Unicode glyph to a
+Vagabond tile id. Each world uses its seeded RNG to choose one listed level,
+one of eight rotations/reflections, and a connected entry-to-exit stair pair.
+The entry absorbs the previous floor's exit X/Y. Only that pair becomes live
+`dwarvenstairsup` / `dwarvenstairsdown`; every other exported stair glyph is
+flattened to `marble`. A full 3×3 marble landing and a 28-step walkable route
+between the pair are required.
+
+The export is treated as a sketch, not pasted 1:1. The generator selects an
+entry-to-exit route, then cuts a rectangular window around the entire walkable
+component reachable from the entry, with a random 2–6-tile margin. This keeps
+connected halls and side branches together instead of reducing the export to
+a narrow route strip; disconnected margins and surface strips outside the
+window become solid world rock. Imported shapes are converted by the symbol
+map (`█` → `dwarvenwall`, `·` → `marble`, `╬` → `dwarvenfortification`, and so
+on). `dwarvenfortification` blocks movement but allows sight and projectiles.
+
+The DF exporter records only terrain, never door objects. The generator
+therefore fills every qualifying opening in a wall: an opening of one field
+receives a single leaf and a two-field opening a paired set. The wall must
+continue collinearly on both sides of the opening. Each leaf needs open
+floor immediately on both sides, and both immediate flanking wall cells must
+be exposed to open floor on both sides and have at least **three open
+neighbours** in their eight-tile neighbourhood, and each must touch another
+wall cell in one of its four cardinal directions. This rejects corridor side
+walls, which are open only towards the corridor, and free-standing wall stubs
+with a door in the middle. Inferred doors are closed
+but unlocked (`dwarvendoorclosed`), never require keys and keep a 3×3 stair
+landing clear. The number of doors is entirely geometry-driven; the layout
+pass reserves three tiles beside each leaf and flanking wall cell so later
+furniture or Geomancy boulders cannot close the approach. If a sketch
+contains no qualifying wall opening, it becomes a doorless Ruins floor
+rather than a rejected world. Loading an older imported-floor save re-runs
+the rule, fills missing marble leaves, and turns existing doors that no longer
+qualify back into solid wall; valid closed, open, locked or breached doors are
+preserved. Within the crop, disconnected walkable
+components of four or more tiles are joined by carving the shortest tunnel
+through walls from the stair component. The whole carved path and some
+adjacent wall cells become blocking `dwarvenrubble`, with a `marble` floor
+underlay so their background is the real floor and a pickaxe can clear every
+tile. Doors, stairs and walls immediately beside doors are not cut. Loading an
+older save performs the same connection repair without disturbing existing
+door states, and migrates marble-centred tunnels from older versions to full
+rubble; already-carved rubble counts as a potential connection, making the
+repair idempotent. A `dwarvenfortification` survives only when the tiles
+directly opposite each other across it (north/south or east/west) are both
+walkable floors; otherwise it is converted to `dwarvenwall`. This runs after
+carving and before furnishing, and again for older saves during loading.
+
+Because the export has no object layer either, the imported floor is dressed
+with the same kinds of fittings found in procedural Ruins rooms. Reachable
+marble chambers receive up to two beds, tables, bookshelves and smashable
+crates; the shared crate initializer assigns their HP and loot. The floor
+also gets one stove, one anvil, **2–4** ordinary chests and loose gems,
+**3–5** dwarven remains and **3–5** searchable skeletons. The decoration pass
+adds a workshop, ale barrels, wall reliefs and up to eight wall torches.
+Furniture keeps local routes connected, avoids stair landings and doorways,
+and leaves the three open tiles beyond each door empty.
+
+The imported floor still has no procedural room descriptors, room graph,
+vaults, throne hall, progression gate, lift endpoint, gas chamber or Crusher.
+It still receives normal encounters, patrols, traps, life potions and
+eligible webs. The source id, crop, orientation, endpoints, inferred doors
+and dressing use level/cave, ground-item and decoration state and persist
+through saves and replay.
+
+The generated floor count and every procedural layout decision use the seeded
+game RNG. Floor metadata includes its 1-based dungeon floor, total floor count
+(including the imported floor), and normalized progress:
 
 ```text
 progress = floorIndex / (floorCount - 1)
 ```
 
 where `floorIndex` is zero-based inside the Ruins. This gives 0 on the first
-floor and 1 on the final floor for 3-, 4-, and 5-floor strata alike. After room
+floor and 1 on the final floor for 4-, 5-, and 6-floor strata alike. After room
 rectangles are positioned, the generator builds a **room graph before carving
 corridors**. The graph chooses the entrance, main route, exit, **4–6 optional
 branch rooms**, and up to two seeded loop edges (`loopProbability: 0.18`). Only
@@ -2108,11 +2178,12 @@ consumed keys exactly. No additional save-schema field is required for locks.
 The Ruins stratum also contains one permanent **shortcut lift**. Its upper
 platform is on D1, is guaranteed reachable from the D1 entrance with all locks
 still closed, and begins unpowered. The deeper endpoint is selected with seeded
-RNG from the configured normalized depth range **50–100%** of the stratum, which
-means D2–D3 for a three-floor stratum and D3–D5 for a five-floor stratum. Both
-platforms occupy the same global X/Y coordinates. The generator tries eligible
-depths in seeded order, accepting only a shared, accessible platform location
-with solid rock throughout the intervening levels. Each intermediate level
+RNG from the configured normalized depth range **50–100%** of the total stratum.
+An imported DF floor is skipped as a lower endpoint; eligible generated depths
+are tried in seeded order. Both platforms occupy the same global X/Y
+coordinates. The generator accepts only a shared, accessible platform location
+with solid rock throughout the intervening levels; a shaft may cross only
+untouched rock outside an imported crop. Each intermediate level
 stores an enclosed, impassable lift shaft at that X/Y, with no access from the
 surrounding floor. No room, corridor, stair or special encounter is carved
 through to make room for the shaft. If no valid column exists, the layout is
@@ -2626,9 +2697,12 @@ roles and reward persist through rotations and save/replay.
 
 Every **newly generated** Dwarven Ruins dungeon must contain **at least one
 working Crusher**, in addition to its exactly one guaranteed poison-gas
-chamber and the mandatory D2 crossfire gallery. The guaranteed Crusher is
-located on a different floor from the gas chamber, at z:-5 or deeper; other
-eligible floors may still gain one through the existing **30% roll**.
+chamber and the mandatory D2 crossfire gallery. These room-based guarantees
+apply only to procedurally generated floors; the imported DF floor has no
+generated rooms and never hosts a gas chamber, Crusher or gallery. The
+guaranteed Crusher is located on a different generated floor from the gas
+chamber, at z:-5 or deeper; other eligible generated floors may still gain one
+through the existing **30% roll**.
 A Crusher encounter is not required to reach stairs, keys, the royal chest
 or the main artifact.
 
@@ -3173,9 +3247,9 @@ z:-2 deeper caves
   ↓
 z:-3 Dwarven Fort / D0
   ↓
-z:-4 ... z:-6/-8 Dwarven Ruins (3–5 floors)
+z:-4 ... z:-7/-9 Dwarven Ruins (4–6 floors, one imported DF level)
   ↓
-z:-9 ... z:-12/-13 Dwarven Mines (4–5 floors)
+z:-9 ... z:-13 Dwarven Mines (4–5 floors, starting one Z below the Ruins)
 ```
 
 The **Crypt is a separate map/structure**, but its first level shares the z:-1
@@ -3547,10 +3621,12 @@ z:-3.
 
 ## z:-4 and deeper: Dwarven Ruins
 
-The Dwarven Ruins add **3–5 persistent chain levels**, selected once during
-seeded world generation. They therefore occupy z:-4 through z:-6, z:-7, or
-z:-8 depending on the rolled floor count. Each floor is stored as another
-`deepLevels` entry rather than in a parallel dungeon-state system.
+The Dwarven Ruins add **3–5 generated persistent chain levels plus one imported
+Dwarf Fortress level**, selected once during seeded world generation. They
+therefore occupy z:-4 through z:-7, z:-8, or z:-9 depending on the rolled
+generated count. The imported level is always the penultimate floor. Each floor
+is stored as another `deepLevels` entry rather than in a parallel dungeon-state
+system; its source, crop, orientation and stair endpoints persist with it.
 
 Adjacent floors use dedicated dwarven stair tiles. `dwarvenstairsdown` uses
 ASCII `>` and `dwarvenstairsup` uses `<`; tile-image mode uses dedicated dwarven
@@ -3564,7 +3640,7 @@ needed to clear it; excavation costs one turn and permanently opens the passage
 without immediately changing floors. Inspecting the cleared entrance descends to
 the Mines. The world-map level selector derives arbitrary chain depths instead
 of assuming that z:-3 is the deepest possible level, and labels discovered Ruins
-floors by their generated floor number.
+floors by their 1-based floor number including the imported level.
 
 The generated Ruins map and its single serialized local map intentionally share
 the same runtime object. Persistent terrain mutations on these floors, including
@@ -3585,11 +3661,12 @@ access to the first Pickaxe, remain safe. Natural boulders
 may occur in pairs. All new obstacles retain their exact underlying floor
 and occupy the original shared `x,y,z` world grid.
 
-Dwarven Mines form a separate **4- or 5-floor** dungeon with equal probability,
-always starting at **z:-9**. The established 3–5-floor Dwarven Ruins generator
-is unchanged. If the Ruins end at z:-6 or z:-7, a direct staircase leads to
-z:-9; unused depths are not accessible play areas. When the Ruins end at z:-8,
-they connect directly to z:-9. Mines extend through z:-12 or z:-13 and contain
+Dwarven Mines form a separate **4- or 5-floor** dungeon with equal probability.
+They start at **z:-9** when the Ruins end at z:-7 or z:-8. When six Ruins floors
+end at z:-9, the first Mine floor moves one level deeper to z:-10. In either
+case the Mines begin immediately below the final Ruins floor; any unused depths
+between the Ruins and z:-9 are not accessible play areas. Mines extend through
+z:-12/-13 normally, or z:-13/-14 after a six-floor Ruins stratum, and contain
 paired up/down stairs, allowing the player to return along the same route. Every
 ordinary mine staircase and the Ruins entrance share identical X/Y on both
 connected global Z-levels. The generator anchors each new floor to the preceding
@@ -3632,13 +3709,17 @@ revealing unexplored terrain.
 The separate mine encounter generator uses **19 new species** grouped into
 early, middle, and late threats. The floor-by-floor progression is:
 
-| Mine floor | Depth | Population | Random prefix chance |
+| Mine floor | Depth (usual start) | Population | Random prefix chance |
 |---|---|---|---|
 | 1: respite | z:-9 | Giant Rats, Giant Bats, Scarabs; at most **one Giant Spider**, appearing with **25% chance** | **0%** |
 | 2: early | z:-10 | Predominantly early mine species; 1–5 Giant Rats and 1–5 Giant Bats, subject to available space | **11%** |
 | 3: middle | z:-11 | Predominantly middle species, sometimes early; 1–5 Giant Rats and 1–5 Giant Bats, subject to available space | **13.5%** |
 | 4: late | z:-12 | Predominantly late species, sometimes early/middle; 1–5 Giant Rats and 1–5 Giant Bats, subject to available space | **16%** |
 | 5: late (optional) | z:-13 | Predominantly late species, sometimes early/middle; 1–5 Giant Rats and 1–5 Giant Bats, subject to available space | **18.5%** |
+
+When six Ruins floors end at z:-9, every row in this table moves one Z deeper:
+mine floor 1 is z:-10 and the optional fifth floor is z:-14. The encounter
+groups, pack sizes and prefix rates remain attached to the mine floor number.
 
 **A stronger species never appears above its intended tier.** Deeper floors may
 include a small proportion of weaker tiers, with a stronger bias toward their
@@ -3671,8 +3752,8 @@ gear stat effects and drop their worn gear on death. All retain normal XP,
 artifact-loot, and Bestiary rules. The ordinary surface and cave spawn pools are
 unaffected.
 
-**Haulage cage.** The upper cage is on mine floor 1 (z:-9), and the lower cage
-is directly below it on the final generated floor (z:-12 or z:-13). Both begin
+**Haulage cage.** The upper cage is on mine floor 1, and the lower cage is
+directly below it on the final generated mine floor. Both begin
 locked. The player must reach the **lower cage** by ordinary stairs and Inspect
 it to release the counterweight. This consumes **one gameplay turn** and does
 not also move the player. The single unlocked state then enables travel in
@@ -15174,11 +15255,12 @@ Merchant mentions only the old dwarven ruins, never the ledger's exact floor or
 Z coordinate, both when offering the commission and on follow-up. The objective
 is a **Dwarven Trade Ledger**, a unique physical quest item placed on **z:-5,
 the second Dwarven Ruins floor** (not in the z:-3 entrance fort or on the first
-ruins floor at z:-4). This depth exists in all 3–5-floor ruins. It is placed on
-an unoccupied, trap-safe tile reachable from the arrival tile by a walkable path
-of **8–200 cardinal steps**. Placement avoids blocked or locked paths, stair
-transitions and other ground objects. If no legal undiscovered site is
-available at first arrival, later visits to z:-5 can retry. A fully explored
+ruins floor at z:-4). Every 4–6-floor Ruins stratum includes this generated
+floor. It is placed on an unoccupied, trap-safe tile reachable from the
+arrival tile by a walkable path of **8–200 cardinal steps**. Placement avoids
+blocked or locked paths, stair transitions and other ground objects. If no
+legal undiscovered site is available at first arrival, later visits to z:-5
+can retry. A fully explored
 quest floor cannot receive a new ledger; the commission remains active. It
 does not consume an optional enemy-threat slot or an RNG roll. A placed
 ledger is never duplicated by floor revisits: it remains a normal, saved

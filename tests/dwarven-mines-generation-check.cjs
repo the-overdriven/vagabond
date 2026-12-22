@@ -30,7 +30,7 @@ const plain = value => JSON.parse(JSON.stringify(value))
   const observed = []
   for (const seed of [610061,610063,554433]) {
     // Exercise the natural short-Ruins transition and the boundary case where
-    // five Ruins floors end immediately above the fixed z:-9 Mines.
+    // six Ruins floors end immediately above Mines pushed to z:-10.
     run(`WORLD_SEED=${seed};rngState=WORLD_SEED;applyWorldTraits([],'XS');
       player.inventory=[];player.curseDebuffs=[];player.poisonTurns=0;
       player.berryRegenTurns=0;enemies=[];groundItems=[];occupied=new Set()`)
@@ -44,7 +44,7 @@ const plain = value => JSON.parse(JSON.stringify(value))
       map:level.map
     }))`))
     const ruins = plain(run('dungeonPackageLevels("dwarvenRuins").map(({z})=>z)'))
-    assert(ruins.length >= 3 && ruins.length <= 5, 'Ruins floor count remains unchanged')
+    assert(ruins.length >= 4 && ruins.length <= 6, 'Ruins gain one imported floor')
     assert(run(`dungeonPackageLevels('dwarvenRuins').every(({level})=>{
       const keys=[...(level.ordinaryKeys||[]),
         ...(level.progressionKey?[level.progressionKey]:[])]
@@ -57,13 +57,16 @@ const plain = value => JSON.parse(JSON.stringify(value))
         keys.filter(key=>Number.isInteger(key.x)).every((a,i,points)=>points.slice(i+1).every(b=>
           Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))>=4))
     })`),`seed ${seed}: all Dwarven key sources belong to distinct actual rooms`)
-    if (seed===554433) assert.equal(ruins.length,5,'five-floor Ruins end at z:-8')
+    if (seed===554433) assert.equal(ruins.length,6,'five generated Ruins floors plus the import end at z:-9')
     assert([4,5].includes(floors.length), 'Mines have 4 or 5 floors')
-    assert(floors.every((floor,i)=>floor.z === -9-i && floor.dungeonFloor === i+1 &&
-      floor.floorCount===floors.length), 'Mines occupy fixed contiguous depths beginning z:-9')
+    const firstMineZ=plain(run('dwarvenMinesFirstZ()'))
+    assert.equal(firstMineZ,Math.min(-9,ruins.at(-1)-1),
+      'Mines begin at z:-9, or one floor below a six-floor Ruins stratum')
+    assert(floors.every((floor,i)=>floor.z === firstMineZ-i && floor.dungeonFloor === i+1 &&
+      floor.floorCount===floors.length), 'Mines occupy contiguous depths beginning at their actual first Z')
     const cageShortcut=plain(run('dwarvenMinesCageShortcut()'))
     assert(cageShortcut && !cageShortcut.unlocked,'the cage begins locked for both 4- and 5-floor mines')
-    assert.equal(cageShortcut.upper.z,-9)
+    assert.equal(cageShortcut.upper.z,firstMineZ)
     assert.equal(cageShortcut.lower.z,floors.at(-1).z)
     assert.deepEqual({x:cageShortcut.upper.x,y:cageShortcut.upper.y},floors[0].cage)
     assert.deepEqual({x:cageShortcut.lower.x,y:cageShortcut.lower.y},floors.at(-1).cage)
@@ -112,9 +115,9 @@ const plain = value => JSON.parse(JSON.stringify(value))
           `seed ${seed}: shaft does not shortcut below minimum stair path distance`)
       }
     }
-    const monsters=plain(run(`enemies.filter(e=>e.alive && e.level<=-9).map(e=>({name:e.baseName,z:e.level}))`))
+    const monsters=plain(run(`enemies.filter(e=>e.alive && e.level<=${firstMineZ}).map(e=>({name:e.baseName,z:e.level}))`))
     assert(monsters.length>10,`seed ${seed}: mines populated`)
-    const linked=plain(run(`enemies.filter(e=>e.alive && e.level<=-9 && e.abilities.includes('collectiveMind'))
+    const linked=plain(run(`enemies.filter(e=>e.alive && e.level<=${firstMineZ} && e.abilities.includes('collectiveMind'))
       .map(e=>({id:e.id,z:e.level,pack:e.collectiveMindPackId}))`))
     assert(linked.every(e=>typeof e.pack==='string' && e.pack.length>0),
       'all initially placed collective-mind holders have deterministic pack identities')
@@ -127,7 +130,7 @@ const plain = value => JSON.parse(JSON.stringify(value))
       'each initial Naledi pack respects the configured 1–3 members')
     const allowed = new Set([...newIds.map(id=>id.toLowerCase()),'giant_rat','giant_bat','scarab','giant_spider'])
     assert(monsters.every(e=>allowed.has(e.name.toLowerCase().replace(/ /g,'_'))), 'only respite creatures and mine species are generated')
-    const ambushers=plain(run(`enemies.filter(e=>e.alive && e.level<=-9 && e.abilities.includes('wallAmbush')).map(e=>({
+    const ambushers=plain(run(`enemies.filter(e=>e.alive && e.level<=${firstMineZ} && e.abilities.includes('wallAmbush')).map(e=>({
       z:e.level,x:e.x,y:e.y,hidden:e.wallAmbushHidden,spent:e.wallAmbushSpent
     }))`))
     for(const ambush of ambushers){
@@ -159,7 +162,7 @@ const plain = value => JSON.parse(JSON.stringify(value))
     assert.equal(run('rngState'),rng,'save restoration does not consume gameplay RNG')
     assert.deepEqual(plain(run('dwarvenMinesCageShortcut()')),cageShortcut,
       'four- and five-floor cage metadata survives save/replay initialization')
-    assert.deepEqual(plain(run(`enemies.filter(e=>e.alive && e.level<=-9 &&
+    assert.deepEqual(plain(run(`enemies.filter(e=>e.alive && e.level<=${firstMineZ} &&
       e.abilities.includes('collectiveMind')).map(e=>({id:e.id,z:e.level,pack:e.collectiveMindPackId}))`)),
       linked,`seed ${seed}: coordination pack identity survives loading`)
     const after=plain(run(`dungeonPackageLevels('dwarvenMines').map(({level,z})=>({
@@ -187,10 +190,10 @@ const plain = value => JSON.parse(JSON.stringify(value))
       assert.equal(run('map[player.y][player.x]'),'dwarvenminesopen')
       assert.equal(run('currentZ'),ruins.at(-1),'excavation does not automatically descend')
       assert(run('enterCave()'),'opened entrance descends')
-      assert.equal(run('currentZ'),-9)
+      assert.equal(run('currentZ'),firstMineZ)
       assert.equal(run('map[player.y][player.x]'),'minestairsup')
       run(`(()=>{
-        const enemy=enemies.find(e=>e.alive && e.level===-9 && e.levelKind==='chain')
+        const enemy=enemies.find(e=>e.alive && e.level===${firstMineZ} && e.levelKind==='chain')
         if(!enemy)throw Error('expected a mine monster for departure test')
         markEnemyAbility(enemy,'rupture',[{x:player.x,y:player.y}])
         mineWarningEnemyId=enemy.id

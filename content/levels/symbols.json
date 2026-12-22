@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "description": "Maps each Unicode glyph from df_roguelike.js to a Vagabond tile id. Edit the tile ids, not the glyphs, to change how exported DF shapes appear in the game.",
+  "entrySymbols": ["<", "X"],
+  "exitSymbols": [">", "X"],
+  "stairs": {
+    "up": "dwarvenstairsup",
+    "down": "dwarvenstairsdown"
+  },
+  "symbols": {
+    " ": "dwarvenwall",
+    "·": "marble",
+    "o": "boulder",
+    ",": "marble",
+    "█": "dwarvenwall",
+    "╬": "dwarvenfortification",
+    "<": "dwarvenstairsup",
+    ">": "dwarvenstairsdown",
+    "X": "marble",
+    "▲": "marble",
+    "▽": "marble",
+    "~": "water",
+    "Y": "marble",
+    "'": "marble",
+    "♣": "marble",
+    "\"": "marble",
+    "O": "dwarvenliftshaft",
+    "?": "dwarvenwall"
+  }
+}
