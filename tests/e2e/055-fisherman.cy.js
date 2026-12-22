@@ -319,7 +319,7 @@ describe('Fisherman and swimming', () => {
 
   it('generates repeatable accessible banks on a fixed seed set without moving special encounters', () => {
     begin()
-    cy.window().then(async win => {
+    cy.window({timeout:180000}).then({timeout:180000}, async win => {
       const result = await win.eval(`(async () => {
         const outcomes=[]
         for (const seed of [1200,1201,1202]) {

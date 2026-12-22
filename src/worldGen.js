@@ -2056,7 +2056,7 @@ function buildDwarvenRuin(targetLevel) {
         prefix: null,
         equipment: null
       }
-      const names = Object.keys(ENEMY_PREFIXES)
+      const names = Object.keys(ENEMY_PREFIXES).filter(name => name !== 'Champion')
       const prefix = chance(cfg.ghostPrefixChance) && names.length ? pick(names) : null
       prepareEnemyEquipment(e, prefix)
       if (prefix) {
@@ -4294,7 +4294,7 @@ function placeDwarvenRuinsLift(levelCount) {
   // The upper platform belongs on the entrance side of D1's intact locks so
   // the unlocked lift is a true shortcut back toward the Fort, not a landing
   // point stranded behind D1's progression gate.
-  const upperReachable = dungeonWalkDistances(upperLevel.map, upperLevel.caves[0].entrances[0], null, true)
+  const upperReachable = dungeonWalkDistances(upperLevel.map, upperLevel.caves[0].entrances[0])
   const upperCandidates = endpointCandidates(upperLevel, upperGround, false, upperReachable)
   const upperByPosition = new Map(upperCandidates.map(p => [keyXY(p.x,p.y),p]))
   if (!upperByPosition.size) return false
@@ -7437,6 +7437,7 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
     }
     const takeSpot = (room = null, far = false, tactical = false) => {
       let candidates = safeTiles.filter(p => validSpot(p, tactical))
+      candidates = candidates.filter(p => !inOrdinaryCell(p))
       if (room) {
         const inside = candidates.filter(p => p.x > room.x && p.x < room.x + room.w - 1 && p.y > room.y && p.y < room.y + room.h - 1)
         if (inside.length) candidates = inside
@@ -7531,6 +7532,7 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
         countRange: range,
         nearbySpots: () => {
           let candidates = safeTiles.filter(p => validSpot(p, true) &&
+            !inOrdinaryCell(p) &&
             Math.max(Math.abs(p.x - leader.x), Math.abs(p.y - leader.y)) <= radius)
           if (room) {
             const inside = candidates.filter(inRoom)

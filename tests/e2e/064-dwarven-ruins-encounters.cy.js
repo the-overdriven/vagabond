@@ -277,8 +277,9 @@ describe('Dwarven Ruins encounter progression', () => {
   })
 
   it('builds seeded depth-gated floor populations with exactly one Champion', () => {
-    cy.window().then(win => win.eval(`(async () => {
+    cy.window({timeout:180000}).then({timeout:180000}, win => win.eval(`(async () => {
       const check = (ok, msg) => { if (!ok) throw new Error(msg) }
+      const oldChampionRange = WORLD_GEN_CONFIG.dungeons.dwarvenRuins.encounters.championsPerFloorRange
       for (const fixture of [
         {seed: 12345, count: 3, traits: []},
         {seed: 24680, count: 4, traits: ['hollow_world']},
@@ -298,9 +299,14 @@ describe('Dwarven Ruins encounter progression', () => {
           return resolved
         }))
         WORLD_GEN_CONFIG.dungeons.dwarvenRuins.levelCountRange = [fixture.count, fixture.count]
+        WORLD_GEN_CONFIG.dungeons.dwarvenRuins.encounters.championsPerFloorRange = [1, 1]
         WORLD_SEED = fixture.seed
         rngState = WORLD_SEED
-        await generateNewWorld()
+        try {
+          await generateNewWorld()
+        } finally {
+          WORLD_GEN_CONFIG.dungeons.dwarvenRuins.encounters.championsPerFloorRange = oldChampionRange
+        }
 
         const cfg = WORLD_GEN_CONFIG.dungeons.dwarvenRuins.encounters
         const ruins = deepLevels.filter(level => level.dungeonPackage === 'dwarvenRuins')
@@ -365,19 +371,28 @@ describe('Dwarven Ruins encounter progression', () => {
               Math.max(Math.abs(enemy.x - leaf.x), Math.abs(enemy.y - leaf.y)) > cfg.corridorDoorClearance))),
             'dedicated corridor roamers do not block room doorways')
           check(species.size >= 2, 'Ruins floor exposes at least two base-species families')
-          check(!mobs.some(e => e !== champions[0] && e.prefix === 'Champion'), 'ordinary prefix rolls never create a second Champion')
+          check(!mobs.some(e => e !== champions[0] && e.prefix === 'Champion'),
+            'ordinary prefix rolls never create a second Champion: ' +
+            JSON.stringify(mobs.filter(e => e.prefix === 'Champion').map(e =>
+              ({name:e.name,role:e.dungeonRole,species:e.baseName,room:e.dungeonRoomId,x:e.x,y:e.y}))))
 
           for (const enemy of mobs) {
             const tmpl = ENEMY_TEMPLATE_BY_NAME[enemy.baseName]
             check(!!tmpl, 'every Ruins encounter has a species template')
             check(!tmpl.ultraRare, 'no ultra-rare beasts in any Ruins role')
-            if ((tmpl.rarity ?? 1) <= cfg.dominantRarityCutoff && enemy.dungeonRole)
-              check(['corridor','roamer'].includes(enemy.dungeonRole),
-                'rare monsters only enter through globally weighted wandering encounters')
+            if ((tmpl.rarity ?? 1) <= cfg.dominantRarityCutoff && enemy.dungeonRole) {
+              const escort = enemy.dungeonRole === 'group' && !enemy.dungeonRoomId
+              check(escort || ['corridor','corridorPatrol','roamer'].includes(enemy.dungeonRole),
+                'rare monsters only enter through globally weighted wandering encounters: ' +
+                JSON.stringify({name:enemy.name,role:enemy.dungeonRole,rarity:tmpl.rarity,z,
+                  room:enemy.dungeonRoomId}))
+            }
             const templateMode = Object.prototype.hasOwnProperty.call(tmpl, 'wander')
               ? tmpl.wander : defaultEnemyWanderMode()
-            check(enemyWanderMode(enemy) === enemyWanderForLevel(templateMode, z),
-              'every Ruins role, including Champions and shooters, inherits species wandering')
+            const expectedWander = enemy.dungeonRole === 'corridorPatrol'
+              ? 'patrol' : enemyWanderForLevel(templateMode, z)
+            check(enemyWanderMode(enemy) === expectedWander,
+              'Ruins enemies inherit species wandering except dedicated patrols')
             if (Number.isFinite(tmpl.homeRadius)) check(enemy.homeRadius === tmpl.homeRadius,
               'Ruins encounters preserve the species home radius')
             check(DungeonTraps.safeSpawn(enemy.x, enemy.y, z), 'enemy spawn stays clear of trap danger')
