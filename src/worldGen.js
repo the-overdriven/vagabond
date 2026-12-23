@@ -4439,6 +4439,24 @@ function dwarvenImportedDoorClearance(level) {
 // Imported DF levels carry no object layer. Dress their marble chambers with
 // the same kinds of fittings found on procedural Ruins floors, using only
 // cells that keep local routes connected and stay clear of stairs and doors.
+// The DF map stores a boulder as terrain, hiding which exported floor glyph
+// lies beneath it. Imported floors are marble, but infer from nearby walkable
+// floor so a saved cave/fort boulder keeps the correct backdrop as well.
+function importedBoulderUnderlay(cm, x, y) {
+  const counts = new Map()
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+    if (!dx && !dy) continue
+    const tile = cm[y + dy]?.[x + dx]
+    if (!tile || tile === 'boulder' || !TILE[tile]?.walk) continue
+    if (/^dwarven(?:door|stairs|pressureplate|spikes)/.test(tile)) continue
+    counts.set(tile, (counts.get(tile) || 0) + 1)
+  }
+  let best = 'marble', bestCount = 0
+  for (const [tile, count] of counts)
+    if (count > bestCount) { best = tile; bestCount = count }
+  return TILE[best]?.walk ? best : 'marble'
+}
+
 function dressImportedDwarvenRuinsFloor(level, z, floorIndex) {
   if (!level?.map) return
   const cm = level.map, entrances = level.caves?.[0]?.entrances || []
@@ -4617,9 +4635,13 @@ function buildDwarvenRuinsStratum() {
       const importedZ = chainZForDepth(floorIndex + 4)
       // Carved passages are collapsed rubble over real marble floors. The
       // underlay keeps their background transparent and makes them mineable.
-      for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++)
+      for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
         if (imported.map[y][x] === 'dwarvenrubble')
           tileUnderlays[tileUnderlayKey(x, y, importedZ)] = 'marble'
+        else if (imported.map[y][x] === 'boulder')
+          tileUnderlays[tileUnderlayKey(x, y, importedZ)] =
+            importedBoulderUnderlay(imported.map, x, y)
+      }
       deepLevels.push(imported)
       dressImportedDwarvenRuinsFloor(imported, importedZ, floorIndex)
       entry = {...imported.caves[0].entrances[1]}
@@ -8394,7 +8416,12 @@ function validateDungeonStratumBasics(packageId) {
     const eventual = dungeonWalkDistancesWithDoorTraversal(level.map, entry)
     context.eventual = eventual
     const walkingDistance = eventual.get(keyXY(exit.x,exit.y))
-    if (!Number.isFinite(walkingDistance) || walkingDistance < (cfg.layout?.minimumEntranceExitWalkingDistance ?? 1))
+    const configuredWalking = cfg.layout?.minimumEntranceExitWalkingDistance ?? 1
+    const authoredStairDistance = imported
+      ? level.importedDungeonSource?.stairWalkingDistance : null
+    const requiredWalking = Number.isFinite(authoredStairDistance)
+      ? Math.min(configuredWalking, authoredStairDistance) : configuredWalking
+    if (!Number.isFinite(walkingDistance) || walkingDistance < requiredWalking)
       issues.push(`${tag}: entrance/exit walking separation is invalid`)
 
     for (const room of imported ? [] : (level.rooms || [])) {

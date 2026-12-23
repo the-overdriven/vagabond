@@ -191,12 +191,13 @@ describe('Persistent Dwarven Ruins stratum', () => {
             check(Array.isArray(level.traps) && level.traps.length <= 10,
               'imported floor receives only the configured corridor trap allowance')
             const inferredDoors = level.importedDungeonSource.doors || []
-            check(inferredDoors.length > 0 &&
+            const exportedDoors = level.importedDungeonSource.sourceDoors || []
+            check((inferredDoors.length > 0 || exportedDoors.length > 0) &&
               inferredDoors.every(door => door.leaves.every(leaf => level.map[leaf.y]?.[leaf.x] === 'dwarvendoorclosed')),
-              'the DF exporter has no door objects, so the generator fills its qualifying wall openings')
+              'exported doors are kept and qualifying wall openings still receive inferred doors')
             check(positions(level.map, 'dwarvendoorclosed').length ===
-              inferredDoors.reduce((count, door) => count + door.leaves.length, 0),
-              'every inferred door leaf is materialised exactly once')
+              inferredDoors.reduce((count, door) => count + door.leaves.length, 0) + exportedDoors.length,
+              'every inferred and exported door leaf is materialised exactly once')
             check(positions(level.map, 'dwarvencrate').length > 0 &&
               ((level.importedDungeonSource.insertedRooms || []).length === 0 ||
                 ['dwarvenbed', 'dwarventable', 'dwarvenshelf']

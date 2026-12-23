@@ -823,7 +823,12 @@ const Mining = (() => {
       seen.add(position)
       exits.push({x: entrance.x, y: entrance.y, kind: 'surfaceExit'})
     }
-    const torches = deepLevels[chainDepthForZ(currentZ)-2]?.kind === 'dwarvenFort'
+    const torchLevel = deepLevels[chainDepthForZ(currentZ)-2]
+    // Imported Ruins floors receive the same authored/imported wall torches as
+    // the Fort. Light must come from the level's decoration list, not only its
+    // kind, otherwise Ruins torches stay decorative and unreachable light never
+    // reveals their small radius beyond the player's ordinary FOV.
+    const torches = torchLevel && (torchLevel.kind === 'dwarvenFort' || torchLevel.kind === 'dwarvenRuins')
       ? (levelDecorations ?? caveDecorations.filter(onCurrentLevel)).filter(p => p.kind === 'dwarven-wall-torch') : []
     return [...natural, ...carriedOntoFloor, ...exits, ...torches, ...fires]
   }

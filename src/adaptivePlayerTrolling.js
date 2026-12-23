@@ -2864,14 +2864,29 @@ const AdaptivePlayerTrolling = (() => {
       }
       if (!enemy.previousOwnerRecognized && !enemy.previousOwnerProvoked) {
         const distance=Math.max(Math.abs(enemy.x-player.x), Math.abs(enemy.y-player.y))
+        const hidden=playerHiddenFromEnemy(enemy)
         if (distance>config.events.previous_owner.recognitionDistance ||
-            !enemyHasSight(enemy) || playerHiddenFromEnemy(enemy) ||
-            !enemyIsVisibleOnMainView(enemy)) return true
+            !enemyHasSight(enemy)) {
+          // A waiting owner has zero Aggro, so it cannot rely on ordinary
+          // pursuit to reach recognition range. It must walk toward the relic
+          // carrier itself; otherwise it can stand still forever out of sight.
+          if (!hidden) enemyStepTowardPlayer(enemy)
+          return true
+        }
+        if (hidden || !enemyIsVisibleOnMainView(enemy)) return true
         enemy.previousOwnerRecognized=true
         log(`The ghost's hollow gaze fixes upon the relic you carry: ${artifactDisplayName(relic)}.`, 'bad')
       }
       if (enemy.previousOwnerProvoked || enemy.previousOwnerRecognized) {
-        enemy.aggro=ENEMY_TEMPLATE_BY_NAME.Ghost.aggro ?? AGGRO_RANGE
+        // Recognized owners keep pursuing at the distance where they noticed
+        // the relic. Provoked owners that never recognized it use ordinary
+        // Ghost Aggro. An aware enemy still will not chase beyond its
+        // effective Aggro range, so leaving this at the base 3 made the
+        // recognition range meaningless.
+        enemy.aggro=enemy.previousOwnerRecognized
+          ? Math.max(ENEMY_TEMPLATE_BY_NAME.Ghost.aggro ?? AGGRO_RANGE,
+            config.events.previous_owner.recognitionDistance)
+          : (ENEMY_TEMPLATE_BY_NAME.Ghost.aggro ?? AGGRO_RANGE)
         enemy.aware=true
         return false
       }
@@ -3002,7 +3017,7 @@ const AdaptivePlayerTrolling = (() => {
     const ghost={name,baseName:'Ghost',prefix:null,adaptiveEventId:'previous_owner',
       tier:base.tier,humanoid:!!base.humanoid,family:base.family,
       hp:base.hp,maxHp:base.hp,atk:base.atk,def:base.def,spd:base.spd,grace:base.grace,
-      aggro:0,abilities:[...(base.abilities||[])],
+      aggro:base.aggro ?? AGGRO_RANGE,abilities:[...(base.abilities||[])],
       x:spot.x,y:spot.y,homeX:spot.x,homeY:spot.y,homeTileType:map[spot.y][spot.x],
       level:currentZ,levelKind:'chain',caveIndex:-1,alive:true,aware:false,
       equipment:null,previousOwnerRelicName:relic.name,
@@ -3010,7 +3025,8 @@ const AdaptivePlayerTrolling = (() => {
     ghost.prefix=config.events.previous_owner.prefix
     ghost.prefixBase=prefixBaseStats(ghost)
     applyEnemyPrefix(ghost,ghost.prefix)
-    // Recognition, not the prefix, determines when this Champion becomes hostile.
+    // The pre-prefix snapshot keeps the Ghost's normal Aggro. Its runtime value
+    // starts passive until the owner recognizes the artifact carrier.
     ghost.aggro=0
     addEnemy(ghost)
     occupied.add(keyXY(spot.x,spot.y))

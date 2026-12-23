@@ -6,6 +6,10 @@
 const DwarvenRuinsLevels = (() => {
   const ORIENTATION_COUNT = 8
   const DIRECTIONS = [[0, -1], [1, 0], [0, 1], [-1, 0]]
+  // Authored '+' doors are closed initially but traversable once opened;
+  // stair-route planning and component bounds must see through them.
+  const stairWalkable = tile => tile === 'marble' || tile === 'dwarvendoorclosed' ||
+    tile === 'dwarvendooropen' || tile === 'dwarvendoorbreached'
   let symbols = null
   let stairs = null
   let entrySymbols = []
@@ -134,6 +138,26 @@ const DwarvenRuinsLevels = (() => {
     return level?.importedDungeonSource || level?.caves?.[0]?.importedDungeonSource || null
   }
 
+  // Transformed-export metadata stays in its original frame. Return the
+  // equivalent current-map tile using the two stair endpoints as an exact
+  // translation plus one of the four world quarter-turns.
+  function metadataPointToWorld(meta, entrances, point) {
+    if (!meta?.entry || !meta?.exit || entrances.length < 2 || !point) return null
+    const sdx = meta.exit.x - meta.entry.x, sdy = meta.exit.y - meta.entry.y
+    const wdx = entrances[1].x - entrances[0].x, wdy = entrances[1].y - entrances[0].y
+    let turns = -1
+    for (let t = 0; t < 4; t++) {
+      const rx = t === 0 ? sdx : t === 1 ? -sdy : t === 2 ? -sdx : sdy
+      const ry = t === 0 ? sdy : t === 1 ? sdx : t === 2 ? -sdy : -sdx
+      if (rx === wdx && ry === wdy) { turns = t; break }
+    }
+    if (turns < 0) return null
+    const dx = point.x - meta.entry.x, dy = point.y - meta.entry.y
+    const rx = turns === 0 ? dx : turns === 1 ? -dy : turns === 2 ? -dx : dy
+    const ry = turns === 0 ? dy : turns === 1 ? dx : turns === 2 ? -dy : -dx
+    return {x: entrances[0].x + rx, y: entrances[0].y + ry}
+  }
+
   // Apply one of the eight rotations/reflections to both the mapped terrain
   // and the original symbol roles (a stair glyph may map to ordinary marble).
   function transform(level, orientation) {
@@ -190,7 +214,7 @@ const DwarvenRuinsLevels = (() => {
         const nx = x + dx, ny = y + dy
         if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue
         const next = ny * width + nx
-        if (distances[next] !== -1 || grid[ny][nx] !== 'marble') continue
+        if (distances[next] !== -1 || !stairWalkable(grid[ny][nx])) continue
         distances[next] = distances[at] + 1
         previous[next] = at
         queue[tail++] = next
@@ -260,7 +284,7 @@ const DwarvenRuinsLevels = (() => {
       const at = queue[head]
       for (const [dx, dy] of around) {
         const x = at.x + dx, y = at.y + dy, key = keyXY(x, y)
-        if (reachable.has(key) || !TILE[grid[y]?.[x]]?.walk) continue
+        if (reachable.has(key) || !stairWalkable(grid[y]?.[x])) continue
         reachable.add(key)
         queue.push({x, y})
       }
@@ -300,8 +324,8 @@ const DwarvenRuinsLevels = (() => {
       // Only exports larger than the world fall back to the component crop.
       const fitsFullExport = width <= MAP_W && height <= MAP_H
       const bounds = fitsFullExport ? null : componentBounds(grid, group.entry)
-      shuffleInPlace(exits)
       for (const exit of exits) {
+        const walkingDistance = exitWalk.distances[exit.y * exitWalk.width + exit.x]
         let margin = 0
         let x0 = 0, y0 = 0, x1 = width - 1, y1 = height - 1
         let cropWidth = width, cropHeight = height
@@ -343,6 +367,7 @@ const DwarvenRuinsLevels = (() => {
         return {
           transformed, orientation: group.orientation, entry: group.entry, exit,
           sourceEntry: group.entry, sourceExit: exit,
+          walkingDistance,
           x0, y0, x1, y1, cropWidth, cropHeight, margin, dx, dy,
           localEntry, localExit
         }
@@ -750,13 +775,20 @@ const DwarvenRuinsLevels = (() => {
       // Prefer real DF stair glyphs. Only fall back to arbitrary clear floor
       // cells when the export has no usable, connected stair pair.
       const placement = choosePlacement(level, entry, minimumDistance, true) ||
-        choosePlacement(level, entry, minimumDistance, false)
+        choosePlacement(level, entry, minimumDistance, false) ||
+        // Authored doors can split a small export into landing pockets whose
+        // longest walk is shorter than the usual 28-step preference. Keep the
+        // farthest such pair (never adjacent) rather than rejecting the level.
+        choosePlacement(level, entry, Math.min(minimumDistance, 8), false)
       if (!placement) continue
       const {transformed, x0, y0, x1, y1, dx, dy, localExit} = placement
       const exitWorld = {x: dx + localExit.x, y: dy + localExit.y}
       const cm = blankCaveMap()
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++)
         cm[dy + y - y0][dx + x - x0] = transformed.grid[y][x]
+      const exportedDoorCells = []
+      for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++)
+        if (cm[y][x] === 'dwarvendoorclosed') exportedDoorCells.push({x, y})
       cm[entry.y][entry.x] = stairs.up
       cm[exitWorld.y][exitWorld.x] = stairs.down
       const progress = floorCount <= 1 ? 1 : floorIndex / (floorCount - 1)
@@ -766,11 +798,20 @@ const DwarvenRuinsLevels = (() => {
       const inserted = insertOpenAreaRooms(cm, entry, exitWorld)
       const allDoors = doors.concat(inserted.doors)
       const meta = sourceMetadata(level, placement)
+      // The authored door layout may make the configured 28-step preference
+      // unattainable; validation must accept the farthest pair actually used.
+      meta.stairWalkingDistance = placement.walkingDistance
       // Provenance stays in the transformed export frame (it is deliberately
       // not moved by whole-world rotation), so translate the door leaves back.
       meta.doors = allDoors.map(door => ({
         kind: door.kind,
         leaves: door.leaves.map(leaf => ({x: x0 + leaf.x - dx, y: y0 + leaf.y - dy}))
+      }))
+      // '+' doors are authored source terrain. Keep them separate from the
+      // inferred door sets so old-save repair never classifies them as dead
+      // openings and removes them; both kinds coexist in the same map.
+      meta.sourceDoors = exportedDoorCells.map(cell => ({
+        x: x0 + cell.x - dx, y: y0 + cell.y - dy
       }))
       meta.insertedRooms = inserted.rooms.map(room => ({
         x: x0 + room.x - dx, y: y0 + room.y - dy, w: room.w, h: room.h,
@@ -813,10 +854,18 @@ const DwarvenRuinsLevels = (() => {
     if (entrances.length < 2) return 0
     const doorTiles = new Set(['dwarvendoorclosed', 'dwarvendooropen',
       'dwarvendoorlocked', 'dwarvendoorbreached'])
+    const meta = level.importedDungeonSource
+    const sourceDoorKeys = new Set()
+    for (const sourceDoor of meta.sourceDoors || []) {
+      const point = metadataPointToWorld(meta, entrances, sourceDoor)
+      if (point) sourceDoorKeys.add(keyXY(point.x, point.y))
+    }
     // Re-run the current doorway rule on the original terrain. Fill missing
-    // marble leaves, and turn existing doors that no longer qualify (for
-    // example a dead-end door with solid wall behind it) back into wall.
-    const terrain = cm.map(row => row.map(tile => doorTiles.has(tile) ? 'marble' : tile))
+    // marble leaves, and turn existing inferred doors that no longer qualify
+    // (for example a dead-end door with solid wall behind it) back into wall.
+    // Source '+' doors are authored terrain and are never removed here.
+    const terrain = cm.map((row, y) => row.map((tile, x) =>
+      doorTiles.has(tile) ? (sourceDoorKeys.has(keyXY(x, y)) ? 'dwarvendoorclosed' : 'marble') : tile))
     const openings = placeDoors(terrain, entrances[0], entrances[1])
     const validLeaves = new Set()
     for (const door of openings) for (const leaf of door.leaves) validLeaves.add(keyXY(leaf.x, leaf.y))
@@ -833,7 +882,8 @@ const DwarvenRuinsLevels = (() => {
       added += fresh
     }
     for (let y = 0; y < cm.length; y++) for (let x = 0; x < cm[y].length; x++)
-      if (doorTiles.has(cm[y][x]) && !validLeaves.has(keyXY(x, y)))
+      if (doorTiles.has(cm[y][x]) && !validLeaves.has(keyXY(x, y)) &&
+          !sourceDoorKeys.has(keyXY(x, y)))
         cm[y][x] = 'dwarvenwall'
     return added
   }

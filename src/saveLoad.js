@@ -984,9 +984,13 @@ function loadGameFromObject(data, opts = {}) {
         // one side (or with a flanking wall surrounded on the wrong sides).
         DwarvenRuinsLevels.repairDoors(level)
         const z = chainZForDepth(levelIndex + 2)
-        for (let y = 0; y < level.map.length; y++) for (let x = 0; x < level.map[y].length; x++)
+        for (let y = 0; y < level.map.length; y++) for (let x = 0; x < level.map[y].length; x++) {
           if (level.map[y][x] === 'dwarvenrubble')
             tileUnderlays[tileUnderlayKey(x, y, z)] = 'marble'
+          else if (level.map[y][x] === 'boulder' && !tileUnderlays[tileUnderlayKey(x, y, z)] &&
+              typeof importedBoulderUnderlay === 'function')
+            tileUnderlays[tileUnderlayKey(x, y, z)] = importedBoulderUnderlay(level.map, x, y)
+        }
       }
     }
 

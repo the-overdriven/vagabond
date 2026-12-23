@@ -1930,7 +1930,7 @@ descent; inspecting it describes the ruined passage without changing level.
 
 ### Imported DF floor
 
-`content/levels/index.json` lists decoded exports from the user's Dwarf
+`content/levels/index.json` lists decoded exports from Dwarf
 Fortress game; `content/levels/symbols.json` maps each Unicode glyph to a
 Vagabond tile id. Each world uses its seeded RNG to choose one listed level,
 one of eight rotations/reflections, and a connected entry-to-exit stair pair.
@@ -1941,7 +1941,12 @@ and among all qualifying pairs the loader scores reachable pairs by their
 actual walking distance, preferring the largest distance (random tie-break
 after shuffling). Real DF stair anchors are accepted even when walls touch
 their sides; only the arbitrary-floor fallback pair still requires a clear
-3×3 marble landing.
+3×3 marble landing. Authored `+` doors count as passable for this route search
+(they are ordinary openable doors). If authored doors split a small export so
+no qualifying pair reaches 28 steps, the final fallback still chooses the
+farthest clear landing pair with at least 8 steps and stores its real distance
+in metadata `stairWalkingDistance`; the imported-floor validator requires
+`min(configuredDistance, stairWalkingDistance)` instead of rejecting it.
 
 An export whose whole rotated rectangle fits `MAP_W × MAP_H` is copied 1:1,
 including walls, side rooms, disconnected components and outer margins; the
@@ -1950,11 +1955,24 @@ the fallback window around the whole walkable component reachable from the
 entry, with a random 2–6-tile margin, then a route-containing world-sized
 window. Everything outside that oversized-export window becomes world rock.
 Imported shapes are converted by the symbol
-map (`█` → `dwarvenwall`, `·` → `marble`, `╬` → `dwarvenfortification`, and so
-on). `dwarvenfortification` blocks movement but allows sight and projectiles.
+map (`█` → `dwarvenwall`, `·` → `marble`, `╬` → `dwarvenfortification`,
+`+` → `dwarvendoorclosed`, and so on). `dwarvenfortification` blocks movement
+but allows sight and projectiles. An exported `o` boulder is recorded with a
+`tileUnderlays` backdrop from `importedBoulderUnderlay()`: the most common
+walkable floor in its neighborhood (excluding stairs, doors and trap
+mechanisms), falling back to `marble`. This lets the transparent rock sprite
+paint over the real floor instead of its dark default tile background. Loading
+an older imported save fills any missing boulder underlay the same way.
 
-The DF exporter records only terrain, never door objects. The generator
-therefore fills every qualifying opening in a wall: an opening of one field
+An export may contain authored door glyphs `+`, mapped to closed unlocked
+`dwarvendoorclosed` tiles. They stay at the source positions and are recorded
+separately in `importedDungeonSource.sourceDoors`; the generator still fills
+every qualifying wall opening with **inferred** doors in parallel and records
+those in `doors`. The two kinds coexist; inference never overwrites a `+`, and
+old-save door repair removes only inferred doors that no longer qualify. For
+idempotent repair, authored doors remain closed blockers while existing inferred
+doors are normalised to marble for the inference pass. The ongoing inferred
+rule is: an opening of one field
 receives a single leaf and a two-field opening a paired set. The wall must
 continue collinearly on both sides of the opening. Each leaf needs open
 floor immediately on both sides, and both immediate flanking wall cells must
@@ -1969,9 +1987,10 @@ pass reserves three tiles beside each leaf and flanking wall cell so later
 furniture or Geomancy boulders cannot close the approach. If a sketch
 contains no qualifying wall opening, it becomes a doorless Ruins floor
 rather than a rejected world. Loading an older imported-floor save re-runs
-the rule, fills missing marble leaves, and turns existing doors that no longer
-qualify back into solid wall; valid closed, open, locked or breached doors are
-preserved. Within the crop, disconnected walkable
+the rule, fills missing inferred marble leaves, and turns existing inferred
+doors that no longer qualify back into solid wall; authored `+` doors are
+preserved in any state and never reclassified as inferred. Within the crop,
+disconnected walkable
 components of four or more tiles are joined by carving the shortest tunnel
 through walls from the stair component. The whole carved path and some
 adjacent wall cells become blocking `dwarvenrubble`, with a `marble` floor
@@ -4066,14 +4085,16 @@ existing ground item, or change wall collision or opacity. The ordinary cave
 props instead occupy clear floor tiles at least three tiles from entrances or
 stairs, with webs requiring cave walls on two perpendicular sides.
 
-The Dwarven Fort has up to eight iron wall torches mounted on masonry with 
-marble floor immediately south. Their flames animate in tile mode. 
-The flame is visible from the room whenever the floor directly in front of 
-its mount is in line of sight. Each reveals tiles within two tiles of its 
-center on the exposed side, even beyond ordinary underground sight. 
-As with cave fires and crystals, walls block the view and distant light 
-alone does not permanently uncover the exploration map. The flame animation 
-consumes no turns or gameplay RNG.
+The Dwarven Fort and imported Ruins floors have up to eight iron wall torches
+mounted on masonry with marble floor immediately south. Their flames animate
+in tile mode. The flame is visible from the room whenever the floor directly
+in front of its mount is in line of sight. Each reveals tiles within two tiles
+of its center on the exposed side, even beyond ordinary underground sight.
+This applies to wall torches on either a Fort or a Ruins level — restricting
+the light-source list to `dwarvenFort` made imported-Ruins torches purely
+decorative. As with cave fires and crystals, walls block the view and distant
+light alone does not permanently uncover the exploration map. The flame
+animation consumes no turns or gameplay RNG.
 
 Dwarven Mines have wooden support frames over selected dry passage tiles.
 Supports are placed **after whole-world rotation**, so their fixed upright art
@@ -15523,19 +15544,26 @@ If that floor has no downward stair, the same search uses its upward stairs; if
 neither has a valid candidate, placement is deferred. At most one such encounter
 appears per character.
 
-The Ghost waits until it sees the player carrying its artifact within **7
-tiles**, with an unobstructed sight line and no successful concealment, **and
-the player can currently see the Ghost within the player's own FOV and main
-view**. Recognition and its message are suppressed while the Ghost is outside
-player visibility, even if it can see the player. Once recognized, it pursues using ordinary Ghost combat AI. Merely **unequipping**
-the artifact does not stop pursuit, because it remains owned; **dropping or
-selling** the exact linked artifact does stop an unprovoked Ghost. Picking it up
-again renews pursuit. Wounding or poisoning the Ghost makes it permanently
-hostile, even without the artifact. The ghost's name, linked artifact,
-recognition and provocation survive save and replay. Killing the Ghost ends this
-haunting; no second owner is spawned. The encounter uses existing Ghost visuals
-with the Champion aura, prefix bonuses and ordinary Ghost abilities. Its
-personal name and artifact link remain unchanged by the Champion prefix.
+While the player carries the artifact, an unrecognized Ghost advances one step
+toward them on its turn whenever they are more than **7 tiles** away or it
+lacks a clear sight line, even though it cannot attack yet. It recognizes the
+player once it is within **7 tiles**, has an unobstructed sight line and the
+player has no successful concealment, **and the player can currently see the
+Ghost within the player's own FOV and main view**. Recognition and its message
+are suppressed while the Ghost is outside player visibility, even if it can
+see the player. The Ghost does not advance while the player is hidden from it;
+if it sees the player within 7 tiles but the player cannot see it, it waits
+without acting. Once recognized, its Aggro range becomes **7 tiles** and it
+pursues using ordinary Ghost combat AI.
+Merely **unequipping** the artifact does not stop pursuit, because it remains
+owned; **dropping or selling** the exact linked artifact does stop an
+unprovoked Ghost. Picking it up again renews the stalk or pursuit. Wounding or
+poisoning the Ghost makes it permanently hostile, even without the artifact.
+The ghost's name, linked artifact, recognition and provocation survive save
+and replay. Killing the Ghost ends this haunting; no second owner is spawned.
+The encounter uses existing Ghost visuals with the Champion aura, prefix
+bonuses and ordinary Ghost abilities. Its personal name and artifact link
+remain unchanged by the Champion prefix.
 
 **Undead Warden — response to Marksmanship:** In Cursed World,
 reaching **30/100 Marksmanship** makes a single Undead Warden eligible

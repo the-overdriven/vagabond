@@ -2329,8 +2329,14 @@ describe('Adaptive Player Trolling', () => {
         check(ghost?.name===owner && relic.previousOwnerHauntedBy===owner &&
           ghost.previousOwnerRelicName===relic.name && !ghost.previousOwnerRecognized,
           'existing dwarf name and actual artifact remain paired')
-        check(AdaptivePlayerTrolling.onEnemyTurn(ghost,turnCount) && !ghost.aware,
-          'owner waits until it recognizes the player')
+        check(ghost.aggro===0 && ghost.prefixBase.aggro===ENEMY_TEMPLATE_BY_NAME.Ghost.aggro,
+          'owner starts passive but its Champion snapshot keeps Ghost base Aggro')
+        const ownerDistanceBefore=Math.max(Math.abs(ghost.x-player.x),Math.abs(ghost.y-player.y))
+        check(ownerDistanceBefore>7 &&
+          AdaptivePlayerTrolling.onEnemyTurn(ghost,turnCount) && !ghost.aware &&
+          !ghost.previousOwnerRecognized &&
+          Math.max(Math.abs(ghost.x-player.x),Math.abs(ghost.y-player.y))<ownerDistanceBefore,
+          'owner stalks toward the relic carrier until it can recognize them')
         let saved=JSON.parse(JSON.stringify(buildSaveObject()))
         loadGameFromObject(saved,{isReplayInit:true})
         ghost=enemies.find(e=>e.adaptiveEventId==='previous_owner')
@@ -2349,6 +2355,8 @@ describe('Adaptive Player Trolling', () => {
         check(!AdaptivePlayerTrolling.onEnemyTurn(ghost,turnCount) &&
           ghost.previousOwnerRecognized && ghost.aware,
           'seeing a carried relic initiates Ghost pursuit')
+        check(ghost.aggro===7,
+          'recognition extends the owner\'s Aggro range to its recognition distance')
         player.equip.weapon=player.inventory.pop()
         check(!AdaptivePlayerTrolling.onEnemyTurn(ghost,turnCount) && ghost.aware,
           'equipping the carried item does not reset the hunt')

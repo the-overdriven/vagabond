@@ -71,6 +71,7 @@ const plain = value => JSON.parse(JSON.stringify(value))
       rubbleTiles:level.map.flatMap((row,y)=>row.map((tile,x)=>tile==='dwarvenrubble'
         ?{x,y,underlay:tileUnderlays[tileUnderlayKey(x,y,z)]}:null).filter(Boolean)),
       doors:level.importedDungeonSource.doors,
+      sourceDoors:level.importedDungeonSource.sourceDoors || [],
       carvedPassage:level.importedDungeonSource.carvedPassage || [],
       carvedRubble:level.importedDungeonSource.carvedRubble || [],
       insertedRooms:level.importedDungeonSource.insertedRooms || [],
@@ -84,6 +85,9 @@ const plain = value => JSON.parse(JSON.stringify(value))
       decorations:Object.fromEntries(['workshop','alcohol-barrel','dwarven-wall-torch','dwarven-wall-relief']
         .map(kind=>[kind,caveDecorations.filter(prop=>prop.level===z&&prop.kind===kind).length])),
       fortifications:level.map.flat().filter(tile=>tile==='dwarvenfortification').length,
+      boulders:level.map.flat().filter(tile=>tile==='boulder').length,
+      missingBoulderUnderlays:level.map.reduce((count,row,y)=>count+row.filter((tile,x)=>
+        tile==='boulder'&&!tileUnderlays[tileUnderlayKey(x,y,z)]).length,0),
       trapSafe:DungeonTraps.safeReachable(level.map,level.caves[0].entrances[0],
         new Set((level.traps||[]).map(t=>keyXY(t.trigger.x,t.trigger.y))))
         .has(keyXY(level.caves[0].entrances[1].x,level.caves[0].entrances[1].y))
@@ -100,8 +104,34 @@ const plain = value => JSON.parse(JSON.stringify(value))
   if (['edil-bjor-z253', 'lunamud-z131-viewport.json'].includes(ruins[2].source.id))
     assert(imported.doors.length > 10, 'every qualifying wall opening receives a door set')
   assert.equal(imported.doorTiles.length,
-    imported.doors.reduce((count, door) => count + door.leaves.length, 0),
-    'every recorded door leaf exists as a closed but unlocked door tile')
+    imported.doors.reduce((count, door) => count + door.leaves.length, 0) + imported.sourceDoors.length,
+    'every recorded inferred or exported door leaf exists as a closed but unlocked door tile')
+  const sourceDoorsWorld = plain(run(`(()=>{
+    const {level}=dungeonPackageLevels('dwarvenRuins')[2]
+    const meta=level.importedDungeonSource, entrances=level.caves[0].entrances
+    return meta.sourceDoors || []
+  })()`))
+  const metaPointToWorld = (meta, entrances, point) => {
+    const sdx = meta.exit.x - meta.entry.x, sdy = meta.exit.y - meta.entry.y
+    const wdx = entrances[1].x - entrances[0].x, wdy = entrances[1].y - entrances[0].y
+    let turns = -1
+    for (let t = 0; t < 4; t++) {
+      const rx = t === 0 ? sdx : t === 1 ? -sdy : t === 2 ? -sdx : sdy
+      const ry = t === 0 ? sdy : t === 1 ? sdx : t === 2 ? -sdy : -sdx
+      if (rx === wdx && ry === wdy) { turns = t; break }
+    }
+    const dx = point.x - meta.entry.x, dy = point.y - meta.entry.y
+    const rx = turns === 0 ? dx : turns === 1 ? -dy : turns === 2 ? -dx : dy
+    const ry = turns === 0 ? dy : turns === 1 ? dx : turns === 2 ? -dy : -dx
+    return {x: entrances[0].x + rx, y: entrances[0].y + ry}
+  }
+  const sourceDoorWorldKeys = new Set(imported.sourceDoors.map(p => {
+    const q = metaPointToWorld(ruins[2].source, imported.entrances, p)
+    return q.x + ',' + q.y
+  }))
+  assert(sourceDoorsWorld.length === imported.sourceDoors.length &&
+    [...sourceDoorWorldKeys].every(k => imported.doorTiles.some(p => p.x + ',' + p.y === k)),
+    'every exported plus door is materialised as a door tile in the final map')
   const wallTypes = new Set(['dwarvenwall', 'dwarvenfortification', 'cavewall', 'dwarvenarrowwall'])
   const walkable = plain(run(`Object.fromEntries(Object.entries(TILE).map(([key, tile]) => [key, !!tile.walk]))`))
   // A trap mechanism may be installed on the floor beside a valid doorway
@@ -110,9 +140,11 @@ const plain = value => JSON.parse(JSON.stringify(value))
   const openOrDoor = tile => !!walkable[tile] || tile === 'dwarvendoorclosed' || trapFloor.has(tile)
   // The persisted source metadata keeps its export-frame coordinates; read
   // actual door sets back from the world-rotated tile grid for geometry tests.
-  const doorKeys = new Set(imported.doorTiles.map(p => p.x + ',' + p.y))
+  const inferredDoorTiles = imported.doorTiles.filter(p =>
+    !sourceDoorWorldKeys.has(p.x + ',' + p.y))
+  const doorKeys = new Set(inferredDoorTiles.map(p => p.x + ',' + p.y))
   const seenDoors = new Set(), worldDoors = []
-  for (const tile of imported.doorTiles) {
+  for (const tile of inferredDoorTiles) {
     const {x, y} = tile
     if (seenDoors.has(x + ',' + y)) continue
     let horizontal = doorKeys.has((x - 1) + ',' + y) || doorKeys.has((x + 1) + ',' + y)
@@ -196,6 +228,8 @@ const plain = value => JSON.parse(JSON.stringify(value))
   }
   assert.equal(invalidFortifications, 0,
     'every fortification has floor or another fortification on both opposite sides')
+  assert.equal(imported.missingBoulderUnderlays, 0,
+    'every imported boulder has the floor underlay needed for its transparent rock sprite')
   const passableTile = tile => typeof tile === 'string' &&
     (!!walkable[tile] || tile.startsWith('dwarvendoor') || tile === 'dwarvenrubble')
   const startKey = imported.entrances[0].x + ',' + imported.entrances[0].y
