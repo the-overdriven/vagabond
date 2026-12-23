@@ -4452,35 +4452,44 @@ function dressImportedDwarvenRuinsFloor(level, z, floorIndex) {
     const j = randInt(0, i)
     ;[chambers[i], chambers[j]] = [chambers[j], chambers[i]]
   }
+  const smallRooms = chambers.map((cells, index) => ({cells, index})).filter(({cells}) => {
+    const xs = cells.map(p => p.x), ys = cells.map(p => p.y)
+    return Math.max(...xs) - Math.min(...xs) + 1 < 14 &&
+      Math.max(...ys) - Math.min(...ys) + 1 < 14
+  })
+  const smallChambers = smallRooms.map(room => room.cells)
+  const smallRoomIndices = new Set(smallRooms.map(room => room.index))
+  const largeChambers = chambers.filter((cells, index) => !smallRoomIndices.has(index))
+  const smallRoomKeys = new Set(smallChambers.flat().map(p => keyXY(p.x, p.y)))
   const placedBlocking = []
   let blockingCursor = 0
   const openNeighbours = (x, y) => around8.reduce((count, [dx, dy]) =>
     count + (cm[y + dy]?.[x + dx] === 'marble' ? 1 : 0), 0)
   const free = (x, y) => cm[y]?.[x] === 'marble' && !occupied.has(keyXY(x, y)) &&
-    !doorBuffer.has(keyXY(x, y)) && !doorClearance.has(keyXY(x, y)) && !stairBuffer.has(keyXY(x, y)) &&
+    !doorBuffer.has(keyXY(x, y)) && (!doorClearance.has(keyXY(x, y)) || smallRoomKeys.has(keyXY(x, y))) &&
+    !stairBuffer.has(keyXY(x, y)) &&
     entrances.every(e => Math.max(Math.abs(x - e.x), Math.abs(y - e.y)) > 2)
-  const addBlocking = kind => {
-    for (let offset = 0; offset < chambers.length; offset++) {
-      const index = (blockingCursor + offset) % chambers.length
-      for (const p of chambers[index]) {
+  const addBlocking = (kind, pool = chambers, spacing = 4) => {
+    if (!pool.length) return null
+    for (let offset = 0; offset < pool.length; offset++) {
+      const index = (blockingCursor + offset) % pool.length
+      for (const p of pool[index]) {
         if (!free(p.x, p.y) || openNeighbours(p.x, p.y) < 5 ||
             !furnitureSiteKeepsRoutes(cm, p.x, p.y) ||
-            placedBlocking.some(q => Math.max(Math.abs(q.x - p.x), Math.abs(q.y - p.y)) < 4)) continue
+            placedBlocking.some(q => Math.max(Math.abs(q.x - p.x), Math.abs(q.y - p.y)) < spacing)) continue
         cm[p.y][p.x] = kind
         occupied.add(keyXY(p.x, p.y))
         placedBlocking.push({x: p.x, y: p.y})
-        blockingCursor = (index + 1) % chambers.length
+        blockingCursor = (index + 1) % pool.length
         return p
       }
     }
     return null
   }
-  for (const kind of ['dwarvenbed', 'dwarventable', 'dwarvenshelf', 'dwarvencrate',
-    'dwarvenbed', 'dwarventable', 'dwarvencrate', 'dwarvenshelf'])
-    addBlocking(kind)
   const addGround = (kind, extra = {}, options = {}) => {
     const candidates = []
-    for (const chamber of chambers) for (const p of chamber) {
+    const pool = options.pool || chambers
+    for (const chamber of pool) for (const p of chamber) {
       if (!free(p.x, p.y) || openNeighbours(p.x, p.y) < 4) continue
       if (options.wallAdjacent && !dwarvenWallAdjacent(cm, p.x, p.y)) continue
       candidates.push(p)
@@ -4492,7 +4501,64 @@ function dressImportedDwarvenRuinsFloor(level, z, floorIndex) {
     return p
   }
   const stove = {burnUntil: 0, description: 'A stone-and-iron cooking stove in an old dwarven kitchen.'}
-  addGround('dwarvenstove', stove, {wallAdjacent: true}) || addGround('dwarvenstove', stove)
+  const roomsBySize = () => smallRooms.slice().sort((a, b) => b.cells.length - a.cells.length)
+  const claimed = new Set()
+  // One library: put both bookshelves in the same room, even if the second
+  // needs a tighter shelf-to-shelf gap. Never split them across bedrooms.
+  let libraryRoom = null
+  for (const room of roomsBySize()) {
+    if (addBlocking('dwarvenshelf', [room.cells], 2)) {
+      libraryRoom = room
+      claimed.add(room.index)
+      break
+    }
+  }
+  if (libraryRoom) addBlocking('dwarvenshelf', [libraryRoom.cells], 2) ||
+    addBlocking('dwarvenshelf', [libraryRoom.cells], 1)
+  // Beds have a bedroom separate from the library. A second bed joins the
+  // first bedroom when it fits; otherwise it may claim another spare room.
+  let bedRoom = null
+  for (const room of roomsBySize()) {
+    if (claimed.has(room.index)) continue
+    if (addBlocking('dwarvenbed', [room.cells], 4)) {
+      bedRoom = room
+      claimed.add(room.index)
+      break
+    }
+  }
+  if (bedRoom) {
+    let secondBed = null
+    const freeRooms = roomsBySize().filter(room => !claimed.has(room.index))
+    // Prefer a second, separate bedroom while leaving at least one free room
+    // for the kitchen. With only one spare room, share the first bedroom.
+    if (freeRooms.length > 1) {
+      for (const room of freeRooms) {
+        if (addBlocking('dwarvenbed', [room.cells], 4)) {
+          claimed.add(room.index)
+          secondBed = room
+          break
+        }
+      }
+    }
+    if (!secondBed) addBlocking('dwarvenbed', [bedRoom.cells], 4) ||
+      addBlocking('dwarvenbed', [bedRoom.cells], 1)
+  }
+  // The kitchen is another separate room. A stove and tables may share it
+  // with each other, but never with beds or bookshelves.
+  const kitchenRoom = roomsBySize().find(room => !claimed.has(room.index)) || null
+  if (kitchenRoom) claimed.add(kitchenRoom.index)
+  const kitchenPool = kitchenRoom ? [kitchenRoom.cells] : []
+  let smallStove = null
+  if (kitchenRoom) smallStove =
+    addGround('dwarvenstove', stove, {wallAdjacent: true, pool: kitchenPool}) ||
+    addGround('dwarvenstove', stove, {pool: kitchenPool})
+  if (!smallStove) addGround('dwarvenstove', stove, {wallAdjacent: true, pool: largeChambers}) ||
+    addGround('dwarvenstove', stove, {pool: largeChambers})
+  for (let n = 0; n < 2; n++) {
+    const placed = kitchenRoom ? addBlocking('dwarventable', kitchenPool) : null
+    if (!placed) addBlocking('dwarventable', largeChambers)
+  }
+  for (let n = 0; n < 2; n++) addBlocking('dwarvencrate', chambers)
   addGround('anvil', {
     description: 'The abandoned dwarven anvil is cold; its surface is scarred by a thousand unfinished blades.'
   })
@@ -4517,6 +4583,15 @@ function dressImportedDwarvenRuinsFloor(level, z, floorIndex) {
     addGround('skeleton', {
       looted: false, hasLoot: chance(0.10), description: pick(SKELETON_INSPECTIONS)
     })
+  // Every originally disconnected area joined by our rubble tunnel gets an
+  // independent 50% bonus treasure roll. It can still roll no bonus at all.
+  for (const area of level.importedSeparatedAreas || []) {
+    if (!chance(0.5)) continue
+    addGround('chest', {
+      opened: false, tier: dungeonLootTier('dwarvenRuins', floorIndex),
+      importedDwarvenTreasure: true, secludedTreasure: true
+    }, {pool: [area]})
+  }
 }
 
 function buildDwarvenRuinsStratum() {
@@ -7309,7 +7384,9 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
     const royalRoom = landmark && roomById.get(landmark.roomId)
     const treasury = royalRoom && dwarvenRoyalTreasury(royalRoom,landmark.thronePosition)
     const treasuryTiles = new Set((treasury?.cells || []).map(p=>keyXY(p.x,p.y)))
-    const walkableTiles = [], safeTiles = []
+    const separatedAreas = Array.isArray(level.importedSeparatedAreas) ? level.importedSeparatedAreas : []
+    const separatedKeys = new Set(separatedAreas.flat().map(p => keyXY(p.x, p.y)))
+    const walkableTiles = [], safeTiles = [], secludedSafeTiles = []
     for (let y = 1; y < MAP_H - 1; y++) for (let x = 1; x < MAP_W - 1; x++) {
       const tile = level.map[y]?.[x]
       if (!TILE[tile]?.walk) continue
@@ -7320,9 +7397,10 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
       if (!DungeonTraps.safeSpawn(x, y, z)) continue
       if (groundItems.some(item => (item.level ?? 0) === z && item.x === x && item.y === y)) continue
       if (enemies.some(enemy => enemy.alive && (enemy.level ?? 0) === z && enemy.x === x && enemy.y === y)) continue
-      safeTiles.push({x, y})
+      if (separatedKeys.has(keyXY(x, y))) secludedSafeTiles.push({x, y})
+      else safeTiles.push({x, y})
     }
-    if (!safeTiles.length) continue
+    if (!safeTiles.length && !secludedSafeTiles.length) continue
 
     const patrolCfg = cfg.corridorPatrols || {}
     const patrolRange = Array.isArray(patrolCfg.countRange) ? patrolCfg.countRange : [1, 4]
@@ -7456,6 +7534,8 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
     // species mode and home radius, including underground far -> roam.
     const spawnTemplate = (tmpl, spot, prefix = null, role = 'any', familyId = null, roomId = null, vaultId = null, bodyguard = false) => {
       if (!spot || !naturalSpawnEligible(tmpl)) return false
+      if (separatedKeys.has(keyXY(spot.x, spot.y)) &&
+          tmpl.family !== 'undead' && tmpl.family !== 'construct') return false
       const enemy = {
         name: tmpl.name,
         baseName: tmpl.name,
@@ -7877,6 +7957,34 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
       const spot = takeSpot(null)
       if (!spot) break
       if (spawnTemplate(tmpl, spot, null, 'roamer', null, null, null)) spent += Math.max(1, tmpl.tier)
+    }
+
+    // Areas originally cut off from the stairs and later joined by our carved
+    // rubble tunnels never use the ordinary living encounter pool. Spawn only
+    // undead or construct templates there, using a separate small budget.
+    const secludedFamilies = new Set(['undead', 'construct'])
+    const secludedEligible = eligible.filter(tmpl =>
+      secludedFamilies.has(tmpl.family) && naturalSpawnEligible(tmpl))
+    if (secludedEligible.length && secludedSafeTiles.length) {
+      const secludedSet = new Set(secludedSafeTiles.map(p => keyXY(p.x, p.y)))
+      const validSecludedSpot = p => secludedSet.has(keyXY(p.x, p.y)) &&
+        !usedPositions.has(keyXY(p.x, p.y)) && isSpaced(p)
+      const secludedBudget = Math.max(1, Math.round(secludedSafeTiles.length /
+        Math.max(1, cfg.baseTilesPerEnemy ?? 75) * Math.pow(1 + densityGrowth, floorIndex)))
+      let secludedSpent = 0, secludedGuard = 0
+      while (secludedSpent < secludedBudget && secludedGuard++ < 100) {
+        const areas = separatedAreas.map(cells => cells.filter(validSecludedSpot))
+          .filter(cells => cells.length)
+        if (!areas.length) break
+        const affordable = secludedEligible.filter(tmpl =>
+          Math.max(1, tmpl.tier) <= secludedBudget - secludedSpent)
+        if (!affordable.length) break
+        const tmpl = pickWeighted(affordable, t => Math.max(0.0001, t.rarity ?? 1))
+        const spot = pick(pick(areas))
+        claimSpot(spot)
+        if (spawnTemplate(tmpl, spot, null, 'secluded', null, null, null))
+          secludedSpent += Math.max(1, tmpl.tier)
+      }
     }
   }
 }
@@ -8662,9 +8770,6 @@ function validateDwarvenRuinsStratum() {
         issues.push(`${tag}: imported floor entry/exit stairs are invalid`)
       if (stairTiles.length !== 2 || !stairTiles.some(isEntry) || !stairTiles.some(isExit))
         issues.push(`${tag}: imported floor must expose exactly its two connected stairs`)
-      for (const stair of [entry, exit])
-        if (!dwarvenStairLandingClear(level.map, stair.x, stair.y))
-          issues.push(`${tag}: imported floor stair at ${stair.x},${stair.y} lacks a clear 3x3 marble landing`)
       if ((level.rooms || []).length || level.roomGraph || (level.vaults || []).length ||
           (level.landmarks || []).length || level.progressionKey)
         issues.push(`${tag}: imported floor contains generated room, vault, landmark or gate metadata`)

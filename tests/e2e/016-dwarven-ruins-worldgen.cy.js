@@ -130,6 +130,8 @@ describe('Persistent Dwarven Ruins stratum', () => {
         // eight surrounding tiles, not just on the entry tile itself.
         for (let index=1;index<deepLevels.length;index++) {
           const level=deepLevels[index],z=-index-2
+          // Imported DF levels keep their stair anchor even when walls touch it.
+          if (level.importedDungeonLevel) continue
           const landings=['dwarvenstairsup','dwarvenstairsdown','dwarvenminessealed']
             .flatMap(type=>positions(level.map,type))
           for (const stair of landings) {
@@ -195,9 +197,11 @@ describe('Persistent Dwarven Ruins stratum', () => {
             check(positions(level.map, 'dwarvendoorclosed').length ===
               inferredDoors.reduce((count, door) => count + door.leaves.length, 0),
               'every inferred door leaf is materialised exactly once')
-            check(['dwarvenbed', 'dwarventable', 'dwarvenshelf', 'dwarvencrate']
-              .every(kind => positions(level.map, kind).length > 0),
-              'imported floor is furnished with beds, tables, shelves and smashable crates')
+            check(positions(level.map, 'dwarvencrate').length > 0 &&
+              ((level.importedDungeonSource.insertedRooms || []).length === 0 ||
+                ['dwarvenbed', 'dwarventable', 'dwarvenshelf']
+                  .every(kind => positions(level.map, kind).length > 0)),
+              'imported floor keeps smashable crates and furnishes its small closed rooms')
             const importedItems = groundItems.filter(item => item.level === z)
             check(['chest', 'dwarvenstove', 'anvil', 'dwarvenremains', 'skeleton']
               .every(kind => importedItems.some(item => item.kind === kind)) &&
@@ -211,9 +215,12 @@ describe('Persistent Dwarven Ruins stratum', () => {
             check(DungeonTraps.safeReachable(level.map, importedEntry,
               new Set(level.traps.map(t => keyXY(t.trigger.x, t.trigger.y)))).has(keyXY(importedExit.x, importedExit.y)),
               'imported floor keeps a trap-safe route from entry to exit')
-            check(level.importedDungeonSource.crop.w >= 80 &&
-              level.importedDungeonSource.crop.h >= 80,
-              'the DF export keeps its whole reachable hall network rather than a narrow route strip')
+            const importedSource = level.importedDungeonSource
+            check((importedSource.crop.w === importedSource.exportedWidth &&
+              importedSource.crop.h === importedSource.exportedHeight) ||
+              (importedSource.crop.w === importedSource.exportedHeight &&
+              importedSource.crop.h === importedSource.exportedWidth),
+              'the DF export keeps its whole rectangle when it fits the world')
             const previousDown = positions(ruins[i - 1].map, 'dwarvenstairsdown')[0]
             check(previousDown.x === up[0].x && previousDown.y === up[0].y,
               'imported entrance shares global X/Y with the preceding floor exit')

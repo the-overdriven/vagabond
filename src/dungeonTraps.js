@@ -124,6 +124,17 @@ const DungeonTraps = (() => {
       const progressionGuard = level.progressionKey?.mode === 'trapGuardedSideRoom'
         ? level.progressionKey.guardPoint || null : null
       const trapGuardRadius = dungeonPackageConfig(level.dungeonPackage)?.progressionKeys?.trapGuardRadius ?? 4
+      // The side-room guard point is an interior tile next to the doorway.
+      // A narrow room can leave no legal trigger outside it once tactical
+      // spawn clearance is applied, so allow a fallback trigger inside the
+      // guarded target room itself when it is within trapGuardRadius.
+      const guardTargetRoom = progressionGuard
+        ? rooms.find(room => room.id === level.progressionKey?.targetRoomId) || null : null
+      const inGuardTargetRoom = (x, y) => !!guardTargetRoom &&
+        x >= guardTargetRoom.x && x < guardTargetRoom.x + guardTargetRoom.w &&
+        y >= guardTargetRoom.y && y < guardTargetRoom.y + guardTargetRoom.h
+      const isGuardCandidate = (x, y) => !!progressionGuard &&
+        inGuardTargetRoom(x, y) && distance(progressionGuard, {x, y}) <= trapGuardRadius
       // Mandatory prison garrisons reserve their cell floor for real shooters.
       // A later corridor trap must not eliminate every safe spawn position by
       // putting its pressure plate or emitter within trap-spawn clearance.
@@ -138,7 +149,7 @@ const DungeonTraps = (() => {
       const nearPrison = p => !!p && prisonCells.some(q => distance(p,q) <= cfg.spawnClearance)
       const blocked = new Set(), candidates = []
       for (let y = 2; y < MAP_H - 2; y++) for (let x = 2; x < MAP_W - 2; x++) {
-        if (terrain[y][x] !== 'marble' || inRoom(x, y) ||
+        if (terrain[y][x] !== 'marble' || (inRoom(x, y) && !isGuardCandidate(x, y)) ||
             required.some(p => distance(p, {x,y}) <= cfg.entranceClearance)) continue
         const nearDoor = directions.some(([dx,dy]) => isClosedDungeonDoorTile(terrain[y+dy]?.[x+dx]) || isLockedDungeonDoorTile(terrain[y+dy]?.[x+dx]))
         const walls = directions.filter(([dx,dy]) => terrain[y+dy]?.[x+dx] === 'dwarvenwall')
@@ -162,7 +173,8 @@ const DungeonTraps = (() => {
         if (level.traps.length >= count) break
         const allowedTypes = Array.isArray(candidate.allowedTypes) && candidate.allowedTypes.length
           ? candidate.allowedTypes : ['spikes','projectile']
-        const type = allowedTypes[level.traps.length % allowedTypes.length]
+        const type = isGuardCandidate(candidate.x, candidate.y) ? 'spikes'
+          : allowedTypes[level.traps.length % allowedTypes.length]
         let trigger = {x:candidate.x, y:candidate.y}, emitter = null, direction = null
         if (type === 'projectile') {
           // A single wall emitter may serve a plate 1–5 squares away. Draw
@@ -185,13 +197,16 @@ const DungeonTraps = (() => {
           emitter=selected.emitter;trigger=selected.trigger;direction=selected.direction
         }
         if (nearPrison(trigger) || nearPrison(emitter)) continue
-        if (terrain[trigger.y]?.[trigger.x] !== 'marble' || !usefulThroughRoute(terrain, trigger.x, trigger.y) || inRoom(trigger.x, trigger.y) ||
+        const guardCandidate = isGuardCandidate(trigger.x, trigger.y)
+        if (terrain[trigger.y]?.[trigger.x] !== 'marble' || !usefulThroughRoute(terrain, trigger.x, trigger.y) ||
+            (inRoom(trigger.x, trigger.y) && !guardCandidate) ||
             (emitter && inLandmark(emitter.x,emitter.y)) ||
             required.some(p => distance(p, trigger) <= cfg.entranceClearance)) continue
         if (level.traps.some(t => distance(t.trigger, trigger) <= cfg.minimumSeparation)) continue
-        if (tacticalSpots.some(p => distance(p, trigger) <= cfg.spawnClearance ||
+        if (!guardCandidate && tacticalSpots.some(p => distance(p, trigger) <= cfg.spawnClearance ||
             (emitter && distance(p, emitter) <= cfg.spawnClearance))) continue
-        if (enemies.some(e => e.level === z && (distance(e, trigger) <= cfg.spawnClearance || (emitter && distance(e, emitter) <= cfg.spawnClearance)))) continue
+        if (!guardCandidate && enemies.some(e => e.level === z &&
+            (distance(e, trigger) <= cfg.spawnClearance || (emitter && distance(e, emitter) <= cfg.spawnClearance)))) continue
         const nextBlocked = new Set(blocked).add(keyXY(trigger.x, trigger.y))
         const reachable = safeReachable(terrain, entrances[0], nextBlocked)
         if (required.some(p => !reachable.has(keyXY(p.x, p.y)))) continue

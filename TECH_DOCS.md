@@ -1936,15 +1936,20 @@ Vagabond tile id. Each world uses its seeded RNG to choose one listed level,
 one of eight rotations/reflections, and a connected entry-to-exit stair pair.
 The entry absorbs the previous floor's exit X/Y. Only that pair becomes live
 `dwarvenstairsup` / `dwarvenstairsdown`; every other exported stair glyph is
-flattened to `marble`. A full 3×3 marble landing and a 28-step walkable route
-between the pair are required.
+flattened to `marble`. A 28-step walkable route between the pair is required,
+and among all qualifying pairs the loader scores reachable pairs by their
+actual walking distance, preferring the largest distance (random tie-break
+after shuffling). Real DF stair anchors are accepted even when walls touch
+their sides; only the arbitrary-floor fallback pair still requires a clear
+3×3 marble landing.
 
-The export is treated as a sketch, not pasted 1:1. The generator selects an
-entry-to-exit route, then cuts a rectangular window around the entire walkable
-component reachable from the entry, with a random 2–6-tile margin. This keeps
-connected halls and side branches together instead of reducing the export to
-a narrow route strip; disconnected margins and surface strips outside the
-window become solid world rock. Imported shapes are converted by the symbol
+An export whose whole rotated rectangle fits `MAP_W × MAP_H` is copied 1:1,
+including walls, side rooms, disconnected components and outer margins; the
+entry/exit choice does not trim it. Only an export larger than the world uses
+the fallback window around the whole walkable component reachable from the
+entry, with a random 2–6-tile margin, then a route-containing world-sized
+window. Everything outside that oversized-export window becomes world rock.
+Imported shapes are converted by the symbol
 map (`█` → `dwarvenwall`, `·` → `marble`, `╬` → `dwarvenfortification`, and so
 on). `dwarvenfortification` blocks movement but allows sight and projectiles.
 
@@ -1975,10 +1980,36 @@ tile. Doors, stairs and walls immediately beside doors are not cut. Loading an
 older save performs the same connection repair without disturbing existing
 door states, and migrates marble-centred tunnels from older versions to full
 rubble; already-carved rubble counts as a potential connection, making the
-repair idempotent. A `dwarvenfortification` survives only when the tiles
-directly opposite each other across it (north/south or east/west) are both
-walkable floors; otherwise it is converted to `dwarvenwall`. This runs after
-carving and before furnishing, and again for older saves during loading.
+repair idempotent. A `dwarvenfortification` survives only when its two opposite
+neighbours on one axis (north/south or east/west) are each either a walkable
+floor or another `dwarvenfortification`. Floor/floor, floor/fortification and
+fortification/fortification pairs are valid; a wall on either side of the pair
+is not. This keeps connected slit lines and fortified wall blocks while
+rejecting one-sided slits pasted against ordinary wall (including after a
+geomancy block). This runs after carving and before furnishing, and again for
+older saves during loading. A carved connection may still turn a fortification
+on its route into rubble, exactly like an ordinary wall.
+
+`connectSeparatedAreas()` also records the originally disconnected components
+of four or more tiles that were actually joined by a carved passage (runtime
+`level.importedSeparatedAreas`, in the pre-rotation map frame). `dress...`
+gives each such area an independent **50%** roll for one extra treasure chest
+(`secludedTreasure: true`); a losing roll leaves no bonus, so treasure is not
+guaranteed. During encounter population those safe tiles are removed from the
+ordinary pool. A dedicated budget chooses only eligible templates whose
+`family` is exactly `undead` or `construct`, and `spawnTemplate()` rejects any
+other family if it is ever handed a tile in such an area. The marker itself is
+runtime-only; spawned monsters and chests persist normally in saves.
+
+After carving, `insertOpenAreaRooms()` inserts small chambers into connected
+marble areas whose bounding box is at least 14×14 and whose area is at least
+196 tiles. It builds between one and four rooms (roughly one per 196 tiles,
+capped at four). A room interior is 3×3–6×6 with at least nine tiles, optionally
+with a cut corner (L shape); `dwarvenwall` surrounds it with at least one
+marble margin. Each room gets one unlocked closed door that passes the normal
+`placeDoors()` rule. Rooms stay away from stairs, doors, rubble and each other.
+Their descriptions live in `importedDungeonSource.insertedRooms`; `level.rooms`
+stays empty so procedural room landmarks, vaults and gates remain disabled.
 
 Because the export has no object layer either, the imported floor is dressed
 with the same kinds of fittings found in procedural Ruins rooms. Reachable
@@ -1987,8 +2018,20 @@ crates; the shared crate initializer assigns their HP and loot. The floor
 also gets one stove, one anvil, **2–4** ordinary chests and loose gems,
 **3–5** dwarven remains and **3–5** searchable skeletons. The decoration pass
 adds a workshop, ale barrels, wall reliefs and up to eight wall torches.
-Furniture keeps local routes connected, avoids stair landings and doorways,
-and leaves the three open tiles beyond each door empty.
+Furniture keeps local routes connected and avoids stair landings.
+
+Closed marble chambers whose bounding box is below 14×14 are the only places
+where beds and bookshelves may be placed — inserted rooms count as such
+chambers, while giant open halls do not. Small rooms get exclusive roles: one
+library collects both bookshelves in the same room (the second may use a tighter
+shelf gap); beds use a separate bedroom, preferring a second bedroom when spare
+rooms exist and otherwise sharing the first; a separate kitchen may combine the
+stove and tables. No small room contains a bed together with a bookshelf or
+stove. Tables and stoves fall back only to large chambers when no suitable
+kitchen space is available. Crates, anvils, treasure and remains are not
+restricted this way. The 3×3 doorway approach is always kept clear. The longer
+three-tile door clearance is enforced outside small rooms; inside a small room
+it is skipped so its furniture can actually be placed.
 
 The imported floor still has no procedural room descriptors, room graph,
 vaults, throne hall, progression gate, lift endpoint, gas chamber or Crusher.
@@ -2084,6 +2127,11 @@ searchable remains     -> the key is recovered while searching dwarven remains
 trap-guarded side room -> the key lies in an optional room with a nearby trap
 locked side room       -> a reachable local key opens the side room containing the progression key
 ```
+
+If a narrow trap-guarded room leaves no legal trigger outside it after room
+and tactical-spawn clearances, the guard trap may use a free floor tile inside
+its target room within `trapGuardRadius`; that fallback is always a spike trap
+and is used only for the progression guard.
 
 The dependency validator proves that local keys can be collected in order and
 that the progression key can be obtained without crossing its own gate. No
@@ -3701,8 +3749,13 @@ surrounding tiles are walkable and connected to the passages. The shaft remains
 clear of stair approaches and never replaces an ordinary staircase.
 
 Exactly one Pickaxe is placed in reachable space on the penultimate Dwarven
-Ruins floor. It is a normal inventory item, **40 gold** base value and **20
-gold** sell value, and is not consumed by clearing the mine entrance. The opened
+Ruins floor. It normally stays at least six tiles from the stair landing;
+when an imported penultimate floor has only a small reachable entry chamber
+(the rest is joined through rubble), a safe reachable tile nearer the landing
+is accepted as a fallback so the pickaxe can still be found and used. The
+landing tiles themselves remain blocked and a pickaxe is a normal inventory
+item, **40 gold** base value and **20 gold** sell value, and is not consumed
+by clearing the mine entrance. The opened
 entrance, every mine floor and transition, monster positions, discovery, and
 inventory state persist through current saves and replay. Gameplay transitions
 and excavation resolve on the turn; animations never determine their outcomes.

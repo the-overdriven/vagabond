@@ -291,19 +291,25 @@ function placeDwarvenMinePickaxe(ruins) {
   const blocked=new Set(groundItems.filter(g=>g.level===z).map(g=>keyXY(g.x,g.y)))
   const stairs=new Set((level.caves[0]?.entrances||[]).map(p=>keyXY(p.x,p.y)))
   const doorBuffer=dwarvenDoorwayBuffer(level)
-  const available=[]
+  const available=[], nearby=[]
   for(let y=1;y<MAP_H-1;y++)for(let x=1;x<MAP_W-1;x++){
     const key=keyXY(x,y)
     if(level.map[y][x]!=='marble'||blocked.has(key)||stairs.has(key)||!reachable.has(key)||
       doorBuffer.has(key)||!DungeonTraps.safeSpawn(x,y,z,'chain'))continue
-    if(Math.max(Math.abs(x-start.x),Math.abs(y-start.y))<6)continue
+    if(Math.max(Math.abs(x-start.x),Math.abs(y-start.y))<6) { nearby.push({x,y}); continue }
     available.push({x,y})
   }
-  if(!available.length)return false
+  // Imported penultimate floors can begin with only a small reachable entry
+  // chamber when the rest of the export is joined through rubble. The normal
+  // preference keeps the pickaxe away from the stair landing, but that must
+  // not make such a level unplaceable: keep the landing itself safe and fall
+  // back to its reachable surroundings so the player can still mine out.
+  const pool=available.length?available:nearby
+  if(!pool.length)return false
   const sideRooms=(level.rooms||[]).filter(r=>!r.stairRoom&&!r.landmark&&!r.gallery&&!r.crusherReserved)
   const interior=p=>sideRooms.some(r=>p.x>r.x+1&&p.x<r.x+r.w-2&&p.y>r.y+1&&p.y<r.y+r.h-2)
-  const preferred=available.filter(interior)
-  const spot=pick(preferred.length?preferred:available)
+  const preferred=pool.filter(interior)
+  const spot=pick(preferred.length?preferred:pool)
   groundItems.push({x:spot.x,y:spot.y,level:z,levelKind:'chain',caveIndex:-1,kind:'pickaxe'})
   return true
 }

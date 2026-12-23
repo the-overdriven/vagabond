@@ -168,10 +168,10 @@ const DwarvenRuinsLevels = (() => {
     return true
   }
 
-  function landingCells(grid, wanted) {
+  function landingCells(grid, wanted, requireClear = true) {
     const cells = []
     for (let y = 1; y < grid.length - 1; y++) for (let x = 1; x < grid[y].length - 1; x++)
-      if (wanted(x, y) && clearLanding(grid, x, y)) cells.push({x, y})
+      if (wanted(x, y) && (!requireClear || clearLanding(grid, x, y))) cells.push({x, y})
     return cells
   }
 
@@ -225,14 +225,20 @@ const DwarvenRuinsLevels = (() => {
     for (let orientation = 0; orientation < ORIENTATION_COUNT; orientation++) {
       const transformed = transform(level, orientation)
       const {grid, canEnter, canExit} = transformed
+      // Real DF stair glyphs are anchors even when walls touch their sides;
+      // only arbitrary floor fallback anchors need a roomy 3x3 landing.
       const entryCells = landingCells(grid, (x, y) =>
-        stairAnchorsOnly ? canEnter[y][x] : grid[y][x] === 'marble')
+        stairAnchorsOnly ? canEnter[y][x] : grid[y][x] === 'marble', !stairAnchorsOnly)
       const exitCells = landingCells(grid, (x, y) =>
-        stairAnchorsOnly ? canExit[y][x] : grid[y][x] === 'marble')
+        stairAnchorsOnly ? canExit[y][x] : grid[y][x] === 'marble', !stairAnchorsOnly)
       if (!entryCells.length || !exitCells.length) continue
       for (const cell of entryCells) {
-        const exitCount = validExits(grid, cell, exitCells, minimumDistance).length
-        if (exitCount) groups.push({orientation, entry: cell, exitCount})
+        const valid = validExits(grid, cell, exitCells, minimumDistance)
+        if (!valid.length) continue
+        const walk = walkDistances(grid, cell)
+        const maxDistance = Math.max(...valid.map(exit =>
+          walk.distances[exit.y * walk.width + exit.x]))
+        groups.push({orientation, entry: cell, exitCount: valid.length, maxDistance})
       }
     }
     return groups
@@ -272,51 +278,63 @@ const DwarvenRuinsLevels = (() => {
     const groups = placementGroups(level, minimumDistance, stairAnchorsOnly)
     if (!groups.length) return null
     shuffleInPlace(groups)
+    // Prefer the most distant reachable stair pair, not just the first pair
+    // above the minimum. Shuffle first so equal-distance candidates stay varied.
+    groups.sort((a, b) => b.maxDistance - a.maxDistance)
     for (const group of groups) {
       const transformed = transform(level, group.orientation)
       const {grid, canExit} = transformed
       const height = grid.length, width = grid[0].length
       let exits = validExits(grid, group.entry,
-        landingCells(grid, (x, y) => canExit[y][x]), minimumDistance)
+        landingCells(grid, (x, y) => canExit[y][x], !stairAnchorsOnly), minimumDistance)
       if (!exits.length)
         exits = validExits(grid, group.entry,
           landingCells(grid, (x, y) => grid[y][x] === 'marble'), minimumDistance)
       if (!exits.length) continue
-      const bounds = componentBounds(grid, group.entry)
+      const exitWalk = walkDistances(grid, group.entry)
+      shuffleInPlace(exits)
+      exits.sort((a, b) => exitWalk.distances[b.y * exitWalk.width + b.x] -
+        exitWalk.distances[a.y * exitWalk.width + a.x])
+      // If the whole export fits the world, keep the entire rectangle: walls,
+      // side rooms and disconnected areas are part of the imported floor.
+      // Only exports larger than the world fall back to the component crop.
+      const fitsFullExport = width <= MAP_W && height <= MAP_H
+      const bounds = fitsFullExport ? null : componentBounds(grid, group.entry)
       shuffleInPlace(exits)
       for (const exit of exits) {
-        // Cut a window around the whole playable component, not just the
-        // entry-to-exit route. This keeps the exported halls and side branches
-        // together while still discarding disconnected margins and surface
-        // strips. The margin is rolled per placement so the same export can
-        // yield a slightly different edge trim.
-        const margin = randInt(2, 6)
-        let x0 = Math.max(0, bounds.minX - margin), x1 = Math.min(width - 1, bounds.maxX + margin)
-        let y0 = Math.max(0, bounds.minY - margin), y1 = Math.min(height - 1, bounds.maxY + margin)
-        let cropWidth = x1 - x0 + 1, cropHeight = y1 - y0 + 1
-        // A 240x240 DF export cannot fit in an XS/S/M world. Use the largest
-        // world-sized window that still contains a complete entry-to-exit
-        // route, centred on the component; smaller exports keep the full
-        // component crop above.
-        if (cropWidth > MAP_W || cropHeight > MAP_H) {
-          const walk = walkDistances(grid, group.entry)
-          const route = pathBounds(walk, exit)
-          const routeWidth = route.maxX - route.minX + 1
-          const routeHeight = route.maxY - route.minY + 1
-          if (routeWidth > MAP_W || routeHeight > MAP_H) continue
-          cropWidth = Math.min(cropWidth, MAP_W)
-          cropHeight = Math.min(cropHeight, MAP_H)
-          const lowX = Math.max(0, route.maxX - cropWidth + 1)
-          const highX = Math.min(route.minX, width - cropWidth)
-          const lowY = Math.max(0, route.maxY - cropHeight + 1)
-          const highY = Math.min(route.minY, height - cropHeight)
-          if (lowX > highX || lowY > highY) continue
-          const preferredX = Math.round((bounds.minX + bounds.maxX + 1) / 2 - cropWidth / 2)
-          const preferredY = Math.round((bounds.minY + bounds.maxY + 1) / 2 - cropHeight / 2)
-          x0 = Math.max(lowX, Math.min(highX, preferredX))
-          y0 = Math.max(lowY, Math.min(highY, preferredY))
-          x1 = x0 + cropWidth - 1
-          y1 = y0 + cropHeight - 1
+        let margin = 0
+        let x0 = 0, y0 = 0, x1 = width - 1, y1 = height - 1
+        let cropWidth = width, cropHeight = height
+        if (!fitsFullExport) {
+          // Cut a window around the whole playable component for an export
+          // that is larger than the world. The margin is rolled per placement.
+          margin = randInt(2, 6)
+          x0 = Math.max(0, bounds.minX - margin); x1 = Math.min(width - 1, bounds.maxX + margin)
+          y0 = Math.max(0, bounds.minY - margin); y1 = Math.min(height - 1, bounds.maxY + margin)
+          cropWidth = x1 - x0 + 1; cropHeight = y1 - y0 + 1
+          // A 240x240 DF export cannot fit in an XS/S/M world. Use the largest
+          // world-sized window that still contains a complete entry-to-exit
+          // route, centred on the component.
+          if (cropWidth > MAP_W || cropHeight > MAP_H) {
+            const walk = walkDistances(grid, group.entry)
+            const route = pathBounds(walk, exit)
+            const routeWidth = route.maxX - route.minX + 1
+            const routeHeight = route.maxY - route.minY + 1
+            if (routeWidth > MAP_W || routeHeight > MAP_H) continue
+            cropWidth = Math.min(cropWidth, MAP_W)
+            cropHeight = Math.min(cropHeight, MAP_H)
+            const lowX = Math.max(0, route.maxX - cropWidth + 1)
+            const highX = Math.min(route.minX, width - cropWidth)
+            const lowY = Math.max(0, route.maxY - cropHeight + 1)
+            const highY = Math.min(route.minY, height - cropHeight)
+            if (lowX > highX || lowY > highY) continue
+            const preferredX = Math.round((bounds.minX + bounds.maxX + 1) / 2 - cropWidth / 2)
+            const preferredY = Math.round((bounds.minY + bounds.maxY + 1) / 2 - cropHeight / 2)
+            x0 = Math.max(lowX, Math.min(highX, preferredX))
+            y0 = Math.max(lowY, Math.min(highY, preferredY))
+            x1 = x0 + cropWidth - 1
+            y1 = y0 + cropHeight - 1
+          }
         }
         const localEntry = {x: group.entry.x - x0, y: group.entry.y - y0}
         const localExit = {x: exit.x - x0, y: exit.y - y0}
@@ -339,12 +357,16 @@ const DwarvenRuinsLevels = (() => {
   // floor on both sides and have at least three open neighbours in total.
   // Corridor side walls only have open floor on one side, so their
   // cross-sections are rejected.
-  const DOOR_WALLS = new Set(['dwarvenwall', 'dwarvenfortification', 'cavewall'])
+  const DOOR_WALLS = new Set(['dwarvenwall', 'dwarvenfortification', 'cavewall', 'dwarvenarrowwall'])
+  // A later trap pass may replace floor beside a doorway. These mechanisms are
+  // still floor for door inference; the wall-mounted arrow emitter is in
+  // DOOR_WALLS instead because it physically occupies a wall tile.
+  const DOOR_TRAP_FLOOR = new Set(['dwarvenspikes', 'dwarvenpressureplate'])
   const DOOR_AROUND8 = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]]
   const DOOR_CARDINALS = [[0, -1], [1, 0], [0, 1], [-1, 0]]
   function placeDoors(grid, entry, exit) {
     const width = grid[0].length, height = grid.length
-    const open = (x, y) => !!TILE[grid[y]?.[x]]?.walk
+    const open = (x, y) => !!TILE[grid[y]?.[x]]?.walk || DOOR_TRAP_FLOOR.has(grid[y]?.[x])
     const wall = (x, y) => DOOR_WALLS.has(grid[y]?.[x])
     const clearOfStairs = leaves => leaves.every(p =>
       Math.max(Math.abs(p.x - entry.x), Math.abs(p.y - entry.y)) > 1 &&
@@ -436,8 +458,13 @@ const DwarvenRuinsLevels = (() => {
     let changed = 0
     for (let y = 0; y < cm.length; y++) for (let x = 0; x < cm[y].length; x++) {
       if (cm[y][x] !== 'dwarvenfortification') continue
-      const openVertical = floor(x, y - 1) && floor(x, y + 1)
-      const openHorizontal = floor(x - 1, y) && floor(x + 1, y)
+      // There must be a usable pair across the slit: floor/floor, floor plus
+      // another fortification, or two adjacent fortifications. A fortification
+      // whose opposite side is plain wall is only a decorative one-sided slit
+      // and must not replace that wall (including after a geomancy block).
+      const across = (ax, ay) => floor(ax, ay) || cm[ay]?.[ax] === 'dwarvenfortification'
+      const openVertical = across(x, y - 1) && across(x, y + 1)
+      const openHorizontal = across(x - 1, y) && across(x + 1, y)
       if (openVertical || openHorizontal) continue
       cm[y][x] = 'dwarvenwall'
       changed++
@@ -486,6 +513,12 @@ const DwarvenRuinsLevels = (() => {
       return {ids, found}
     }
     const carvedCells = [], rubbleCells = []
+    const initial = components()
+    const initialMain = initial.ids[cellIndex(entry.x, entry.y)]
+    const initialSeparated = []
+    for (let id = 0; id < initial.found.length; id++)
+      if (id !== initialMain && initial.found[id].length >= 4)
+        initialSeparated.push(initial.found[id])
     for (let pass = 0; pass < 1000; pass++) {
       const {ids, found} = components()
       const mainId = ids[cellIndex(entry.x, entry.y)]
@@ -566,7 +599,143 @@ const DwarvenRuinsLevels = (() => {
       if (!rubbleKeys.has(at)) rubbleCells.push({x: cell.x, y: cell.y})
       rubbleKeys.add(at)
     }
-    return {cells: carvedCells, rubble: rubbleCells}
+    // A separated area counts as "behind our rubble connection" only when the
+    // final carving pass actually joined it to the entry component. These
+    // areas get family-restricted encounters and a bonus treasure roll later.
+    const final = components()
+    const finalMain = final.ids[cellIndex(entry.x, entry.y)]
+    const separatedAreas = []
+    for (const cells of initialSeparated) {
+      if (final.ids[cells[0]] !== finalMain) continue
+      separatedAreas.push(cells.map(at => {
+        const x = at % width
+        return {x, y: (at - x) / width}
+      }))
+    }
+    return {cells: carvedCells, rubble: rubbleCells, separatedAreas}
+  }
+
+  function insertOpenAreaRooms(cm, entry, exit) {
+    const width = cm[0].length, height = cm.length
+    const around = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]]
+    const cardinals = [[0, -1], [1, 0], [0, 1], [-1, 0]]
+    const key = (x, y) => keyXY(x, y)
+    const reserved = new Set()
+    const markAround = (cx, cy, radius) => {
+      for (let y = Math.max(0, cy - radius); y <= Math.min(height - 1, cy + radius); y++)
+        for (let x = Math.max(0, cx - radius); x <= Math.min(width - 1, cx + radius); x++)
+          reserved.add(key(x, y))
+    }
+    // Keep new walls away from doors, stairs and existing carved rubble. Rock
+    // edges are already excluded by the all-marble padded footprint check.
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++)
+      if (cm[y][x] !== 'marble' && cm[y][x] !== 'dwarvenwall' && cm[y][x] !== 'cavewall')
+        markAround(x, y, 1)
+
+    const seen = new Set(), components = []
+    for (let sy = 0; sy < height; sy++) for (let sx = 0; sx < width; sx++) {
+      const start = key(sx, sy)
+      if (seen.has(start) || cm[sy][sx] !== 'marble') continue
+      const queue = [{x: sx, y: sy}]
+      seen.add(start)
+      let minX = sx, maxX = sx, minY = sy, maxY = sy
+      for (let q = 0; q < queue.length; q++) {
+        const p = queue[q]
+        minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x)
+        minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y)
+        for (const [dx, dy] of cardinals) {
+          const nx = p.x + dx, ny = p.y + dy, next = key(nx, ny)
+          if (seen.has(next) || cm[ny]?.[nx] !== 'marble') continue
+          seen.add(next)
+          queue.push({x: nx, y: ny})
+        }
+      }
+      components.push({minX, maxX, minY, maxY, area: queue.length})
+    }
+
+    const blocked = new Set(reserved), rooms = [], doors = []
+    for (const component of components) {
+      const componentWidth = component.maxX - component.minX + 1
+      const componentHeight = component.maxY - component.minY + 1
+      if (component.area < 196 || componentWidth < 14 || componentHeight < 14) continue
+      const wanted = Math.max(1, Math.min(4, Math.floor(component.area / 196)))
+      let built = 0, attempts = 0
+      while (built < wanted && attempts < wanted * 90) {
+        attempts++
+        const interiorWidth = randInt(3, 6), interiorHeight = randInt(3, 6)
+        let outerWidth = interiorWidth + 2, outerHeight = interiorHeight + 2
+        const cutW = chance(0.45) ? randInt(1, Math.min(2, interiorWidth - 1)) : 0
+        const cutH = cutW ? randInt(1, Math.min(2, interiorHeight - 1)) : 0
+        const cutCorner = cutW ? randInt(0, 3) : -1
+        const x0 = randInt(component.minX, component.maxX - outerWidth + 1)
+        const y0 = randInt(component.minY, component.maxY - outerHeight + 1)
+        if (x0 < 1 || y0 < 1 || x0 + outerWidth >= width - 1 || y0 + outerHeight >= height - 1) continue
+
+        let fits = true
+        for (let y = y0 - 1; y <= y0 + outerHeight && fits; y++)
+          for (let x = x0 - 1; x <= x0 + outerWidth; x++)
+            if (cm[y]?.[x] !== 'marble' || blocked.has(key(x, y))) { fits = false; break }
+        if (!fits) continue
+
+        const outer = new Set()
+        for (let y = y0; y < y0 + outerHeight; y++) for (let x = x0; x < x0 + outerWidth; x++) {
+          let cut = false
+          if (cutW) {
+            const left = cutCorner === 0 || cutCorner === 2
+            const top = cutCorner === 0 || cutCorner === 1
+            cut = (left ? x < x0 + cutW : x >= x0 + outerWidth - cutW) &&
+              (top ? y < y0 + cutH : y >= y0 + outerHeight - cutH)
+          }
+          if (!cut) outer.add(key(x, y))
+        }
+        const interior = []
+        for (const at of outer) {
+          const [x, y] = at.split(',').map(Number)
+          if (around.every(([dx, dy]) => outer.has(key(x + dx, y + dy)))) interior.push({x, y})
+        }
+        if (interior.length < 9) continue
+        const interiorXs = interior.map(p => p.x), interiorYs = interior.map(p => p.y)
+        const innerW = Math.max(...interiorXs) - Math.min(...interiorXs) + 1
+        const innerH = Math.max(...interiorYs) - Math.min(...interiorYs) + 1
+        if (innerW < 3 || innerH < 3 || innerW > 6 || innerH > 6) continue
+        const interiorKeys = new Set(interior.map(p => key(p.x, p.y)))
+        const wallCells = [...outer].filter(at => !interiorKeys.has(at))
+          .map(at => { const [x, y] = at.split(',').map(Number); return {x, y} })
+        const wallSet = new Set(wallCells.map(p => key(p.x, p.y)))
+        const isOpen = (x, y) => !!TILE[cm[y]?.[x]]?.walk
+        for (const wall of wallCells) cm[wall.y][wall.x] = 'dwarvenwall'
+        const doorCandidates = wallCells.filter(({x, y}) => {
+          const horizontal = wallSet.has(key(x - 1, y)) && wallSet.has(key(x + 1, y)) &&
+            ((interiorKeys.has(key(x, y - 1)) && !outer.has(key(x, y + 1)) && isOpen(x, y + 1)) ||
+             (interiorKeys.has(key(x, y + 1)) && !outer.has(key(x, y - 1)) && isOpen(x, y - 1)))
+          const vertical = wallSet.has(key(x, y - 1)) && wallSet.has(key(x, y + 1)) &&
+            ((interiorKeys.has(key(x - 1, y)) && !outer.has(key(x + 1, y)) && isOpen(x + 1, y)) ||
+             (interiorKeys.has(key(x + 1, y)) && !outer.has(key(x - 1, y)) && isOpen(x - 1, y)))
+          return horizontal || vertical
+        })
+        shuffleInPlace(doorCandidates)
+        let placed = false
+        for (const door of doorCandidates) {
+          cm[door.y][door.x] = 'marble'
+          const added = placeDoors(cm, entry, exit)
+          if (added.some(group => group.leaves.some(leaf => leaf.x === door.x && leaf.y === door.y))) {
+            doors.push(...added)
+            placed = true
+            break
+          }
+          cm[door.y][door.x] = 'dwarvenwall'
+        }
+        if (!placed) {
+          for (const wall of wallCells) cm[wall.y][wall.x] = 'marble'
+          continue
+        }
+        for (let y = y0 - 1; y <= y0 + outerHeight; y++)
+          for (let x = x0 - 1; x <= x0 + outerWidth; x++) blocked.add(key(x, y))
+        rooms.push({x: x0, y: y0, w: outerWidth, h: outerHeight, cells: interior})
+        built++
+      }
+    }
+    return {rooms, doors}
   }
 
   function buildFloor(entry, floorIndex, floorCount) {
@@ -594,15 +763,25 @@ const DwarvenRuinsLevels = (() => {
       const doors = placeDoors(cm, entry, exitWorld)
       const passages = connectSeparatedAreas(cm, entry)
       pruneUnsupportedFortifications(cm)
+      const inserted = insertOpenAreaRooms(cm, entry, exitWorld)
+      const allDoors = doors.concat(inserted.doors)
       const meta = sourceMetadata(level, placement)
       // Provenance stays in the transformed export frame (it is deliberately
       // not moved by whole-world rotation), so translate the door leaves back.
-      meta.doors = doors.map(door => ({
+      meta.doors = allDoors.map(door => ({
         kind: door.kind,
         leaves: door.leaves.map(leaf => ({x: x0 + leaf.x - dx, y: y0 + leaf.y - dy}))
       }))
+      meta.insertedRooms = inserted.rooms.map(room => ({
+        x: x0 + room.x - dx, y: y0 + room.y - dy, w: room.w, h: room.h,
+        cells: room.cells.map(p => ({x: x0 + p.x - dx, y: y0 + p.y - dy}))
+      }))
       meta.carvedPassage = passages.cells.map(p => ({x: x0 + p.x - dx, y: y0 + p.y - dy}))
       meta.carvedRubble = passages.rubble.map(p => ({x: x0 + p.x - dx, y: y0 + p.y - dy}))
+      // Runtime world-frame areas (before the later whole-world quarter-turn):
+      // connectSeparatedAreas already returned these in this map frame.
+      const separatedAreas = passages.separatedAreas.map(area =>
+        area.map(p => ({x: p.x, y: p.y})))
       const descriptor = {
         x: entry.x, y: entry.y,
         entrances: [{x: entry.x, y: entry.y}, {x: exitWorld.x, y: exitWorld.y}],
@@ -620,7 +799,8 @@ const DwarvenRuinsLevels = (() => {
         kind: 'dwarvenRuins', dungeonPackage: 'dwarvenRuins',
         dungeonFloor: floorIndex + 1, floorCount, progress,
         rooms: [], roomGraph: null, vaults: [], landmarks: [], artifactRoomId: null,
-        importedDungeonLevel: true, importedDungeonSource: meta
+        importedDungeonLevel: true, importedDungeonSource: meta,
+        importedSeparatedAreas: separatedAreas
       }
     }
     return null
