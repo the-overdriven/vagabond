@@ -17,6 +17,7 @@
     "<": "dwarvenstairsup",
     ">": "dwarvenstairsdown",
     "X": "marble",
+    "+": "dwarvendoorclosed",
     "▲": "marble",
     "▽": "marble",
     "~": "water",

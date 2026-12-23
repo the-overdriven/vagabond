@@ -4,9 +4,209 @@
   "symbols": "symbols.json",
   "levels": [
     {
+      "id": "akrulokol-z37.json",
+      "name": "akrulokol-z37.json",
+      "file": "akrulokol-z37.json"
+    },
+    {
+      "id": "bemonggothum-z31.json",
+      "name": "bemonggothum-z31.json",
+      "file": "bemonggothum-z31.json"
+    },
+    {
+      "id": "dakasdurad-z106.json",
+      "name": "dakasdurad-z106.json",
+      "file": "dakasdurad-z106.json"
+    },
+    {
+      "id": "delerkobel-z20.json",
+      "name": "delerkobel-z20.json",
+      "file": "delerkobel-z20.json"
+    },
+    {
       "id": "delerkobel-z22.json",
       "name": "delerkobel-z22.json",
       "file": "delerkobel-z22.json"
+    },
+    {
+      "id": "dorenrazot-z13-zoomed.json",
+      "name": "dorenrazot-z13-zoomed.json",
+      "file": "dorenrazot-z13-zoomed.json"
+    },
+    {
+      "id": "dorenrazot-z8-zoomed.json",
+      "name": "dorenrazot-z8-zoomed.json",
+      "file": "dorenrazot-z8-zoomed.json"
+    },
+    {
+      "id": "dorenrazot-z8.json",
+      "name": "dorenrazot-z8.json",
+      "file": "dorenrazot-z8.json"
+    },
+    {
+      "id": "igathoslan-z21.json",
+      "name": "igathoslan-z21.json",
+      "file": "igathoslan-z21.json"
+    },
+    {
+      "id": "igathoslan-z25.json",
+      "name": "igathoslan-z25.json",
+      "file": "igathoslan-z25.json"
+    },
+    {
+      "id": "igeramas-z36.json",
+      "name": "igeramas-z36.json",
+      "file": "igeramas-z36.json"
+    },
+    {
+      "id": "igeramas-z36b.json",
+      "name": "igeramas-z36b.json",
+      "file": "igeramas-z36b.json"
+    },
+    {
+      "id": "letmosmeden-z37.json",
+      "name": "letmosmeden-z37.json",
+      "file": "letmosmeden-z37.json"
+    },
+    {
+      "id": "letmosmeden-z39.json",
+      "name": "letmosmeden-z39.json",
+      "file": "letmosmeden-z39.json"
+    },
+    {
+      "id": "lunamud-z131-viewport.json",
+      "name": "lunamud-z131-viewport.json",
+      "file": "lunamud-z131-viewport.json"
+    },
+    {
+      "id": "meszuden-z71.json",
+      "name": "meszuden-z71.json",
+      "file": "meszuden-z71.json"
+    },
+    {
+      "id": "meszuden-z72.json",
+      "name": "meszuden-z72.json",
+      "file": "meszuden-z72.json"
+    },
+    {
+      "id": "meszuden-z77.json",
+      "name": "meszuden-z77.json",
+      "file": "meszuden-z77.json"
+    },
+    {
+      "id": "migruruker-z-10.json",
+      "name": "migruruker-z-10.json",
+      "file": "migruruker-z-10.json"
+    },
+    {
+      "id": "migruruker-z-10b.json",
+      "name": "migruruker-z-10b.json",
+      "file": "migruruker-z-10b.json"
+    },
+    {
+      "id": "migruruker-z-9.json",
+      "name": "migruruker-z-9.json",
+      "file": "migruruker-z-9.json"
+    },
+    {
+      "id": "migruruker-z10.json",
+      "name": "migruruker-z10.json",
+      "file": "migruruker-z10.json"
+    },
+    {
+      "id": "nekolzoz-z150-roguelike.json",
+      "name": "nekolzoz-z150-roguelike.json",
+      "file": "nekolzoz-z150-roguelike.json"
+    },
+    {
+      "id": "olinsebir-z127-roguelike.json",
+      "name": "olinsebir-z127-roguelike.json",
+      "file": "olinsebir-z127-roguelike.json"
+    },
+    {
+      "id": "olinsebir-z40-viewport.json",
+      "name": "olinsebir-z40-viewport.json",
+      "file": "olinsebir-z40-viewport.json"
+    },
+    {
+      "id": "olinsebir-z49-viewport.json",
+      "name": "olinsebir-z49-viewport.json",
+      "file": "olinsebir-z49-viewport.json"
+    },
+    {
+      "id": "olinsebir-z49.json",
+      "name": "olinsebir-z49.json",
+      "file": "olinsebir-z49.json"
+    },
+    {
+      "id": "sakzulusan-z46.json",
+      "name": "sakzulusan-z46.json",
+      "file": "sakzulusan-z46.json"
+    },
+    {
+      "id": "sakzulusan-z47.json",
+      "name": "sakzulusan-z47.json",
+      "file": "sakzulusan-z47.json"
+    },
+    {
+      "id": "saziraval-z-113.json",
+      "name": "saziraval-z-113.json",
+      "file": "saziraval-z-113.json"
+    },
+    {
+      "id": "saziraval-z-99.json",
+      "name": "saziraval-z-99.json",
+      "file": "saziraval-z-99.json"
+    },
+    {
+      "id": "sirabucat-z126.json",
+      "name": "sirabucat-z126.json",
+      "file": "sirabucat-z126.json"
+    },
+    {
+      "id": "sirabucat-z25.json",
+      "name": "sirabucat-z25.json",
+      "file": "sirabucat-z25.json"
+    },
+    {
+      "id": "stinthadsakzul-z29.json",
+      "name": "stinthadsakzul-z29.json",
+      "file": "stinthadsakzul-z29.json"
+    },
+    {
+      "id": "tonafira-z-12.json",
+      "name": "tonafira-z-12.json",
+      "file": "tonafira-z-12.json"
+    },
+    {
+      "id": "ubbultob_nukad_zokun-z10.json",
+      "name": "ubbultob_nukad_zokun-z10.json",
+      "file": "ubbultob_nukad_zokun-z10.json"
+    },
+    {
+      "id": "umomadil_rigoth-z137.json",
+      "name": "umomadil_rigoth-z137.json",
+      "file": "umomadil_rigoth-z137.json"
+    },
+    {
+      "id": "uvelthikthog-z15.json",
+      "name": "uvelthikthog-z15.json",
+      "file": "uvelthikthog-z15.json"
+    },
+    {
+      "id": "uvelthikthog-z8.json",
+      "name": "uvelthikthog-z8.json",
+      "file": "uvelthikthog-z8.json"
+    },
+    {
+      "id": "zulbanunal-z51.json",
+      "name": "zulbanunal-z51.json",
+      "file": "zulbanunal-z51.json"
+    },
+    {
+      "id": "zulbanunal-z53.json",
+      "name": "zulbanunal-z53.json",
+      "file": "zulbanunal-z53.json"
     }
   ]
 }
