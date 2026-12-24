@@ -3343,7 +3343,10 @@
   function artifactSoulburst(victim, killingDamage) {
     if (!playerHasArtifactAbility('soulburst') || killingDamage <= 0) return
     const radius = artifactRule('soulburst','radius')
-    const strength = killingDamage * artifactRule('soulburst','damageFraction')
+    // A reliable floor based on the victim's maximum HP keeps the burst
+    // meaningful when the finishing blow itself was small.
+    const strength = Math.max(killingDamage * artifactRule('soulburst','damageFraction'),
+      ArtifactOmens.enemyMaxHp(victim) * artifactRule('soulburst','minDamageFraction'))
     const targets = enemies.filter(other => other.alive && other.hp > 0 &&
       presentOnCurrentLevel(other) && Math.max(Math.abs(other.x-victim.x),Math.abs(other.y-victim.y)) <= radius &&
       UndergroundFov.canSee(map,victim.x,victim.y,other.x,other.y))

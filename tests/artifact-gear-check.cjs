@@ -1187,11 +1187,32 @@ test('Batch 4: Soulburst is wall-blocked, cannot chain, and never damages the pl
     await run('playerAttackEnemy(batchTarget)')
     assert.equal(run('enemies.some(e=>e.id==="batch-target")'),false)
     assert.equal(run('enemies.some(e=>e.id==="burst-near")'),false,'one splash victim died')
-    assert.equal(run('enemies.find(e=>e.id==="burst-near2").hp'),14,'splash is 30% of finishing damage')
+    assert.equal(run('enemies.find(e=>e.id==="burst-near2").hp'),10,'splash is 50% of finishing damage')
     assert.equal(run('enemies.find(e=>e.id==="burst-blocked").hp'),20,'wall blocks explosion')
     assert.equal(run('enemies.find(e=>e.id==="burst-chain").hp'),20,'blast kills never cause a new blast')
     assert.equal(run('enemies.find(e=>e.id==="burst-below").hp'),20,'blast cannot reach another Z')
     assert.equal(run('player.hp'),hp,'Soulburst does not hit the player')
+  } finally {restoreArtifactCombat()}
+})
+
+test('Soulburst deals at least 10% of the victim maximum HP before each target DEF', async () => {
+  await ready();setupArtifactCombat('soulburst')
+  try {
+    run(`(() => {
+      batchTarget.hp=5; batchTarget.maxHp=100
+      const t=ENEMY_TEMPLATE_BY_NAME.Goblin
+      const near=addEnemy({...t,id:'floor-near',baseName:'Goblin',name:'Goblin',x:43,y:41,level:0,
+        alive:true,hp:30,maxHp:30,def:10,equipment:null,summonedTurn:-1,abilities:[]})
+      occupied.add(keyXY(43,41))
+      window.floorRolls=[]
+      chance=()=>false
+      damageRoll=(atk,def)=>{ floorRolls.push([atk,def]); return floorRolls.length===1 ? 12 : Math.max(1,Math.round(atk)) }
+    })()`)
+    await run('playerAttackEnemy(batchTarget)')
+    assert.equal(run('enemies.some(e=>e.id==="batch-target")'),false)
+    assert.equal(run('enemies.find(e=>e.id==="floor-near").hp'),20,
+      '50% of a 12-damage finishing blow is 6, but the 10% maximum-HP floor raises strength to 10')
+    assert.equal(run('floorRolls[1][0]'),10,'floor strength is 10% of the victim max HP')
   } finally {restoreArtifactCombat()}
 })
 

@@ -1237,10 +1237,11 @@
     "soulburst": {
       "passive": true,
       "name": "Soulburst",
-      "description": "A direct melee killing blow releases a blast across a 7×7 area around the victim. It deals 30% of the finishing blow, subject to each enemy’s DEF, and cannot pass walls or chain.",
+      "description": "A direct melee killing blow releases a blast across a 7×7 area around the victim. It deals the greater of 50% of the finishing blow or 10% of the victim’s maximum HP, subject to each enemy’s DEF, and cannot pass walls or chain.",
       "enabled": true,
       "radius": 3,
-      "damageFraction": 0.3,
+      "damageFraction": 0.5,
+      "minDamageFraction": 0.1,
       "priceBonus": 310
     },
     "martial_evasion": {
@@ -2221,4 +2222,3 @@
     "maxBuyPrice": 1000
   }
 }
-
