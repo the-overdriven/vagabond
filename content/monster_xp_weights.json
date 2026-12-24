@@ -11,6 +11,7 @@
   "abilityBonuses": {
     "blind": 15,
     "burrow": 15,
+    "cabalist": 15,
     "carrionInstinct": 3,
     "charge": 10,
     "collectiveMind": 15,
@@ -36,6 +37,7 @@
     "lifesteal": 16,
     "lowHpTeleport": 10,
     "mummyCurse": 14,
+    "noisy": 12,
     "petrifyingGaze": 30,
     "poison": 8,
     "pull": 10,

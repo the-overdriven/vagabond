@@ -805,7 +805,7 @@
   let ENEMY_WANDER_ENABLED, ENEMY_WANDER_LEASH, ENEMY_WANDER_CHANCE, ENEMY_WANDER_RADIUS, ENEMY_WANDER_ACTIVE_RADIUS, ENEMY_FAR_VILLAGE_AVOID_RADIUS, ENEMY_FAR_WANDER_CADENCE
   let NPC_TALK_FREEZE_TURNS, FLEE_DISTANCE, PREFIX_STATS
   let RANGED_CONFIG = {}, DEATH_BOLT_CONFIG = {}
-  let BLIND_CONFIG = {}, ROOT_CONFIG = {}, PULL_CONFIG = {}, ENEMY_DEFENSE_CONFIG = {}, ENEMY_TELEGRAPH_CONFIG = {}, COLLECTIVE_MIND_CONFIG = {}
+  let BLIND_CONFIG = {}, ROOT_CONFIG = {}, PULL_CONFIG = {}, ENEMY_DEFENSE_CONFIG = {}, ENEMY_TELEGRAPH_CONFIG = {}, COLLECTIVE_MIND_CONFIG = {}, NOISY_CONFIG = {}, CABALIST_CONFIG = {}
   let collectiveMindFloors = {}
   let CARRION_CONFIG, WYVERN_SLEEP_CONFIG
   let THIEF_CONFIG
@@ -957,6 +957,17 @@
     ENEMY_TELEGRAPH_CONFIG = content.enemyConfig.telegraphedAbilities || {}
     COLLECTIVE_MIND_CONFIG = content.enemyConfig.collectiveMind || {}
     DEATH_BOLT_CONFIG = content.enemyConfig.deathBolt || {}
+    NOISY_CONFIG = content.enemyConfig.noisy || {}
+    if (!Number.isFinite(NOISY_CONFIG.alarmChance) || NOISY_CONFIG.alarmChance < 0 ||
+        NOISY_CONFIG.alarmChance > 1 || !Number.isFinite(NOISY_CONFIG.alarmRadius) ||
+        NOISY_CONFIG.alarmRadius <= 0)
+      throw new Error('Invalid noisy config in enemy_config.json.')
+    CABALIST_CONFIG = content.enemyConfig.cabalist || {}
+    if (!Number.isFinite(CABALIST_CONFIG.cooldownTurns) || CABALIST_CONFIG.cooldownTurns < 0 ||
+        !Number.isInteger(CABALIST_CONFIG.areaSize) || CABALIST_CONFIG.areaSize < 1 ||
+        CABALIST_CONFIG.areaSize % 2 === 0 || !Number.isFinite(CABALIST_CONFIG.atkMultiplier) ||
+        CABALIST_CONFIG.atkMultiplier <= 0 || CABALIST_CONFIG.atkMultiplier > 1)
+      throw new Error('Invalid cabalist config in enemy_config.json.')
     PREFIX_STATS = content.enemyConfig.prefixStats
     ARTIFACT_NOUNS = content.artifactNouns
     ARTIFACT_PREFIXES = content.artifactPrefixes
@@ -1301,9 +1312,24 @@
     return preloadedImageUrls.get(path) || path
   }
 
+  // Champions are reserved for encounters that place them deliberately unless
+  // the caller opts in. A species that already has Noisy never also needs the
+  // redundant Noisy prefix. Only humanoids can roll the Cabalist prefix.
+  function enemyPrefixNames(e, includeChampion = false) {
+    const naturalNoisy = !!e?.abilities?.includes('noisy')
+    return Object.keys(ENEMY_PREFIXES).filter(name =>
+      (includeChampion || name !== 'Champion') && !(name === 'Noisy' && naturalNoisy) &&
+      (name !== 'Cabalist' || e?.humanoid === true))
+  }
+
   function applyEnemyPrefix(e, prefix) {
     const effects = ENEMY_PREFIXES[prefix] || {}
     for (const [stat, effect] of Object.entries(effects)) {
+      if (stat === 'addAbility') {
+        e.abilities ||= []
+        if (typeof effect === 'string' && !e.abilities.includes(effect)) e.abilities.push(effect)
+        continue
+      }
       if (effect.from) {
         e[stat] = e[effect.from]
         continue
@@ -2440,6 +2466,8 @@
 <script src="src/mimics.js"></script>
 <script src="src/dwarvenMines.js"></script>
 <script src="src/mining.js"></script>
+<script src="src/noisy.js"></script>
+<script src="src/cabalist.js"></script>
 <script src="src/dungeonTraps.js"></script>
 <script src="src/dungeonHazards.js"></script>
 <script src="src/swimming.js"></script>
@@ -4786,6 +4814,10 @@
       a += Math.min(artifactRule('fear_eater','maxBonus'),terrified)
     }
     if (!permanent) a += ArtifactSpirits.lastRitesBonus('atk') + Waterskins.attackBonus()
+    if (!permanent) {
+      const curseMultiplier = Cabalist.atkMultiplier()
+      if (curseMultiplier !== 1) a = Math.round(a * curseMultiplier * 10) / 10
+    }
     return a
   }
 
@@ -5505,6 +5537,11 @@
     enemy.invisibleUntilTurn = Number.isInteger(enemy.invisibleUntilTurn) ? enemy.invisibleUntilTurn : 0
     enemy.invisibilityReadyTurn = Number.isInteger(enemy.invisibilityReadyTurn) ? enemy.invisibilityReadyTurn : 0
     enemy.summonedTurn = Number.isInteger(enemy.summonedTurn) ? enemy.summonedTurn : null
+    enemy.noisyRolledTurn = Number.isInteger(enemy.noisyRolledTurn) ? enemy.noisyRolledTurn : -1
+    enemy.noisyScreamTurn = Number.isInteger(enemy.noisyScreamTurn) ? enemy.noisyScreamTurn : -1
+    enemy.cabalistReadyTurn = Number.isInteger(enemy.cabalistReadyTurn) ? Math.max(0, enemy.cabalistReadyTurn) : 0
+    enemy.cabalistCurse = enemy.cabalistCurse && Number.isInteger(enemy.cabalistCurse.x) &&
+      Number.isInteger(enemy.cabalistCurse.y) ? {...enemy.cabalistCurse} : null
     if (!Object.prototype.hasOwnProperty.call(enemy, 'wander')) {
       enemy.wander = tmpl && Object.prototype.hasOwnProperty.call(tmpl, 'wander')
         ? tmpl.wander
@@ -5816,7 +5853,7 @@
       if (target && !target.prefix) {
         // A named individual hunt must be a genuinely special opponent.
         // Promote an already reachable target, preserving its ID and position.
-        const prefixes = Object.keys(ENEMY_PREFIXES).filter(name => name !== 'Champion')
+        const prefixes = enemyPrefixNames(target)
         if (prefixes.length) {
           const prefix = pick(prefixes)
           target.prefix = prefix
@@ -8086,6 +8123,8 @@
     }
     WanderingTravellers.recordDeath(e,playerCredit)
     e.alive = false
+    Noisy.onSourceDeath(e)
+    Cabalist.onEnemyDeath(e)
     resolveLeaderDeathMorale(moraleTargets)
     if (visibleAtDeath) playLootSound('enemyDeath', deathFxDelay)
     ArtifactOmens.grimEnemyKilled(e) // Fulfill an existing survival pact even for a rewardless enemy.
@@ -8636,6 +8675,7 @@
   }
 
   function updateAlarmedEnemies() {
+    Noisy.updateAlarms()
     const levelKind = currentLevelKind()
     for (const e of enemies) {
       if (presentOnCurrentLevel(e) && enemyHasAbility(e,'collectiveMind') &&
@@ -10474,6 +10514,7 @@
     const stopped=ArtifactSpirits.blocksEnemyActions()
     const phases = stopped ? 0 : ArtifactWayfaring.enemyPhases()
     updateAlarmedEnemies()
+    Cabalist.update()
     const debtPhase=!stopped && ArtifactSpirits.debtQualifies()
     turnCount++
     announceSurfaceTime()
@@ -10739,10 +10780,15 @@
       // Mining draws investigators toward the *fixed strike coordinate*.
       // Actual player acquisition, ordinary ability turns and combat outrank
       // this transient goal; invisibility does not erase an audible location.
+      if (e.miningInvestigation?.source === 'noisy' &&
+          !Noisy.alarmIsActive(e.miningInvestigation)) Noisy.releaseListener(e)
       const falseAlarmInvestigation = e.miningInvestigation?.source === 'false_alarm'
-      const canInvestigateNoise = hiddenFromEnemy || (falseAlarmInvestigation
-        ? !e.aware && !(rareDistance <= effectiveAggroRange(e) && enemyHasSight(e))
-        : !e.aware && !enemyHasSight(e))
+      const noisyAlarm = e.miningInvestigation?.source === 'noisy'
+      const canInvestigateNoise = hiddenFromEnemy || (noisyAlarm
+        ? !(rareDistance <= effectiveAggroRange(e) && enemyHasSight(e))
+        : falseAlarmInvestigation
+          ? !e.aware && !(rareDistance <= effectiveAggroRange(e) && enemyHasSight(e))
+          : !e.aware && !enemyHasSight(e))
       if (e.miningInvestigation && canInvestigateNoise &&
           Mining.investigate(e)) continue
       if (hiddenFromEnemy) {
@@ -10792,6 +10838,7 @@
       // A mode switch consumes its whole turn, exactly like ordinary shooting.
       if (bowShotAt && !justEvaded && dist > ATTACK_RANGE &&
           enemyIsShooter(e) && shooterCanSeePlayer(e)) {
+        if (dist <= effectiveAggroRange(e)) Noisy.tryScream(e, {ignoreConcealment: true})
         const returnShot=clearProjectilePath(e)
         if (returnShot) {
           e.bowRetreatHold=false
@@ -10829,9 +10876,10 @@
       }
       if (enemyHasAbility(e,'rupture') && !forestConcealsPlayer(e,dist) && tryPrepareEnemyRupture(e)) continue
       let aggroRange = effectiveAggroRange(e)
-      // Wail reaches four tiles even when the Banshee's normal chase radius
-      // remains three. Do not roll twice on a single enemy action.
-      if (dist > aggroRange && dist <= 4 && enemyHasAbility(e, 'wail') &&
+      // Wail and Mummy's curse reach four tiles even when the caster's normal
+      // chase radius is smaller. Do not roll twice on a single enemy action.
+      if (dist > aggroRange && dist <= 4 &&
+          (enemyHasAbility(e, 'wail') || enemyHasAbility(e, 'mummyCurse')) &&
           !forestConcealsPlayer(e, dist) && tryEnemyGazeOrWail(e)) {
         if (!e.aware) { e.aware = true; alarmEnemy(e); logEnemySpotting(e) }
         tryTriggerCollectiveMind(e)
@@ -10866,6 +10914,7 @@
         e.forestConcealY = null
       }
       if (dist === ATTACK_RANGE && enemyHasSight(e)) {
+        Noisy.tryScream(e)
         // An enemy that attacks is aggroed on the player, full stop - this
         // must be true even when its aggro range is so low (e.g. 1) that it
         // never went through the "spotted you" branch below.
@@ -10896,6 +10945,7 @@
       // ordinary sight, and invisibility/sanctuary are handled above.
       if (dist <= aggroRange && (enemyHasSight(e) || e.aware || e.alarmed) &&
           !forestConcealsPlayer(e, dist)) {
+        Noisy.tryScream(e)
         if (tryTriggerCollectiveMind(e) && takeCollectiveMindRetreatTurn(e)) continue
         if (tryEnemyConsumableHealing(e)) continue
         if (!cowardWantsToFlee(e) && tryWoundedEnemyFlee(e)) continue
@@ -10945,6 +10995,7 @@
             announceInspiredLeader(e)
           }
         }
+        if (Cabalist.tryCast(e)) continue
         if (blindPursuitHesitates(e, dist)) continue
         if (tryPrepareEnemyBurrow(e)) continue
         if (tryPrepareEnemyJump(e)) continue
@@ -19151,6 +19202,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       drawBeastTracks()
       drawCaveSpoor(undergroundVisible)
     }
+    if (!vision) Cabalist.drawCurseFloor(visibleAt, now)
     if (!vision) ArtifactProfanum.drawGrease(effectSight,ArtifactSpirits.blocksEnemyActions())
     // Decorative overlays remain nonblocking. Interactive workshops use the same renderer.
     for (const prop of renderViewportObjects('decorations')) {
@@ -19562,6 +19614,29 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         ctx.fillStyle = ink('#c4c4db'); ctx.strokeStyle = ink('#15121e'); ctx.lineWidth = 2
         ctx.textAlign = 'right'; ctx.textBaseline = 'top'
         ctx.strokeText('zzz', vx + TILE_PX, vy); ctx.fillText('zzz', vx + TILE_PX, vy)
+        ctx.restore()
+      }
+      if (Noisy.isScreaming(e)) {
+        // Mark the monster whose scream is currently driving the alarm. Kept
+        // inside the tile so tile and ASCII views both show the same cue.
+        ctx.save()
+        ctx.font = `${Math.max(12, Math.round(TILE_PX * 0.4))}px "Segoe UI Emoji", "Noto Color Emoji", serif`
+        ctx.textAlign = 'right'; ctx.textBaseline = 'top'
+        ctx.lineWidth = 2; ctx.strokeStyle = ink('#1a1010'); ctx.fillStyle = ink('#ffd36b')
+        ctx.strokeText('📢', vx + TILE_PX, vy + 1)
+        ctx.fillText('📢', vx + TILE_PX, vy + 1)
+        ctx.restore()
+      }
+      if (Cabalist.hasActiveCurse(e)) {
+        // The candle marks the Cabalist whose curse is currently on the floor.
+        // Move it beside the scream icon when one monster has both cues.
+        ctx.save()
+        ctx.font = `${Math.max(12, Math.round(TILE_PX * 0.4))}px "Segoe UI Emoji", "Noto Color Emoji", serif`
+        ctx.textAlign = 'right'; ctx.textBaseline = 'top'
+        ctx.lineWidth = 2; ctx.strokeStyle = ink('#1a1010'); ctx.fillStyle = ink('#ff8a8a')
+        const iconX = vx + TILE_PX * (Noisy.isScreaming(e) ? 0.62 : 1)
+        ctx.strokeText('🕯', iconX, vy + 1)
+        ctx.fillText('🕯', iconX, vy + 1)
         ctx.restore()
       }
       if (e.alarmed && !e.aware) {
@@ -20246,6 +20321,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       ${enemyHasAbility(e, 'collectiveMind') ? `<div class="pfx">Collective Mind · ${e.collectiveMindRetreat ? 'regrouping' : collectiveMindFloors[collectiveMindFloorKey(e)]?.secured ? 'alert secured' : collectiveMindAlertActive(e) ? 'alert sent' : collectiveMindFloors[collectiveMindFloorKey(e)]?.spent ? 'alert canceled' : 'ready'}</div>` : ''}
       ${enemyHasAbility(e, 'petrifyingGaze') ? `<div class="pfx">${enemyAbilityDisplayName('petrifyingGaze')} · ${turnCount >= e.gazeReadyTurn ? 'ready' : 'cooldown'}</div>` : ''}
       ${enemyHasAbility(e, 'wail') ? `<div class="pfx">${enemyAbilityDisplayName('wail')} · ${turnCount >= e.wailReadyTurn ? 'ready' : 'cooldown'}</div>` : ''}
+      ${enemyHasAbility(e, 'noisy') ? '<div class="pfx">Noisy · may alert nearby monsters</div>' : ''}
+      ${enemyHasAbility(e, 'cabalist') ? `<div class="pfx" style="color:#ff8a8a">Cabalist · ${Cabalist.hasActiveCurse(e) ? 'curse active' : 'ready'}</div>` : ''}
       ${enemyHasAbility(e, 'mummyCurse') ? `<div class="pfx">${enemyAbilityDisplayName('mummyCurse')} · −2 ATK</div>` : ''}
       ${enemyHasAbility(e, 'swim') ? '<div class="pfx">Swimming</div>' : ''}
       ${enemyHasAbility(e, 'haste') ? `<div class="pfx">${enemyAbilityDisplayName('haste')} · ${turnCount >= e.hasteReadyTurn ? 'ready' : `cooldown ${e.hasteReadyTurn - turnCount}t`}</div>` : ''}
@@ -24206,6 +24283,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (turningOff) {
       player.godMode = false
       player.godInvisible = false
+      player.baseAtk = 5
       rebuildMinimapBases()
       player.swimming = 0
       player.swimmingPractice = 0
@@ -24214,7 +24292,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       resetSwimming()
       updateHud()
       render()
-      log('God mode disabled. Your exploration is preserved. Swimming unlearned. Normal terrain restrictions restored.', 'info')
+      log('God mode disabled. Base ATK lowered to 5. Your exploration is preserved. Swimming unlearned. Normal terrain restrictions restored.', 'info')
       return
     }
     Highscores.markDisqualified(player)

@@ -45,6 +45,17 @@ const plain = value => JSON.parse(JSON.stringify(value))
     }))`))
     const ruins = plain(run('dungeonPackageLevels("dwarvenRuins").map(({z})=>z)'))
     assert(ruins.length >= 4 && ruins.length <= 6, 'Ruins gain one imported floor')
+    const ruinGuarantees = plain(run(`dungeonPackageLevels('dwarvenRuins').map(({level,z})=>{
+      const mobs=enemies.filter(enemy=>enemy.alive&&(enemy.level??0)===z)
+      const cabalists=mobs.filter(enemy=>enemy.abilities.includes('cabalist'))
+      return {z, cabalists:cabalists.length,
+        humanoidCabalists:cabalists.every(enemy=>enemy.humanoid&&enemy.prefix==='Cabalist'),
+        noisy:mobs.filter(enemy=>enemy.abilities.includes('noisy')).length}
+    })`))
+    assert(ruinGuarantees.every(floor=>floor.cabalists>=1 && floor.humanoidCabalists),
+      `seed ${seed}: every Ruins floor has a guaranteed humanoid Cabalist`)
+    assert(ruinGuarantees.every(floor=>floor.noisy>=1),
+      `seed ${seed}: every Ruins floor has a Noisy monster`)
     assert(run(`dungeonPackageLevels('dwarvenRuins').every(({level})=>{
       const keys=[...(level.ordinaryKeys||[]),
         ...(level.progressionKey?[level.progressionKey]:[])]

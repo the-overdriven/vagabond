@@ -4914,16 +4914,18 @@ animation. Parameters and messages are configured in `enemy_config.json`.
 
 The Dreadling, Gorgon, Mummy, and Banshee introduce timed combat statuses.
 They are applied during deterministic enemy actions, **not** after an animation
-finishes. Attack-based effects require a damaging melee hit; gaze and wail
-instead replace the monster's attack or movement action. A proc that fails its
-roll does not begin a cooldown. Each enemy owns its cooldown independently;
-status reapplications refresh the duration and never stack with themselves.
+finishes. Root requires a damaging melee hit. Gaze, wail and the Mummy's ranged
+curse instead replace the monster's attack or movement action on a successful
+roll. Mummy Curse also remains possible as a contact effect on damaging melee
+hits. A proc that fails its roll does not begin a cooldown. Each enemy owns its
+cooldown independently; status reapplications refresh the duration and never
+stack with themselves.
 
 | Monster / ability | Trigger | Effect | Duration | Cooldown after success |
 |---|---|---|---|---|
 | Root — Dreadling and other configured monsters | 25% of damaging melee hits by default | Walking is blocked, but attacks and item use remain available. An attempted move spends a turn. | 3 player turns | 5 complete turns |
 | Gorgon — Petrifying Gaze | 25% per eligible enemy action; line of sight and ≤3 tiles | −3 SPD and −3 GRACE, respecting the normal stat floors | 3 player turns | 5 complete turns |
-| Mummy — Curse | 25% of damaging melee hits | −2 ATK | 4 player turns | None |
+| Mummy — Curse | 25% of damaging melee hits, or 25% per eligible enemy action at 2–4 tiles | −2 ATK | 4 player turns | None |
 | Banshee — Wail | 25% per eligible enemy action; line of sight and ≤4 tiles | Confusion: every movement attempt has a 40% chance to choose a different, currently walkable, unoccupied adjacent tile | 5 player turns | 7 complete turns |
 
 Cursed Reflection can return these effects and hostile Poison, Slow and
@@ -4947,6 +4949,12 @@ three. Confusion has a 40% chance to redirect a melee attack to another visible,
 hostile adjacent creature on the same level. Commanded creatures cannot be
 picked as the alternate target. With no valid alternative, the swing proceeds.
 A redirected strike stops auto-fight and uses the ordinary melee rules.
+
+The Mummy's ranged curse can be cast from two to four tiles even though the
+Mummy's ordinary AGGRO is two. It consumes the Mummy's action on success and is
+blocked by Silence like the other magical monster abilities. An adjacent Mummy
+does not replace its melee action with the ranged curse; its damaging melee
+hits retain the ordinary 25% contact chance.
 
 Confused movement cannot redirect into another creature or a closed or locked
 door. Redirecting onto a hazard uses the tile's ordinary hazard rules and
@@ -5829,6 +5837,65 @@ acting. A shared volley of dodged shots uses one visible recoil rather than
 stacking displacements. The projectile-dodge recoil lasts **108 ms**, beginning
 at most **84 ms** before impact, without changing the probability of a dodge.
 
+## Noisy
+
+Schpukus, Ratling, Harpy, Ogre and Banshee have the natural `noisy` ability.
+The Noisy prefix grants it to other species. A species that already has the
+ability omits the redundant Noisy prefix from its random prefix pool.
+
+While a noisy monster is actively pursuing the player within its effective
+AGGRO range, it rolls once per turn for a **30%** chance to call out. The roll
+uses the ordinary visibility, concealment and sanctuary rules when the monster
+acquires the player; once Alarmed or aware, it may keep calling while pursuing
+around a corner within AGGRO. Calling out does not replace the monster's normal
+action. Humanoids scream, undead wail and beasts howl.
+The message names the monster and warns that other enemies may be alarmed.
+The crier shows a loudspeaker icon in the upper-right corner of its tile for
+that turn.
+
+A call alerts every non-passive monster within **30 Euclidean tiles** on the
+same floor; walls do not attenuate it. Alerted monsters become Alarmed and
+receive a persistent investigation that follows the player's current position.
+They take a direct legal step when possible and otherwise use the bounded
+pursuit pathfinder, with the same door handling and approach message as
+mining-noise investigation. The call never reveals unseen listeners or grants
+sight through walls.
+
+Every Dwarven Ruins floor is guaranteed at least one noisy monster. If ordinary
+spawning leaves a floor without one, generation adds an eligible natural noisy
+species from that depth's encounter pool.
+
+The ongoing alarm belongs to its crier. It ends immediately if that crier dies
+or falls asleep, or when the player leaves the crier's effective AGGRO range or
+otherwise becomes hidden from it. Listeners that had already spotted the
+player on their own keep their independent pursuit and combat behavior.
+
+## Cabalist
+
+Cabalist is a humanoid-only prefix that grants the `cabalist` ability. Every
+Dwarven Ruins floor guarantees at least one Cabalist-prefixed humanoid in its
+generated population. A Cabalist can curse the floor only when it can see the
+player, the player is outside melee reach, the player did not change tiles
+during the previous turn, and its cooldown is ready. Casting consumes the
+Cabalist's action and is deterministic; it does not roll for success.
+
+The curse is centred on the player's current tile and covers a **5×5 square**.
+Its red, semi-transparent runes shimmer on visible floor tiles. The square
+remains cursed while its caster is alive and not fleeing, even after the
+player leaves the floor. A caster with an active curse shows a candle icon in
+the upper-right corner of its tile. The player standing in any tile of a cursed
+square has effective ATK multiplied by **0.1** (−90%); permanent stat
+snapshots and a Short Bow's separate RANGED ATK are unchanged.
+
+Only one curse can be active on a floor. While another Cabalist owns a curse
+there, this Cabalist cannot cast. A Cabalist cannot cast on an adjacent player
+or while the player already stands inside the cursed square. After the
+**10-turn cooldown**, the owning Cabalist may curse the ground under the
+player again if the player is outside the old square and all other conditions
+are met. The new square replaces the old one. Death or flight (wounded flee,
+cowardice, theft escape, rare flight, fear or fleeing holy ground) ends the
+curse.
+
 ## Deadly
 
 The Deadly enemy prefix raises critical-hit chance to 15%. Critical hits double
@@ -5926,6 +5993,8 @@ Current prefixes:
 - Savage
 - Hardened
 - Rabid
+- Noisy
+- Cabalist
 - Champion
 
 On the game canvas, a prefixed enemy keeps its original tier-colored letter. The
@@ -6009,6 +6078,16 @@ SPD +2
 DEF ×0.6
 AGGRO +1
 ```
+
+### Noisy
+
+Grants the Noisy ability (see §20). Naturally noisy species already have that
+ability and never roll this redundant prefix.
+
+### Cabalist
+
+Grants the Cabalist ability (see §20). Only humanoids can roll this prefix.
+Each Cabalist begins ready to cast and tracks its own ten-turn cooldown.
 
 ### Champion
 
@@ -13504,6 +13583,7 @@ not spend a turn.
 | Root | Remaining turns: walking blocked, melee/item use allowed. |
 | Petrifying Gaze | Remaining turns: −3 SPD / −3 GRACE. |
 | Mummy Curse | Remaining turns: −2 ATK. |
+| Cabalist curse | Displayed as `Cursed` with the `cabalist-curse` id; no countdown. Shown only while standing in the crimson ritual square: effective ATK −90%. Its tooltip distinguishes it from Mummy Curse. |
 | Confusion | 40% redirect on move or melee. Ends if the source Banshee dies. |
 | Drunk | Remaining turns and the current mode: unsteady walking, or +2 ATK and −15 percentage points hit chance. |
 | Drowning | Condition only, no countdown. Active while consecutive deep-water time exceeds the learned safe limit; each movement/wait costs 5% max HP, minimum 1. |
@@ -13717,8 +13797,10 @@ Recorded God Mode actions are replayed without a confirmation or browser-ledger
 writes. Disabling an active God Mode needs no confirmation and cannot undo the
 exclusion. Once enabled, God Mode makes the player invisible. Pressing `G` again
 turns god mode and its invisibility off, restoring normal movement restrictions
-and drowning. Activating God Mode sets the character's gold to **5000g**, along
-with its normal debug stat grants. Activation clears all player cooldowns,
+and drowning. Disabling God Mode lowers the player's base ATK from 50 to **5**;
+other granted stats and gold remain. Activating God Mode sets the character's
+gold to **5000g**, along with its normal debug stat grants. Activation clears
+all player cooldowns,
 including Soul Vessel powers, Last Stand, and Sacred Aegis. Other readiness
 conditions, such as Time Shift's Temporal Debt, still apply. Granted stats/gold
 remain. God Mode shows a visual reveal overlay for all generated floors, including maps not yet visited,

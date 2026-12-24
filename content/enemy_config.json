@@ -229,6 +229,15 @@
     "aggroBonus": 1,
     "attackMultiplier": 1.25
   },
+  "noisy": {
+    "alarmChance": 0.3,
+    "alarmRadius": 30
+  },
+  "cabalist": {
+    "cooldownTurns": 10,
+    "areaSize": 5,
+    "atkMultiplier": 0.1
+  },
   "wyvernSleep": {
     "spawnChance": 0.25,
     "wakeChance": 0.01,

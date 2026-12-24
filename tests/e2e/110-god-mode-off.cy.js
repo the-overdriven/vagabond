@@ -25,6 +25,7 @@ describe('Disabling god mode in hazardous terrain', () => {
         map[52][51] = 'water'; map[52][52] = 'water'; map[51][52] = 'grass'
         window.dispatchEvent(new KeyboardEvent('keydown', {key: 'g'}))
         const disabled = !player.godMode && !player.godInvisible && player.swimming === 0
+        const baseAtkAfterDisable = player.baseAtk
         player.swimming = 1
         window.dispatchEvent(new KeyboardEvent('keydown', {key: 'G', shiftKey: true}))
         const shiftIgnoredWhileOff = !player.godMode && player.swimming === 1
@@ -41,11 +42,12 @@ describe('Disabling god mode in hazardous terrain', () => {
         await tryMove(0, -1)
         await tryMove(0, 1)
         const cannotReenter = player.x === 52 && player.y === 51 && player.swimTurns === 0
-        return {disabled, shiftIgnoredWhileOn, shiftIgnoredWhileOff, awardedGold,
+        return {disabled, baseAtkAfterDisable, shiftIgnoredWhileOn, shiftIgnoredWhileOff, awardedGold,
           mountainBlocked, entryBlocked, canSwimWhileSubmerged, cannotReenter}
       })()`)
       expect(result).to.deep.equal({
-        disabled: true, shiftIgnoredWhileOn: true, shiftIgnoredWhileOff: true, awardedGold: 5000,
+        disabled: true, baseAtkAfterDisable: 5,
+        shiftIgnoredWhileOn: true, shiftIgnoredWhileOff: true, awardedGold: 5000,
         mountainBlocked: true, entryBlocked: true,
         canSwimWhileSubmerged: true, cannotReenter: true
       })

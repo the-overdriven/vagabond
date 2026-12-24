@@ -2056,7 +2056,7 @@ function buildDwarvenRuin(targetLevel) {
         prefix: null,
         equipment: null
       }
-      const names = Object.keys(ENEMY_PREFIXES).filter(name => name !== 'Champion')
+      const names = enemyPrefixNames(e)
       const prefix = chance(cfg.ghostPrefixChance) && names.length ? pick(names) : null
       prepareEnemyEquipment(e, prefix)
       if (prefix) {
@@ -6215,7 +6215,7 @@ function spawnEnemies() {
     e.baseName = tmpl.name // keep clean name for image lookup, separate from display name
     let prefix = null
     if (!championEscort && chance(cfg.prefixChance)) {
-      const names = Object.keys(ENEMY_PREFIXES)
+      const names = enemyPrefixNames(e, true)
       const pfx = pick(names)
       // A tier-1–3 surface Champion must have room for its promised escort.
       // A cramped spawn stays ordinary rather than creating a lone Champion.
@@ -6537,7 +6537,6 @@ function populateDeepCaveEcosystems(deep, fungusTopUpSites) {
   const dirs = [[0,-1],[-1,0],[1,0],[0,1]]
   const center = (a,b) => (randInt(a,b) + randInt(a,b)) / 2
   const sample = range => randInt(range[0],range[1])
-  const allPrefixNames = Object.keys(ENEMY_PREFIXES).filter(p => p !== 'Champion')
   const maxDistance = (a,b) => Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))
   const unoccupied = p => !occupied.has(keyXY(p.x,p.y)) && !itemCells.has(keyXY(p.x,p.y))
   const canSpawn = p => unoccupied(p) && allEntries.every(e => maxDistance(e,p) >= ec.stairClearance)
@@ -6760,7 +6759,8 @@ function populateDeepCaveEcosystems(deep, fungusTopUpSites) {
           const prev=templates.filter(e=>z.speciesNames.includes(e.name)&&habitat(e,p))
           if(prev.length)t=pickWeighted(prev,e=>Math.max(0.005,e.rarity??1))
         }
-        const prefix=allPrefixNames.length&&chance(cfg.deepPrefixChance)?pick(allPrefixNames):null
+        const prefixNames=enemyPrefixNames(t)
+        const prefix=prefixNames.length&&chance(cfg.deepPrefixChance)?pick(prefixNames):null
         if(spawn(t,p,prefix))z.recent=p
       }
     }
@@ -7156,7 +7156,7 @@ function spawnCaveScenarios() {
         
         let prefix = null
         if (chance(cfg.shallowPrefixChance)) {
-          const names = Object.keys(ENEMY_PREFIXES)
+          const names = enemyPrefixNames(tmpl, true)
           if (names.length) prefix = pick(names)
         }
         makeEnemy(tmpl, spot, prefix)
@@ -7349,7 +7349,6 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
   const minChampions = Math.max(1, Math.floor(championRange[0] ?? 1))
   const maxChampions = Math.max(minChampions, Math.floor(championRange[1] ?? minChampions))
   let previousChampionCount = maxChampions
-  const prefixNames = Object.keys(ENEMY_PREFIXES).filter(name => name !== 'Champion')
   const minSpacing = Math.max(1, cfg.minSpacing ?? 3)
   const tacticalMinSpacing = Math.max(1, cfg.tacticalMinSpacing ?? 1)
   const entranceClearance = Math.max(0, cfg.entranceClearance ?? 8)
@@ -7465,6 +7464,19 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
     const roamerPool = eligible
     const championFamily = pickWeighted(dominant, family => Math.max(0.0001, family.weight))
     const championTemplate = chooseMember(championFamily, 'champion') || championFamily.commonMembers[0]
+    // Every Dwarven Ruins floor guarantees one Cabalist-prefixed humanoid.
+    // Prefer a humanoid from a dominant family but fall back to any eligible
+    // common humanoid, so a floor without a humanoid-themed family still
+    // receives its Cabalist.
+    const dominantHumanoids = dominant.flatMap(family => family.commonMembers.filter(tmpl => tmpl.humanoid))
+    const ruinHumanoids = eligible.filter(tmpl => tmpl.humanoid &&
+      (tmpl.rarity ?? 1) > (cfg.dominantRarityCutoff ?? 0.1))
+    const cabalistPool = packageId === 'dwarvenRuins'
+      ? (dominantHumanoids.length ? dominantHumanoids : ruinHumanoids) : []
+    const guaranteedCabalistTemplate = cabalistPool.length
+      ? pickWeighted(cabalistPool, tmpl => Math.max(0.0001, tmpl.rarity ?? 1)) : null
+    const guaranteedCabalistCost = guaranteedCabalistTemplate
+      ? Math.max(1, guaranteedCabalistTemplate.tier) : 0
     const cheapestDominant = dominant.reduce((sum, family) => sum + Math.min(...family.commonMembers.map(tmpl => Math.max(1, tmpl.tier))), 0)
     const cheapestRoamer = Math.min(...roamerPool.map(tmpl => Math.max(1, tmpl.tier)))
     const guaranteedShooterCost = needsShooterFamily && shooterFamilies.length
@@ -7490,8 +7502,8 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
     const championReserveCost = Math.max(1, championTemplate.tier) * 2 * championCount
     const ambientReserveCost = Math.max(10, cheapestDominant + cheapestRoamer + 4)
     threatBudget = Math.max(threatBudget,
-      championReserveCost + cheapestDominant + cheapestRoamer + guaranteedShooterCost + patrolReserveCost,
-      reservedShooterCount * cheapestShooter + championReserveCost + throneReserveCost + ambientReserveCost + patrolReserveCost)
+      championReserveCost + cheapestDominant + cheapestRoamer + guaranteedShooterCost + patrolReserveCost + guaranteedCabalistCost,
+      reservedShooterCount * cheapestShooter + championReserveCost + throneReserveCost + ambientReserveCost + patrolReserveCost + guaranteedCabalistCost)
     if (!Number.isFinite(threatBudget)) {
       for (const room of ordinaryPrisonRooms) room.prisonPopulationFailed = true
       continue
@@ -7601,6 +7613,7 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
       // actual ranged role and selected prefix known before the gear rolls.
       if (!prefix && !bodyguard) {
         const prefixChance = Math.min(cfg.prefixChanceCap ?? 1, (cfg.prefixBaseChance ?? 0) + floorIndex * (cfg.prefixGrowthPerFloor ?? 0))
+        const prefixNames = enemyPrefixNames(tmpl)
         if (prefixNames.length && chance(prefixChance)) prefix = pick(prefixNames)
       }
       prepareEnemyEquipment(enemy, prefix)
@@ -7759,6 +7772,26 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
       Math.max(1, Math.floor(threatBudget * Math.min(1, Math.max(0, cfg.dominantFamilyShare ?? 0.82)))))
     const nonEntranceRooms = rooms.filter(room => !room.stairRoom)
     const ordinaryEncounterRooms = nonEntranceRooms.filter(room => !room.landmark && !room.gallery)
+    if (packageId === 'dwarvenRuins' && guaranteedCabalistTemplate) {
+      const cabalistRooms = ordinaryEncounterRooms.length ? ordinaryEncounterRooms : nonEntranceRooms
+      let cabalistEnemy = null
+      const roomCount = Math.max(1, cabalistRooms.length)
+      for (let attempt = 0; attempt < roomCount && !cabalistEnemy; attempt++) {
+        const room = cabalistRooms.length
+          ? cabalistRooms[(floorIndex + attempt) % cabalistRooms.length] : null
+        const spot = takeRoleSpot(room, 'any') || takeRoleSpot(room, 'frontline') ||
+          takeSpot(room, false, true) || takeSpot(room)
+        if (!spot) continue
+        cabalistEnemy = spawnTemplate(guaranteedCabalistTemplate, spot, 'Cabalist',
+          'cabalist', null, room?.id || null, null)
+      }
+      if (!cabalistEnemy) {
+        const spot = takeSpot(null, true, true) || takeSpot()
+        if (spot) cabalistEnemy = spawnTemplate(guaranteedCabalistTemplate, spot, 'Cabalist',
+          'cabalist', null, null, null)
+      }
+      if (cabalistEnemy) spent += guaranteedCabalistCost
+    }
     const farthestRoom = ordinaryEncounterRooms.length && entrances[0]
       ? ordinaryEncounterRooms.reduce((best, room) => {
           const d = Math.max(Math.abs(room.cx - entrances[0].x), Math.abs(room.cy - entrances[0].y))
@@ -8006,6 +8039,24 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
         claimSpot(spot)
         if (spawnTemplate(tmpl, spot, null, 'secluded', null, null, null))
           secludedSpent += Math.max(1, tmpl.tier)
+      }
+    }
+    // Natural noisy species are common, but family selection does not
+    // mathematically guarantee one on shallow floors. Top up only when the
+    // finished floor has no noisy monster at all.
+    if (packageId === 'dwarvenRuins' &&
+        !enemies.some(enemy => enemy.alive && (enemy.level ?? 0) === z &&
+          enemy.levelKind === 'chain' && enemy.abilities?.includes('noisy'))) {
+      const noisyPool = eligible.filter(tmpl => tmpl.abilities?.includes('noisy') &&
+        (tmpl.rarity ?? 1) > (cfg.dominantRarityCutoff ?? 0.1))
+      if (noisyPool.length) {
+        const tmpl = pickWeighted(noisyPool, t => Math.max(0.0001, t.rarity ?? 1))
+        let spot = takeSpot(null, true) || takeSpot()
+        if (!spot) {
+          const free = safeTiles.find(p => !usedPositions.has(keyXY(p.x, p.y)) && !inOrdinaryCell(p))
+          if (free) spot = claimSpot(free)
+        }
+        if (spot) spawnTemplate(tmpl, spot, null, 'noisyGuarantee', null, null, null)
       }
     }
   }
@@ -8456,6 +8507,12 @@ function validateDungeonStratumBasics(packageId) {
       ? level.expectedChampions
       : Math.max(1, Math.floor(cfg.encounters?.championsPerFloorRange?.[0] ?? 1))
     if (champions.length !== expectedChampions) issues.push(`${tag}: expected ${expectedChampions} champion, found ${champions.length}`)
+    if (packageId === 'dwarvenRuins') {
+      if (!floorEnemies.some(enemy => enemy.abilities?.includes('cabalist')))
+        issues.push(`${tag}: missing guaranteed Cabalist`)
+      if (!floorEnemies.some(enemy => enemy.abilities?.includes('noisy')))
+        issues.push(`${tag}: missing guaranteed Noisy monster`)
+    }
     for (const enemy of floorEnemies) {
       if (!TILE[level.map[enemy.y]?.[enemy.x]]?.walk) issues.push(`${tag}: enemy ${enemy.id || enemy.name} on invalid terrain`)
       if ((level.traps || []).some(trap => Math.max(Math.abs(enemy.x-trap.trigger.x),Math.abs(enemy.y-trap.trigger.y)) <= (cfg.traps?.spawnClearance ?? 0)))

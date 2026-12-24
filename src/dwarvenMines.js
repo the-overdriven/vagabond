@@ -360,7 +360,6 @@ function buildDwarvenMinesStratum() {
 function spawnDwarvenMinesEncounters() {
   const cfg=minePackageConfig(),ec=cfg.encounters
   const groupKeys=['early','middle','late']
-  const prefixNames=Object.keys(ENEMY_PREFIXES).filter(name=>name!=='Champion')
   const mine=dungeonPackageLevels('dwarvenMines')
   for(let floorIndex=0;floorIndex<mine.length;floorIndex++){
     const {level,z}=mine[floorIndex]
@@ -412,6 +411,7 @@ function spawnDwarvenMinesEncounters() {
           collectiveMindPackId:tmpl.abilities?.includes('collectiveMind') ? coordinationPackId : null,
           wallAmbushHidden:concealed,
           wallAmbushSpent:tmpl.abilities?.includes('wallAmbush') && !concealed}
+        const prefixNames=enemyPrefixNames(enemy)
         const prefix=allowPrefix && prefixNames.length && chance(prefixChance) ? pick(prefixNames) : null
         prepareEnemyEquipment(enemy, prefix)
         if(prefix){

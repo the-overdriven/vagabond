@@ -6,6 +6,8 @@ const PLAYER_MONSTER_STATUS_DEFS = [
   {key:'weakenTurns',label:'weakness'}, {key:'slowTurns',label:'slowness'},
   {key:'poisonTurns',label:'poison'}
 ]
+const MUMMY_CURSE_RANGE = 4
+
 function clearPlayerMonsterStatus(key) {
   player[key]=0
   if (key==='rootTurns') {player.rootFlavor=null;player.rootSourceId=null}
@@ -20,6 +22,14 @@ function applyEnemyImmobilization(enemy, type, duration) {
   if (!field || !enemy.alive || enemy.hp<=0) return false
   enemy[field]=Math.max(enemy[field]||0,turnCount+duration+1)
   cancelPreparedEnemyAbility(enemy)
+  return true
+}
+
+function resolveMummyCurse(e) {
+  if (ArtifactOmens.reflect(e,'mummyCurseTurns',4)) return false
+  player.mummyCurseTurns = 4
+  log(`The ${e.name} lays a curse upon you! (−2 ATK)`, 'bad')
+  spawnDamageNumber(player.x, player.y, 'Cursed!', '#c7a5f6')
   return true
 }
 
@@ -39,11 +49,7 @@ function applyEnemyContactStatuses(e) {
       spawnDamageNumber(player.x, player.y, 'Rooted!', '#a4cf70')
     }
   }
-  if (enemyHasAbility(e, 'mummyCurse') && chance(0.25) && !ArtifactOmens.reflect(e,'mummyCurseTurns',4)) {
-    player.mummyCurseTurns = 4
-    log(`The ${e.name} lays a curse upon you! (−2 ATK)`, 'bad')
-    spawnDamageNumber(player.x, player.y, 'Cursed!', '#c7a5f6')
-  }
+  if (enemyHasAbility(e, 'mummyCurse') && chance(0.25)) resolveMummyCurse(e)
 }
 
 // Silence suppresses supernatural actions before ability rolls or cooldowns.
@@ -80,6 +86,13 @@ function tryEnemyGazeOrWail(e) {
     interruptAutoPathFromEnemyAttack(e)
     log(`The ${e.name} unleashes a piercing wail! You are confused!`, 'bad')
     spawnDamageNumber(player.x, player.y, 'Confused!', '#dba3fa')
+    return true
+  }
+  if (enemyHasAbility(e, 'mummyCurse') && distance > ATTACK_RANGE &&
+      distance <= MUMMY_CURSE_RANGE && chance(0.25)) {
+    WanderingTravellers.escortPlayerAttacked()
+    noteNewAutoFightAttacker(e)
+    resolveMummyCurse(e)
     return true
   }
   return false

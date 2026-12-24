@@ -342,7 +342,7 @@ const TowerMaze = (() => {
           hp:tmpl.hp,maxHp:tmpl.hp,atk:tmpl.atk,def:tmpl.def,spd:tmpl.spd,
           aggro:tmpl.aggro??AGGRO_RANGE,alive:true,prefix:null,equipment:null,
           towerMazeResident:true}
-        const prefixNames=Object.keys(ENEMY_PREFIXES)
+        const prefixNames=enemyPrefixNames(e, true)
         if(prefixNames.length && chance(WORLD_GEN_CONFIG.cavePopulation.deepPrefixChance)) {
           const prefix=pick(prefixNames)
           e.prefix=prefix;e.prefixBase=prefixBaseStats(e);applyEnemyPrefix(e,prefix)

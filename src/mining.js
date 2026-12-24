@@ -703,9 +703,11 @@ const Mining = (() => {
     return 'strike'
   }
 
-  function emitNoise(x,y,{radius,size=1,steps,source,hearing,investigationChance}) {
+  function emitNoise(x,y,{radius,size=1,steps,source,hearing,investigationChance,
+      persistent=false,sourceEnemyId=null,excludeEnemyId=null}) {
     const farX=x+size-1, farY=y+size-1
     for (const e of enemies) {
+      if (excludeEnemyId !== null && e.id === excludeEnemyId) continue
       if (!e.alive || !presentOnCurrentLevel(e) || enemyIsPassive(e)) continue
       const dx=Math.max(0,x-e.x,e.x-farX), dy=Math.max(0,y-e.y,e.y-farY)
       const distanceSq=dx*dx+dy*dy
@@ -714,7 +716,9 @@ const Mining = (() => {
       else wakeSleepingEnemy(e)
       if (investigationChance !== undefined && !chance(investigationChance)) continue
       e.miningInvestigation={x,y,steps:randInt(...steps),sourceZ:currentZ,announced:false,
-        ...(source ? {source} : {}), ...(size>1 ? {size,sourceLevelKind:currentLevelKind()} : {})}
+        ...(source ? {source} : {}), ...(persistent ? {persistent:true} : {}),
+        ...(sourceEnemyId !== null ? {sourceEnemyId} : {}),
+        ...(size>1 ? {size,sourceLevelKind:currentLevelKind()} : {})}
     }
   }
 
@@ -735,49 +739,75 @@ const Mining = (() => {
 
   function investigate(e) {
     const job = e.miningInvestigation
-    if (!job || job.steps <= 0 || job.sourceZ !== currentZ ||
+    if (!job || job.sourceZ !== currentZ ||
         (job.sourceLevelKind && job.sourceLevelKind !== currentLevelKind())) return false
+    const persistent = job.persistent === true
+    if (!persistent && job.steps <= 0) return false
+    // A scream follows the player's current position instead of the point
+    // where it was first heard. Other noise jobs retain their fixed target and
+    // finite investigation budget.
+    const targetX = job.source === 'noisy' ? player.x : job.x
+    const targetY = job.source === 'noisy' ? player.y : job.y
     // A point-source investigation ends next to the obstacle. An area
     // investigation uses whichever cell of the square is reachable first.
     const reached = job.size===2
       ? (x,y)=>x>=job.x && x<=job.x+1 && y>=job.y && y<=job.y+1
-      : (x,y)=>Math.max(Math.abs(x-job.x),Math.abs(y-job.y))<=1
+      : (x,y)=>Math.max(Math.abs(x-targetX),Math.abs(y-targetY))<=1
     if (reached(e.x,e.y)) {e.miningInvestigation = null; return false}
-    // Local BFS uses the ordinary traversability and occupancy rules. This
-    // provides one legal step, not a teleport or an offscreen instant move.
-    const queue = [{x: e.x, y: e.y, first: null}]
-    const seen = new Set([key(e.x, e.y)])
     let step = null
-    const bound = Math.ceil(config().sound.radius)
-    for (let head = 0; head < queue.length && !step && head < bound * bound * 4; head++) {
-      const cell = queue[head]
+    if (job.source === 'noisy') {
+      // Open ground needs no search: take the first legal step that reduces the
+      // Chebyshev distance. Only obstacles pay for the bounded pursuit BFS.
+      const current = Math.max(Math.abs(player.x - e.x), Math.abs(player.y - e.y))
       for (const [dx, dy] of DIRS8) {
-        const nx = cell.x + dx, ny = cell.y + dy, k = key(nx, ny)
-        if (seen.has(k) || Math.max(Math.abs(nx - e.x), Math.abs(ny - e.y)) > bound ||
-          !enemyTileOpen(e, nx, ny)) continue
-        seen.add(k)
-        const first = cell.first || {x: nx, y: ny}
-        if (reached(nx,ny)) {step = first; break}
-        queue.push({x: nx, y: ny, first})
+        const nx = e.x + dx, ny = e.y + dy
+        if (Math.max(Math.abs(player.x - nx), Math.abs(player.y - ny)) >= current ||
+            !enemyTileOpen(e, nx, ny)) continue
+        step = {x:nx, y:ny}
+        break
+      }
+      // A scream follows the live player just like ordinary pursuit. Reuse the
+      // pursuit pathfinder when a wall, creature or other obstacle blocks the
+      // direct step; its bounded typed-array BFS is much cheaper than a
+      // full-radius object/Set search for every listener on a crowded floor.
+      if (!step) step = enemyFindStep(e, true)
+    } else {
+      // Local BFS uses the ordinary traversability and occupancy rules. This
+      // provides one legal step, not a teleport or an offscreen instant move.
+      const queue = [{x: e.x, y: e.y, first: null}]
+      const seen = new Set([key(e.x, e.y)])
+      const bound = Math.ceil(config().sound.radius)
+      for (let head = 0; head < queue.length && !step && head < bound * bound * 4; head++) {
+        const cell = queue[head]
+        for (const [dx, dy] of DIRS8) {
+          const nx = cell.x + dx, ny = cell.y + dy, k = key(nx, ny)
+          if (seen.has(k) || Math.max(Math.abs(nx - e.x), Math.abs(ny - e.y)) > bound ||
+            !enemyTileOpen(e, nx, ny)) continue
+          seen.add(k)
+          const first = cell.first || {x: nx, y: ny}
+          if (reached(nx,ny)) {step = first; break}
+          queue.push({x: nx, y: ny, first})
+        }
       }
     }
     if (!step) {e.miningInvestigation = null; return false}
     const fromX = e.x, fromY = e.y
     if (enemyOpenDoorInsteadOfMove(e, step.x, step.y)) {
-      if (job.source !== 'false_alarm') job.steps--
+      if (!persistent && job.source !== 'false_alarm') job.steps--
       return true
     }
     occupied.delete(key(fromX, fromY))
     e.x = step.x; e.y = step.y
     occupied.add(key(e.x, e.y))
     finishEnemyMove(e, fromX, fromY)
-    job.steps--
+    if (!persistent) job.steps--
     if (!job.announced && enemyIsVisibleOnMainView(e)) {
-      const sound = job.source==='false_alarm' ? 'the false alarm' : job.source==='fire' ? 'your fire' : 'your mining'
+      const sound = job.source==='false_alarm' ? 'the false alarm' : job.source==='fire' ? 'your fire' :
+        job.source==='noisy' ? 'the scream' : 'your mining'
       log(`The ${e.name} approaches, drawn by ${sound}!`, 'bad')
       job.announced = true
     }
-    if (!job.steps) e.miningInvestigation = null
+    if (!persistent && !job.steps) e.miningInvestigation = null
     return true
   }
 

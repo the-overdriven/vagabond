@@ -178,6 +178,12 @@ function activePlayerStatuses() {
     ['weaken', '↓', 'Weakened', player.weakenTurns, 'Maximum HP reduced by 10%.'],
     ['slow', '↓', 'Slowed', playerHasArtifactAbility('fleetfoot') ? 0 : player.slowTurns, 'SPD reduced by 10%.']
   ]) if (counter > 0) statuses.push({id,icon,label,counter:`${counter}t`,detail:`${detail} ${turns(counter)} remaining.`})
+  if (Cabalist.playerCursed()) {
+    statuses.push({id:'cabalist-curse', icon:'🕯', label:'Cursed', counter:'', tone:'down',
+      detail:'Cabalist curse: standing in the crimson ritual square reduces your effective ATK by 90%. ' +
+        'Leaving the square removes this status; the square persists until its Cabalist dies, flees, or recasts it. ' +
+        'This is separate from Mummy Curse.'})
+  }
   if (Waterskins.drunk()) statuses.push({id:'drunk',icon:'♧',label:'Drunk',counter:`${player.drunkTurns}t`,
     detail:`${Waterskins.courageous()?'+2 ATK; −15 percentage points melee and ranged accuracy.':'40% chance to redirect a walking attempt.'} ${turns(player.drunkTurns)} remaining.`})
   if (player.poisonTurns > 0) {
