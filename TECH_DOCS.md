@@ -5856,10 +5856,15 @@ AGGRO range, it rolls once per turn for a **30%** chance to call out. The roll
 uses the ordinary visibility, concealment and sanctuary rules when the monster
 acquires the player; once Alarmed or aware, it may keep calling while pursuing
 around a corner within AGGRO. Calling out does not replace the monster's normal
-action. Humanoids scream, undead wail and beasts howl.
-The message names the monster and warns that other enemies may be alarmed.
-The crier shows a loudspeaker icon in the upper-right corner of its tile for
-that turn.
+action. Humanoids scream, undead wail and beasts howl. If the crier is visible
+in the main view, the message names it and warns that it may alarm other
+enemies (`This may alarm other enemies!`). If it is not visible, the log
+reports a loud cry from its compass direction and omits that warning. A species
+recorded in the Bestiary is named by species, for example
+`You hear loud Goblin screams coming from east.`; an unknown species stays
+unnamed, for example `You hear loud screams coming from east.`. Howls and
+wails use the same forms. The crier shows a loudspeaker icon in the upper-right
+corner of its tile for that turn.
 
 A call alerts every non-passive monster within **30 Euclidean tiles** on the
 same floor; walls do not attenuate it. Alerted monsters become Alarmed and

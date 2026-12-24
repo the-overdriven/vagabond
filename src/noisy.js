@@ -7,7 +7,14 @@ const Noisy = (() => {
 
   function screamMessage(e) {
     const verb = e.family === 'undead' ? 'wails' : e.humanoid ? 'screams' : 'howls'
-    return `The ${e.name} ${verb} loudly. This may alarm other enemies!`
+    if (enemyIsVisibleOnMainView(e))
+      return `The ${e.name} ${verb} loudly. This may alarm other enemies!`
+    // An unseen crier must not leak its exact position or identity. Report the
+    // compass direction, and name only species already recorded in the Bestiary.
+    const direction = TRACK_DIRECTIONS[trackDirection(e.x - player.x, e.y - player.y)] || 'nearby'
+    const species = trackSpecies(e)
+    const known = (player.killsBySpecies?.[species] || 0) > 0
+    return `You hear loud ${known ? species + ' ' : ''}${verb} coming from ${direction}.`
   }
 
   // Cheap, side-effect-free check used for the ongoing alarm. The actual

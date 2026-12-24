@@ -19,6 +19,7 @@ const {run, context} = require('./helpers/node-game-runtime.cjs')
     player.invisibleTurns=0; player.race='human'; player.godMode=false
     player.equip={weapon:null,shield:null,armor:null,blackkey:null}
     player.profanumDisguise=null; player.profanumProneActions=0
+    snapCameraToPlayer()
     globalThis.checkLogs=[]
     log=(message,type)=>globalThis.checkLogs.push((type||'')+'|'+message)
     globalThis.testSpawn=(name,x,y,aware=false)=>{
@@ -46,12 +47,12 @@ const {run, context} = require('./helpers/node-game-runtime.cjs')
       e.maxHp===base.hp && e.aggro===base.aggro
   })()`), true, 'Noisy prefix adds exactly the noisy ability and changes no stats')
 
-  assert.equal(run(`Noisy.screamMessage(testSpawn('Ratling',20,20))`),
+  assert.equal(run(`Noisy.screamMessage(testSpawn('Ratling',49,50))`),
     'The Ratling screams loudly. This may alarm other enemies!')
-  assert.equal(run(`Noisy.screamMessage(testSpawn('Banshee',22,20))`),
+  assert.equal(run(`Noisy.screamMessage(Object.assign(testSpawn('Banshee',48,50),{nightDormant:false}))`),
     'The Banshee wails loudly. This may alarm other enemies!',
   'undead classification wins over humanoid for a Banshee')
-  assert.equal(run(`Noisy.screamMessage(testSpawn('Harpy',24,20))`),
+  assert.equal(run(`Noisy.screamMessage(testSpawn('Harpy',47,50))`),
     'The Harpy howls loudly. This may alarm other enemies!')
 
   const result = run(`(() => {
