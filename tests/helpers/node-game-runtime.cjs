@@ -27,6 +27,7 @@ const context = {document, console, URL, Blob, Response, AbortController, Decomp
   fetch: async url => {
     const file=path.join(root,String(url).split('?')[0]);
     return {ok:fs.existsSync(file),json:async()=>JSON.parse(fs.readFileSync(file,'utf8')),
+      text:async()=>fs.readFileSync(file,'utf8'),
       arrayBuffer:async()=>{const b=fs.readFileSync(file);return b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)}}
   },
   alert: msg => {throw Error(msg)}, confirm:()=>true}

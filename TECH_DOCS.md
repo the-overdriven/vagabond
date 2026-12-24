@@ -6629,10 +6629,13 @@ terrain-compatible destination lists for beasts with matching movement abilities
 and sanctuary restrictions. Each request filters current occupancy and the
 traveler's position while preserving candidate order and RNG. Humanoids retain
 live scans because they can open doors. These caches exist only for one catch-up
-operation; only turns beyond the world-size cap are skipped. Long returns to the surface
-display synchronization progress and let the browser paint between batches of
-travelers. Movement and other input remain blocked until the capped catch-up turns
-finish, including returns by Homecoming or resurrection. The inspection action
+operation; only turns beyond the world-size cap are skipped. Long returns to the
+surface show a synchronization title, a separate progress line and a
+"Did you know?" trivia line chosen from `TRIVIA.md`, and let the browser paint
+between batches of travelers. The trivia choice is presentation-only and
+consumes no gameplay RNG. Movement and other input remain blocked until the
+capped catch-up turns finish, including returns by Homecoming or resurrection.
+The inspection action
 returns that completion to its caller and closes its replay RNG scope only after
 synchronization finishes. Batch timing only controls presentation: traveler
 order, RNG, tracks and final positions match uninterrupted simulation. Replay

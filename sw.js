@@ -3,7 +3,7 @@
 const CACHE_PREFIX = 'vagabond-';
 const RELEASE = new URL(self.location.href).searchParams.get('release');
 const RELEASE_ID = /^[a-f0-9]{40}$/i.test(RELEASE || '') ? RELEASE : null;
-const CACHE_REVISION = 247;
+const CACHE_REVISION = 248;
 const CACHE_VERSION = CACHE_PREFIX + (RELEASE_ID || 'local-' + CACHE_REVISION);
 const PRECACHE = CACHE_VERSION + '-precache';
 const RUNTIME = CACHE_VERSION + '-runtime';
@@ -267,7 +267,7 @@ async function checkedResponse(path, signal) {
 // No hand-maintained list of JS/JSON files: derive required dependencies from
 // index.html, including new scripts and entries in loadContent's file map.
 function requiredFiles(html) {
-  const files = new Set(['./manifest.json', './LORE.md']);
+  const files = new Set(['./manifest.json', './LORE.md', './TRIVIA.md']);
   for (const match of html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi)) {
     if (match[1].startsWith('src/')) files.add('./' + match[1]);
   }
