@@ -133,7 +133,7 @@ test('gear artifacts are unidentified and merchant starts with three finite gamb
       assert.ok(item.abilityId)
       assert.ok(item.tier<=3)
       assert.equal(base,item.baseValue+physical)
-      assert.equal(price,Math.min(1000,base+200))
+      assert.equal(price,Math.min(1000,base+200)*2)
     }
   }
   const before = run('JSON.stringify(merchantStock)')
@@ -158,11 +158,11 @@ test('gear artifacts are unidentified and merchant starts with three finite gamb
   const dagger=artifact('Dagger',4), katana=artifact('Katana',4)
   assert.equal(dagger.base,'Dagger');assert.equal(katana.base,'Katana')
   assert.equal(dagger.baseValue,katana.baseValue)
-  assert.equal(run(`itemBuyValue(${JSON.stringify(dagger)})`),410)
-  assert.equal(run(`itemBuyValue(${JSON.stringify(katana)})`),560)
-  assert.equal(run(`itemBuyValue({...${JSON.stringify(katana)},merchantPrice:180})`),560)
-  assert.equal(run(`itemBuyValue({...${JSON.stringify(katana)},identified:true,abilityId:'taunt'})`),430)
-  assert.equal(run(`itemBuyValue(convertEquipmentToArtifact({kind:'weapon',base:'Dagger',name:'Dagger',tier:1,baseValue:30,atk:2,grace:5}))`),230)
+  assert.equal(run(`itemBuyValue(${JSON.stringify(dagger)})`),820)
+  assert.equal(run(`itemBuyValue(${JSON.stringify(katana)})`),1120)
+  assert.equal(run(`itemBuyValue({...${JSON.stringify(katana)},merchantPrice:180})`),1120)
+  assert.equal(run(`itemBuyValue({...${JSON.stringify(katana)},identified:true,abilityId:'taunt'})`),860)
+  assert.equal(run(`itemBuyValue(convertEquipmentToArtifact({kind:'weapon',base:'Dagger',name:'Dagger',tier:1,baseValue:30,atk:2,grace:5}))`),460)
   // Exercise the actual replay buy handler and the same instance after a save.
   run('window.originalTradeLog=log')
   try {
@@ -1731,24 +1731,24 @@ test('artifact pricing is identification-dependent, capped and non-profitable on
     for (const item of items) {
       const hiddenBuy = itemBuyValue(item)
       const hiddenSell = itemSellValue(item)
-      if (hiddenBuy !== Math.min(cfg.maxBuyPrice, item.baseValue + 30 + 200)) throw Error('hidden buy')
+      if (hiddenBuy !== Math.min(cfg.maxBuyPrice, item.baseValue + 30 + 200) * 2) throw Error('hidden buy')
       if (hiddenSell > hiddenBuy) throw Error('hidden resale profit')
       item.identified = true
       const premium = powers[item.abilityId].priceBonus
       const identifiedBuy = itemBuyValue(item)
       const identifiedSell = itemSellValue(item)
-      if (identifiedBuy !== Math.min(cfg.maxBuyPrice, item.baseValue + 30 + premium)) throw Error('identified buy')
-      if (identifiedSell !== (powers[item.abilityId].intrinsicCurse ? Math.floor(SELL_VALUE_BY_TIER[item.tier] / 4) : SELL_VALUE_BY_TIER[item.tier]) + Math.floor(premium * .25))
+      if (identifiedBuy !== Math.min(cfg.maxBuyPrice, item.baseValue + 30 + premium) * 2) throw Error('identified buy')
+      if (identifiedSell !== ((powers[item.abilityId].intrinsicCurse ? Math.floor(SELL_VALUE_BY_TIER[item.tier] / 4) : SELL_VALUE_BY_TIER[item.tier]) + Math.floor(premium * .25)) * 2)
         throw Error('identified sale')
       if (identifiedSell > identifiedBuy) throw Error('identified resale profit')
       item.curse={everyTurns:10,types:['hp']}
-      if (itemSellValue(item) !== Math.floor(SELL_VALUE_BY_TIER[item.tier] / 4) + Math.floor(premium * .25))
+      if (itemSellValue(item) !== (Math.floor(SELL_VALUE_BY_TIER[item.tier] / 4) + Math.floor(premium * .25)) * 2)
         throw Error('cursed identified sale')
       if (item.merchantPrice !== item.baseValue) throw Error('base price mutated')
       examined++
     }
     const empty = {kind:'artifact',artifactSlot:'trinket',baseValue:280,identified:false}
-    if (itemBuyValue(empty) !== 280) throw Error('trinket gambling surcharge')
+    if (itemBuyValue(empty) !== 560) throw Error('trinket gambling surcharge')
     return {examined, powerCount:Object.keys(powers).length}
   })()`)
   const powerCount=Object.keys(loadJson('artifact_abilities.json').abilities).length
@@ -2664,14 +2664,14 @@ test('converted equipment preserves physical stats, modifiers, tiers, identity, 
           check(JSON.stringify(enemyPermanentStats(enemy))===JSON.stringify(beforeEnemy),'enemy physical stats preserved '+base.name)
           check(!!equippedArmor(item)===(slot==='armor'),'glancing armor behavior '+base.name)
           const sellBase=SELL_VALUE_BY_TIER[item.tier]+item.modAmt*5
-          check(itemSellValue(item)===Math.floor(sellBase/2),'unidentified sale '+base.name)
-          check(itemBuyValue(item)===Math.min(ARTIFACT_ABILITIES.pricing.maxBuyPrice,itemBaseValue(item)+200),'unidentified price')
+          check(itemSellValue(item)===Math.floor(sellBase/2)*2,'unidentified sale '+base.name)
+          check(itemBuyValue(item)===Math.min(ARTIFACT_ABILITIES.pricing.maxBuyPrice,itemBaseValue(item)+200)*2,'unidentified price')
           item.identified=true
           check(visibleItemTier(item)===item.tier,'identified tier')
           const line=itemStatLine(item)
           check(physicalGearStatParts(original).every(part=>line.includes(part))&&line.includes(artifactAbilityDefinition(item).name),'visible modifier and power')
            check(!line.includes('Original:')&&!line.includes(original.name),'no redundant original name')
-          check(itemSellValue(item)===sellBase+Math.floor(artifactPriceBonus(item)*.25),'identified sale')
+          check(itemSellValue(item)===(sellBase+Math.floor(artifactPriceBonus(item)*.25))*2,'identified sale')
           const publicItem=Graveyard.snapshotItem(item,itemStatLine)
           check(publicItem.abilityId===item.abilityId&&publicItem.modAmt===item.modAmt&&publicItem.rangedAtk===original.rangedAtk,'online gear data')
           if(base.rangedAtk&&mod==='atk')check(bowRangedAtk(item)===base.rangedAtk+amount,'bow Mighty applies once')
@@ -2688,7 +2688,7 @@ test('converted equipment preserves physical stats, modifiers, tiers, identity, 
       const cursed=makeBowItem('Short Bow');convertEquipmentToArtifact(cursed,0)
       check(cursed.curse&&cursed.possessor===null&&cursed.tier===1,'normal curse generation')
       cursed.identified=true
-      check(itemSellValue(cursed)===Math.floor(SELL_VALUE_BY_TIER[1]/4)+Math.floor(artifactPriceBonus(cursed)*.25),'curse and explicit bow sellValue')
+      check(itemSellValue(cursed)===(Math.floor(SELL_VALUE_BY_TIER[1]/4)+Math.floor(artifactPriceBonus(cursed)*.25))*2,'curse and explicit bow sellValue')
       const noPool={kind:'weapon',base:'Dagger',name:'Dagger',tier:1,baseValue:30,atk:2,grace:5}
       const original=JSON.stringify(noPool), domains=ARTIFACT_ABILITIES.itemDomains.meleeWeapon
       ARTIFACT_ABILITIES.itemDomains.meleeWeapon=[]

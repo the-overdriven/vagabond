@@ -70,6 +70,8 @@ function enemySurvivalSacrificeCheck() {
     check(!availableEnemySpells(caster).includes('sacrifice'),'no cast at exactly 50%')
     caster.hp=Math.ceil(caster.maxHp*.5)-1
     victim.hp=11
+    victim.equipment={kind:'weapon',name:'Test Axe',base:'Dagger',tier:2,atk:3}
+    const victimGear=victim.equipment
     const beforeHp=caster.hp, beforeKills=player.kills, beforeXp=player.totalXpEarned
     const beforeGround=groundItems.length
     const beforeTurn=turnCount
@@ -78,8 +80,12 @@ function enemySurvivalSacrificeCheck() {
     check(tryEnemySpell(caster),'sacrifice is available to other species')
     check(caster.hp===Math.min(caster.maxHp,beforeHp+11),'transfers victim current HP, capped by missing HP')
     check(!victim.alive&&!enemies.includes(victim),'victim removed')
-    check(player.kills===beforeKills && player.totalXpEarned===beforeXp &&
-      groundItems.length===beforeGround,'no XP, kill credit or generated loot')
+    check(player.kills===beforeKills && player.totalXpEarned===beforeXp,'no XP or kill credit')
+    const droppedGear=groundItems.filter(g=>g.kind==='droppeditem' && g.item===victimGear)
+    check(groundItems.length===beforeGround+1 && droppedGear.length===1 &&
+      droppedGear[0].x===37 && droppedGear[0].y===40 &&
+      droppedGear[0].item.name==='Test Axe',
+      'the victim keeps no gear: its equipment drops at the death tile, with no other generated loot')
     check(turnCount===beforeTurn && damageAnims.some(a=>a.amount==='Sacrificed!') &&
       damageAnims.some(a=>a.amount===`+${Math.min(caster.maxHp-beforeHp,11)} HP`),'same-turn animation and heal text')
     check(!availableEnemySpells(caster).includes('sacrifice'),'needs a fresh nearby victim')

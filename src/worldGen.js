@@ -7428,7 +7428,7 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
     const patrolMin = Math.max(1, Math.floor(patrolRange[0] ?? 1))
     const patrolMax = Math.max(patrolMin, Math.floor(patrolRange[1] ?? patrolMin))
     const patrolCount = randInt(patrolMin, patrolMax)
-    const patrolPool = eligible.filter(tmpl => tmpl.humanoid &&
+    const patrolPool = eligible.filter(tmpl => tmpl.humanoid && tmpl.family !== 'undead' &&
       !(tmpl.abilities || []).some(ability => ability === 'fly' || ability === 'ethereal'))
     const cheapestPatrolCost = patrolPool.length
       ? Math.min(...patrolPool.map(tmpl => Math.max(1, tmpl.tier))) : 0
@@ -8296,13 +8296,15 @@ function spawnDwarvenRuinsChests() {
     const libraryCfg = cfg.libraryScrolls || {}
     for (const room of rooms.filter(room => room.archetype === 'Library')) {
       if (!libraryCfg.kinds?.length) continue
-      const kind = SpellScrolls.libraryKind(libraryCfg)
-      if (!kind) continue
-      const spots = candidatesForRoom(room)
-      if (!spots.length) continue
-      const p = pick(spots)
-      groundItems.push({x:p.x,y:p.y,level:z,levelKind:'chain',caveIndex:-1,
-        kind,dungeonRoomId:room.id,libraryScroll:true})
+      for (const kind of SpellScrolls.libraryScrollKinds(libraryCfg)) {
+        // Re-read the room after every placement so extra scrolls take
+        // different unoccupied tiles.
+        const spots = candidatesForRoom(room)
+        if (!spots.length) break
+        const p = pick(spots)
+        groundItems.push({x:p.x,y:p.y,level:z,levelKind:'chain',caveIndex:-1,
+          kind,dungeonRoomId:room.id,libraryScroll:true})
+      }
     }
   }
   return spawnDwarvenFortLifePotions()

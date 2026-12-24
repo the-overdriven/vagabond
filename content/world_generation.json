@@ -1451,6 +1451,8 @@
         "libraryScrolls": {
           "chance": 0.9,
           "identificationChance": 0.05,
+          "secondScrollChance": 0.5,
+          "thirdScrollChance": 0.25,
           "kinds": [
             "scrollOfFear",
             "scrollOfChaos",

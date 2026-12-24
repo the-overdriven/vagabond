@@ -94,11 +94,26 @@ const SpellScrolls = (() => {
     })
   }
 
-  function libraryKind(library) {
-    const chanceRoll = rng()
-    if (chanceRoll >= library.chance) return null
-    if (chanceRoll < library.identificationChance) return 'idscroll'
+  function libraryScrollKind(library) {
+    if (rng() < library.identificationChance) return 'idscroll'
     return pick([...library.kinds,...kinds])
+  }
+
+  function libraryKind(library) {
+    if (rng() >= library.chance) return null
+    return libraryScrollKind(library)
+  }
+
+  // A library that yields its first scroll rolls for a second one and, if that
+  // also appears, for a third. Extras use the same kind/Identification roll.
+  function libraryScrollKinds(library) {
+    const first = libraryKind(library)
+    if (!first) return []
+    const scrollKinds = [first]
+    if (!chance(library.secondScrollChance ?? 0)) return scrollKinds
+    scrollKinds.push(libraryScrollKind(library))
+    if (chance(library.thirdScrollChance ?? 0)) scrollKinds.push(libraryScrollKind(library))
+    return scrollKinds
   }
 
   function replaySource(action) {
@@ -126,7 +141,7 @@ const SpellScrolls = (() => {
     AdaptivePlayerTrolling.onScrollInventoryChanged()
   }
 
-  return {configure,actionForPower,powerDescription,power,replayPower,powerId,actionForItem,definition,trinketSource,readySource,isKind,cooldownRemaining,startCooldown,consume,roll,libraryKind,replaySource,
+  return {configure,actionForPower,powerDescription,power,replayPower,powerId,actionForItem,definition,trinketSource,readySource,isKind,cooldownRemaining,startCooldown,consume,roll,libraryKind,libraryScrollKind,libraryScrollKinds,replaySource,
     chestEntries:ruins => chestTables[Number(ruins)],
     rareReward:() => roll(5,kinds.filter(kind => priceBonus(kind)>=config.mazeMinPriceBonus)),
     rollMerchant:() => chance(config.merchantChance),

@@ -4778,11 +4778,13 @@
     player.lowHpWarningActive = low
   }
 
-  const XP_TO_NEXT = [60, 120, 144, 250, 360, 504, 720, 936, 1800, 2160, 3600, 4320, 6480, 8640]
+  // Levels 5-11 cost 15% more XP than the former calibration table; level 12
+  // and beyond cost 10% less, including the open-ended curve after level 15.
+  const XP_TO_NEXT = [60, 120, 144, 250, 414, 580, 828, 1076, 2070, 2484, 4140, 3888, 5832, 7776]
 
   function xpToNext(lvl) {
     if (lvl <= XP_TO_NEXT.length) return XP_TO_NEXT[lvl - 1]
-    return Math.round(Math.round(1920 * Math.pow(lvl / 14, 2.2)) * 4.5)
+    return Math.round(Math.round(1920 * 0.9 * Math.pow(lvl / 14, 2.2)) * 4.5)
   }
 
   function recalcDerived() {
@@ -8168,10 +8170,20 @@
       groundItems.push({...enemyLootPosition(e),kind:'stolenloot',gold:e.stolenGold})
       e.stolenGold=0
     }
+    // A sacrificed creature is consumed, but its worn gear is not. Leave it
+    // on the ground where the victim fell instead of silently destroying it.
+    if (cause === 'sacrifice' && e.equipment) {
+      placeEnemyLootOnGround(e, e.equipment)
+      e.equipment = null
+      e.gearBonuses = null
+    }
     if (!vesselGhost && !e.artifactSoulGhost && cause !== 'sacrifice' && !Mimics.deathLoot(e, visibleAtDeath, deathFxDelay)) {
       const distance = Math.max(Math.abs(e.x - player.x), Math.abs(e.y - player.y))
+      // Any player-credited kill beyond melee reach leaves its ordinary loot
+      // on the death tile, whatever the damage source (arrows, spells, poison,
+      // bleeding, Backtrail and other delayed effects).
       lootFromEnemy(e, indirectSpiritDeath || cause === 'trap' || cause === 'drowning' || (cause === 'aftershock' && !presentOnCurrentLevel(e)) ||
-        (playerCredit && ['arrow', 'fireball', 'poison', 'aftershock', 'anvil_echo','call_to_arms'].includes(cause) && distance > ATTACK_RANGE),
+        (playerCredit && distance > ATTACK_RANGE),
         visibleAtDeath, deathFxDelay, deathContext)
     }
     if (mobileInfoPanel?._inspectedEnemy === e) updateMobileInfoPanel(e.x, e.y)
@@ -13571,9 +13583,16 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       autoFight.newAttacker ??= e
   }
 
+  // Newly aware enemies are only allowed to interrupt auto-fight once the
+  // player can actually perceive them inside their current FOV. An off-screen
+  // aggro ping would otherwise reveal an approaching threat before it is seen.
+  function autoFightAggroVisible(e) {
+    return undergroundTileVisible(e.x, e.y) && enemyCanBeSeen(e)
+  }
+
   function autoFightHasNewAggro(fight) {
     return !!fight.newAttacker || enemies.some(e => e.aware &&
-      !fight.alreadyAggroed.has(e) && autoFightOtherEnemy(fight, e))
+      !fight.alreadyAggroed.has(e) && autoFightOtherEnemy(fight, e) && autoFightAggroVisible(e))
   }
 
   function scheduleAutoFight(fight, delay) {
@@ -13591,7 +13610,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
     const target = fight.target
     const turn = turnCount
-    fight.alreadyAggroed = new Set(enemies.filter(e => e.aware && autoFightOtherEnemy(fight, e)))
+    fight.alreadyAggroed = new Set(enemies.filter(e => e.aware &&
+      autoFightOtherEnemy(fight, e) && autoFightAggroVisible(e)))
     fight.newAttacker = null
     autoFightExchangePending = true
     try {
@@ -22547,6 +22567,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   // Gear/artifact tier pricing stays in loot_tables.json; other values live in items.json.
+  const ARTIFACT_PRICE_MULTIPLIER = 2
+
   function itemSellValue(it) {
     return itemSellValueBeforeInlay(it) + ArtifactCraftwork.inlaySellValue(it)
   }
@@ -22566,6 +22588,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         else if (artifactIsCursed(it)) v = Math.floor(v / 4)
         if (it.identified) v += Math.floor(artifactPriceBonus(it) *
           ARTIFACT_ABILITIES.pricing.identifiedSellPremiumFraction)
+        v *= ARTIFACT_PRICE_MULTIPLIER
       }
       return v
     }
@@ -22597,10 +22620,11 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   function itemBuyValue(it) {
     const base = (it.merchantPrice !== undefined ? it.merchantPrice + artifactPhysicalPrice(it) : itemBaseValue(it)) +
       ArtifactCraftwork.inlaySellValue(it)
-    if (it.kind !== 'artifact' || !it.abilityId) return base
+    if (it.kind !== 'artifact') return base
+    if (!it.abilityId) return base * ARTIFACT_PRICE_MULTIPLIER
     const pricing = ARTIFACT_ABILITIES.pricing
     const adjustment = it.identified ? artifactPriceBonus(it) : pricing.unidentifiedBuySurcharge
-    return Math.min(pricing.maxBuyPrice, base + adjustment)
+    return Math.min(pricing.maxBuyPrice, base + adjustment) * ARTIFACT_PRICE_MULTIPLIER
   }
 
   function isScrollKind(kind) {

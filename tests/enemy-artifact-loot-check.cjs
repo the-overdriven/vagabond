@@ -124,7 +124,7 @@ test('enemy artifact probabilities, death and disarm, ownership, saves and repla
   run('killEnemy(target,true,"melee")')
   assert.equal(run('artifacts().length'),2,'repeat death cannot duplicate')
 
-  for(const cause of ['arrow','fireball','poison']){
+  for(const cause of ['arrow','fireball','poison','bleeding','backtrail']){
     run(`arena();target=makeTarget();target.x=45;setLootThresholds(target);chance=p=>p===preGearChance||p===preTrinketChance;
       target.hp=0;killEnemy(target,true,${JSON.stringify(cause)})`)
     assert.equal(run('groundItems.filter(g=>g.item?.kind===\'artifact\').length'),2,cause+' distant ground loot')

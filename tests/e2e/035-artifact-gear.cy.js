@@ -666,7 +666,7 @@ describe('Gear bases on procedural artifacts', () => {
       check(!Object.keys(bow.bonuses).length&&bow.maxHpPct===0,'no random additional artifact stats')
       check(artifactAbilityPool(bow).includes(bow.abilityId),'eligible ability')
       check(itemStatLine(bow)==='???'&&visibleItemTier(bow)===null,'unidentified is concealed')
-      check(itemSellValue(bow)===Math.floor((SELL_VALUE_BY_TIER[5]+100)/2),'bow sell value cannot bypass artifact pricing')
+      check(itemSellValue(bow)===Math.floor((SELL_VALUE_BY_TIER[5]+100)/2)*2,'bow sell value cannot bypass artifact pricing')
       const dagger={kind:'weapon',base:'Dagger',name:'Swift Dagger',atk:2,grace:5,tier:1,baseValue:30,mod:'spd',modAmt:5}
       convertEquipmentToArtifact(dagger,20)
       check(dagger.tier===1&&dagger.modAmt===5,'low-tier modifier preserved')
@@ -765,13 +765,13 @@ describe('Gear bases on procedural artifacts', () => {
       const art={kind:'artifact',tier:3,mod:'atk',modAmt:2,baseValue:200,
         identified:false,curse:null}
       const normal=SELL_VALUE_BY_TIER[3]+10
-      check(itemSellValue(art)===Math.floor(normal/2),'unidentified artifact sells for half')
+      check(itemSellValue(art)===Math.floor(normal/2)*2,'unidentified artifact sells for half, then the artifact multiplier applies')
       art.curse={everyTurns:10,types:['hp']}
-      check(itemSellValue(art)===Math.floor(normal/2),'hidden curse does not stack discounts')
+      check(itemSellValue(art)===Math.floor(normal/2)*2,'hidden curse does not stack discounts')
       art.identified=true
-      check(itemSellValue(art)===Math.floor(normal/4),'identified cursed artifact sells for quarter')
+      check(itemSellValue(art)===Math.floor(normal/4)*2,'identified cursed artifact sells for quarter, then the artifact multiplier applies')
       art.curse=null
-      check(itemSellValue(art)===normal,'identified clean artifact keeps normal sell value')
+      check(itemSellValue(art)===normal*2,'identified clean artifact doubles its normal sell value')
       check(itemBaseValue(art)===220,'artifact purchase base remains unchanged')
       check(itemSellValue({kind:'weapon',tier:3,mod:'atk',modAmt:2})===normal,
         'ordinary equipment remains unaffected by artifact discounts')
@@ -792,28 +792,28 @@ describe('Gear bases on procedural artifacts', () => {
         'high and low prices are configured per ability')
       const item={kind:'artifact',tier:5,baseValue:280,artifactSlot:'armor',
         abilityId:'sacred_aegis',identified:false,curse:null,merchantPrice:280}
-      check(itemBuyValue(item)===480,'unidentified costs base plus 200 gold')
-      check(itemSellValue(item)===70,'unidentified selling has no premium')
+      check(itemBuyValue(item)===960,'unidentified costs base plus 200 gold, doubled')
+      check(itemSellValue(item)===140,'unidentified selling has no premium, doubled')
       item.identified=true
-      check(itemBuyValue(item)===1000,'identified price uses ability premium and purchase cap')
-      check(itemSellValue(item)===320,'identified selling adds 25 percent of ability premium')
+      check(itemBuyValue(item)===2000,'identified price uses ability premium and purchase cap, doubled')
+      check(itemSellValue(item)===640,'identified selling adds 25 percent of ability premium, doubled')
       item.curse={everyTurns:10,types:['hp']}
-      check(itemSellValue(item)===215,'curse only discounts base selling price')
+      check(itemSellValue(item)===430,'curse only discounts base selling price, doubled')
       check(item.merchantPrice===280&&itemBaseValue(item)===280,'base inputs are never mutated')
       item.abilityId='taunt';item.curse=null
-      check(itemBuyValue(item)===350,'cheap power uses its own premium')
+      check(itemBuyValue(item)===700,'cheap power uses its own premium, doubled')
       item.identified=false
-      check(itemBuyValue(item)===480,'unidentified price is independent of hidden ability')
+      check(itemBuyValue(item)===960,'unidentified price is independent of hidden ability')
       const effect=ARTIFACT_EFFECTS.find(e=>e.tier===4)
       const natural={kind:'artifact',artifactSlot:'weapon',base:'Dagger',effectId:effect.id,
         tier:4,baseValue:effect.baseValue,abilityId:'taunt',identified:false}
       const katana={...natural,base:'Katana'}
-      check(itemBuyValue(natural)===effect.baseValue+30+200,'dagger includes its physical base')
-      check(itemBuyValue(katana)===effect.baseValue+180+200,'katana includes its higher physical base')
-      check(itemBuyValue({...katana,identified:true})===effect.baseValue+180+70,
+      check(itemBuyValue(natural)===(effect.baseValue+30+200)*2,'dagger includes its physical base')
+      check(itemBuyValue(katana)===(effect.baseValue+180+200)*2,'katana includes its higher physical base')
+      check(itemBuyValue({...katana,identified:true})===(effect.baseValue+180+70)*2,
         'identified natural gear includes physical price and ability premium')
       const converted={...natural,effectId:CONVERTED_GEAR_EFFECT.id,baseValue:30}
-      check(itemBuyValue(converted)===230,'converted gear is not charged twice')
+      check(itemBuyValue(converted)===460,'converted gear is not charged twice')
       const oldStock=merchantStock,oldRngState=rngState
       try {
         merchantStock=[];ensureMerchantStock();initializeMerchantArtifacts()
@@ -827,10 +827,10 @@ describe('Gear bases on procedural artifacts', () => {
         check(!merchantStock.some(i=>i.kind==='artifact'),'depleted artifact stock stays depleted')
       } finally {merchantStock=oldStock;rngState=oldRngState}
       const trinket={kind:'artifact',artifactSlot:'trinket',baseValue:280,identified:false}
-      check(itemBuyValue(trinket)===280,'powerless trinket has no gambling surcharge')
+      check(itemBuyValue(trinket)===560,'powerless trinket has no gambling surcharge, doubled')
       check(itemBuyValue({kind:'weapon',baseValue:80,merchantPrice:60})===60,
         'ordinary merchant base overrides are unchanged')
-      check(itemBuyValue(item)===480,'repeated price reads cannot accumulate surcharges')
+      check(itemBuyValue(item)===960,'repeated price reads cannot accumulate surcharges')
     })()`))
   })
 

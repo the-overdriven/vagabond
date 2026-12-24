@@ -437,40 +437,44 @@ do not change stat calculations.
 # 5. Leveling
 
 XP required for the next level uses a fixed calibration table for levels 1–15,
-followed by a steep progression curve:
+followed by a steep progression curve. Levels 5–11 cost 15% more XP than the
+former table, while level 12 onward costs 10% less. This slightly slows the
+mid-game and smooths the old jump between levels 11–12 and 12–13:
 
 ```text
 level 1 -> 2: 60 XP
 level 2 -> 3: 120 XP
 level 3 -> 4: 144 XP
 level 4 -> 5: 250 XP
-level 5 -> 6: 360 XP
-level 6 -> 7: 504 XP
-level 7 -> 8: 720 XP
-level 8 -> 9: 936 XP
-level 9 -> 10: 1,800 XP
-level 10 -> 11: 2,160 XP
-level 11 -> 12: 3,600 XP
-level 12 -> 13: 4,320 XP
-level 13 -> 14: 6,480 XP
-level 14 -> 15: 8,640 XP
+level 5 -> 6: 414 XP
+level 6 -> 7: 580 XP
+level 7 -> 8: 828 XP
+level 8 -> 9: 1,076 XP
+level 9 -> 10: 2,070 XP
+level 10 -> 11: 2,484 XP
+level 11 -> 12: 4,140 XP
+level 12 -> 13: 3,888 XP
+level 13 -> 14: 5,832 XP
+level 14 -> 15: 7,776 XP
 ```
 
 The implementation uses:
 
 ```js
-const XP_TO_NEXT = [60, 120, 144, 250, 360, 504, 720, 936, 1800, 2160, 3600, 4320, 6480, 8640]
+const XP_TO_NEXT = [
+  60, 120, 144, 250, 414, 580, 828, 1076, 2070, 2484, 4140, 3888, 5832, 7776
+]
 
 function xpToNext(lvl) {
   if (lvl <= XP_TO_NEXT.length) return XP_TO_NEXT[lvl - 1]
-  return Math.round(Math.round(1920 * Math.pow(lvl / 14, 2.2)) * 4.5)
+  return Math.round(Math.round(1920 * 0.9 * Math.pow(lvl / 14, 2.2)) * 4.5)
 }
 ```
 
 For level 15 onward, the threshold is therefore:
 
 ```text
-round(round(1,920 x (level / 14)^2.2) x 4.5)
+round(round(1,728 x (level / 14)^2.2) x 4.5)
 ```
 
 On level-up:
@@ -2401,8 +2405,9 @@ remainder can appear as ordinary ambient roamers. Both corridor and room spawns
 preserve entrance clearance, trap safety, terrain eligibility, spawn spacing and
 obstacle rules. Corridor placements reuse the existing wandering and persistence
 rules with the tactical role label `corridor`; they do not create new tile or
-status types. In addition, every floor rolls **1–4 dedicated humanoid corridor
-patrols** (non-flying, non-ethereal) before room staffing. Each patrol stores
+status types. In addition, every floor rolls **1–4 dedicated living humanoid
+corridor patrols** (non-flying, non-ethereal, never undead) before room
+staffing. Each patrol stores
 two corridor endpoints and continuously walks between them while idle, reversing
 at each endpoint. Combat interrupts the route; afterwards the guard rebuilds its
 path from its current tile toward the stored goal. Patrol state persists through
@@ -5300,12 +5305,14 @@ missing HP. Sacrifice is repeatable while eligible, with a fixed **30%**
 per-turn chance through the survival roll, even if teleport is unavailable. Both
 abilities use the same seeded survival roll each turn, and each successful cast
 consumes the caster's action. It gives the player no XP, kills, quest progress
-or ordinary loot. Summoned monsters can be sacrificed. Monsters carrying
-progression keys or stolen items, active quest targets and temporarily immune
-monsters cannot be sacrificed; their progression or belongings must remain
-recoverable. Death Shield is not consumed in this sacrifice removal. Both spells
-obey normal caster sight, invisibility, forest cover, sanctuary and turn
-eligibility. Their resolution never depends on animations.
+or ordinary loot. The victim's stored equipment still drops on the ground at
+the victim's tile instead of disappearing with it. Summoned monsters can be
+sacrificed. Monsters carrying progression keys or stolen items, active quest
+targets and temporarily immune monsters cannot be sacrificed; their progression
+or belongings must remain recoverable. Death Shield is not consumed in this
+sacrifice removal. Both spells obey normal caster sight, invisibility, forest
+cover, sanctuary and turn eligibility. Their resolution never depends on
+animations.
 
 Auto-looting does not automatically equip a two-handed weapon while a shield is
 equipped; the dropped weapon enters the backpack instead. The player may
@@ -6716,8 +6723,12 @@ same melee action against one adjacent, visible creature, including passive mons
 It never approaches, chases or switches targets, and each attack gives the world its
 normal turn. It stops strictly below **20% max HP**, using the same threshold
 as the blinking health bar. Another hostile creature interrupts when it newly
-acquires or directly targets the player. A creature that simply comes into view
-or passes nearby does not interrupt. Damage, poison, roots and misses do not
+acquires the player's aggression while inside the player's current FOV, or
+when it directly targets the player. Aggro acquired outside the FOV never
+interrupts from off-screen, so the automation does not reveal a hidden
+approach; an enemy that then enters the FOV during the fight interrupts
+normally. A creature that simply comes into view or passes nearby without
+targeting the player does not interrupt. Damage, poison, roots and misses do not
 interrupt by themselves. The sequence also ends if the target is defeated or
 unavailable, the player is displaced, or Frenzy takes over target selection.
 Berserk allows auto-fight while attacks still follow the selected target.
@@ -9901,14 +9912,16 @@ raw, but can be roasted at a lit fireplace. Its inventory icon is
 mode. The quantities, chance and chosen species are configured in
 `content/enemy_templates.json`; meat's item data is in `content/items.json`.
 
-When the player kills a monster from more than one Chebyshev tile away, its
-ordinary loot (including remaining arrows, artifacts and carried equipment)
-stays at the death tile instead of being awarded directly to the backpack.
-Adjacent kills retain normal auto-looting and automatic weapon equipment.
-Multiple drops can occupy the same tile; matching stackable items combine,
-and **F** picks up one ground entry per action until the pile is cleared.
-These drops use the existing persistent ground-item system and do not change
-drop chances, quest credit or combat timing.
+When the player's credited damage kills a monster from more than one Chebyshev
+tile away, its ordinary loot (including remaining arrows, artifacts and carried
+equipment) stays at the death tile instead of being awarded directly to the
+backpack. This distance rule is cause-independent: it covers arrows, spells,
+poison and bleeding ticks, Backtrail and any other delayed or indirect
+player-credited damage. Adjacent kills retain normal auto-looting and automatic
+weapon equipment. Multiple drops can occupy the same tile; matching stackable
+items combine, and **F** picks up one ground entry per action until the pile is
+cleared. These drops use the existing persistent ground-item system and do not
+change drop chances, quest credit or combat timing.
 
 Each generated Dwarven Fort/Ruins floor from **z:-3 through the deepest Ruins
 floor** contains **1–2 loose Life Potions**, selected from reachable, safe,
@@ -9920,13 +9933,16 @@ safe supply positions, the world is rejected through the existing population
 validation and retry process, rather than accepting unsafe or missing supplies.
 These supplies are ordinary ground items, not refillable containers.
 
-Each ordinary **Library** room in the Ruins rolls independently for one
-scroll on a safe, reachable unoccupied floor tile. There is **5%** for
-Identification and **35%** for a spell. The latter is divided equally between
-Fear, Chaos, Fireball, Death Shield and the 33 artifact-derived spells.
-Each of the 37 spells therefore has **35% ÷ 37 ≈ 0.946%** per eligible room.
-Libraries are the most concentrated random source of new spells (**31.22%**
-per eligible room). Their pool is independent of the ordinary chest budget.
+Each ordinary **Library** room in the Ruins rolls independently for loose spell
+scrolls on safe, reachable, unoccupied floor tiles. The first scroll appears
+with **90%** chance. If it is placed, there is a **50%** chance for a second
+scroll, and if that is placed a further **25%** chance for a third. Each
+scroll independently uses the same kind roll: **5%** Identification, otherwise
+one of 37 spell scroll kinds chosen uniformly (Fear, Chaos, Fireball, Death
+Shield and the 33 artifact-derived spells). With enough free tiles, a Library
+places 0, 1, 2 or 3 scrolls with 10%, 45%, 33.75% and 11.25% probability,
+averaging 1.4625 scrolls. Libraries are the most concentrated random source of
+new spells. Their pool is independent of the ordinary chest budget.
 
 ## Enemy artifact drops
 
@@ -10408,8 +10424,11 @@ already fixed contents.
 
 ## Chest loot selection
 
-A Dwarven Ruins Library has a 90% chance to place one loose spell scroll if a
-suitable tile is free. The first 5 percentage points yield Identification.
+A Dwarven Ruins Library places up to three loose spell scrolls as described in
+the Library rules above: **90%** for the first, then **50%** for a second and
+**25%** for a third when prior scrolls were placed and tiles are free. Each
+scroll's first 5 percentage points yield Identification; otherwise its spell
+kind is chosen uniformly from the Library pool.
 
 Ordinary physical chests first roll for an artifact using their source tier:
 
@@ -12422,12 +12441,15 @@ identified ability premium. Artifact sell prices apply an additional discount
 half**, and **identified cursed artifacts for one quarter**, rounded down to
 whole gold. Identified artifacts without a curse retain the normal tier-based
 sell value. An unidentified cursed artifact receives only the unidentified
-discount until it is identified. After the ordinary sell-value discounts, an
-**identified equipment artifact** receives an additional **floor(25% × its
-ability's `priceBonus`)** gold on sale. Unidentified artifacts receive no
-ability premium. The curse reduction applies to the ordinary sell base before
-the premium; it does not reduce the premium again. Each power has an individual
-nonnegative `priceBonus` in `content/artifact_abilities.json`.
+discount until it is identified. After those discounts, an **identified
+equipment artifact** receives an additional **floor(25% × its ability's
+`priceBonus`)** gold on sale. Unidentified artifacts receive no ability
+premium. The curse reduction applies to the ordinary sell base before the
+premium; it does not reduce the premium again. The resulting artifact sell
+value is then **doubled**, for every artifact including trinkets and converted
+gear. Inlay value is added after this doubling and is not doubled. Each power
+has an individual nonnegative `priceBonus` in
+`content/artifact_abilities.json`.
 
 ### Non-tiered items
 
@@ -12505,18 +12527,20 @@ pricing, with mutually exclusive adjustments to its base buy price:
 - **Identified:** +the ability's individual `priceBonus`, with no gambling
   surcharge.
 
-For example, with a 180g magical effect, an unidentified Dagger (30g physical
-base) costs 410g, while an unidentified Katana (180g physical base) costs 560g.
-A converted Dagger with no modifier costs 230g while unidentified. The final
-artifact purchase price is capped at **1000g**, after the adjustment.
+The adjusted artifact price is then capped at **1000g** and **doubled**. The
+doubling applies to every artifact, including passive trinkets without an
+ability and converted gear, so the effective cap is 2000g. For example, with a
+180g magical effect, a Dagger (30g physical base) costs 410g before doubling
+and 820g after it; a Katana (180g physical base) costs 560g before and 1120g
+after. A converted Dagger with no modifier costs 230g before and 460g after.
 Sell prices do not include the gambling surcharge. Passive trinkets lacking an
-ability are excluded from this adjustment. Identified artifacts with intrinsic
-curses use the ordinary cursed base resale reduction before adding their ability
-premium. Neither displaying prices nor identifying a purchased artifact consumes
-an ability-generation RNG roll or mutates `merchantPrice`; buyback stock and
-ordinary gear keep their established base-price rules. Changing identification
-can therefore make an artifact's buy valuation rise or fall, without changing
-its generated power or properties.
+ability skip the surcharge but still double their base price. Identified
+artifacts with intrinsic curses use the ordinary cursed base resale reduction
+before adding their ability premium. Neither displaying prices nor identifying
+a purchased artifact consumes an ability-generation RNG roll or mutates
+`merchantPrice`; buyback stock and ordinary gear keep their established
+base-price rules. Changing identification can therefore make an artifact's buy
+valuation rise or fall, without changing its generated power or properties.
 
 Merchant-generated stock can therefore use configured price multipliers or
 fixed prices from `content/merchant_stock.json`. The exact multipliers and

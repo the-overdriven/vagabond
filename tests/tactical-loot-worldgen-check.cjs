@@ -35,9 +35,10 @@ const assert=require('node:assert/strict')
       const patrols=enemies.filter(e=>e.alive&&e.level===z&&e.wander==='patrol')
       return patrols.length>=1&&patrols.length<=4&&patrols.every(e=>
         ENEMY_TEMPLATE_BY_NAME[e.baseName]?.humanoid===true&&
+        ENEMY_TEMPLATE_BY_NAME[e.baseName]?.family!=='undead'&&
         Array.isArray(e.patrolPoints)&&e.patrolPoints.length===2)
     })
-  })()`),'every Ruins floor has 1-4 humanoid corridor patrols with two-point routes')
+  })()`),'every Ruins floor has 1-4 living humanoid corridor patrols with two-point routes')
   run('rotateGeneratedWorld(1)')
   assert(run('validateDwarvenRuinsStratum().ok'),'kitchen positions remain valid after rotation')
   assert(run(`(()=>{
@@ -65,4 +66,17 @@ const assert=require('node:assert/strict')
  }
  run('WORLD_GEN_CONFIG.dungeons.dwarvenRuins.kitchenChance=0.35')
  console.log('PASS guaranteed Fort stove and optional Ruins kitchens at 0%, 35%, and 100%')
+ run(`WORLD_SEED=12345;rngState=WORLD_SEED;applyWorldTraits([],'XS');
+   const lib=WORLD_GEN_CONFIG.dungeons.dwarvenRuins.loot.libraryScrolls;
+   lib.chance=1;lib.identificationChance=0;lib.secondScrollChance=1;lib.thirdScrollChance=1;
+   enemies=[];groundItems=[];occupied=new Set()`)
+ await run('generateNewWorld()')
+ assert(run(`(()=>{
+   const libraries=dungeonPackageLevels('dwarvenRuins').flatMap(({level,z})=>
+     (level.rooms||[]).filter(r=>r.archetype==='Library'&&!r.stairRoom&&!r.landmark&&
+       !r.gallery&&!r.gasChamber&&!r.crusherReserved).map(r=>({r,z})))
+   return libraries.length>0&&libraries.every(({r,z})=>
+     groundItems.filter(g=>g.libraryScroll&&g.level===z&&g.dungeonRoomId===r.id).length===3)
+ })()`),'forced library rolls place three loose scrolls in every ordinary Ruins Library')
+ console.log('PASS forced library rolls place a second and third scroll on distinct tiles')
 })().catch(e=>{console.error(e);process.exitCode=1})

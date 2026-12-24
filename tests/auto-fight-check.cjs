@@ -139,6 +139,32 @@ async function main() {
   await nextSwing()
   assert.equal(run('autoFight'), null)
 
+  // A newly aware enemy beyond the player's FOV must not reveal itself by
+  // cancelling auto-fight. Once it enters the FOV it interrupts normally.
+  now = run('enemyAttackVisualEnd') + 1
+  run(`
+    newcomer.x = 56; newcomer.y = 50; newcomer.aware = false
+    occupied.delete(keyXY(52,50)); occupied.add(keyXY(56,50))
+    globalThis.realTileVisible = undergroundTileVisible
+    undergroundTileVisible = (x,y) => Math.max(Math.abs(x-50),Math.abs(y-50)) <= 3
+    enemyTurn = () => { turnCount++; newcomer.aware = true }
+  `)
+  assert.equal(run('startAutoFight(foe)'), true)
+  await finishExchange()
+  assert.equal(run('autoFight?.target === foe'), true, 'off-FOV aggro does not interrupt auto-fight')
+  await nextSwing()
+  assert.equal(run('autoFight?.target === foe'), true, 'auto-fight continues while the newcomer stays beyond FOV')
+  run(`enemyTurn = () => {
+    turnCount++
+    occupied.delete(keyXY(newcomer.x,newcomer.y))
+    newcomer.x = 53; newcomer.y = 50
+    occupied.add(keyXY(newcomer.x,newcomer.y))
+    newcomer.aware = true
+  }`)
+  await nextSwing()
+  assert.equal(run('autoFight'), null, 'a new attacker interrupts once it is actually inside the FOV')
+  run('undergroundTileVisible = realTileVisible; delete globalThis.realTileVisible')
+
   now = run('enemyAttackVisualEnd') + 1
   run('enemyTurn = () => { turnCount++; enemyAttackPlayer(newcomer) }')
   run('newcomer.aware = false; newcomer.x = 50; newcomer.y = 51')
