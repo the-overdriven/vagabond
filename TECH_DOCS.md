@@ -437,9 +437,10 @@ do not change stat calculations.
 # 5. Leveling
 
 XP required for the next level uses a fixed calibration table for levels 1–15,
-followed by a steep progression curve. Levels 5–11 cost 15% more XP than the
-former table, while level 12 onward costs 10% less. This slightly slows the
-mid-game and smooths the old jump between levels 11–12 and 12–13:
+followed by a steep progression curve. Levels 5–10 cost 15% more XP than the
+former table, while level 11 onward costs 10% less. Every threshold is strictly
+greater than the previous one. This slightly slows the mid-game and makes the
+late levels cheaper than before:
 
 ```text
 level 1 -> 2: 60 XP
@@ -452,7 +453,7 @@ level 7 -> 8: 828 XP
 level 8 -> 9: 1,076 XP
 level 9 -> 10: 2,070 XP
 level 10 -> 11: 2,484 XP
-level 11 -> 12: 4,140 XP
+level 11 -> 12: 3,240 XP
 level 12 -> 13: 3,888 XP
 level 13 -> 14: 5,832 XP
 level 14 -> 15: 7,776 XP
@@ -462,7 +463,7 @@ The implementation uses:
 
 ```js
 const XP_TO_NEXT = [
-  60, 120, 144, 250, 414, 580, 828, 1076, 2070, 2484, 4140, 3888, 5832, 7776
+  60, 120, 144, 250, 414, 580, 828, 1076, 2070, 2484, 3240, 3888, 5832, 7776
 ]
 
 function xpToNext(lvl) {

@@ -4781,9 +4781,10 @@
     player.lowHpWarningActive = low
   }
 
-  // Levels 5-11 cost 15% more XP than the former calibration table; level 12
-  // and beyond cost 10% less, including the open-ended curve after level 15.
-  const XP_TO_NEXT = [60, 120, 144, 250, 414, 580, 828, 1076, 2070, 2484, 4140, 3888, 5832, 7776]
+  // Levels 5-10 cost 15% more XP than the former calibration table; level 11
+  // onward costs 10% less, including the open-ended curve after level 15.
+  // Every threshold must remain strictly greater than the previous one.
+  const XP_TO_NEXT = [60, 120, 144, 250, 414, 580, 828, 1076, 2070, 2484, 3240, 3888, 5832, 7776]
 
   function xpToNext(lvl) {
     if (lvl <= XP_TO_NEXT.length) return XP_TO_NEXT[lvl - 1]
