@@ -480,21 +480,26 @@ const DwarvenRuinsLevels = (() => {
 
   function pruneUnsupportedFortifications(cm) {
     const floor = (x, y) => !!TILE[cm[y]?.[x]]?.walk
-    let changed = 0
-    for (let y = 0; y < cm.length; y++) for (let x = 0; x < cm[y].length; x++) {
-      if (cm[y][x] !== 'dwarvenfortification') continue
-      // There must be a usable pair across the slit: floor/floor, floor plus
-      // another fortification, or two adjacent fortifications. A fortification
-      // whose opposite side is plain wall is only a decorative one-sided slit
-      // and must not replace that wall (including after a geomancy block).
-      const across = (ax, ay) => floor(ax, ay) || cm[ay]?.[ax] === 'dwarvenfortification'
-      const openVertical = across(x, y - 1) && across(x, y + 1)
-      const openHorizontal = across(x - 1, y) && across(x + 1, y)
-      if (openVertical || openHorizontal) continue
-      cm[y][x] = 'dwarvenwall'
-      changed++
-    }
-    return changed
+    let changed = 0, removed = 0
+    // Removing one half of a fortification pair can strand its neighbour.
+    // Repeat until stable so load-time repair is idempotent.
+    do {
+      changed = 0
+      for (let y = 0; y < cm.length; y++) for (let x = 0; x < cm[y].length; x++) {
+        if (cm[y][x] !== 'dwarvenfortification') continue
+        // There must be a usable pair across the slit: floor/floor, floor plus
+        // another fortification, or two adjacent fortifications. A fortification
+        // whose opposite side is plain wall is only a decorative one-sided slit
+        // and must not replace that wall (including after a geomancy block).
+        const across = (ax, ay) => floor(ax, ay) || cm[ay]?.[ax] === 'dwarvenfortification'
+        const openVertical = across(x, y - 1) && across(x, y + 1)
+        const openHorizontal = across(x - 1, y) && across(x + 1, y)
+        if (openVertical || openHorizontal) continue
+        cm[y][x] = 'dwarvenwall'
+        changed++; removed++
+      }
+    } while (changed)
+    return removed
   }
 
   function connectSeparatedAreas(cm, entry) {

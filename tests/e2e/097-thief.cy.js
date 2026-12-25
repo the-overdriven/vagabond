@@ -153,7 +153,12 @@ describe('One-time monster theft', () => {
         theftCheck(e.equipment===original && !e.stolenItemEquipped && e.atk===atk,'existing gear kept')
         theftCheck(!messages.includes('Imp has equipped New blade.'),'no false equipment log')
         chance=()=>false;killEnemy(e,true,'melee')
-        theftCheck(player.inventory.includes(original) && groundItems.some(g=>g.kind==='stolenloot' && g.item.name==='New blade'),'existing gear and stolen loot separate')
+        // The fleeing thief died beyond melee reach, so its own equipment is
+        // ordinary ground loot while the stolen blade stays in the thief bag.
+        theftCheck(!player.inventory.includes(original) &&
+          groundItems.some(g=>g.kind==='droppeditem' && g.item?.name==='Existing shield') &&
+          groundItems.some(g=>g.kind==='stolenloot' && g.item.name==='New blade'),
+          'existing gear and stolen loot separate')
         resetTheftArena();chance=()=>true;const killer=makeThief()
         player.inventory=[{kind:'shield',name:'Stolen shield',base:'Shield',def:2,tier:1}]
         tryEnemyTheft(killer)
@@ -162,7 +167,7 @@ describe('One-time monster theft', () => {
         createPermadeathBody(killer)
         theftCheck(!killer.stolenItemEquipped && killer.equipment.name==='Death blade','permadeath replacement relinquishes stolen gear')
         chance=()=>false;killEnemy(killer,true,'melee')
-        theftCheck(player.inventory.some(i=>i.name==='Death blade') &&
+        theftCheck(groundItems.some(g=>g.kind==='droppeditem' && g.item?.name==='Death blade') &&
           groundItems.some(g=>g.kind==='stolenloot' && g.item.name==='Stolen shield'),'replacement drops normally while stolen shield remains recoverable')
 
       } finally {chance=oldChance;log=oldLog}

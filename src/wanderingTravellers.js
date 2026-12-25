@@ -109,8 +109,11 @@ const WanderingTravellers = (() => {
   const distance = (a,b) => Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))
   const nearPlayer = p => distance(p,player) <= 50
   const excludedTerrain = new Set(['water', 'swamppool', 'lava', 'temple', 'village', 'belltower', 'ruinedchapel'])
-  function walk(x,y) {
+  function walk(x,y, allowExcluded = false) {
     const tile = map[y]?.[x]
+    // The Temple and village are not valid endpoints, but their floor still
+    // connects the spawn tile to ordinary terrain when buildings surround it.
+    if (allowExcluded && ['temple','village','belltower','ruinedchapel'].includes(tile)) return true
     return !!tile && !excludedTerrain.has(tile) && !CAVE_TRANSITION_TILES.has(tile) &&
       !isLakeIce(tile) && !towerContains(x, y) && !grasslandTrees.has(keyXY(x, y)) && isWalkable(x, y)
   }
@@ -151,7 +154,8 @@ const WanderingTravellers = (() => {
   const blockedByActor = (x, y, playerBuffer) => occupied.has(keyXY(x, y)) ||
     Math.max(Math.abs(x - player.x), Math.abs(y - player.y)) <= playerBuffer
 
-  function search(start, {target = null, hazards = null, playerBuffer = null, preferOpenTerrain = !!target} = {}) {
+  function search(start, {target = null, hazards = null, playerBuffer = null,
+    preferOpenTerrain = !!target, allowExcluded = false} = {}) {
     const w = MAP_W, h = MAP_H
     const prev = new Int32Array(w * h), queue = new Int32Array(w * h)
     const costs = new Int32Array(w * h), danger = hazards?.length ? dangerMap(hazards) : null
@@ -186,7 +190,8 @@ const WanderingTravellers = (() => {
         if (nx < 0 || ny < 0 || nx >= w || ny >= h || danger?.[k] || currentCost + 1 >= costs[k]) continue
         let stepCost = stepCosts[k]
         if (!stepCost) {
-          const passable = walk(nx, ny) && (playerBuffer === null || !blockedByActor(nx, ny, playerBuffer))
+          const passable = walk(nx, ny, allowExcluded) &&
+            (playerBuffer === null || !blockedByActor(nx, ny, playerBuffer))
           stepCost = passable ? (preferOpenTerrain && forest(nx, ny) ? 5 : 1) : impassable
           stepCosts[k] = stepCost
         }
@@ -341,39 +346,50 @@ const WanderingTravellers = (() => {
         })
         if (!hasStart) return null
       }
-      const startsBySide = Array.from({length: 4}, () => [])
-      const endsBySide = Array.from({length: 4}, () => [])
-      const regionalStarts = []
-      const connected = search(spawnPoint)
       const initialTravellers = initial ? npcs.filter(n => n.traveller) : []
       // Classify each reachable tile once and retain the search order within
       // each band so random selection uses the same candidate ordering.
-      for (let i = 1; i < connected.end; i++) {
-        const k = connected.queue[i]
-        if (danger[k]) continue
-        const point = {x: k % MAP_W, y: Math.floor(k / MAP_W)}
-        if (!available(point)) continue
-        const mayStart = debug || (initial
-          ? !nearPlayer(point) && initialTravellers.every(n => distance(n, point) >= 30)
-          : !spawnDanger[k])
-        const inRegion = region !== null && regionOf(point) === region
-        if (inRegion) {
-          if (mayStart) regionalStarts.push(point)
-          continue
+      const classify = connected => {
+        const startsBySide = Array.from({length: 4}, () => [])
+        const endsBySide = Array.from({length: 4}, () => [])
+        const regionalStarts = []
+        for (let i = 1; i < connected.end; i++) {
+          const k = connected.queue[i]
+          if (danger[k]) continue
+          const point = {x: k % MAP_W, y: Math.floor(k / MAP_W)}
+          if (!available(point)) continue
+          const mayStart = debug || (initial
+            ? !nearPlayer(point) && initialTravellers.every(n => distance(n, point) >= 30)
+            : !spawnDanger[k])
+          const inRegion = region !== null && regionOf(point) === region
+          if (inRegion) {
+            if (mayStart) regionalStarts.push(point)
+            continue
+          }
+          const bands = (point.x < bandX ? 1 : 0) | (point.x >= MAP_W - bandX ? 2 : 0) |
+            (point.y < bandY ? 4 : 0) | (point.y >= MAP_H - bandY ? 8 : 0)
+          for (let side = 0; side < 4; side++) {
+            if (!(bands & (1 << side))) continue
+            endsBySide[side].push(point)
+            if (region === null && mayStart) startsBySide[side].push(point)
+          }
         }
-        const bands = (point.x < bandX ? 1 : 0) | (point.x >= MAP_W - bandX ? 2 : 0) |
-          (point.y < bandY ? 4 : 0) | (point.y >= MAP_H - bandY ? 8 : 0)
+        const found = []
         for (let side = 0; side < 4; side++) {
-          if (!(bands & (1 << side))) continue
-          endsBySide[side].push(point)
-          if (region === null && mayStart) startsBySide[side].push(point)
+          const starts = region === null ? startsBySide[side] : regionalStarts
+          const ends = endsBySide[side ^ 1]
+          if (starts.length && ends.length) found.push({starts, ends})
         }
+        return found
       }
-      const pairs = []
-      for (let side = 0; side < 4; side++) {
-        const starts = region === null ? startsBySide[side] : regionalStarts
-        const ends = endsBySide[side ^ 1]
-        if (starts.length && ends.length) pairs.push({starts, ends})
+      let connected = search(spawnPoint)
+      let pairs = classify(connected)
+      if (!pairs.length) {
+        // When buildings enclose the Temple, the strict walk cannot leave its
+        // tile. Retry connectivity through building floors; endpoints remain
+        // restricted to ordinary terrain.
+        connected = search(spawnPoint, {allowExcluded: true})
+        pairs = classify(connected)
       }
       if(!pairs.length)return null
       const pair=randomPick(pairs), start=randomPick(pair.starts), target=randomPick(pair.ends)

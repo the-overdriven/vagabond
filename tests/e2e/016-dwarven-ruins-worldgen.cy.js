@@ -169,6 +169,7 @@ describe('Persistent Dwarven Ruins stratum', () => {
 
         for (let i = 0; i < ruins.length; i++) {
           const level = ruins[i]
+          const z = chainZForDepth(i + 4)
           const up = positions(level.map, 'dwarvenstairsup')
           const down = positions(level.map, 'dwarvenstairsdown')
           const sealed = positions(level.map, 'dwarvenminessealed')
@@ -192,8 +193,34 @@ describe('Persistent Dwarven Ruins stratum', () => {
               'imported floor receives only the configured corridor trap allowance')
             const inferredDoors = level.importedDungeonSource.doors || []
             const exportedDoors = level.importedDungeonSource.sourceDoors || []
+            // Import provenance stays in the export frame while the map tiles
+            // rotated with the whole world. Translate each recorded leaf back
+            // using the two stair endpoints before reading the final terrain.
+            const meta = level.importedDungeonSource
+            const entrances = level.caves[0].entrances
+            const sdx = meta.exit.x - meta.entry.x, sdy = meta.exit.y - meta.entry.y
+            const wdx = entrances[1].x - entrances[0].x, wdy = entrances[1].y - entrances[0].y
+            let doorTurns = -1
+            for (let t = 0; t < 4; t++) {
+              const rx = t === 0 ? sdx : t === 1 ? -sdy : t === 2 ? -sdx : sdy
+              const ry = t === 0 ? sdy : t === 1 ? sdx : t === 2 ? -sdy : -sdx
+              if (rx === wdx && ry === wdy) { doorTurns = t; break }
+            }
+            check(doorTurns >= 0, 'imported stair endpoints share the export bearing')
+            const doorWorldPoint = point => {
+              const dx = point.x - meta.entry.x, dy = point.y - meta.entry.y
+              const rx = doorTurns === 0 ? dx : doorTurns === 1 ? -dy : doorTurns === 2 ? -dx : dy
+              const ry = doorTurns === 0 ? dy : doorTurns === 1 ? dx : doorTurns === 2 ? -dy : -dx
+              return {x: entrances[0].x + rx, y: entrances[0].y + ry}
+            }
+            const doorTileAt = point => {
+              const world = doorWorldPoint(point)
+              return level.map[world.y]?.[world.x]
+            }
             check((inferredDoors.length > 0 || exportedDoors.length > 0) &&
-              inferredDoors.every(door => door.leaves.every(leaf => level.map[leaf.y]?.[leaf.x] === 'dwarvendoorclosed')),
+              inferredDoors.every(door => door.leaves.every(leaf =>
+                doorTileAt(leaf) === 'dwarvendoorclosed')) &&
+              exportedDoors.every(cell => doorTileAt(cell) === 'dwarvendoorclosed'),
               'exported doors are kept and qualifying wall openings still receive inferred doors')
             check(positions(level.map, 'dwarvendoorclosed').length ===
               inferredDoors.reduce((count, door) => count + door.leaves.length, 0) + exportedDoors.length,

@@ -133,12 +133,22 @@ describe('Decorative caves and deep threat rarity', () => {
           'reused world remains free of fissures')
         check(JSON.stringify(caveDecorations)===original && JSON.stringify(undergroundMap)===terrainBefore,'reused world keeps cosmetic layout')
         const torches = caveDecorations.filter(p => p.kind === 'dwarven-wall-torch')
-        check(torches.length > 0 && torches.length <= decorCfg.fortWallTorches &&
-          torches.every(p => {
-            const layer = deepLevels[-p.level-2]
-            return layer.kind === 'dwarvenFort' && layer.map[p.y][p.x] === 'dwarvenwall' &&
-              layer.map[p.y+1][p.x] === 'marble'
-          }), 'fort torches mount above a south-facing floor')
+        const torchesByLevel = new Map()
+        for (const p of torches) {
+          const layer = deepLevels[-p.level-2]
+          check(layer && (layer.kind === 'dwarvenFort' ||
+            (layer.kind === 'dwarvenRuins' && layer.importedDungeonLevel)),
+            'wall torches belong to the Fort or an imported Ruins floor')
+          check(layer.map[p.y][p.x] === 'dwarvenwall' && layer.map[p.y+1][p.x] === 'marble',
+            'fort and imported Ruins torches mount above a south-facing floor')
+          torchesByLevel.set(p.level, (torchesByLevel.get(p.level) || 0) + 1)
+        }
+        check(torches.length > 0 &&
+          [...torchesByLevel.values()].every(count => count <= decorCfg.fortWallTorches) &&
+          torches.some(p => deepLevels[-p.level-2].kind === 'dwarvenFort') &&
+          torches.some(p => deepLevels[-p.level-2].kind === 'dwarvenRuins' &&
+            deepLevels[-p.level-2].importedDungeonLevel),
+          'Fort and imported Ruins floors receive up to eight wall torches')
         const torchArt = RENDER_STYLE.caveDecorations['dwarven-wall-torch']
         check(torchArt.frames.every(path => {
           const frame = preloadedImages.get(path)

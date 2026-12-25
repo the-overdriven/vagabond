@@ -483,10 +483,22 @@ describe('Dwarven Ruins locks, keys, gates and breaching', () => {
             check(level.progressionKey?.mode === mode, mode + ': intact floor uses forced progression-key mode')
             const clearance = activeCfg.traps.spawnClearance
             const tacticalSpots = level.rooms.flatMap(room => Object.values(room.tacticalSlots || {}).flat())
-            check((level.traps || []).every(trap => tacticalSpots.every(p =>
+            const trapClearsTacticalSpots = trap => tacticalSpots.every(p =>
               Math.max(Math.abs(p.x - trap.trigger.x), Math.abs(p.y - trap.trigger.y)) > clearance &&
-              (!trap.emitter || Math.max(Math.abs(p.x - trap.emitter.x), Math.abs(p.y - trap.emitter.y)) > clearance))),
-              mode + ': traps leave all authored tactical positions clear')
+              (!trap.emitter || Math.max(Math.abs(p.x - trap.emitter.x), Math.abs(p.y - trap.emitter.y)) > clearance))
+            // The trap-guarded side room deliberately allows its one guard trap
+            // inside the target room when a narrow room has no legal outside spot.
+            const guardPoint = level.progressionKey.guardPoint
+            const guardRoom = mode === 'trapGuardedSideRoom'
+              ? level.rooms.find(room => room.id === level.progressionKey.targetRoomId) : null
+            const isProgressionGuardTrap = trap => !!guardPoint && !!guardRoom &&
+              trap.trigger.x > guardRoom.x && trap.trigger.x < guardRoom.x + guardRoom.w - 1 &&
+              trap.trigger.y > guardRoom.y && trap.trigger.y < guardRoom.y + guardRoom.h - 1 &&
+              Math.max(Math.abs(trap.trigger.x - guardPoint.x), Math.abs(trap.trigger.y - guardPoint.y)) <=
+                activeCfg.progressionKeys.trapGuardRadius
+            check((level.traps || []).every(trap =>
+              trapClearsTacticalSpots(trap) || isProgressionGuardTrap(trap)),
+              mode + ': traps leave all authored tactical positions clear, except the guarded room trap')
             const entry = level.caves[0].entrances[0]
             const exit = level.caves[0].entrances[1]
             const dependency = validateDwarvenRuinsKeyDependencies(level, z, entry, exit)

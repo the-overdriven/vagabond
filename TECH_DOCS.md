@@ -11604,15 +11604,18 @@ in saves and replay snapshots. Runtime spawns (regional and replacement) require
 more than 50 Chebyshev tiles from every living surface monster, other traveller
 and the player. Initial world generation retains its separate placement rules.
 
-Initial and replacement travellers begin in the outer 15% of a map side, with a destination in the
-opposite side's outer 15%, on ordinary terrain rather than entrances or buildings. Both must belong to the Temple's connected foot-
-traversable surface terrain; deep water, ice, solid props and tower interiors
-are excluded. Spawn and destination tiles must be free of actors and ground items.
-World generation rejects layouts without a valid pair. Travellers use the
-far-wandering idle/roam/advance cadence anywhere on the surface. Forest, taiga
-and ancient forest add four movement-cost units to a route. Travellers avoid
-solid props, grassland trees and vertical entrances. A roaming step rejoins
-the route at the next waypoint so it still makes progress.
+Initial and replacement travellers begin in the outer 15% of a map side, with a
+destination in the opposite side's outer 15%, on ordinary terrain rather than
+entrances or buildings. Both must belong to the Temple's connected
+foot-traversable surface terrain; deep water, ice, solid props and tower
+interiors are excluded. Spawn and destination tiles must be free of actors and
+ground items. Temple and village floors may be crossed while connecting those
+tiles, but they are never valid endpoints. World generation rejects layouts
+without a valid pair. Travellers use the far-wandering idle/roam/advance
+cadence anywhere on the surface. Forest, taiga and ancient forest add four
+movement-cost units to a route. Travellers avoid solid props, grassland trees
+and vertical entrances. A roaming step rejoins the route at the next waypoint
+so it still makes progress.
 
 Hostile surface monsters create forbidden zones based on their aggro range
 plus environmental, alarm and carrion bonuses (Chebyshev distance). Spawn and

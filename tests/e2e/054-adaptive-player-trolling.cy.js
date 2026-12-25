@@ -940,9 +940,14 @@ describe('Adaptive Player Trolling', () => {
         loadGameFromObject(bagSave,{isReplayInit:true})
         check(!enemies.some(e=>e.id===id),'dead thief stays dead after reload')
         player.x=px;player.y=py;rebuildActiveLevelOccupancy()
-        lootSkeletonOrForage()
+        // The distant kill also scatters the imp's ordinary loot on this tile.
+        // Forage through it until the thief's bag itself is recovered.
+        for(let guard=0;guard<10 && groundItems.some(g=>g.kind==='stolenloot' &&
+          g.x===px && g.y===py);guard++) lootSkeletonOrForage()
         check(player.gold===3600 && !groundItems.some(g=>g.kind==='stolenloot' && g.x===px && g.y===py),
           'foraging gold bag refunds exactly once after reload')
+        lootSkeletonOrForage()
+        check(player.gold===3600,'an empty tile cannot refund the gold bag again')
       } finally {
         chance=originalChance
         loadGameFromObject(before)
@@ -1738,7 +1743,10 @@ describe('Adaptive Player Trolling', () => {
         chance=()=>false
         const setUnderground=()=>{
           currentZ=-1;currentCave=-1;map=undergroundMap;undergroundDiscovered=undergroundDiscoveredL1
-          player.x=40;player.y=40
+          // Adaptive encounters pause inside the Tower Maze; stay outside it.
+          const site=[[40,40],[25,25],[25,65],[65,25],[65,65]]
+            .find(([x,y])=>!TowerMaze.inRegion(-1,x,y))
+          player.x=site[0];player.y=site[1]
           for(let y=24;y<=68;y++)for(let x=24;x<=68;x++)map[y][x]='cavefloor'
           enemies=[];groundItems=[];occupied=new Set()
           rebuildActiveLevelOccupancy()
@@ -2356,7 +2364,7 @@ describe('Adaptive Player Trolling', () => {
           ghost.previousOwnerRecognized && ghost.aware,
           'seeing a carried relic initiates Ghost pursuit')
         check(ghost.aggro===7,
-          'recognition extends the owner\'s Aggro range to its recognition distance')
+          'recognition extends the owner\\'s Aggro range to its recognition distance')
         player.equip.weapon=player.inventory.pop()
         check(!AdaptivePlayerTrolling.onEnemyTurn(ghost,turnCount) && ghost.aware,
           'equipping the carried item does not reset the hunt')

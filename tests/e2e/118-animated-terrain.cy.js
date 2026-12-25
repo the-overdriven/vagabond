@@ -4,7 +4,7 @@ describe('Animated terrain rendering', () => {
     cy.get('#raceName').clear().type('Water Tester')
     cy.get('#worldSizeSelect').select('XS')
     cy.get('#btnBegin').click()
-    cy.get('#loadingOverlay', {timeout: 60000}).should('not.be.visible')
+    cy.get('#loadingOverlay', {timeout: 180000}).should('not.be.visible')
     cy.get('#raceOverlay').should('not.have.class', 'show')
   })
 

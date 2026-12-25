@@ -16,6 +16,7 @@ describe('Noisy monsters', () => {
         map[y][x]='grass';grasslandTrees.delete(keyXY(x,y))
       }
       player.x=50;player.y=50;player.hp=5000;player.maxHp=5000
+      snapCameraToPlayer()
       player.invisibleTurns=0;player.race='human';player.godMode=false
       player.equip={weapon:null,shield:null,armor:null,blackkey:null}
       player.profanumDisguise=null;player.profanumProneActions=0

@@ -337,7 +337,12 @@ describe('Dwarven Ruins encounter progression', () => {
               e.dungeonRole !== 'champion' && e.dungeonRole !== 'throneLich' &&
               !(hallChampion && e.dungeonRole === 'group' &&
                 e.encounterFamily === hallChampion.encounterFamily &&
-                e.baseName === hallChampion.baseName))
+                e.baseName === hallChampion.baseName) &&
+              // A prefixed royal guard may bring same-species bodyguards with
+              // no encounter family of their own.
+              !(e.dungeonRole === 'group' && e.encounterFamily === null &&
+                defenders.some(guard => guard.dungeonRole === 'royalGuard' &&
+                  guard.baseName === e.baseName)))
             check(defenders.filter(e => e.dungeonRole === 'throneLich' && e.baseName === 'Lich').length === 1 &&
               themed.every(e => e.encounterFamily === hall.encounterFamily) &&
               defenders.filter(e => e.dungeonRole === 'royalGuard')

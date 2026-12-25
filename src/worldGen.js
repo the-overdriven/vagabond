@@ -8793,6 +8793,10 @@ function finishDwarvenRuinsPassages() {
   const last=floors.at(-1)
   for (const {level,z} of floors) furnishOrdinaryDwarvenDoors(level,z)
   if (last) placeDwarvenRuinsTreasurePockets(last.level,last.z)
+  // Door and treasure-pocket carving can leave a fortification slit with no
+  // usable pair across it. Prune after these final terrain edits so loading a
+  // fresh save repairs nothing and reproduces the generated map exactly.
+  for (const {level} of floors) DwarvenRuinsLevels.repairFortifications(level)
 }
 
 function validateDwarvenRuinsStratum() {
