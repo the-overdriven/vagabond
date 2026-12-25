@@ -5480,6 +5480,7 @@
     enemy.immunityUntilTurn = Number.isInteger(enemy.immunityUntilTurn) ? Math.max(0, enemy.immunityUntilTurn) : 0
     enemy.wolfPackLeaderId = enemy.wolfPackLeaderId ?? null
     enemy.fearTurns = Math.max(0, Math.floor(enemy.fearTurns || 0))
+    enemy.gangFleeTurns = Math.max(0, Math.floor(enemy.gangFleeTurns || 0))
     enemy.artifactFearAuraOnly = enemy.artifactFearAuraOnly === true
     enemy.artifactFearAuraCheckedTurn = Number.isInteger(enemy.artifactFearAuraCheckedTurn) ? enemy.artifactFearAuraCheckedTurn : -1
     for (const key of ['omensRootUntil','omensCurseUntil','omensWeakenUntil','spiritsWeakenUntil'])
@@ -7041,7 +7042,7 @@
 
   function enemyIsFleeing(e) {
     return !ArtifactProfanum.asleep(e) && !e.artifactBound && e.alive !== false && e.hp > 0 && !playerHiddenFromEnemy(e) &&
-      (enemyTheftEscapeActive(e) || cowardWantsToFlee(e) ||
+      (enemyTheftEscapeActive(e) || cowardWantsToFlee(e) || e.gangFleeTurns > 0 ||
       (e.hp < ArtifactOmens.enemyMaxHp(e) * 0.10 && enemyHasAbility(e, 'flee')))
   }
 
@@ -7187,6 +7188,62 @@
     return enemies.filter(other => other !== e && other.alive && other.hp > 0 &&
       presentOnCurrentLevel(other) && (other.baseName || other.name) === species &&
       Math.max(Math.abs(other.x - e.x), Math.abs(other.y - e.y)) <= range).length
+  }
+
+  // Gang power users panic when their kin falls nearby or when a single melee
+  // blow removes more than half of their maximum HP. This timed flight is
+  // separate from Fear: damage does not break it and it never shows the
+  // Frightened marker. Champions are immune to both panic rolls.
+  const GANG_FLEE_CONFIG = {
+    kinDeathChance: 0.40,
+    kinDeathMinTurns: 2,
+    kinDeathMaxTurns: 4,
+    heavyHitChance: 0.20,
+    heavyHitMinTurns: 1,
+    heavyHitMaxTurns: 3,
+    heavyHitFraction: 0.50,
+  }
+
+  function enemyGangFleeEligible(e) {
+    return !!e && e.alive !== false && e.hp > 0 && presentOnCurrentLevel(e) &&
+      enemyHasAbility(e, 'gangPower') && e.prefix !== 'Champion' &&
+      !(e.gangFleeTurns > 0) && !(e.fearTurns > 0) && !enemyIsFleeing(e)
+  }
+
+  function startEnemyGangFlee(e, turns) {
+    e.gangFleeTurns = Math.max(1, Math.floor(turns))
+    wakeSleepingEnemy(e)
+    e.attackStart = undefined
+    e.farPath = null
+    e.bowRetreatHold = false
+  }
+
+  // Called once when a creature dies. Every living non-Champion gangPower user
+  // of the same species within its own gang-power range rolls independently.
+  // The dead creature's own abilities do not matter.
+  function enemyGangFleeOnKinDeath(dead) {
+    if (!dead || !presentOnCurrentLevel(dead)) return
+    const species = dead.baseName || dead.name
+    for (const other of enemies) {
+      if (other === dead || !enemyGangFleeEligible(other)) continue
+      if ((other.baseName || other.name) !== species) continue
+      const distance = Math.max(Math.abs(other.x - dead.x), Math.abs(other.y - dead.y))
+      if (distance > effectiveAggroRange(other)) continue
+      if (!chance(GANG_FLEE_CONFIG.kinDeathChance)) continue
+      startEnemyGangFlee(other, randInt(GANG_FLEE_CONFIG.kinDeathMinTurns, GANG_FLEE_CONFIG.kinDeathMaxTurns))
+      if (enemyIsVisibleOnMainView(other))
+        log(`The ${other.name} is scared as its kin falls!`, 'good')
+    }
+  }
+
+  // Only the surviving target of a direct melee strike rolls. Side hits and
+  // ranged damage keep their existing morale rules, and this roll is silent.
+  function tryEnemyGangFleeFromMeleeHit(e, damage) {
+    if (!enemyGangFleeEligible(e) || damage <= 0 ||
+        damage <= ArtifactOmens.enemyMaxHp(e) * GANG_FLEE_CONFIG.heavyHitFraction) return false
+    if (!chance(GANG_FLEE_CONFIG.heavyHitChance)) return false
+    startEnemyGangFlee(e, randInt(GANG_FLEE_CONFIG.heavyHitMinTurns, GANG_FLEE_CONFIG.heavyHitMaxTurns))
+    return true
   }
 
   function enemyCarrionInstinctActive(e) {
@@ -7468,6 +7525,7 @@
     if (dmg > 0 && e.hp > 0 && (strike.knockback || (critical && (playerHasArtifactAbility('knockback') || ArtifactSpirits.hasSoulPower('knockback'))))) pushEnemyFromPlayer(e,strike.knockback?'charge':'critical strike')
     logEnemyEnrageTransition(e, wasEnraged)
     if (!wasFleeing && enemyIsFleeing(e)) log(`Wounded ${e.name} retreats!`, 'info')
+    tryEnemyGangFleeFromMeleeHit(e, effectiveDamage)
     artifactCleave(e,dmg)
     if (!e.alive || e.hp <= 0) {
       if (e.alive) {
@@ -8146,6 +8204,7 @@
     Noisy.onSourceDeath(e)
     Cabalist.onEnemyDeath(e)
     resolveLeaderDeathMorale(moraleTargets)
+    enemyGangFleeOnKinDeath(e)
     if (visibleAtDeath) playLootSound('enemyDeath', deathFxDelay)
     ArtifactOmens.grimEnemyKilled(e) // Fulfill an existing survival pact even for a rewardless enemy.
     if (vesselGhost) ArtifactSpirits.recoverSoul(e)
@@ -10583,7 +10642,10 @@
       turnSurfaceTraversal = previousTraversal
       // Fear stays active through its last action and damage can cancel it
       // immediately, including when a trap hits a monster later in turn order.
-      for (const e of enemies) if (!e.nightDormant && e.fearTurns > 0) e.fearTurns--
+      for (const e of enemies) if (!e.nightDormant) {
+        if (e.fearTurns > 0) e.fearTurns--
+        if (e.gangFleeTurns > 0) e.gangFleeTurns--
+      }
       tickEnemyDefensiveTimers()
       tickEnemyAbilityCooldowns()
       syncNightCreatures()
@@ -10785,6 +10847,9 @@
         if (takeFearTurn(e)) return
         continue
       }
+      // Panic keeps a gangPower creature retreating even after it leaves aggro
+      // range. Once cornered or hidden from, normal AI resumes for that turn.
+      if (e.gangFleeTurns > 0 && tryWoundedEnemyFlee(e)) continue
       if (ArtifactWayfaring.truce(e) && sleepingEnemyTurn(e,true,Math.max(Math.abs(e.x-player.x),Math.abs(e.y-player.y)))) continue
       if (ArtifactWayfaring.peace(e)) continue
       if (artifactConfusedEnemyAction(e)) continue

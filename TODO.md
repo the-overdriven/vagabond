@@ -7,7 +7,116 @@ add HP bars to symbols that can be toggable
 artifact: all hits always connect (for you AND for enemies, good for def builds)
 Rabid should give a smaller SPD boost
 Men call it holy, yet the beasts sense what men do not.
+mysteriando: digging grave can do sth
+add weapon prefix to increase crit? deadly? grim?
+wandering monsters that dont have snow biome should avoid snow
+coward monsters, one dies or receives a strong hit, others flee for 3-4 turns
+are skeletons under fog of war not darkened like other props?
+artifact power on hit and on being hit
+add monster prefixes sleepy, vigilant, clumsy/graceful - grace modifiers, scrawny - atk, - def
+freezing not severe enough: -1hp every 4 turns, not 5
+item gaudy prefix: aggro +1
+add deers. passive but run away
+dying should close inventory - check if still a thing
+! when delivering old hunter quest, he should comment on what was delivered!
+more use for tracking in dwarven ruins?
+the brown cave floor is not exactly seamless - change it?
+more procedurally generated NPC ?
+immersive monster sounds (from offscreen), i.e. wolves howl in distance before they show up on screen
+remove tooltip from Emergency Valve
+bulgy fungus: nearby creatures receive dmg
+Diseased status: healing received −50% for 10 turns.
+healer monsters, heal others of same type
+poison field, fire fields, etc.
+fix hole in sand img
+add silk slug (drive), add golem
+spike trap doesn't make any sound, should do the piercing sound
+metabolism slower/quicker: szybszy regen ale szybciej sie robi zimno i zatruwanie
+unburrow should not work under crystals! in generale, it should not be possible to unburrow beneath a non-walkable tile
+wallAmbush should ambush from wall, not from floor! and and more monsters that erupt from wall
+dwarven mines 2.0
+quest log
+do we have the scroll of water walking? we should have the power already.
+on mobile, remove the small window that shows the dropped item.
+there might be some beasts left that don't drop anything. add feather to some enemies loot. harpy?
+un-nerf arrows, increase dmg x3, but decrease hit chance? shooting in mines and dwarven ruins should be harder.
+scroll of immunity (first 5 hits invincible) or scroll of timed immunity (first 5 turns invincible)
+add uncollapsed passage tile (small rubble / debris)
+The mobile interface (cooking, crafting) can be the same as on desktop (with a unified style), or it can be similar to the dialogue UI
+Hit 95%/100% (hit to chance them / their chance to hit us)
+time pressure on player: the more time u spend on a level, the higher chance monsters will learn your whereabouts. The longer the player stays on a level, the more likely its inhabitants are to discover where the player is. The dungeon gradually becomes aware of the intruder.
+swap hole to dwaren fort img
+You dropped Arrows where you fell. - the number should vary
+revisit merchant's quest (text)
+lance icon too short, wand icons too long
+swap travelling/village merchant appearance
+item prefix affinity
+fix potion img sizes (yellow, red, green)
+reduce meat drops? don't guarantee it
+Spells that deal directional damage
+improve tower (tp at the end, ability to return once the doors are locked, lich teleports player to maze-only if lever was pulled and labyrinth is open)
+lifesteal should not work against undead and constructs - check if still a thing
+village merchant sell only one unidentified artifact, wasnt he supposed to sell one trinket artifact and one gear artifact? check if still a thing
+black monolith shouldn't spawn in the middle of mountains (should be accessible from temple)
+Windwalker: The ice beneath your feet never breaks.
+take a rare hunt -> ask for quest
+Artifact: Immunity to poison and poisonous mushrooms (they neither heal nor harm you, edible mushrooms still heal)
+Fisherman "Help with empty nets" dialogue option should appear only after tapping on "Talk"
+when dead tree spawns on swamppool, it should be submerged
+sleeping monsters can sleep also underground and in the tower (but smaller %)
+when synchronizing surface, wounded enemies might heal (but not 100%)
+weaponmaster should also prevent consuming turn when (re)equipping weapons
+slightly too many humanoids have gear
+supabase: slain by: ... at .... (z level)
+monster AI: they try to surround you
+flying harpy should not receive penalty from taiga
+Riposte usage unclear
+named ghost should wander around artifacts, or pick them up
+take up to 50% extra melee or bow damage -> just damage (reword, needed?)
+there should be no chests in dwarven mines!
+add torches, vampires flee from light, you can light up torches in the fort, reduce darkness from 8 tiles to 4 tiles and add torches
+jump animation
+"the curse is lifted" text - wasnt added already?
+clean up domain relationships. one ability can be in multiple domains! draw graph and check
+herbalist emoji show multiple for batch life potions
+animate our char when idle? stretch vertically?
+dwarven fort: some rooms are a bit too big and empty, decrease size cap?
+"gallery guards are alerted" - remove
+make oculus drop far sight spell scroll
+add spell scroll: true sight (removes invisibility) and also add it to oculus
+The Life Potion should always appear at the top of the Supplies list.
+Traps should deal more damage, roughly 2 more on average, but with a wider damage range.
+A well in the Dwarven Fort where the player can refill their waterskin. One per whole fort.
+A potion that temporarily grants protection against projectiles.
+Borrowed Time should activate at a less predictable moment.
+add time stop spell (as time shift but without debuff)
+add red carpet to dwarven fort royal throne room
+dwarven crusher crushing sound
+chance to find a spell scroll should be slightly increased (check chests in dwarven ruins)
+collected gem silhouettes leftover are still a thing (when it's next to a light of another light source)
+death bolt can ignore obstacles (except walls)
+add one procedurally generated beast (random appearance and random abilities)
+closing door should not be possible when there is an item laying there on that tile
+dwarven fort: each room should have slightly different floor tiles
+allow making torches and arrows at the workshop
+- Brushwood + Iron Piece: iron-tipped arrows.
+- Brushwood + Feather + Iron Piece: higher-quality arrows.
+ability: Cripple, low dmg but decreases SPD (so that u can run away)
+check uninvited guest
+travelling merchants sleep at night?
+"the other travellers" -> "the others"
+dropped items should rotate? and land on other tiles?
+cursed items (50% of them) could be named after dwarves but only those that have negative trait: cursed, shady, itp.
+when having less than 10 artifacts, new rolled artifact should not have already rolled power
 
+
+
+potential refactoring (28 Sep 2026)
+Rendering → src/render.js 1,753 lines
+Combat and enemy turns → src/combat.js / src/enemyAI.js ~1,306 lines
+Merchant and services → src/trade.js 660 lines (make trade and services dynamic, not tied to NPC)
+Minimap and full-map UI → src/mapView.js 381 lines
+Old Hunter quests → src/hunterQuests.js (+make generic, so that other NPC can use it)
 
 !1 [text] 📝 "dwarven remains. Dwarven remains lie amid the abandoned settlement."
 !1 [text] 📝 old dwarven remains -> too generic sometimes

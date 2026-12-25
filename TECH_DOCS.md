@@ -5322,25 +5322,56 @@ never decide their results.
 
 ## Gang power
 
-Goblin, Skink, and Kobold have `gangPower`. Each gains +1 melee ATK per other
-living member of its own species within its current effective aggro range,
-measured from that monster using maximum horizontal/vertical tile distance.
-The range includes normal Alarmed, race, and world modifiers. Other species,
-dead creatures, and creatures on other levels or level kinds do not count.
-Prefixes do not change species. Allies need not be aware or have gangPower
-itself, and proximity does not require line of sight.
+Goblin, Kobold, Skink, Ratling, and Troglodyte have `gangPower`. Each gains +1
+melee ATK per other living member of its own species within its current
+effective aggro range, measured from that monster using maximum
+horizontal/vertical tile distance. The range includes normal Alarmed, race, and
+world modifiers. Other species, dead creatures, and creatures on other levels
+or level kinds do not count. Prefixes do not change species. Allies need not be
+aware or have gangPower itself, and proximity does not require line of sight.
 
 The bonus is added to base ATK before defense and any Enrage or Charge
 multipliers. Projectile ATK and XP remain unchanged. Ally movement, flight,
 death, and changes to aggro range immediately change the bonus, including
 between attacks in the same turn. Inspection on desktop and mobile shows
-"gang power (+N ATK)" when N is positive and includes it in effective ATK.
-There are no additional log messages.
+"gang power (+N ATK)" when N is positive and includes it in effective ATK. The
+ATK bonus itself adds no log messages.
 
 The bonus is derived from current creatures and their saved abilities,
 positions, HP, and aggro state. Base ATK is never changed; loading or replaying
-cannot stack bonuses. No new persistent flag, RNG roll, or save version is
-added.
+cannot stack bonuses. The bonus itself adds no persistent flag or RNG roll.
+
+### Gang panic
+
+A living non-Champion creature with `gangPower` can panic when its kin falls
+nearby or when it survives a heavy melee blow. Panic uses the ordinary retreat
+movement: one step per turn away from the player, the usual 10% hesitation and
+the usual cornered counterattack, and inspection shows "Fleeing". It is not
+Fear, so damage does not break it and it never shows the Frightened marker.
+While it can act and see the player, it keeps retreating even after leaving
+aggro range.
+
+When any same-species creature dies, each eligible same-species gangPower user
+within its own effective aggro range of the dead creature rolls **40%**
+independently to flee for **2–4 turns**, chosen uniformly. A frightened ally
+logs "The <name> is scared as its kin falls!" only when visible. The dead
+creature's own abilities do not matter. Walls, line of sight, awareness and
+the ally's aggro state do not matter.
+
+When a direct player melee strike deals strictly more than **50%** of the
+target's maximum HP and the target survives, it has a **20%** chance to flee
+for **1–3 turns**. This roll is silent and happens once per landed strike.
+Side hits (cleave, echoes), ranged damage, spells and damage over time do not
+trigger it.
+
+Champions are immune to both panic rolls, though a Champion's death can still
+frighten its kin. A creature already fleeing from any cause does not roll panic
+again, and panic durations never stack. Panic ticks down once at the end of
+each world turn, so panic triggered during the player's action includes the
+enemy phase of that same turn. When it expires, normal AI resumes, including
+ordinary low-HP wounded fleeing if still eligible. Panic is stored as
+`gangFleeTurns` in current saves and replay snapshots with no save-version
+change.
 
 ## Wounded fleeing
 
@@ -7418,7 +7449,8 @@ does not auto-pick up on movement. A dropped worn Black Key is automatically
 unequipped. Crystals retain their existing mineral floor art, light emission and
 collection rules. Ground-item labels and hover tooltips show an item's base type
 only, not its unidentified artifact status or generated modifier prefix;
-unidentified wands are labeled as unidentified. Ground tile icons show the
+unidentified wands are labeled as unidentified. On touch layouts, tapping a
+dropped item does not open the mobile inspection panel. Ground tile icons show the
 equipment base or trinket form. In ASCII mode, gear keeps its ordinary equipment
 symbol and trinkets use a neutral object symbol. Picking an item up reveals
 ordinary gear prefixes, while artifact identity follows the existing
