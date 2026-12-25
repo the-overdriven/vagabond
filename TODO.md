@@ -2,6 +2,13 @@
 
 highest prio: deeper dungeons for endgame
 
+random
+add HP bars to symbols that can be toggable
+artifact: all hits always connect (for you AND for enemies, good for def builds)
+Rabid should give a smaller SPD boost
+Men call it holy, yet the beasts sense what men do not.
+
+
 !1 [text] 📝 "dwarven remains. Dwarven remains lie amid the abandoned settlement."
 !1 [text] 📝 old dwarven remains -> too generic sometimes
 !2 [graphics] 🎨 there are no tiles for fortifications (ruined defensive positions) and broken-down door on floor

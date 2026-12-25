@@ -3,6 +3,7 @@ When working on browser-based roguelike game Vagabond:
 - Before changing game code, check the relevant parts of `TECH_DOCS.md`. Update those sections after the change. Keep the docs clear, comprehensive, and high level; avoid repeating information or describing every small implementation detail. Focus on those that affect the gameplay, balance and game rules. Use formulas, examples, or tables when they clarify a rule. Use correct section when adding new information (i.e. all new monster abilities belong to monster abilities section, not to the new location/feature they were added with).
 - Do not treat TECH_DOCS.md like a changelog, do not mention versions when talking about new features.
 - When editing TECH_DOCS.md do not exceed 85 characters per line, wrap lines to next lines but do not leave short lines in the middle of paragraphs.
+- Every time consumable is mentioned add how wyrdling bonus increases its effectiveness (whether its time bonus or effect bonus or both)
 - Update LORE.md when we add more game content (story, NPCs, etc.).
 
 - If a required file or design decision is missing, ask me before implementing the dependent change.
@@ -36,3 +37,5 @@ Vagabond has one continuous 3D world in shared (x, y, z) coordinates: vertical t
 Never add hints, tooltips, messages, or descriptions that reveal puzzle solutions, how mechanisms work, trap triggers, or how to open passages unless I explicitly ask for them.
 
 If I request too many changes (or too complicated) break it down to multiple batches, instead of processing everything at once.
+
+Never commit on your own.
