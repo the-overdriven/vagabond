@@ -1867,9 +1867,11 @@ change collision, sight or pathfinding, and do not spend gameplay RNG.
 The house surroundings remain clear for its resident and approaches.
 One extra dry swamp tile beside the house is reserved for the Witch's
 cauldron, in addition to her own spawn tile. The cauldron is a fixed, blocking
-terrain prop on dry `swamp` ground adjacent to her; it never occupies
-`swamppool`, water or another prop's tile. It blocks movement and pathfinding,
-but not sight or projectiles. In tile mode its sprite draws over swamp ground;
+  terrain prop on dry `swamp` ground adjacent to her; it never occupies
+  `swamppool`, water or another prop's tile. A candidate tile is skipped when
+  placing the blocking cauldron would disconnect the Witch's spawn tile from
+  the Temple. It blocks movement and pathfinding, but not sight or projectiles.
+  In tile mode its sprite draws over swamp ground;
 ASCII mode uses `⚱`. It adds no interaction, messages or gameplay RNG draws.
 The cauldron and its dry underlay rotate, save and load with the surface map.
 Snakes, Giant Spiders and Dreadlings can spawn in the swamp.
@@ -2462,7 +2464,7 @@ for **1–2 extra** bodyguards beyond its guaranteed escort. Bodyguards carry no
 prefix, stay near their leader in the same room when possible, and spend the
 same threat budget. Surface Champion escorts and Ruins bodyguards use the same
 shared same-species bodyguard-group helper; only legal spot lookup and the
-chance/count configuration differ.
+chance/count configuration differ. The unique throne Lich never brings bodyguards.
 
 Ordinary cave species may appear when their tier's depth permits it. Species
 without the `cave` biome must opt in using a `z-N` biome tag, meaning depth N or
@@ -3222,7 +3224,9 @@ farthest suitable optional branch is promoted into a dedicated **Guarded
 Artifact Chamber** with its own locked entrance, trap options,
 guard/frontline/backline roles and reliquary zone. The chest is reserved before
 population, so later props, traps or enemies cannot consume its location. The
-artifact chest is not required for descent.
+artifact chest is not required for descent. Prison-room reservations are only
+preferences: when no unreserved room fits an ordinary or artifact vault, vault
+selection falls back to reserved rooms instead of discarding the floor.
 
 After traps, encounters and Ruins loot are populated, a final deterministic
 validator is invoked by real new-world generation before the world is accepted.
@@ -3267,13 +3271,12 @@ prison-door and pulled-lever sprites. The Dwarven Key uses
 `img/tiles/dwarven-key.png` consistently on the ground and in inventory.
 
 The surface `dwarvengate` must remain spatially distinct from ordinary cave
-entrances. After the fort is generated, every non-crypt random cave entrance is
-compared with the fort gate using Chebyshev distance. If any entrance is within
-**15 tiles** (`max(abs(dx), abs(dy)) <= 15`), the current world attempt is
-invalidated and the **whole world is regenerated**. Because the fort's z:-3
+entrances. Gate selection skips any candidate within **15 Chebyshev tiles** of
+a non-crypt random cave entrance, so an unlucky nearby cave makes the fort move
+instead of discarding the world. If no legal candidate remains, the old
+post-build check still rejects that world attempt. Because the fort's z:-3
 `dwarvenfortexit` uses the same world-space coordinate as the surface gate, this
-also prevents an ordinary cave ascent/exit from appearing confusingly close to
-the fort exit underground.
+also keeps ordinary cave ascents and exits well away from the fort exit.
 
 The fort contains **5–9 searchable skeletal remains**, spread over its marble
 floor without overlapping existing props. These are separate from decorative
@@ -4445,18 +4448,18 @@ Brown deep-cave floor textures alternate horizontal and vertical mirroring by
 world-coordinate parity so neighboring edges match without new art or RNG.
 
 Before a generated cave is committed to the world, its complete local map is
-checked against the crypt exclusion zone. Only accepted caves are stamped onto
-the surface and merged into the shared underground map. Entrance tiles are
-re-stamped after merging so overlapping caves do not destroy entrances.
+checked against the crypt exclusion zone. Shallow cave candidate entrances
+within 4 Chebyshev tiles of any village hut are skipped, and a carved cave map
+intersecting the mausoleum footprint plus its one-tile underground safety
+margin is skipped as well. The remaining caves are stamped onto the surface
+and merged into the shared underground map. Entrance tiles are re-stamped
+after merging so overlapping caves do not destroy entrances.
 
-After the z:-1 caves are merged, cave placement receives additional spatial
-validation. A random cave entrance within 4 Chebyshev tiles of any village hut
-is invalid. Random cave floor/entrance tiles are also forbidden from the
-mausoleum footprint plus its one-tile underground safety margin. After the
-Dwarven Fort has been generated, every ordinary cave entrance is also checked
-against the surface fort gate; a Chebyshev distance of **15 tiles or less** is
-invalid. Any failure makes `generateCaves()` fail, causing the current world
-attempt to be discarded and regenerated.
+After the z:-1 caves are merged, final spatial validation remains as a safety
+net. A random cave entrance within 4 Chebyshev tiles of any village hut is
+invalid, as is random cave floor/entrance in the mausoleum footprint plus its
+margin. The Fort gate picker already avoids every ordinary cave entrance
+within **15 tiles**, so only an impossible gate layout still fails.
 
 After cave generation, the generated surface is copied back into the canonical
 `surfaceMap`. This preserves the stamped entrance tiles when the game returns
@@ -4495,24 +4498,17 @@ generation flood-fills the shared underground map from the crypt entrance. If
 that traversal reaches any non-crypt cave floor or entrance, the entire world is
 discarded and regenerated.
 
-World validation also rejects random caves that are too close to the village or
-mausoleum. Specifically:
-
-- a non-crypt cave entrance within **4 Chebyshev tiles of any village hut**
-  invalidates the world attempt;
-- a random cave floor/entrance tile intersecting the mausoleum's 9x9 footprint
-  plus its one-tile safety margin invalidates the world attempt;
-- a non-crypt cave entrance within **15 Chebyshev tiles of the Dwarven Fort
-  surface gate** invalidates the world attempt. The fort's underground exit is
-  aligned to that same coordinate, so the rule also keeps ordinary cave exits
-  visually separated from the fort exit on the underground chain.
-
-These checks occur during cave generation. They do not move or delete only the
-offending cave; `generateCaves()` fails and `generateMap()` retries the **whole
-world**, subject to the same maximum-attempt limit. At the beginning of every
-full retry, transient generated `enemies`, `groundItems`, and `occupied` state
-is cleared so content from a rejected cave/fort layout cannot leak into the next
-world attempt.
+The placement rules above keep random caves away from the village and
+mausoleum, and the Fort gate picker keeps the surface gate at least 16
+Chebyshev tiles from every non-crypt cave entrance. Final validation still
+enforces the same limits as a safety net: an offending village/mausoleum cave
+or fort-gate overlap rejects the world attempt, but ordinary layouts now skip
+the conflicting cave or choose another gate instead of discarding the world.
+When validation still fails, `generateCaves()` fails and `generateMap()` retries
+the whole world, subject to the maximum-attempt limit below. At the beginning
+of every full retry, transient generated `enemies`, `groundItems`, and
+`occupied` state is cleared so content from a rejected cave/fort layout cannot
+leak into the next world attempt.
 
 Maximum attempts:
 

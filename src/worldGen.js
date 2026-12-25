@@ -1408,9 +1408,15 @@ function generateCaves() {
   caves = []
   caveMaps = []
   undergroundMap = blankCaveMap()
+  const mausoleumHut = villageHuts.find(h => h.mausoleum)
+  const mausoleumBounds = mausoleumHut ? {minX: mausoleumHut.x - 4, maxX: mausoleumHut.x + 4,
+    minY: mausoleumHut.y - 7, maxY: mausoleumHut.y + 1} : null
+  const villageCaveClearance = WORLD_GEN_CONFIG.caves.villageEntranceClearance
   const candidates = []
   for (let y = 2; y < MAP_H - 2; y++) for (let x = 2; x < MAP_W - 2; x++) {
     if (map[y][x] !== 'mountain' && map[y][x] !== 'snowmountain') continue
+    if (villageHuts.some(h =>
+      Math.max(Math.abs(x - h.x), Math.abs(y - h.y)) <= villageCaveClearance)) continue
     const edge = DIRS8.some(([dx, dy]) => {
       const t = map[y + dy] && map[y + dy][x + dx]
       return t && TILE[t] && TILE[t].walk
@@ -1447,6 +1453,13 @@ function generateCaves() {
     if (entrances.length > 1 && !carveShallowEntranceTrail(cm, entrances[0], entrances[1])) continue
     for (const entrance of entrances) cm[entrance.y][entrance.x] = 'caveentrance'
     if (isCaveMapTouchingCryptExclusion(cm)) continue
+    if (mausoleumBounds) {
+      let overlaps = false
+      for (let y = mausoleumBounds.minY; y <= mausoleumBounds.maxY && !overlaps; y++)
+        for (let x = mausoleumBounds.minX; x <= mausoleumBounds.maxX; x++)
+          if (cm[y]?.[x] === 'cavefloor' || cm[y]?.[x] === 'caveentrance') { overlaps = true; break }
+      if (overlaps) continue
+    }
     for (const entrance of entrances) map[entrance.y][entrance.x] = 'caveentrance'
     caveMaps.push(cm)
     caves.push(cave)
@@ -1879,7 +1892,12 @@ function buildDwarvenRuin(targetLevel) {
     }
     candidates.push({x: fx, y: fy})
   }
-  const gate = pick(candidates), x0 = gate.x, y0 = gate.y
+  // Keep the fort gate away from random cave mouths instead of building the
+  // whole fort and then discarding the world when the entrance clearance fails.
+  const safeGates = candidates.filter(gate => !caves.some(cave => !cave.crypt &&
+    (cave.entrances || []).some(e =>
+      Math.max(Math.abs(e.x - gate.x), Math.abs(e.y - gate.y)) <= 15)))
+  const gate = pick(safeGates.length ? safeGates : candidates), x0 = gate.x, y0 = gate.y
   stampDwarvenSurfaceGate(x0, y0)
   const cm = blankCaveMap(), minX = Math.max(2, x0 - cfg.boundsX), maxX = Math.min(MAP_W - 3, x0 + cfg.boundsX),
     minY = Math.max(2, y0 - cfg.boundsY), maxY = Math.min(MAP_H - 3, y0 + cfg.boundsY)
@@ -2852,7 +2870,10 @@ function selectDungeonVaults(packageId, cm, roomMetas, structuralDoors, gateDoor
 
   let artifactRoom = null
   if (finalFloor) {
-    const optional = selectable.filter(room => room.optional && !room.prisonReserved && !room.galleryReserved && !room.crusherReserved)
+    // A prison reservation is only a preference. If every optional branch was
+    // reserved, the artifact chamber may still use that branch.
+    const optional = selectable.filter(room =>
+      room.optional && !room.galleryReserved && !room.crusherReserved)
       .sort((a, b) => (Math.abs(b.cx - roomMetas[0].cx) + Math.abs(b.cy - roomMetas[0].cy)) -
         (Math.abs(a.cx - roomMetas[0].cx) + Math.abs(a.cy - roomMetas[0].cy)))
     const configuredArtifactTypes = Array.isArray(cfg.artifactTypes) ? cfg.artifactTypes : []
@@ -2880,7 +2901,12 @@ function selectDungeonVaults(packageId, cm, roomMetas, structuralDoors, gateDoor
   let guard = 0
   const selectionGuardLimit = Math.max(1, Math.floor(cfg.selectionGuardLimit ?? 50))
   while (selected.length < target && guard++ < selectionGuardLimit) {
-    const rooms = selectable.filter(room => !usedRooms.has(room.id) && !room.prisonReserved && !room.galleryReserved && !room.crusherReserved)
+    // Prefer unreserved rooms, but fall back to prison-reserved ones when no
+    // ordinary room fits; the post-vault quota pass can choose other prisons.
+    let rooms = selectable.filter(room => !usedRooms.has(room.id) && !room.prisonReserved &&
+      !room.galleryReserved && !room.crusherReserved)
+    if (!rooms.length) rooms = selectable.filter(room => !usedRooms.has(room.id) &&
+      room.prisonReserved && !room.galleryReserved && !room.crusherReserved)
     if (!rooms.length) break
     const room = pick(rooms)
     let types = Object.keys(defs).filter(type => !defs[type]?.fallbackOnly && !usedTypes.has(type) && definitionFits(type, room, false))
@@ -6103,14 +6129,23 @@ function reserveWitchCauldron() {
   const spot = witchSpawnSpot()
   if (!spot || !occupied.has(keyXY(spot.x, spot.y)))
     throw new Error('The Witch spawn must be reserved before reserving her cauldron.')
-  const site = witchCauldronSpot(spot)
-  if (!site) throw new Error('No unoccupied swamp ground next to the Witch for her cauldron.')
-  const key = keyXY(site.x, site.y)
-  tileUnderlays[key] = 'swamp'
-  map[site.y][site.x] = 'witchcauldron'
-  if (surfaceMap && surfaceMap !== map) surfaceMap[site.y][site.x] = 'witchcauldron'
-  occupied.add(key)
-  return site
+  for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]) {
+    const x = spot.x + dx, y = spot.y + dy, key = keyXY(x, y)
+    if (occupied.has(key) || grasslandTrees.has(key) || map[y]?.[x] !== 'swamp') continue
+    const previous = map[y][x]
+    map[y][x] = 'witchcauldron'
+    // The cauldron must not block the only way to the Witch. If it would,
+    // try the next adjacent swamp tile instead of failing later at spawnNpcs.
+    if (!surfaceReachableFromTemple().has(keyXY(spot.x, spot.y))) {
+      map[y][x] = previous
+      continue
+    }
+    tileUnderlays[key] = 'swamp'
+    if (surfaceMap && surfaceMap !== map) surfaceMap[y][x] = 'witchcauldron'
+    occupied.add(key)
+    return {x, y}
+  }
+  throw new Error('No unoccupied swamp ground next to the Witch for her cauldron.')
 }
 
 // Shared same-species bodyguard spawning for surface and dungeon encounters:
@@ -7631,6 +7666,9 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
 
     let spent = 0
     const spawnBodyguards = (leader, tmpl, familyId, roomId, vaultId) => {
+      // The throne Lich is a unique guardian: a same-species bodyguard could
+      // stand just as close to the throne or chest and fail that invariant.
+      if (leader.dungeonRole === 'throneLich') return 0
       const bgCfg = cfg.bodyguards || {}
       const isChampion = leader.prefix === 'Champion'
       const chanceValue = Number(isChampion
