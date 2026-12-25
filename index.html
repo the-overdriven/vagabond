@@ -20283,7 +20283,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const path=playerTerrainBackgroundPath(x,y)
     return path ? `background-image:linear-gradient(rgba(45,45,45,.38),rgba(45,45,45,.38)),url('${imageSrc(path)}');background-size:cover;background-position:center;background-repeat:no-repeat;` : ''
   }
-  function tileInspectInfo(mx, my) {
+  function tileInspectInfo(mx, my, ignoreDroppedItems = false) {
     if (ArtifactCraftwork.weaponAt(mx,my) && ArtifactCraftwork.flyingWeaponVisible(mx,my)) return {
       mini:false, enemy:null, html:'<div class="info-body"><div class="nm">Animated Weapon</div><div class="pfx">Strike from an adjacent tile to recover it.</div></div>'
     }
@@ -20437,6 +20437,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       : {mini:true,enemy:null,html:'<div class="nm">Dwarven Workshop</div><div>Use Forage from nearby to craft items.</div>'}
     const groundHere = groundItems.filter(gi => onCurrentLevel(gi) && gi.kind !== 'gear' &&
       gi.kind !== 'buriedgear' && gi.kind !== 'buriedartifact' &&
+      !(ignoreDroppedItems && gi.kind === 'droppeditem') &&
       gi.x === mx && gi.y === my && !(gi.kind === 'chest' && gi.opened))
     const g = groundHere.find(gi => gi.kind === 'droppeditem') || groundHere[0]
     if (g) {
@@ -21036,7 +21037,9 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   function updateMobileInfoPanel(mx, my) {
     if (!mobileInfoPanel) return
-    const info = tileInspectInfo(mx, my)
+    // Touch layouts leave loose dropped items out of the inspection panel;
+    // the persistent window is for monsters, NPCs and terrain instead.
+    const info = tileInspectInfo(mx, my, true)
     if (info) setInspectionMarkup(mobileInfoPanel, info)
     else {
       mobileInfoPanel.innerHTML = 'Tap an enemy or NPC to inspect it.'

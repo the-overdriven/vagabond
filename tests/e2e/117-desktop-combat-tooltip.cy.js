@@ -271,7 +271,7 @@ describe('Desktop combat enemy tooltip', () => {
     })()`))
   })
 
-  it('leaves coarse-pointer mobile inspection unchanged', () => {
+  it('keeps coarse-pointer mobile inspection for enemies but ignores dropped items', () => {
     cy.viewport(390, 844)
     cy.then(() => cdp('Emulation.setTouchEmulationEnabled', {enabled: true}))
     beginNewGame('Mobile Tooltip Guard')
@@ -297,6 +297,13 @@ describe('Desktop combat enemy tooltip', () => {
         await playerAttackEnemy(e,true)
         check(desktopCombatTooltipEnemy===null && tooltip.dataset.autoCombat!=='true','desktop pin never activates on mobile')
         check(mobileInfoPanel.textContent.includes('Goblin') && mobileInfoPanel.textContent.includes('HP 98 / 100'),'existing mobile combat inspection still updates')
+        groundItems=[{kind:'droppeditem',item:createItem('amber'),x:39,y:40,level:0}]
+        updateMobileInfoPanel(39,40)
+        check(mobileInfoPanel.textContent.includes('Tap an enemy or NPC to inspect it.') &&
+          !mobileInfoPanel.textContent.includes('Amber'),
+          'dropped floor items do not open the mobile inspection window')
+        check(tileInspectInfo(39,40)?.html.includes('Amber'),
+          'desktop inspection still shows dropped floor items')
       } finally {chance=oldChance;damageRoll=oldDamage}
     })()`))
   })
