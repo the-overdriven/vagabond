@@ -3882,13 +3882,14 @@ corridor alcoves, widened corridor floors and pockets; veins contain 1–4
 connected deposits of a single mineral. Different mineral types are separated by
 at least **10 tiles of Chebyshev distance**, including across adjacent pockets;
 crystals in a geode share one mineral type. Floor-level crystals require a
-locally connected bypass, so they never obstruct a narrow passage or its only
-exit. Until extracted, they are obstacles for ordinary monster movement and
-player auto-travel; monsters do not spawn on them. Players still mine a
-formation by attempting to step into it. Extracting an exposed crystal yields
-exactly one gem. Gem values, veins, pocket content weights and floor budgets are
-data-driven. The respite floor teaches mining through exploration rather than a
-mandatory tutorial.
+four-direction locally connected bypass and are rejected when they would become
+a cut tile in the stair-reachable floor component, so they never obstruct a
+narrow passage or its only exit. Until extracted, they are obstacles for
+ordinary monster movement and player auto-travel; monsters do not spawn on
+them. Players still mine a formation by attempting to step into it. Extracting
+an exposed crystal yields exactly one gem. Gem values, veins, pocket content
+weights and floor budgets are data-driven. The respite floor teaches mining
+through exploration rather than a mandatory tutorial.
 
 The seven initial minerals are **Quartz, Amethyst, Topaz, Aquamarine, Emerald,
 Sapphire, and Ruby**. Fully exposed crystal formations illuminate their
@@ -11770,7 +11771,9 @@ ordinary surface spawns may be relocated; special encounters remain untouched.
 Relocations are planned atomically using reachable, unoccupied species terrain,
 outside the Hermit's safe area and the Temple/village exclusion zones. No
 world-generation or dialogue decision depends on animation or unseeded
-randomness.
+randomness. Night-dormant surface enemies count as threats and may be
+relocated: they wake at night and would otherwise endanger the Hermit's
+permanent home.
 
 `fishermanQuest` is an extensible `{type, state, targetId, ...}` record. The
 current `fish_predator` variant is **Empty Nets**. No predator exists before the

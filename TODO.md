@@ -108,7 +108,8 @@ travelling merchants sleep at night?
 dropped items should rotate? and land on other tiles?
 cursed items (50% of them) could be named after dwarves but only those that have negative trait: cursed, shady, itp.
 when having less than 10 artifacts, new rolled artifact should not have already rolled power
-
+log Did you know? into msg log. and show it only above 1000 turns to synchronize.
+✨ XP to Next Level -> XP
 
 
 potential refactoring (28 Sep 2026)

@@ -345,18 +345,21 @@ const Mining = (() => {
         .filter(p => cm[p.y]?.[p.x] === 'cavefloor2')
       if (neighbours.length < cfg.exposedWideCorridorMinNeighbors) return false
       // A crystal occupies its tile until extracted. Every neighbouring open
-      // tile must still have a local route around it, including in two-wide
-      // passages and at corridor junctions.
-      const visited = new Set([key(neighbours[0].x, neighbours[0].y)])
-      const queue = [neighbours[0]]
-      for (let i = 0; i < queue.length; i++) for (const [dx, dy] of DIRS8) {
+      // tile must still have a four-direction route around it: enemy movement
+      // cannot squeeze diagonally through the corners of a crystal.
+      const orthogonals = dirs4.map(([dx, dy]) => ({x: x + dx, y: y + dy}))
+        .filter(p => cm[p.y]?.[p.x] === 'cavefloor2')
+      if (!orthogonals.length) return false
+      const visited = new Set([key(orthogonals[0].x, orthogonals[0].y)])
+      const queue = [orthogonals[0]]
+      for (let i = 0; i < queue.length; i++) for (const [dx, dy] of dirs4) {
         const xx = queue[i].x + dx, yy = queue[i].y + dy, k = key(xx, yy)
         if (Math.abs(xx - x) > 1 || Math.abs(yy - y) > 1 || visited.has(k) ||
             cm[yy]?.[xx] !== 'cavefloor2') continue
         visited.add(k)
         queue.push({x: xx, y: yy})
       }
-      return neighbours.every(p => visited.has(key(p.x, p.y)))
+      return orthogonals.every(p => visited.has(key(p.x, p.y)))
     }
     for (let y = 4; y < MAP_H - 4; y++) for (let x = 4; x < MAP_W - 4; x++) {
       if (safeWideCorridorTile(x, y) && !used.has(key(x, y))) wideCorridorFloors.push({x, y})
@@ -380,6 +383,28 @@ const Mining = (() => {
     const available = pool => pool.filter(p => !used.has(key(p.x, p.y)) &&
       (!wideFloorKeys.has(key(p.x, p.y)) || placedFloorCrystals.every(q =>
         Math.max(Math.abs(q.x - p.x), Math.abs(q.y - p.y)) >= cfg.exposedWideCorridorSpacing)))
+    // A floor crystal must not become the only four-direction link between
+    // rooms. Local bypass checks cannot catch every generated seam, so also
+    // reject any floor candidate whose removal splits the stair's component.
+    const floorReachableFromStairs = (blockX, blockY) => {
+      const exposed = new Set(level.mineExcavations.filter(t =>
+        !t.removed && t.kind === 'exposed').map(t => key(t.x, t.y)))
+      const start = level.mineUpstairs
+      const seen = new Set([key(start.x, start.y)]), queue = [start]
+      for (let i = 0; i < queue.length; i++) for (const [dx, dy] of dirs4) {
+        const x = queue[i].x + dx, y = queue[i].y + dy, k = key(x, y)
+        if (seen.has(k) || exposed.has(k) || (x === blockX && y === blockY) ||
+            !TILE[cm[y]?.[x]]?.walk) continue
+        seen.add(k)
+        queue.push({x, y})
+      }
+      return seen
+    }
+    const exposedDisconnects = (x, y) => {
+      if (cm[y][x] !== 'cavefloor2') return false
+      const before = floorReachableFromStairs(-1, -1)
+      return floorReachableFromStairs(x, y).size < before.size - 1
+    }
     // A geode is an actual visible cluster, not just a label on an empty
     // cavity. All guaranteed pocket gems draw from the *same* floor budget.
     for (const pocket of level.minePockets) {
@@ -396,7 +421,9 @@ const Mining = (() => {
         if (!affordable.length) break
         const mineral = pickWeighted(affordable, t => config().minerals[t].weight)
         pocketMineral = mineral
-        const availableCells = cells.filter(p => compatible(p, mineral))
+        const availableCells = cells.filter(p =>
+          compatible(p, mineral) && !exposedDisconnects(p.x, p.y))
+        if (!availableCells.length) break
         const spot = pick(availableCells)
         cells.splice(cells.indexOf(spot), 1)
         if (!mark(level, spot.x, spot.y, 'exposed', {mineral,
@@ -431,7 +458,17 @@ const Mining = (() => {
       if (!candidates.length && wantExposed)
         candidates = available(otherCorridorExposed).filter(p => compatible(p, mineral))
       if (!candidates.length) continue
-      const start = pick(candidates), veinCount = wantExposed ? 1 : randInt(...cfg.veinLength)
+      let start = null
+      while (candidates.length) {
+        const chosen = pick(candidates)
+        if (!wantExposed || !exposedDisconnects(chosen.x, chosen.y)) {
+          start = chosen
+          break
+        }
+        candidates = candidates.filter(p => p.x !== chosen.x || p.y !== chosen.y)
+      }
+      if (!start) continue
+      const veinCount = wantExposed ? 1 : randInt(...cfg.veinLength)
       const existingFloor = cm[start.y][start.x] === 'cavefloor2'
       const vein = [start]
       for (let n = 1; n < veinCount && deposits + vein.length < cfg.maxDepositsPerFloor; n++) {

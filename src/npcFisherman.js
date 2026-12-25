@@ -140,7 +140,9 @@ function placeFisherman() {
   const blocked = fishermanBlockedTiles()
   const eligible = fishermanEligibleTargets(banks, blocked)
   if (!eligible.length) return false
-  const threats = enemies.filter(e => e.alive && !e.nightDormant && (e.level || 0) === 0)
+  // Sleeping surface enemies still occupy their tile and wake at night, so
+  // they count as threats when choosing the Hermit's permanent shoreline.
+  const threats = enemies.filter(e => e.alive && (e.level || 0) === 0)
   const threatened = (e, p) => bankDistance(e, p) <= Math.max(8, (e.aggro || 0) + 3)
   const sites = banks.filter(p => !grasslandTrees.has(keyXY(p.x, p.y)) && bankDistance(p, origin) >= 25 && !blocked.has(keyXY(p.x, p.y)) &&
     !threats.some(e => !e.ordinarySurface && threatened(e, p)))
