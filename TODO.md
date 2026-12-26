@@ -10,7 +10,7 @@ Men call it holy, yet the beasts sense what men do not.
 mysteriando: digging grave can do sth
 add weapon prefix to increase crit? deadly? grim?
 wandering monsters that dont have snow biome should avoid snow
-coward monsters, one dies or receives a strong hit, others flee for 3-4 turns
+✅ coward monsters, one dies or receives a strong hit, others flee for 3-4 turns
 are skeletons under fog of war not darkened like other props?
 artifact power on hit and on being hit
 add monster prefixes sleepy, vigilant, clumsy/graceful - grace modifiers, scrawny - atk, - def
@@ -18,7 +18,7 @@ freezing not severe enough: -1hp every 4 turns, not 5
 item gaudy prefix: aggro +1
 add deers. passive but run away
 ✅ dying should close inventory - check if still a thing
-! when delivering old hunter quest, he should comment on what was delivered!
+✅ ! when delivering old hunter quest, he should comment on what was delivered!
 more use for tracking in dwarven ruins?
 the brown cave floor is not exactly seamless - change it?
 more procedurally generated NPC ?
@@ -32,12 +32,12 @@ fix hole in sand img
 add silk slug (drive), add golem
 ✅ spike trap doesn't make any sound, should do the piercing sound
 metabolism slower/quicker: szybszy regen ale szybciej sie robi zimno i zatruwanie
-unburrow should not work under crystals! in generale, it should not be possible to unburrow beneath a non-walkable tile
+unburrow should not work under crystals! in general, it should not be possible to unburrow beneath a non-walkable tile
 wallAmbush should ambush from wall, not from floor! and and more monsters that erupt from wall
 dwarven mines 2.0
 quest log
 do we have the scroll of water walking? we should have the power already.
-on mobile, remove the small window that shows the dropped item.
+✅ on mobile, remove the small window that shows the dropped item.
 there might be some beasts left that don't drop anything. add feather to some enemies loot. harpy?
 un-nerf arrows, increase dmg x3, but decrease hit chance? shooting in mines and dwarven ruins should be harder.
 scroll of immunity (first 5 hits invincible) or scroll of timed immunity (first 5 turns invincible)
@@ -63,14 +63,14 @@ Windwalker: The ice beneath your feet never breaks.
 take a rare hunt -> ask for quest
 Artifact: Immunity to poison and poisonous mushrooms (they neither heal nor harm you, edible mushrooms still heal)
 ✅ Fisherman "Help with empty nets" dialogue option should appear only after tapping on "Talk"
-when dead tree spawns on swamppool, it should be submerged
+✅ when dead tree spawns on swamppool, it should be submerged
 sleeping monsters can sleep also underground and in the tower (but smaller %)
 when synchronizing surface, wounded enemies might heal (but not 100%)
 weaponmaster should also prevent consuming turn when (re)equipping weapons
 slightly too many humanoids have gear
 supabase: slain by: ... at .... (z level)
 monster AI: they try to surround you
-flying harpy should not receive penalty from taiga
+enemies with natural biome taiga (like i.e. harpy) should not receive penalty from taiga
 Riposte usage unclear
 named ghost should wander around artifacts, or pick them up
 take up to 50% extra melee or bow damage -> just damage (reword, needed?)
@@ -97,7 +97,7 @@ chance to find a spell scroll should be slightly increased (check chests in dwar
 collected gem silhouettes leftover are still a thing (when it's next to a light of another light source)
 death bolt can ignore obstacles (except walls)
 add one procedurally generated beast (random appearance and random abilities)
-closing door should not be possible when there is an item laying there on that tile
+✅ closing door should not be possible when there is an item laying there on that tile
 dwarven fort: each room should have slightly different floor tiles
 allow making torches and arrows at the workshop
 - Brushwood + Iron Piece: iron-tipped arrows.
@@ -109,9 +109,9 @@ travelling merchants sleep at night?
 dropped items should rotate? and land on other tiles?
 cursed items (50% of them) could be named after dwarves but only those that have negative trait: cursed, shady, itp.
 when having less than 20 artifacts, new rolled artifact should not have already rolled power (roll again, if it has).
-log Did you know? into msg log. and show it only above 1000 turns to synchronize.
-✨ XP to Next Level -> XP
-flying monster at night can fly when they aggro player
+✅ log Did you know? into msg log. and show it only above 1000 turns to synchronize.
+✅ ✨ XP to Next Level -> XP
+✅ flying monsters at night can fly when they aggro player
 digging should consume 5 turns
 cursed gear after UNcursing (at the witch) should replace the prefix "Cursed" to Uncursed
 charging enemy should be subject to backtrail spikes
@@ -120,12 +120,11 @@ The more items you carry, the higher the chance of the ice breaking?
 -2 caves that connect can sometimes be connected with water tiles instead of cave floor tiles (20% of the time)
 champion should work within family only
 yeti should not spawn in dwarven fort ! it has "biomes": ["snow"], so we did it spawn?
-summoned stone should last longer
+✅ summoned stone should last longer
 add broken pillars
 A spell/curse that makes the monsters on a given level know where the player is!
 Wands can be recharged with matching stones.
 Bloodpact should be changed
-summoned stone should last longer
 it should be easier to hit/shoot unaware enemies
 witch: any domain can be selected without scroll
 the green re-color of the water emoji on mobile doesnt seem to work
@@ -152,7 +151,7 @@ You gain 62 XP.
 Backtrail punishes your pursuer!
 - order of these msgs is wrong, "Backtrail punishes your pursuer" should be printed before the ogre even receives the damage
 
-trivia msg should appear only above 1000 turns and be logged into msg log
+✅ trivia msg should appear only above 1000 turns and be logged into msg log
 
 swamps should show status in left bottom corner, sometimes they dont?
 

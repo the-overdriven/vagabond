@@ -48,6 +48,11 @@ const copy = code => JSON.parse(JSON.stringify(run(code)))
   run('loadGameFromObject(structuredClone(saved),{isReplayInit:true})')
   assert.deepEqual(copy('ArtifactGeomancy.serialize()'),end,'stone instances survive save/load')
   assert.equal(run('ArtifactGeomancy.serialize().stones.every(s=>map[s.y][s.x]==="boulder")'),true)
+  assert.equal(run('ARTIFACT_ABILITIES.abilities.stonemaker.duration'),10)
+  assert.equal(run('ARTIFACT_ABILITIES.abilities.stone_circle.duration'),12)
+  run('for(let i=0;i<7;i++)enemyTurn()')
+  assert.equal(run('ArtifactGeomancy.serialize().stones.length'),7,
+    'temporary boulders outlast their former 5- and 6-turn lifetimes')
   run('for(let i=0;i<7;i++)enemyTurn()')
   assert.equal(run('ArtifactGeomancy.serialize().stones.length'),0,'expired rocks vanish on world turns')
   assert.equal(run('ArtifactGeomancy.serialize().stones.length===0 && saved.geomancyWorld.stones.every(s=>map[s.y][s.x]===s.underlay)'),true,

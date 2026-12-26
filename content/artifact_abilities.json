@@ -1528,16 +1528,16 @@
     },
     "stonemaker": {
       "name": "Stonemaker",
-      "description": "Summon a temporary boulder in a random legal adjacent tile for five turns.",
-      "duration": 5,
+      "description": "Summon a temporary boulder in a random legal adjacent tile for ten turns.",
+      "duration": 10,
       "cooldown": 300,
       "enabled": true,
       "priceBonus": 325
     },
     "stone_circle": {
       "name": "Stone Circle",
-      "description": "Surround yourself with temporary boulders for six turns, leaving one chosen traversable exit.",
-      "duration": 6,
+      "description": "Surround yourself with temporary boulders for twelve turns, leaving one chosen traversable exit.",
+      "duration": 12,
       "cooldown": 500,
       "enabled": true,
       "priceBonus": 375

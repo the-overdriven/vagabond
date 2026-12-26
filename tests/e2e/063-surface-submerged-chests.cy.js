@@ -184,7 +184,7 @@ describe('Submerged surface treasure', () => {
     })()`))
   })
 
-  it('keeps remembered water chests half-submerged and static outside current sight', () => {
+  it('hides real and disguised chests outside current sight instead of remembering them', () => {
     cy.window().then(win => win.eval(`(() => {
       const previous = {map, groundItems, currentZ, camX, camY, discovered: discovered[20][20]}
       const originalDrawSwimmingCreature = drawSwimmingCreature
@@ -193,7 +193,8 @@ describe('Submerged surface treasure', () => {
       try {
         map = Array.from({length:MAP_H}, () => Array(MAP_W).fill('grass'))
         map[20][20] = 'water'
-        groundItems = [{x: 20, y: 20, kind: 'chest', tier: 2, opened: false}]
+        groundItems = [{x: 20, y: 20, kind: 'chest', tier: 2, opened: false},
+          {x: 20, y: 21, kind: 'chest', tier: 2, opened: false, isMimic: true}]
         currentZ = 0
         camX = 15
         camY = 15
@@ -212,11 +213,11 @@ describe('Submerged surface treasure', () => {
           }
           return originalDrawSwimmingCreature(px, py, draw, visibleFraction)
         }
+        check(!rememberGroundObject(groundItems[0]),'real chest is not remembered outside sight')
+        check(!rememberGroundObject(groundItems[1]),'disguised Mimic is not remembered outside sight')
         drawRememberedScenery(() => false)
-        check(clips.length === 1 && clips[0].terrain === 'water' &&
-          clips[0].fraction === 1 / 2,
-          'remembered water chest uses the standard half-submerged clipping')
-        check(bobCalls === 0, 'remembered chests stay static outside current sight')
+        check(clips.length === 0,'no chest or disguised Mimic is drawn outside current sight')
+        check(bobCalls === 0, 'hidden chests do not bob outside current sight')
       } finally {
         drawSwimmingCreature = originalDrawSwimmingCreature
         submergedChestBobOffset = originalBob

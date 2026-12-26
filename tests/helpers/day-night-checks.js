@@ -212,6 +212,15 @@ async function dayNightChecks() {
     check(landActiveSurfaceFlyer(flyers[1]) && flyers[1].y === 39 && !enemyHasAbility(flyers[1], 'fly'),
       'free neighboring ground lets a perched flyer land')
     check(enemyHasAbility(flyers[2], 'fly'), 'nocturnal bats still fly')
+    check(!enemyHasAbility(flyers[0], 'fly'), 'landed, idle Vulture is grounded at night')
+    flyers[0].aware = true
+    check(enemyHasAbility(flyers[0], 'fly') && enemyCanTraverse(flyers[0], 45, 40),
+      'aggroed Vulture flies again at night, including over water')
+    flyers[0].aware = false
+    check(!enemyHasAbility(flyers[0], 'fly'), 'Vulture settles back to ground after losing aggro')
+    flyers[1].alarmed = true
+    check(enemyHasAbility(flyers[1], 'fly'), 'alarmed Vulture flies again at night')
+    flyers[1].alarmed = false
     turnCount = 2200
     check(enemyHasAbility(flyers[0], 'fly') && flyers[0].abilities.includes('fly'), 'daylight restores use of flight')
 
@@ -268,9 +277,10 @@ async function dayNightChecks() {
 
 async function surfaceNightCatchupChecks() {
   const check = (condition, message) => { if (!condition) throw new Error(message) }
-  const originalTravel = enemyFarWander
+  const originalTravel = enemyFarWander, originalLog = log
   const originalPaint = paintLoading
   try {
+    log = () => {}
     currentZ = 0; currentCave = -1; map = surfaceMap
     player.hp = 1000; player.x = 40; player.y = 40
     replayAnimationsDisabled = true; replayRecording = false
@@ -310,6 +320,7 @@ async function surfaceNightCatchupChecks() {
     await simulateSurfaceFarWanderingResponsive(505)
     check(signature() === expected && surfaceTravelTurn === null, 'responsive catch-up matches synchronous positions and RNG')
   } finally {
+    log = originalLog
     enemyFarWander = originalTravel
     paintLoading = originalPaint
   }
@@ -377,6 +388,11 @@ function checkRememberedGroundUnderCanopy(check) {
     const rngBefore = rngState
     groundItems = [{x, y, kind: 'chest', tier: 2, opened: false}]
     renderScene(performance.now())
+    const chestAfter = ctx.getImageData(px, py, TILE_PX, TILE_PX).data
+    check(chestAfter.every((value, index) => value === before[index]),
+      'chests outside current sight stay hidden in fog')
+    groundItems = [{x, y, kind: 'skeleton', looted: false, level: 0}]
+    renderScene(performance.now())
     const after = ctx.getImageData(px, py, TILE_PX, TILE_PX).data.slice()
     const visual = treeCanopyVisualAt(x, y)
     const sprite = scaledVisualCanvas(resolveVisualImage(visual), visual.scale ?? 1,
@@ -397,8 +413,8 @@ function checkRememberedGroundUnderCanopy(check) {
       } else if (alpha === 0 && changed) clearChanged++
     }
     check(opaque > 0, 'tree has opaque canopy pixels')
-    check(opaqueChanged === 0, 'remembered chest never paints over opaque tree canopy')
-    check(clearChanged > 0, 'remembered chest still shows through gaps in the canopy')
+    check(opaqueChanged === 0, 'remembered ground object never paints over opaque tree canopy')
+    check(clearChanged > 0, 'remembered ground object still shows through gaps in the canopy')
     check(rngState === rngBefore, 'remembered canopy masking consumes no gameplay RNG')
   } finally {
     map[y][x] = original.tile

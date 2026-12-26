@@ -181,8 +181,8 @@ test('bound shields cannot be displaced, and Witch vials coat existing weapons',
 
 test('swamp decoration is seeded, dense and uses grassland dead trees even on pools', async () => {
   await ready()
-  const result = run(`(() => {
-    const before=rngState, trees={swamp:0,swamppool:0},
+  const result = JSON.parse(JSON.stringify(run(`(() => {
+    const before=rngState, trees={swamp:0,swamppool:0}, submerged={swamp:0,swamppool:0},
       previous={swamp:0,swamppool:0},art=[]
     let fungi=0,previousFungi=0
     for(let y=50;y<80;y++)for(let x=50;x<80;x++){
@@ -193,17 +193,20 @@ test('swamp decoration is seeded, dense and uses grassland dead trees even on po
       if(roll<(tile==='swamp' ? 0.52 : 0.38))previous[tile]++
       if(roll>=treeChance+0.18 && roll<treeChance+0.32)previousFungi++
       const scenery=swampSceneryAt(x,y,surfaceMap)
-      if(scenery?.tree){trees[tile]++;art.push(scenery.visual.image)}
+      if(scenery?.tree){trees[tile]++;art.push(scenery.visual.image);
+        if(scenery.submerged)submerged[tile]++}
       if(scenery?.visual.image===RENDER_STYLE.specialTiles.swampFungi.image)fungi++
       if(JSON.stringify(scenery)!==JSON.stringify(swampSceneryAt(x,y,surfaceMap)))
         throw Error('Decoration rerolled on redraw')
     }
     surfaceMap[60][60]='witchhut'
-    return {trees,previous,fungi,previousFungi,art,clear:[[59,60],[61,60],[60,59],[60,61]]
+    return {trees,submerged,previous,fungi,previousFungi,art,clear:[[59,60],[61,60],[60,59],[60,61]]
       .every(([x,y])=>swampSceneryAt(x,y,surfaceMap)===null),
       unchanged:rngState===before}
-  })()`)
+  })()`)))
   assert(result.trees.swamp>100 && result.trees.swamppool>80,'both terrains have dead trees')
+  assert(result.submerged.swamp===0 && result.submerged.swamppool===result.trees.swamppool,
+    'every dead tree on a shallow pool is marked as submerged')
   for (const tile of ['swamp','swamppool'])
     assert(result.trees[tile]/result.previous[tile]>0.65 &&
       result.trees[tile]/result.previous[tile]<0.75,'dead-tree density falls by about 30%')
@@ -212,6 +215,41 @@ test('swamp decoration is seeded, dense and uses grassland dead trees even on po
   assert(result.art.every(image=>/grassland-tree-dead-[123]\.png$/.test(image)))
   assert.equal(result.clear,true,'house approaches have no tree overlay')
   assert.equal(result.unchanged,true,'decoration cannot consume gameplay RNG')
+})
+
+test('swamp pool dead trees clip only their submerged bottom fifth', async () => {
+  await ready()
+  const result = JSON.parse(JSON.stringify(run(`(() => {
+    const oldSwim=drawSwimmingCreature,oldDraw=drawImageVisual
+    const calls=[]
+    try {
+      for(let y=50;y<80;y++)for(let x=50;x<80;x++)surfaceMap[y][x]=(x+y)%2?'swamp':'swamppool'
+      let pool=null,dry=null
+      for(let y=50;y<80&&(!pool||!dry);y++)for(let x=50;x<80;x++){
+        const scenery=swampSceneryAt(x,y,surfaceMap)
+        if(!scenery?.tree)continue
+        if(scenery.submerged&&!pool)pool={x,y,scenery}
+        else if(!scenery.submerged&&surfaceMap[y][x]==='swamp'&&!dry)dry={x,y,scenery}
+        if(pool&&dry)break
+      }
+      if(!pool||!dry)throw Error('swamp sample needs a pool dead tree and a dry-swamp dead tree')
+      let drawCalls=0
+      drawImageVisual=()=>{drawCalls++;return true}
+      drawSwimmingCreature=(px,py,draw,fraction,fullHeight,terrain)=>{
+        calls.push({fraction,fullHeight,pool:terrain[Math.floor(py/TILE_PX)][Math.floor(px/TILE_PX)]})
+        return draw()
+      }
+      const poolDrew=drawSwampPoolTree(pool.x*TILE_PX,pool.y*TILE_PX,pool.scenery.visual,surfaceMap,1)
+      return {poolSubmerged:pool.scenery.submerged===true,drySubmerged:dry.scenery.submerged===true,
+        calls,drawCalls,poolDrew}
+    } finally {drawSwimmingCreature=oldSwim;drawImageVisual=oldDraw}
+  })()`)))
+  assert.equal(result.poolSubmerged,true)
+  assert.equal(result.drySubmerged,false)
+  assert.equal(result.calls.length,1)
+  assert.deepEqual(result.calls[0],{fraction:0.8,fullHeight:false,pool:'swamppool'})
+  assert.equal(result.drawCalls,1)
+  assert.equal(result.poolDrew,true)
 })
 
 test('swamp banks blend as swamp, and pools clip grounded sprites', async () => {

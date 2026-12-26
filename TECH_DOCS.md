@@ -867,13 +867,14 @@ Night limits creature and item visibility, inspection, and selection of bow and
 auto-approach targets. Explored terrain remains on the map in shadow. The
 visible tree canopy layer drawn over surface actors, items and tracks uses the
 same visibility as those objects. Remembered ground objects beneath a tree are
-masked by the canopy's own alpha in tile mode, so trunks and foliage cover the
-remembered chest as they do in live view without brightening explored tiles.
-ASCII rendering has no separate canopy layer. Discovery still uses the ordinary
-eight-tile surface limit and respects the narrowed sight lines. Indoor tower
-rules still apply. The summit and its view of the surface below also use the
-outdoor sight radius. Travel, combat and foraging bonuses and penalties apply
-only at **Z = 0**.
+masked by the canopy's own alpha in tile mode, so trunks and foliage cover them
+as they do in live view without brightening explored tiles. Chests are never
+remembered, so real chests and disguised Mimics both disappear outside current
+sight. ASCII rendering has no separate canopy layer. Discovery still uses the
+ordinary eight-tile surface limit and respects the narrowed sight lines. Indoor
+tower rules still apply. The summit and its view of the surface below also use
+the outdoor sight radius. Travel, combat and foraging bonuses and penalties
+apply only at **Z = 0**.
 
 Turn-consuming actions that leave the player on the same tile still use the same
 presentation pipeline as movement. After enemy and NPC rules resolve, the shared
@@ -1855,16 +1856,19 @@ a visible channel without changing the intervening ground tiles. Their
 **−3 SPD** penalty does not make them deep water or require swimming.
 Swamp ground and pools have distinct dark tile art. Dead trees reuse
 the **grassland dead-tree sprites**, never Ancient Forest tree art, and
-also appear on shallow pools. Reeds and fungi add sparse visual variety;
-fungi cover about 10.5% of eligible swamp and shallow-pool tiles.
-Hero and merchant portraits use five coordinate-selected swamp backdrops
-on swamp ground, shallow pools and the mushroom house. The selection is
-cosmetic and does not advance gameplay RNG.
-Roughly a third of swamp tiles and a quarter of shallow pools display
-a dead tree; the artwork is less crowded around the mushroom house.
-These decorations are coordinate-deterministic and cosmetic: they do not
-change collision, sight or pathfinding, and do not spend gameplay RNG.
-The house surroundings remain clear for its resident and approaches.
+also appear on shallow pools. Dead trees rooted in a shallow pool use the same
+waterline clipping as swimming creatures and submerged ground items, but only
+their bottom fifth is submerged: the upper 80% stays visible, including when
+the canopy is redrawn over an actor. Dry-swamp dead trees remain fully visible.
+Reeds and fungi add sparse visual variety; fungi cover about 10.5% of eligible
+swamp and shallow-pool tiles. Hero and merchant portraits use five
+coordinate-selected swamp backdrops on swamp ground, shallow pools and the
+mushroom house. The selection is cosmetic and does not advance gameplay RNG.
+Roughly a third of swamp tiles and a quarter of shallow pools display a dead
+tree; the artwork is less crowded around the mushroom house. These decorations
+are coordinate-deterministic and cosmetic: they do not change collision, sight
+or pathfinding, and do not spend gameplay RNG. The house surroundings remain
+clear for its resident and approaches.
 One extra dry swamp tile beside the house is reserved for the Witch's
 cauldron, in addition to her own spawn tile. The cauldron is a fixed, blocking
   terrain prop on dry `swamp` ground adjacent to her; it never occupies
@@ -2121,19 +2125,20 @@ Bumping an unlocked closed door opens that one leaf and consumes one player turn
 without moving the player; the next movement action can pass through it.
 Clicking/tapping an **adjacent** intact open wooden or barred prison door closes
 **that leaf** for **one turn** without moving the player. Diagonal adjacency
-counts, but the player cannot close a leaf while standing on it or while a
-monster occupies it. Invalid attempts cost no turn. Closing changes the tile
-back to its ordinary **unlocked** closed state; it never restores a spent
-lock/key, repairs a breached leaf, or closes an open progression gate. Closed
-doors again use their existing collision, sight and projectile rules; FOV
-refreshes immediately. Closing a door stops auto-travel. Opening and closing
-replay as distinct deterministic actions. Humanoid enemies treat unlocked closed
-doors as traversable routes but spend an action opening the encountered leaf
-before moving through it. Non-humanoids do not open them, while ethereal
-traversal retains its existing ability to pass through otherwise blocked
-terrain. Auto-travel routes around closed doors. A direct click or tap on an
-adjacent closed door still opens it without entering its tile. The Ruins terrain
-map stores the door state for save/load and replay.
+counts, but the player cannot close a leaf while standing on it, while a
+monster occupies it, or while any item lies on it. For a two-leaf gate, a
+blocker or item on either leaf prevents closing the gate. Invalid attempts cost
+no turn. Closing changes the tile back to its ordinary **unlocked** closed
+state; it never restores a spent lock/key, repairs a breached leaf, or closes
+an open progression gate. Closed doors again use their existing collision,
+sight and projectile rules; FOV refreshes immediately. Closing a door stops
+auto-travel. Opening and closing replay as distinct deterministic actions.
+Humanoid enemies treat unlocked closed doors as traversable routes but spend an
+action opening the encountered leaf before moving through it. Non-humanoids do
+not open them, while ethereal traversal retains its existing ability to pass
+through otherwise blocked terrain. Auto-travel routes around closed doors. A
+direct click or tap on an adjacent closed door still opens it without entering
+its tile. The Ruins terrain map stores the door state for save/load and replay.
 
 Every Ruins floor now also contains one **two-leaf mandatory progression gate**
 on the route from its entrance to its deeper exit. The gate is selected only
@@ -4158,11 +4163,11 @@ decorative props remain tile-image-only. Discovered static scenery remains visib
 through fog of war, including when browsing with the camera. Decorative props,
 workshops, stoves, abandoned campfires, anvils and old remains are dimmed outside
 current sight. Tile-only ornaments remain tile-only. Remembered fires and torches
-do not emit light or animate. Chests remain visible except on floors where
-disguised creatures can move as chests; there all chests retain live-only
-visibility. Loose loot, fresh corpses and actors remain hidden. Undiscovered tiles
-and other floors are not revealed, and sight and interaction range are unchanged.
-Props are drawn below creatures and items.
+do not emit light or animate. Chests are never remembered: real chests and
+disguised Mimics retain live-only visibility. Loose loot, fresh corpses and
+actors remain hidden. Undiscovered tiles and other floors are not revealed, and
+sight and interaction range are unchanged. Props are drawn below creatures
+and items.
 
 Placement uses a stable hash of world seed, depth and coordinates, without
 consuming gameplay RNG. At eligible corners, webs have an 18% placement chance;
@@ -6234,11 +6239,13 @@ magical summons enter play immediately. Underground members of these species
 remain present at any hour.
 
 Surface flyers other than nocturnal species suspend idle travel at night,
-including roaming and returning home. A grounded flyer may still defend itself
-with legal ground movement. One stranded over unsuitable terrain tries one
-deterministic adjacent landing step. Until it can land safely or dawn arrives,
-it stays in place and retains airborne collision. It keeps its flight ability
-throughout. Giant Bats fly normally at night.
+including roaming and returning home. A flyer that has aggroed on the player
+(aware or Alarmed) keeps its flight at night, including while chasing across
+water or boulders. An idle grounded flyer may still defend itself with legal
+ground movement. One stranded over unsuitable terrain tries one deterministic
+adjacent landing step. Until it can land safely or dawn arrives, it stays in
+place and retains airborne collision. It keeps its flight ability throughout.
+Giant Bats fly normally at night.
 
 Surface catch-up evaluates travel and sleep using the historical turn of each
 step. On landing back on the surface, dormant and active nocturnal creatures
@@ -6674,17 +6681,19 @@ and sanctuary restrictions. Each request filters current occupancy and the
 traveler's position while preserving candidate order and RNG. Humanoids retain
 live scans because they can open doors. These caches exist only for one catch-up
 operation; only turns beyond the world-size cap are skipped. Long returns to the
-surface show a synchronization title, a separate progress line and a
-"Did you know?" trivia line chosen from `TRIVIA.md`, and let the browser paint
-between batches of travelers. The trivia choice is presentation-only and
-consumes no gameplay RNG. Movement and other input remain blocked until the
-capped catch-up turns finish, including returns by Homecoming or resurrection.
-The inspection action
-returns that completion to its caller and closes its replay RNG scope only after
-synchronization finishes. Batch timing only controls presentation: traveler
-order, RNG, tracks and final positions match uninterrupted simulation. Replay
-resolves the same work within the returning action. Pathfinding reuses temporary
-search storage without adding saved state.
+surface show a synchronization title, a separate progress line and, once the
+global turn count is at least **1000**, a "Did you know?" trivia line chosen
+from `TRIVIA.md`, and let the browser paint between batches of travelers. The
+same trivia line is logged to the message log as `Did you know? <line>`; below
+1000 turns neither the overlay trivia nor its log entry appears. The trivia
+choice is presentation-only and consumes no gameplay RNG. Movement and other
+input remain blocked until the capped catch-up turns finish, including returns
+by Homecoming or resurrection. The inspection action returns that completion
+to its caller and closes its replay RNG scope only after synchronization
+finishes. Batch timing only controls presentation: traveler order, RNG, tracks
+and final positions match uninterrupted simulation. Replay resolves the same
+work within the returning action. Pathfinding reuses temporary search storage
+without adding saved state.
 
 Invisibility prevents ordinary detection, pursuit, and attacks. A surviving
 enemy hit by an invisible player reacts once instead of wandering on that turn
@@ -8384,8 +8393,8 @@ Resonance becomes eligible alongside its first usable active Geomancy power.
 | Aftershock | **Passive.** A damaging targeted area spell leaves cracks in its exact affected tiles. After **one intervening world turn**, each current occupant, including the player, takes **floor(0.5 × a fresh damage roll)**. The spell's original victims need not remain. Shockwaves never trigger further shocks or Grounding. | 200g |
 | Lodestone | Signals when an actual unexcavated treasure lies within Chebyshev distance **3** on the same Z and map. Eligible sources are placed buried gear/artifacts and the buried treasure-map casket; hypothetical rewards from random sand digging do not count. No direction or exact tile is revealed. The signal changes only when proximity changes, not on every frame. | 200g |
 | Resonance | After an active Geomancy power successfully starts its cooldown, reduce the remaining cooldown of **each other** Geomancy power by `20 + floor(effective DEF / 2)` world turns, down to zero. Its own new cooldown stays intact. The reduction occurs once per successful activation, regardless of duplicate trinkets. | 100g |
-| Stonemaker | **Active (300-turn cooldown).** Raises one temporary boulder in a random eligible adjacent tile for **5 turns**; no target selection. If no safe tile exists, activation fails without a turn or cooldown. | 325g |
-| Stone Circle | **Active.** Places temporary boulders for **6 turns** around the player, retaining exactly one explicitly chosen passable adjacent exit. Existing walls and boulders may form part of the ring. If any required placement is occupied or unsafe, the direction is not available. | 375g |
+| Stonemaker | **Active (300-turn cooldown).** Raises one temporary boulder in a random eligible adjacent tile for **10 turns**; no target selection. If no safe tile exists, activation fails without a turn or cooldown. | 325g |
+| Stone Circle | **Active.** Places temporary boulders for **12 turns** around the player, retaining exactly one explicitly chosen passable adjacent exit. Existing walls and boulders may form part of the ring. If any required placement is occupied or unsafe, the direction is not available. | 375g |
 | Stonepress | **Active.** Choose a direction containing an adjacent boulder. Drive it up to **4 cells** along that direction. A direct collision inflicts **10–20 damage**; a victim trapped against an obstacle takes another **20–30 damage**. Each creature takes the direct impact damage at most once per activation. The boulder stays in the last legal cell. | 400g |
 | Petrify | **Passive.** Every damaging direct hit with an equipped melee weapon has a **10%** chance to turn the surviving target, including a boss, into an invulnerable and inactive stone statue for **15 world turns**. Statue occupancy remains unchanged; no forced movement, damage, telegraphed attacks or DOT damage resolves on it. Sprite (or ASCII glyph) becomes gray. This status is independent of Petrifying Strike and Petrifying Gaze. | 600g |
 | Grounding | **Active.** Arms the player's next direct damaging hit against an enemy. That individual permanently loses one randomly selected active ability from the eligible catalog, or the charge is consumed with no effect if none remains. Melee, arrows, direct spells, Stonepress and Cragbowl can discharge it; poison, damage-over-time, delayed runes and Aftershock cannot. A 500-turn cooldown begins when armed, and one prepared charge cannot be stacked. | 475g |
@@ -10404,10 +10413,9 @@ deep `water` (lakes and seas) at a constant rate, including while drowning.
 Its vertical bob moves **downward from the usual sprite position, never above
 it**, so the fixed water clip cannot cut off the top of the head. River tiles
 retain their half-submerged clipping but **do not bob**. Clipping and the
-waterline stay anchored to the tile. Remembered chests outside current sight
-keep the same water clip and remain static and dimmed, instead of appearing
-to rest on top of the water. Other remembered ground objects also use that
-clip on water. Land actors, ASCII sprites, and game positions stay still;
+waterline stay anchored to the tile. Chests are never shown outside current
+sight. Other remembered ground objects use the same water clip on water. Land
+actors, ASCII sprites, and game positions stay still;
 movement is only visual: loot coordinates, swimming turns, RNG, pickup, save,
 and replay rules are unchanged. They are created at world generation and
 persist with the normal ground item save/replay state.
@@ -10478,7 +10486,8 @@ movement into a one-tile passage does not change walkable terrain or sever
 connectivity. A failed shift requires a blocked, unsafe, occupied or visible
 destination; only successful shifts change the position. No animation, detection
 message, tooltip, or new map-memory marker exposes the movement. The terrain
-remains explored, but its former chest sprite is not remembered there.
+remains explored, and no chest sprite is ever remembered: neither the old nor
+the new disguised position shows a chest outside current sight.
 
 Each Mimic chest stores its ID, original chest loot, position, unseen counter,
 per-episode roll flag and episode index in the ordinary chest save/replay
@@ -12025,13 +12034,25 @@ hunt keeps its edge-biome selection and difficulty, and its opening names the
 quarry as “<monster name>, they call it.” Monster names retain their exact
 configured spelling and capitalization.
 
-Individual hunts credit only the designated enemy ID; group hunts require all designated targets. Loading never infers a kill or retargets a quest. Quest progress is persisted in the save data. Completed objectives become ready
-for turn-in, and turning in a quest grants the configured reward and marks the
+Individual hunts credit only the designated enemy ID; group hunts require all
+designated targets. Loading never infers a kill or retargets a quest. Quest
+progress is persisted in the save data. Completed objectives become ready for
+turn-in, and turning in a quest grants the configured reward and marks the
 quest completed. Hunter delivery candidates must be actual named, nonstackable
 recoverable items in surface thief bags; artifacts must already be identified.
 Unopened loot containers cannot supply a delivery target. The exact item is
-tagged for the quest, and dialogue uses its name instead of the former "the lost
-item" fallback.
+tagged for the quest, and dialogue uses its name instead of the former "the
+lost item" fallback.
+
+Turning in any quest first logs the Hunter's completion comment about its
+actual subject: the investigated landmark, the named individual killed, the
+number and species of a group kill, the recovered or returned item, or the rare
+quarry. On the first quest's turn-in through the conversation, that comment is
+shown alone in the dialogue with only a Continue choice and no Goodbye button.
+Choosing Continue then displays the Tracking lesson and restores the normal
+conversation choices. The message log still records the completion comment and
+lesson in order. Other follow-up dialogue also appears after the completion
+comment.
 
 Completing the first quest also teaches **Tracking**, once per character, using
 the Hunter's craft-teaching dialogue. The character sheet then shows

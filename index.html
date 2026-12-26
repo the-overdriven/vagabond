@@ -2181,6 +2181,7 @@
     if (leaves.some(leaf =>
       (leaf.x === player.x && leaf.y === player.y) ||
       ArtifactCraftwork.weaponAt(leaf.x,leaf.y) ||
+      groundItems.some(g => onCurrentLevel(g) && g.x === leaf.x && g.y === leaf.y) ||
       enemies.some(e => e.alive && presentOnCurrentLevel(e) && e.x === leaf.x && e.y === leaf.y) ||
       (currentZ === 0 && npcs.some(n => n.x === leaf.x && n.y === leaf.y)))) return false
     for (const leaf of leaves) map[leaf.y][leaf.x] = closedTile
@@ -5974,12 +5975,19 @@
   }
 
   function hunterCompletionFlavor(q) {
-    if (q.type === 'investigate_area') return `Old Hunter says: You investigated the area. Good. I can put that worry to rest.`
+    if (q.type === 'investigate_area') {
+      const place = q.targetLabel || 'the area'
+      return `Old Hunter says: You investigated ${place}${q.targetLabel ? ` ${hunterLocationPhrase(q)}` : ''}. Good. I can put that worry to rest.`
+    }
     if (q.type === 'rare_hunt') return `Old Hunter says: So it truly was a ${q.targetName}. Few hunters could have found that trail, fewer still could have followed it to the end.`
-    if (q.type === 'kill_specific') return `Old Hunter says: You dealt with that particular beast. Good. I can finally sleep easier.`
-    if (q.type === 'kill_group') return `Old Hunter says: You thinned their numbers. The wilds should be quieter now. Thank you.`
-    if (q.type === 'recover_item') return `Old Hunter says: You brought my ${q.targetItemName} back. I thought I would never see it again. Thank you.`
-    return `Old Hunter says: You returned the lost ${q.targetItemName}. I am grateful. Thank you.`
+    if (q.type === 'kill_specific') return q.targetName
+      ? `Old Hunter says: You dealt with that particular ${q.targetName}. Good. I can finally sleep easier.`
+      : `Old Hunter says: You dealt with that particular beast. Good. I can finally sleep easier.`
+    if (q.type === 'kill_group') return q.targetBaseName && q.required
+      ? `Old Hunter says: You brought down ${q.required} ${speciesPlural(q.targetBaseName, q.required)}. The wilds should be quieter now. Thank you.`
+      : `Old Hunter says: You thinned their numbers. The wilds should be quieter now. Thank you.`
+    if (q.type === 'recover_item') return `Old Hunter says: You brought my ${q.targetItemName || 'item'} back. I thought I would never see it again. Thank you.`
+    return `Old Hunter says: You returned the lost ${q.targetItemName || 'item'}. I am grateful. Thank you.`
   }
 
   function removeHunterQuestItem(q) {
@@ -6036,20 +6044,30 @@
     if (hunterQuestReadyToTurnIn(oldHunterQuest)) {
       const q = oldHunterQuest
       removeHunterQuestItem(q)
+      // Comment on the quest's actual subject before the teaching or reward dialogue.
+      const completionLine = hunterCompletionFlavor(q)
+      log(completionLine, 'info')
+      let followUpLine = null
       if (q.type === 'rare_hunt') {
-        log(hunterCompletionFlavor(q), 'info')
         gainXp(q.rewardXp || 400)
         addInventoryItem('echoBlightHorn')
         log('The Old Hunter gives you the Echo-Blight Horn.', 'loot')
       } else {
         if (!player.trackingLearned) {
-          log("Old Hunter says: Slaying what stands before you is a simple matter. Tracking its shadow is the true hunt. Keep your eyes to the earth. Bent grass, broken mud, scattered leaves. The wilds speak to those who know how to listen. You aided my cause. In return, I'll teach you my craft.", 'info')
+          followUpLine = "Old Hunter says: Slaying what stands before you is a simple matter. Tracking its shadow is the true hunt. Keep your eyes to the earth. Bent grass, broken mud, scattered leaves. The wilds speak to those who know how to listen. You aided my cause. In return, I'll teach you my craft."
+          log(followUpLine, 'info')
           player.trackingLearned = true
           log('You learned Tracking.', 'good')
         }
         gainXp(q.rewardXp || 100)
       }
       oldHunterQuest = {...q, state: 'completed'}
+      if (followUpLine && npcMenuOpen && npcMenuNpc?.name === 'Old Hunter') {
+        const prefix = 'Old Hunter says: '
+        npcPendingDialogue = {npc: 'Old Hunter', lines: [followUpLine.slice(prefix.length)]}
+        document.getElementById('npcSpeech').textContent =
+          completionLine.startsWith(prefix) ? completionLine.slice(prefix.length) : completionLine
+      }
       playLootSound('questComplete')
       WanderingTravellers.gainReputation()
       updateHud()
@@ -9785,7 +9803,7 @@
     elapsedTurns = Math.min(elapsedTurns, surfaceCatchupTurnCap())
     clearAutoPath()
     pendingMove = null
-    const trivia = loadingTriviaLine()
+    const trivia = surfaceCatchupTrivia()
     setLoading('Synchronizing the surface…', {progress: `0/${elapsedTurns}`, trivia})
     const steps = surfaceCatchupSteps(elapsedTurns)
     try {
@@ -10184,8 +10202,10 @@
   }
 
   function surfaceFlightPaused(e, atTurn = surfaceTravelTurn ?? turnCount) {
+    // Idle surface flyers roost at night; a flyer that has aggroed keeps flying.
     return isSurfaceEnemy(e) && worldIsNight(atTurn) && !isNightCreature(e) &&
-      e.abilities?.includes('fly') && !e.groundingLostAbilities?.includes('fly')
+      e.abilities?.includes('fly') && !e.groundingLostAbilities?.includes('fly') &&
+      !e.aware && !e.alarmed
   }
 
   function canStandAfterLanding(x, y) {
@@ -12652,6 +12672,8 @@
   let npcEscortOfferDirection = null, npcEscortThanking = false
   // Session-only: the Empty Nets offer appears after Talk in this conversation.
   let npcFishermanTalked = false
+  // Session-only: remaining turn-in dialogue lines shown one Continue at a time.
+  let npcPendingDialogue = null
   let raceOpen = true // block play input from startup through character creation
   let worldGenerating = false
   let reusingWorldAfterPermadeath = false
@@ -12663,6 +12685,7 @@
   }
 
   function npcMenuOptions(npc) {
+    if (npcPendingDialogue?.npc === npc.name) return [{id:'continueDialogue',label:'Continue'}]
     if (npc.traveller) {
       if (npcEscortThanking) return []
       const options = [{id:"greet",label:"Greet"},{id:"news",label:"Share news"},{id:"trade",label:"Trade"}]
@@ -12729,6 +12752,7 @@
   function closeNpcMenu() {
     npcNewsContext = ""
     npcFishermanTalked = false
+    npcPendingDialogue = null
     NpcDialogue.cancel()
     if (!npcMenuOpen) return
     npcMenuOpen = false
@@ -12743,6 +12767,7 @@
   function renderNpcMenu() {
     if (!npcMenuOpen || !npcMenuNpc) return
     const npc = npcMenuNpc
+    document.getElementById('btnNpcGoodbye').hidden = npcPendingDialogue?.npc === npc.name
     document.getElementById('npcPanel').dataset.npc = npc.name
     document.getElementById('npcName').textContent = npc.name
     const portrait = document.getElementById('npcPortrait')
@@ -12835,6 +12860,7 @@
     npcMenuNpc = npc
     npcMenuOpen = true
     npcFishermanTalked = false
+    npcPendingDialogue = null
     npcEscortThanking = !!thanks
     document.getElementById('btnNpcClose').hidden = !!thanks
     npcEscortOfferDirection = thanks ? null : WanderingTravellers.escortOffer(npc)
@@ -13196,6 +13222,10 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (!option) return
     NpcDialogue.cancel()
     document.querySelector("#npcChoices .npc-question-form")?.remove()
+    if (action === 'continueDialogue') {
+      advanceNpcPendingDialogue(npc)
+      return
+    }
     if (action === "ask") { showNpcQuestion(npc); return }
     npcNewsContext = ""
     if (action === 'news') { shareNpcNews(npc); return }
@@ -13235,6 +13265,18 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     renderNpcMenu()
     positionNpcMenu()
     document.querySelector('#npcChoices button')?.focus()
+  }
+
+  function advanceNpcPendingDialogue(npc) {
+    const pending = npcPendingDialogue
+    if (!pending || pending.npc !== npc.name) return false
+    const next = pending.lines.shift()
+    if (next !== undefined) document.getElementById('npcSpeech').textContent = next
+    if (!pending.lines.length) npcPendingDialogue = null
+    renderNpcMenu()
+    positionNpcMenu()
+    document.querySelector('#npcChoices button')?.focus()
+    return true
   }
 
   const WITCH_LINES = Object.freeze({
@@ -13478,9 +13520,14 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (npcMenuOpen) positionNpcMenu()
   })
   function loadingTriviaLine() {
-    if (!LOADING_TRIVIA.length) return ''
+    if (turnCount < 1000 || !LOADING_TRIVIA.length) return ''
     // Presentation-only choice; never consume the seeded gameplay RNG here.
     return LOADING_TRIVIA[Math.floor(Math.random() * LOADING_TRIVIA.length)]
+  }
+  function surfaceCatchupTrivia() {
+    const trivia = loadingTriviaLine()
+    if (trivia) log(`Did you know? ${trivia}`, 'info')
+    return trivia
   }
   function setLoading(message, {progress = null, trivia = null} = {}) {
     const overlay = document.getElementById('loadingOverlay')
@@ -17154,8 +17201,9 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const style = roll < treeChance ? RENDER_STYLE.specialTiles.swampDeadTree :
       roll < treeChance + 0.18 ? RENDER_STYLE.specialTiles.swampReeds :
       roll < treeChance + 0.285 ? RENDER_STYLE.specialTiles.swampFungi : null
-    return style ? {visual:coordinateVisualVariant(style, x, y, 73),
-      tree:style === RENDER_STYLE.specialTiles.swampDeadTree} : null
+    const tree = style === RENDER_STYLE.specialTiles.swampDeadTree
+    return style ? {visual:coordinateVisualVariant(style, x, y, 73), tree,
+      submerged:tree && tile === 'swamppool'} : null
   }
 
   // The tower's outside surface uses the same canopy as ordinary surface play,
@@ -17182,7 +17230,18 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const px = Math.round((mx - camX) * TILE_PX)
     const py = Math.round((my - camY) * TILE_PX)
     if (px < -TILE_PX || py < -TILE_PX || px > canvas.width || py > canvas.height) return false
+    if (currentZ === 0 && map?.[my]?.[mx] === 'swamppool')
+      return drawSwampPoolTree(px, py, visual, map, alpha, monochrome)
     return drawImageVisual(px, py, visual, alpha, monochrome)
+  }
+
+  // A dead tree in a shallow pool keeps most of its height; only the bottom fifth is submerged.
+  function drawSwampPoolTree(px, py, visual, terrain, alpha, monochrome = false) {
+    let drew = false
+    drawSwimmingCreature(px, py, () => {
+      drew = drawImageVisual(px, py, visual, alpha, monochrome)
+    }, 0.8, false, terrain)
+    return drew
   }
 
   // Pure presentation state: hovering a visible ground actor lets the cursor
@@ -18951,12 +19010,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   const rememberedGroundKinds = new Set(['campfire','dwarvenstove','skeleton',
     'dwarvenremains','explorerremains','anvil','ruinprop'])
   function rememberGroundObject(g) {
-    // Ordinary underground chests can move while disguised. Do not expose
-    // their live positions or distinguish them by their hidden mimic flag.
-    return rememberedGroundKinds.has(g.kind) ||
-      (g.kind === 'chest' && !g.opened && !(currentLevelKind() === 'chain' &&
-        (currentZ === -1 || (currentZ <= -3 &&
-          currentZ >= -(3+dungeonPackageLevels('dwarvenRuins').length)))))
+    // Chests, including disguised Mimics, always keep live-only visibility.
+    return rememberedGroundKinds.has(g.kind)
   }
 
   let rememberedCanopyBaseCanvas = null, rememberedCanopyBaseCtx = null
@@ -19217,7 +19272,11 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
                 ctx.fillRect(px, py, TILE_PX, TILE_PX)
                 drew = true
               }
-              if (!hasBeastTrack) drawImageVisual(px, py, overlayVisual)
+              if (!hasBeastTrack) {
+                if (swampScenery?.submerged)
+                  drawSwampPoolTree(px, py, overlayVisual, terrainSource)
+                else drawImageVisual(px, py, overlayVisual)
+              }
             } else {
               const playerBehindAncientTree = !vision && tileKey === 'ancientForest' &&
                 Math.abs(viewPlayerX - mx) < 0.5 && Math.abs(viewPlayerY - my) < 0.5
@@ -22077,7 +22136,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       ] : []),
       ['⚔️ Hit DMG vs 0 DEF', `${damageRange.min}–${damageRange.max}`],
       // ['🎚️ Level', player.lvl],
-      ['✨ XP to Next Level', player.xp + ' / ' + xpToNext(player.lvl)],
+      ['✨ XP', player.xp + ' / ' + xpToNext(player.lvl)],
       ['📈 XP Bonus', Math.round((xpMultiplier() - 1) * 100) + '%'],
       ['🤝 Reputation', WanderingTravellers.reputationPoints()],
       ['🤺 Character GRACE', '+' + playerGraceBonus()],

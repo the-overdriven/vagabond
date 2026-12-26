@@ -595,6 +595,11 @@ describe('Non-gear item catalog', () => {
           throw Error('other supplies still appear below the Life Potion')
         setInvTab('all')
       })()`))
+      cy.get('#statGrid .lbl').then($labels => {
+        const labels=[...$labels].map(label=>label.textContent)
+        expect(labels,'the character sheet labels the current XP bar simply as XP').to.include('✨ XP')
+        expect(labels).not.to.include('✨ XP to Next Level')
+      })
       cy.get('#invList .invitem').contains('Potato').parent().find('button').should('have.text', 'Drop')
       cy.get('#invList .invitem').contains('Scroll of Identification').parent().find('button').should('have.text', 'Drop')
       cy.get('#invList .invitem').contains('Amber').parent().find('button').should('have.text', 'Drop')

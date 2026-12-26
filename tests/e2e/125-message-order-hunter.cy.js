@@ -76,7 +76,68 @@ describe('Damage, healing, and equipped Hunter quest messages', () => {
         interactOldHunter()
         check(oldHunterQuest.state==='completed'&&!player.inventory.some(i=>i.hunterQuestId==='hunter_test'),'normal unequipped hand-in still works')
         check(player.inventory.some(i=>i.name==='Dagger'&&!i.hunterQuestId),'same-name spare is preserved')
+        const commentIndex=messages.findIndex(text=>text.startsWith('Old Hunter says: You brought my Dagger back.'))
+        const lessonIndex=messages.findIndex(text=>text.startsWith('Old Hunter says: Slaying what stands before you'))
+        check(commentIndex>=0&&lessonIndex>commentIndex,
+          'delivering a recovered item comments on it before the Tracking lesson')
+        const flavors=[
+          [{type:'kill_specific',targetName:'Tough Wolf'},'Tough Wolf'],
+          [{type:'kill_group',targetBaseName:'Wolf',required:3},'3 Wolves'],
+          [{type:'investigate_area',targetLabel:'a cave entrance',targetX:50,targetY:40},'a cave entrance'],
+          [{type:'deliver_item',targetItemName:'Iron Sword'},'Iron Sword'],
+          [{type:'recover_item',targetItemName:'Dagger'},'Dagger'],
+          [{type:'rare_hunt',targetName:'Owlbear'},'Owlbear']
+        ]
+        for(const [quest,subject] of flavors)
+          check(hunterCompletionFlavor(quest).includes(subject),'completion comment mentions '+subject)
       } finally {log=oldLog}
     })()`))
+  })
+  it('shows the completion comment alone with Continue before the Tracking lesson', () => {
+    beginMessageGame()
+    cy.window().then(win=>win.eval(`(() => {
+      const check=(ok,msg)=>{if(!ok)throw Error(msg)}
+      replayRecording=false;replayPlaying=false;replayAnimationsDisabled=true
+      enemies=[];occupied.clear()
+      const hunter=npcs.find(n=>n.name==='Old Hunter')
+      check(!!hunter,'Old Hunter exists')
+      player.x=hunter.x+1;player.y=hunter.y;player.trackingLearned=false;player.inventory=[]
+      const oldTile=map[player.y][player.x];map[player.y][player.x]='grass'
+      const beforeXp=player.totalXpEarned
+      oldHunterQuest={id:'hunter_stage',type:'investigate_area',state:'ready',
+        targetLabel:'a cave entrance',targetX:hunter.x,targetY:hunter.y,rewardXp:100}
+      check(openNpcMenu(hunter),'hunter menu opens')
+      const actions=()=>[...document.querySelectorAll('#npcChoices button')].map(button=>button.dataset.action)
+      const quest=[...document.querySelectorAll('#npcChoices button')].find(button=>button.dataset.action==='quest')
+      check(quest?.textContent.includes('Claim hunting reward'),'claim choice offered')
+      quest.click()
+      const first=document.getElementById('npcSpeech').textContent
+      const afterClaim=actions()
+      const goodbye=document.getElementById('btnNpcGoodbye')
+      const stateAfterClaim={completed:oldHunterQuest.state,tracking:player.trackingLearned,
+        earnedXp:player.totalXpEarned-beforeXp}
+      const goodbyeHidden=goodbye.hidden
+      check(document.querySelectorAll('#npcChoices [data-action="continueDialogue"]').length===1,
+        'the Continue choice is shown once')
+      document.querySelector('#npcChoices [data-action="continueDialogue"]').click()
+      const second=document.getElementById('npcSpeech').textContent
+      const afterContinue=actions(),goodbyeAfter=goodbye.hidden
+      map[player.y][player.x]=oldTile;closeNpcMenu()
+      return {first,afterClaim,goodbyeHidden,stateAfterClaim,second,afterContinue,goodbyeAfter}
+    })()`)).then(result=>{
+      expect(result.first).to.equal('You investigated a cave entrance nearby. Good. I can put that worry to rest.')
+      expect(result.afterClaim).to.deep.equal(['continueDialogue'])
+      expect(result.goodbyeHidden,'only Continue is shown while the comment is pending').to.equal(true)
+      expect(result.stateAfterClaim.completed).to.equal('completed')
+      expect(result.stateAfterClaim.tracking).to.equal(true)
+      expect(result.stateAfterClaim.earnedXp).to.be.greaterThan(0)
+      expect(result.second).to.contain('Slaying what stands before you')
+      expect(result.second).to.contain("I'll teach you my craft.")
+      expect(result.second).not.to.contain('You investigated a cave entrance')
+      expect(result.afterContinue).to.include('talk')
+      expect(result.afterContinue).to.include('quest')
+      expect(result.afterContinue).not.to.include('continueDialogue')
+      expect(result.goodbyeAfter,'Goodbye returns after the follow-up').to.equal(false)
+    })
   })
 })
