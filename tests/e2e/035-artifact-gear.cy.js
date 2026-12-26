@@ -252,10 +252,21 @@ describe('Gear bases on procedural artifacts', () => {
       player.inventory=[feather,flint,{kind:'artifact',artifactSlot:'weapon',identified:false},createItem('amber')]
       setInvTab('artifact')
       check(filterVisibleInventory().length===3,'artifacts tab includes unidentified gear and trinkets')
-      setInvTab('weapon')
-      check(filterVisibleInventory().length===1,'artifact weapon also appears under weapons')
       setInvTab('other')
       check(filterVisibleInventory().length===1,'other excludes artifacts')
+      const oldestStrongUnknown={kind:'artifact',artifactSlot:'weapon',noun:'Sword',base:'Sword',
+        identified:false,atk:1,grace:1,tier:5,bonuses:{atk:30}}
+      const knownArtifact={kind:'artifact',artifactSlot:'weapon',noun:'Mace',base:'Mace',
+        name:'Mace of Tests',identified:true,atk:5,grace:1,tier:3,bonuses:{atk:5}}
+      const plainHigh={kind:'weapon',name:'Plain Sword',base:'Sword',atk:9,grace:4,tier:5}
+      const plainLow={kind:'weapon',name:'Plain Dagger',base:'Dagger',atk:2,grace:5,tier:1}
+      const newestWeakUnknown={kind:'artifact',artifactSlot:'weapon',noun:'Dagger',base:'Dagger',
+        identified:false,atk:1,grace:1,tier:1,bonuses:{}}
+      player.inventory=[oldestStrongUnknown,plainLow,knownArtifact,plainHigh,newestWeakUnknown]
+      setInvTab('weapon')
+      check(JSON.stringify(filterVisibleInventory().map(entry=>artifactDisplayName(entry.it)))===
+        JSON.stringify(['Unidentified Dagger','Unidentified Sword','Plain Sword','Mace of Tests','Plain Dagger']),
+        'newest unidentified gear leads; hidden power never orders it, and other gear keeps the power sort')
       setInvTab('all')
     })()`))
   })

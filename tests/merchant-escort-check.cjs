@@ -257,6 +257,8 @@ const {run, context} = require('./helpers/node-game-runtime.cjs')
     const speech = document.getElementById('npcSpeech').textContent
     checkEscort(npcMenuOpen && speech.includes('Thank you for seeing me safely through') && !speech.includes('reputation'),
       'queued dialogue opens automatically with the merchant’s thanks')
+    checkEscort(speech.includes('I will tell the others what you did for me.') && !speech.includes('other travellers'),
+      'the reputation thanks refers to the others, not the other travellers')
     checkEscort(escortLogs.filter(line => line === 'You received 1 reputation.').length === 1,
       'reputation appears once in its own system message')
     checkEscort(WanderingTravellers.hasEscortThanks(), 'thanks remains pending until Goodbye')

@@ -596,7 +596,7 @@ const WanderingTravellers = (() => {
     escort = null
     const reward = givesGold ? `${gold} gold` : '1 reputation'
     const speech = givesGold ? 'Thank you for seeing me safely through. Here, for your trouble.' :
-      'Thank you for seeing me safely through. I will tell the other travellers what you did for me.'
+      'Thank you for seeing me safely through. I will tell the others what you did for me.'
     log(`You complete the escort for ${n.name}.`, 'good')
     log(`${n.name} says: ${speech}`, 'info')
     log(`You received ${reward}.`, 'good')

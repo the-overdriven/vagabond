@@ -44,8 +44,12 @@ describe('Normal-death remains map markers', () => {
         player.x = spawnPoint.x + 4
         player.y = spawnPoint.y + 4
         player.inventory = [{kind:'fish',name:'Fish'}]
+        toggleInv(true)
+        if (!invOpen) throw Error('inventory should be open before death')
         die()
       `)
+      expect(win.eval('invOpen')).to.equal(false)
+      expect(win.eval("document.getElementById('invOverlay').classList.contains('show')")).to.equal(false)
       expect(win.eval('player.deaths')).to.equal(1)
       expect(win.eval("groundItems.filter(g => g.kind === 'playerremains')")).to.have.length(1)
       let samples = redrawBothMaps(win)
@@ -73,6 +77,37 @@ describe('Normal-death remains map markers', () => {
       expect(win.eval("groundItems.filter(g => g.kind === 'playerremains')")).to.have.length(0)
       expect(redrawBothMaps(win)).to.have.length(0)
       expect(win.eval("player.inventory.some(i => i.name === 'Fish')")).to.equal(true)
+      win.eval(`
+        (() => {
+          const originalRng = rng, arrows = count => createItem('arrows', {count})
+          try {
+            rng = () => 0
+            player.inventory = [arrows(10)]
+            const smallest = createNormalDeathRemains(false)
+            if (smallest.item.count !== 1 || player.inventory[0].count !== 9)
+              throw Error('the smallest death drop takes one unit from a stack')
+            let calls = 0
+            rng = () => { calls++; return calls === 1 ? 0 : 0.999999 }
+            player.inventory = [arrows(10)]
+            const largest = createNormalDeathRemains(false)
+            if (largest.item.count !== 5 || player.inventory[0].count !== 5)
+              throw Error('the largest death drop takes half of a ten-arrow stack')
+            if (calls !== 2) throw Error('death stack drop uses exactly one additional RNG draw')
+            let oddCalls = 0
+            rng = () => { oddCalls++; return oddCalls === 1 ? 0 : 0.999999 }
+            player.inventory = [arrows(5)]
+            const odd = createNormalDeathRemains(false)
+            if (odd.item.count !== 2 || player.inventory[0].count !== 3)
+              throw Error('a five-arrow stack drops at most half, rounded down')
+            let nonArrowCalls = 0
+            rng = () => { nonArrowCalls++; return 0.999999 }
+            player.inventory = [createItem('herb', {count: 4})]
+            const herbs = createNormalDeathRemains(false)
+            if (herbs.item.count !== 1 || player.inventory[0].count !== 3 || nonArrowCalls !== 1)
+              throw Error('non-arrow stacks still drop one unit without an extra RNG draw')
+          } finally { rng = originalRng }
+        })()
+      `)
     })
   })
 

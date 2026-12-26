@@ -597,6 +597,12 @@ describe('Exact current-save state restoration', () => {
         const a=single.getBoundingClientRect(),b=batch.getBoundingClientRect()
         check(Math.abs(a.top-b.top)<2&&a.right<=b.left&&b.right<=sheet.right,
           'both brewing choices fit side by side on mobile')
+        const mobileSingleIcon=single.querySelector('.npc-service-icon-slot')
+        const mobileBatchIcon=batch.querySelector('.npc-service-icon-slot')
+        check(mobileSingleIcon.textContent==='🧪'&&mobileBatchIcon.textContent==='🧪🧪🧪'&&
+          mobileBatchIcon.getBoundingClientRect().right<=b.right&&
+          mobileBatchIcon.getBoundingClientRect().width<mobileSingleIcon.getBoundingClientRect().width*3,
+          'mobile batch brewing shows three compact potion emojis inside its choice')
         check(document.getElementById('npcSpeech').textContent.includes('Take this healing herb'),
           'gift greeting is visible before selecting a topic')
         selectNpcMenuOption('gossip')
@@ -643,6 +649,16 @@ describe('Exact current-save state restoration', () => {
       const a=single.getBoundingClientRect(),b=batch.getBoundingClientRect()
       check(single.parentElement===batch.parentElement&&Math.abs(a.top-b.top)<2&&a.right<=b.left,
         'brewing actions appear side by side')
+      const singleBrewIcon=single.querySelector('.npc-service-icon-slot')
+      const batchBrewIcon=batch.querySelector('.npc-service-icon-slot')
+      const singleBrewWidth=singleBrewIcon.getBoundingClientRect().width
+      const batchBrewWidth=batchBrewIcon.getBoundingClientRect().width
+      check(singleBrewIcon.textContent==='🧪'&&batchBrewIcon.textContent==='🧪🧪🧪'&&
+        batchBrewIcon.classList.contains('npc-service-icon-slot-batch')&&
+        parseFloat(getComputedStyle(batchBrewIcon).letterSpacing)<0&&
+        batchBrewWidth>singleBrewWidth&&batchBrewWidth<singleBrewWidth*3&&
+        batchBrewIcon.getBoundingClientRect().right<=b.right,
+        'batch brewing shows three tightly combined potion emojis instead of one')
       const mushroom=button('purifyMushrooms').querySelector('.npc-service-icon-slot')
       const potion=button('buyPotion').querySelector('.npc-service-icon-slot')
       const icon=potion.querySelector('img')

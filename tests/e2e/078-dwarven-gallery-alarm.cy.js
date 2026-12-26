@@ -21,9 +21,10 @@ describe('Dwarven crossfire gallery entrance alarm', () => {
         ['gallery0','gallery1'].includes(e.dungeonRole))
       check(guards.length===10,'both galleries contain their expected shooters')
       const oldEnemyTurn=enemyTurn,oldNpcTurn=npcTurn,oldLog=log
-      let beforeAI=false,alarms=0
+      let beforeAI=false
+      const messages=[]
       try {
-        log=(message)=>{if(message.includes('gallery guards are alerted')) alarms++}
+        log=message=>messages.push(String(message))
         enemyTurn=()=>{beforeAI=guards.every(e=>e.alarmed)}
         npcTurn=()=>{}
         currentZ=z;currentCave=-1;map=level.map;player.x=from.x;player.y=from.y
@@ -32,8 +33,12 @@ describe('Dwarven crossfire gallery entrance alarm', () => {
         await tryMove(alarm.x-from.x,alarm.y-from.y)
         check(player.x===alarm.x&&player.y===alarm.y,'stepped onto engraving')
         check(beforeAI&&guards.every(e=>e.alarmed),'all shooters alarm before enemy AI')
-        check(alarms===1,'one visible warning only')
-        check(alarmGalleryShootersAt(alarm.x,alarm.y)===0&&alarms===1,'retrigger is idempotent')
+        check(messages.filter(message=>message==='The engraved floor clicks.').length===1 &&
+          !messages.some(message=>/gallery guards|guards are alerted/i.test(message)),
+          'one subtle floor-click message only; it does not announce the guards are alerted')
+        check(alarmGalleryShootersAt(alarm.x,alarm.y)===0 &&
+          messages.filter(message=>message==='The engraved floor clicks.').length===1,
+          'retrigger is idempotent')
         const snapshot=JSON.stringify(guards.map(e=>({id:e.id,alarmed:e.alarmed,alarmedZ:e.alarmedZ})))
         loadGameFromObject(JSON.parse(JSON.stringify(buildSaveObject())),{isReplayInit:true})
         const restored=JSON.stringify(enemies.filter(e=>e.alive&&e.level===z&&e.dungeonRoomId===room.id&&

@@ -57,9 +57,11 @@ describe('Dwarven Ruins reusable traps', () => {
           const unarmored=damage(type,0), protectedTarget=damage(type,100)
           check(unarmored>0 && unarmored===protectedTarget,type+' must ignore numeric DEF')
         }
-        check(sounds.length===2 && sounds.every(([cue,delay])=>
-          cue==='arrowHit' && delay===RANGED_CONFIG.projectileAnimationMs),
-          'each damaging wall arrow plays the impact cue and spikes do not')
+        check(sounds.length===4 &&
+          sounds.slice(0,2).every(([cue,delay])=>cue==='combatPierce' && delay===0) &&
+          sounds.slice(2).every(([cue,delay])=>
+            cue==='arrowHit' && delay===RANGED_CONFIG.projectileAnimationMs),
+          'each damaging spike trap plays the piercing cue and each wall arrow the impact cue')
       } finally {
         rng=originalRng;LootAudio.play=audio;enemyIsVisibleOnMainView=visible
         replayAnimationsDisabled=animationsDisabled

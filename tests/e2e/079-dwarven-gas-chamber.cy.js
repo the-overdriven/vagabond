@@ -41,6 +41,9 @@ describe('Sealed Dwarven gas chambers', () => {
       check(chestTooltip.includes('>Chest<') &&
         !chestTooltip.includes('valve') && !chestTooltip.includes('pipes'),
         'an unopened trap chest does not explain its mechanism in the tooltip')
+      const valveTooltip=tileInspectInfo(16,13)?.html || ''
+      check(valveTooltip==='<div class="nm">Emergency Valve</div>',
+        'the emergency valve shows only its name, with no operating tooltip')
       check(map[13][16]==='dwarvengasvalve' && map[11][16]==='dwarvengasvent','visible warnings')
       await tryMove(1,0)
       check(h.state==='active' && player.hp===hp,'opening action has no damage')

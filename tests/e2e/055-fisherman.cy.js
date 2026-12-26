@@ -17,10 +17,17 @@ describe('Fisherman and swimming', () => {
         player.inventory=[];fishermanQuest=null
         const play=LootAudio.play,sounds=[]
         replayAnimationsDisabled=false;LootAudio.play=cue=>sounds.push(cue)
-        if (!openNpcMenu(n) || !npcMenuOptions(n).some(option=>option.id==='quest'))
-          throw Error('fisherman quest option missing')
+        if (!openNpcMenu(n)) throw Error('fisherman menu did not open')
+        if (npcMenuOptions(n).some(option=>option.id==='quest'))
+          throw Error('Empty Nets offer appears before Talk')
         document.querySelector('#npcChoices [data-action="talk"]').click()
         if (fishermanQuest!==null) throw Error('ordinary talk incorrectly started Empty Nets')
+        if (!npcMenuOptions(n).some(option=>option.id==='quest') ||
+            document.querySelectorAll('#npcChoices [data-action="quest"]').length!==1)
+          throw Error('Empty Nets offer missing after Talk')
+        closeNpcMenu()
+        if (!openNpcMenu(n) || npcMenuOptions(n).some(option=>option.id==='quest'))
+          throw Error('Empty Nets offer should hide again after reopening the conversation')
         fishermanQuest={type:'fish_predator',state:'active',targetId:'unseen-test-predator'}
         if (npcMenuOptions(n).find(option=>option.id==='quest')?.label !== 'Ask about the nets')
           throw Error('fisherman quest dialogue gives away the predator or misstates the nets')

@@ -18,7 +18,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Vagabond">
-  <link rel="stylesheet" href="css/style.css?v=20261206-herbalist-icons">
+  <link rel="stylesheet" href="css/style.css?v=20261226-herbalist-batch">
   <style>
     #loadingOverlay { position: fixed; inset: 0; z-index: 100000; display: grid; place-content: center; justify-items: center; gap: 22px; background: radial-gradient(ellipse at center, #24202b, #0b0b10 70%); color: #e7dbc3; font: 18px Georgia, serif; letter-spacing: .08em; }
     #loadingOverlay[hidden] { display: none; }
@@ -8405,8 +8405,12 @@
     const dropped = pick(candidates)
     const item = {...dropped.item}
     if ((dropped.item.count || 1) > 1) {
-      dropped.item.count--
-      item.count = 1
+      // Only arrow stacks lose a random 1 up to half; other stacks lose one unit.
+      const count = dropped.item.kind === 'arrows'
+        ? randInt(1, Math.floor(dropped.item.count / 2))
+        : 1
+      dropped.item.count -= count
+      item.count = count
     } else {
       player.inventory.splice(dropped.index, 1)
       ArtifactWayfaring.inventoryChanged(item)
@@ -8667,6 +8671,10 @@
     const remains = player.permadeath ? createPermadeathBody(killer, false) : createNormalDeathRemains(false)
     if (remains && shore) { remains.x = shore.x; remains.y = shore.y }
     const droppedItem = player.permadeath ? null : remains?.item
+    const droppedLabel = !droppedItem ? '' :
+      (droppedItem.count || 1) > 1
+        ? `${droppedItem.count} × ${artifactDisplayName(droppedItem)}`
+        : artifactDisplayName(droppedItem)
     // Roll the actual loss before uploading, but preserve the pre-penalty
     // player snapshot captured above. Do not consume any additional RNG.
     Graveyard.recordDeath({...deathRecord,
@@ -8674,7 +8682,7 @@
     const deathLogId = log(
       player.permadeath
         ? `You have fallen... You made ${player.steps} steps and slew ${player.kills} creatures, but your journey ends here.`
-        : `You have fallen... and awaken at the Temple. You lose ${xpLoss} XP and ${maxHpLoss} max HP permanently.${droppedItem ? ` You dropped ${artifactDisplayName(droppedItem)} where you fell.` : ''}`,
+        : `You have fallen... and awaken at the Temple. You lose ${xpLoss} XP and ${maxHpLoss} max HP permanently.${droppedItem ? ` You dropped ${droppedLabel} where you fell.` : ''}`,
       'bad'
     )
     stopCameraAnimation()
@@ -8766,7 +8774,7 @@
           !galleryTiles.has(keyXY(enemy.x,enemy.y))) continue
       if (alarmEnemy(enemy)) alarmed++
     }
-    if (alarmed) log('The engraved floor clicks. The gallery guards are alerted!', 'bad')
+    if (alarmed) log('The engraved floor clicks.', 'bad')
     return alarmed
   }
 
@@ -12642,6 +12650,8 @@
   function openVisionRegion() {return dreamViewOpen?ArtifactOmens.dreamRegion():ArtifactWayfaring.farsightRegion()}
   let npcMenuOpen = false, npcMenuNpc = null
   let npcEscortOfferDirection = null, npcEscortThanking = false
+  // Session-only: the Empty Nets offer appears after Talk in this conversation.
+  let npcFishermanTalked = false
   let raceOpen = true // block play input from startup through character creation
   let worldGenerating = false
   let reusingWorldAfterPermadeath = false
@@ -12679,8 +12689,9 @@
     }
     if (npc.name === FISHERMAN_NAME) {
       const options = [{id:'talk',label:'Talk'}]
-      if (!fishermanQuest) options.push({id:'quest',label:'Help with the empty nets'})
-      else if ((fishermanQuest.state === 'ready' || fishermanQuest.state === 'completed') &&
+      if (!fishermanQuest) {
+        if (npcFishermanTalked) options.push({id:'quest',label:'Help with the empty nets'})
+      } else if ((fishermanQuest.state === 'ready' || fishermanQuest.state === 'completed') &&
                !player.fishermanRewardClaimed && !player.fishermanLessonPending)
         options.push({id:'quest',label:'Report the predator slain',ready:true})
       else if (fishermanQuest.state === 'active') options.push({id:'quest',label:'Ask about the nets'})
@@ -12709,7 +12720,7 @@
       {id:'purifyMushrooms',label:'Purify mushrooms',emoji:'🍄',detail:'(2g each)',service:true},
       {id:'buyPotion',label:'Buy Life Potion',detail:`(${HERBALIST_POTION_PRICE}g)`,service:true,iconPath:'img/icons/life-potion.png'},
       {id:'makePotion',label:'Brew Life Potion',emoji:'🧪',detail:'(3 herbs + 10g)',service:true,brew:true},
-      {id:'makeAllPotions',label:'Brew Life Potions',emoji:'🧪',detail:'(use all herbs)',service:true,brew:true}]
+      {id:'makeAllPotions',label:'Brew Life Potions',emoji:'🧪',detail:'(use all herbs)',service:true,brew:true,emojiCount:3}]
     if (npc.name === 'Ancient Lich' && player.equip.blackkey)
       return [{id:'talk',label:'Talk'},{id:'key',label:'Ask about the Black Key'}]
     return [{id:'talk',label:'Talk'}]
@@ -12717,6 +12728,7 @@
 
   function closeNpcMenu() {
     npcNewsContext = ""
+    npcFishermanTalked = false
     NpcDialogue.cancel()
     if (!npcMenuOpen) return
     npcMenuOpen = false
@@ -12764,7 +12776,10 @@
           icon.className = 'service-icon'
           icon.onerror = () => { icon.onerror = null; icon.src = imageSrc('img/tiles/life-potion.png') }
           iconSlot.appendChild(icon)
-        } else iconSlot.textContent = option.emoji
+        } else {
+          iconSlot.textContent = option.emoji.repeat(option.emojiCount || 1)
+          if ((option.emojiCount || 1) > 1) iconSlot.classList.add('npc-service-icon-slot-batch')
+        }
         const name = document.createElement('span')
         name.textContent = option.label
         heading.appendChild(iconSlot)
@@ -12819,6 +12834,7 @@
     npcNewsContext = ""
     npcMenuNpc = npc
     npcMenuOpen = true
+    npcFishermanTalked = false
     npcEscortThanking = !!thanks
     document.getElementById('btnNpcClose').hidden = !!thanks
     npcEscortOfferDirection = thanks ? null : WanderingTravellers.escortOffer(npc)
@@ -13183,6 +13199,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (action === "ask") { showNpcQuestion(npc); return }
     npcNewsContext = ""
     if (action === 'news') { shareNpcNews(npc); return }
+    if (action === 'talk' && npc.name === FISHERMAN_NAME) npcFishermanTalked = true
     if (option.service) {
       document.getElementById('npcSpeech').textContent = ''
       if (action === 'purifyMushrooms') purifyMushrooms()
@@ -20564,7 +20581,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     }
     if (map[my]?.[mx] === 'dwarvengasvalve') return {
       mini: true, enemy: null,
-      html: '<div class="nm">Emergency Valve</div><div>Two turns to release the pressure. Bump or tap it from an adjacent tile.</div>'
+      html: '<div class="nm">Emergency Valve</div>'
     }
     if (map[my]?.[mx] === 'dwarvengasvent') return {
       mini: true, enemy: null,
@@ -21944,10 +21961,24 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         const rank = entry => entry.it.kind === 'potion' ? 0 : isConsumableKind(entry.it.kind) ? 1 : 2
         return rank(a) - rank(b) || a.idx - b.idx
       })
+    } else if (invTab === 'supplies') {
+      visible.sort((a, b) =>
+        Number(b.it.kind === 'potion') - Number(a.it.kind === 'potion') || a.idx - b.idx)
     } else if (invTab === 'weapon' || invTab === 'armor' || invTab === 'shield') {
-      visible.sort((a, b) => compareEquipmentItems(a.it, b.it) || a.idx - b.idx)
+      visible.sort((a, b) => {
+        // Unidentified gear must not reveal its hidden power through position.
+        const aUnknown = isUnidentifiedGear(a.it), bUnknown = isUnidentifiedGear(b.it)
+        if (aUnknown !== bUnknown) return aUnknown ? -1 : 1
+        if (aUnknown) return b.idx - a.idx
+        return compareEquipmentItems(a.it, b.it) || a.idx - b.idx
+      })
     }
     return visible
+  }
+
+  function isUnidentifiedGear(item) {
+    return item?.kind === 'artifact' && !item.identified &&
+      ['weapon', 'shield', 'armor'].includes(item.artifactSlot)
   }
 
   function positionCombatSkillTooltip(row, tooltip) {

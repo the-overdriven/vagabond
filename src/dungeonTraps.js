@@ -289,6 +289,8 @@ const DungeonTraps = (() => {
       playLootSound('combatCritical', impactDelay)
     else if (trap.type === 'projectile' && (target === player || ((result.missed || result.lost > 0) && enemyIsVisibleOnMainView(target))))
       playLootSound(result.missed ? 'projectileMiss' : 'arrowHit', impactDelay)
+    else if (trap.type === 'spikes' && result.lost > 0 && (target === player || enemyIsVisibleOnMainView(target)))
+      playLootSound('combatPierce', impactDelay)
     spawnDamageNumber(at.x, at.y, result.immune ? 'Immune!' : result.missed ? 'Miss!' : result.damage,
       target === player ? RENDER_STYLE.damage.playerHit : RENDER_STYLE.damage.enemyHit)
     const who = target === player ? 'You' : target.name

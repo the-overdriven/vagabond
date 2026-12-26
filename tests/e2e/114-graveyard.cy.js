@@ -208,21 +208,33 @@ describe('Graveyard', () => {
       win.eval(`(() => {
         const trait=WORLD_TRAITS.find(t=>t.name==='cold_world') || WORLD_TRAITS[0]
         activeWorldTraits=[structuredClone(trait)]
-        player.inventory=[createItem('herb',{count:3})]
+        player.inventory=[createItem('arrows',{count:4})]
         player.equip.weapon=null;player.equip.armor=null;player.equip.shield=null
         window.recordPreset=Object.entries(BASE_MAP_CONFIG.world.sizePresets)
           .find(([,side])=>side===unrotatedWorldWidth)?.[0]
         die({name:'Lich',alive:false})
+        window.__deathDrop={
+          remaining:player.inventory.find(item=>item.kind==='arrows')?.count || 0,
+          message:newsHistory.map(entry=>entry.text).find(text=>text.includes('You dropped')) || ''
+        }
       })()`)
     })
     cy.wrap(rows).should(records => {
       expect(records).to.have.length(1)
       const record=records[0]
-      expect(record.dropped_item).to.include({kind:'herb',name:'Healing Herb',count:1})
+      expect(record.dropped_item).to.include({kind:'arrows',name:'Arrows'})
+      expect(record.dropped_item.count,'an arrow stack drops a variable part').to.be.within(1,2)
       expect(record.world_size).to.equal('XS')
       expect(record.world_traits).to.have.length(1)
       expect(record.world_traits[0].name).to.be.a('string')
       expect(record.world_traits[0].effects).to.be.an('array')
+    })
+    cy.window().then(win => {
+      const {remaining,message}=win.__deathDrop
+      const counted=message.match(/You dropped (\d+) × Arrows where you fell\./)
+      const dropped=counted?Number(counted[1]):message.includes('You dropped Arrows where you fell.')?1:0
+      expect(dropped,'the death message names the variable dropped amount').to.be.within(1,2)
+      expect(dropped+remaining,'dropped and kept arrows add up to the original stack').to.equal(4)
     })
   })
 

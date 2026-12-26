@@ -2750,12 +2750,13 @@ enemy turn, needs no LOS or RNG check, and works when the hero is invisible
 (without revealing an invisible hero or bypassing normal targeting rules). The
 ordinary AGGRO +2, expiry, movement, and ranged firing rules stay unchanged.
 Guards outside the barred bays and unrelated prisoners are not affected; already
-Alarmed guards are not re-alarmed and do not create repeated log messages. The
-event has one concise log message when at least one new guard is alerted. The
-threshold itself remains passable, blocks neither projectiles nor vision, and
-does not consume an extra action beyond walking onto it. Its positions are saved
-within gallery geometry and rotate with the dungeon; individual enemy Alarmed
-states already persist via the regular save/replay mechanism.
+Alarmed guards are not re-alarmed and do not create repeated log messages. When
+at least one new guard is alerted, the only log message is `The engraved floor
+clicks.`; it never names the guards or says that they are alerted. The threshold
+itself remains passable, blocks neither projectiles nor vision, and does not
+consume an extra action beyond walking onto it. Its positions are saved within
+gallery geometry and rotate with the dungeon; individual enemy Alarmed states
+already persist via the regular save/replay mechanism.
 
 Every side cell contains **at least one genuine ranged monster for each six
 walkable cell squares (rounded up per side)**. With the current 15×2-tile bays
@@ -3033,11 +3034,13 @@ mechanism and still share breach progress, as described above.
 Both dangerous room types remain **optional and visibly telegraphed**:
 Crusher pressure plates and tracks mark impact tiles, while gas vents and the
 emergency valve identify suspicious treasure chambers before opening a chest.
-The Crusher provides one spent-action reaction window with no temporary
-blocking terrain; gas can be escaped via the two-turn valve or weapon strikes.
-Neither introduces unavoidable progression locks. Environmental monster deaths
-grant no XP. Timers depend on consumed actions on the active floor rather than
-animation time, and state restores without additional random rolls.
+Inspecting the emergency valve shows only its name; it gives no tooltip about
+its operating time or how to use it. The Crusher provides one spent-action
+reaction window with no temporary blocking terrain; gas can be escaped via the
+two-turn valve or weapon strikes. Neither introduces unavoidable progression
+locks. Environmental monster deaths grant no XP. Timers depend on consumed
+actions on the active floor rather than animation time, and state restores
+without additional random rolls.
 
 The deterministic Ruins survey (`node tests/dwarven-ruins-hazard-survey.cjs`)
 uses the actual generator and validates floor-count range, prison quotas,
@@ -7214,8 +7217,12 @@ When HP reaches zero in normal mode:
 
 - death counter increases
 - one random unequipped backpack item is dropped at the death position, if one
-  is available; one unit is removed when the selected item is a stack, but
-  remains appear only after the Temple teleport
+  is available. When the selected item is a stack of Arrows of size `N > 1`,
+  the seeded gameplay RNG rolls `randInt(1, floor(N / 2))` dropped units and
+  removes that many from the stack; the remainder stays. Every other stack
+  still loses one unit. Remains appear only after the Temple teleport. The
+  death message shows the count as `K × Arrows` when more than one arrow is
+  dropped
 - a distinct `playerremains` ground object holds that item and uses the
   skeletal-remains glyph without becoming a `skeleton` or permadeath `deadbody`
 - the forage/loot action restores the item and removes `playerremains` from the
@@ -7352,7 +7359,12 @@ Inventory tabs include All, Weapons, Shields, Armors, Supplies, Artifacts, and
 Other. On mobile, equipment categories use their corresponding icons, Supplies
 uses an apple, and Artifacts uses 🔮. Other keeps its text label. Supplies lists
 consumable food, herbs, mushrooms, potions, scrolls, and arrows, including raw
-and cooked potatoes.
+and cooked potatoes. The Life Potion stack always appears first in Supplies;
+the remaining supplies keep their inventory order. In Weapons, Shields and
+Armors, unidentified gear artifacts appear above all identified artifact gear
+and ordinary non-magical gear. Those unidentified artifacts are ordered newest
+first (highest inventory index first) and are never sorted by hidden power. The
+remaining items in those tabs keep the strongest-first equipment sort.
 Flint and brushwood appear in Other. Other excludes equipment, artifacts and
 supplies. Artifacts includes all backpack artifacts, identified or not; gear
 artifacts also remain in their equipment category. All keeps its existing
@@ -10070,7 +10082,9 @@ dodges. Missed physical projectiles (arrows and thrown stones of either size)
 use a separate flight cue, including wall arrows that hit no target. Arrows
 that glance off armor use the same flight cue, even if they deal reduced
 damage. Other damaging arrows use a distinct impact cue, including wall
-trap arrows. Enemy deaths visible on the current level use three variants without
+trap arrows. A spike trap that damages the player or a visible enemy uses the
+piercing stab impact cue; critical spike hits use the shared critical impact
+cue. Enemy deaths visible on the current level use three variants without
 immediate repeats. Player deaths use a separate stinger for both ordinary
 death and permadeath.
 Successive combat cues overlap so both a hit and its counterattack can play
@@ -11454,15 +11468,16 @@ than being covered by the log.
 
 The Merchant offers Talk, Rumors and Trade; the Herbalist offers Talk, Gossip
 and all four services directly; the Drunk offers Talk and Gossip. The Old
-Hunter offers Talk, Gossip, Share news, Ask anything and a separate hunt action. The Fisherman Hermit offers
-Talk, the Empty Nets quest, a swimming-lesson reminder while training is
-pending, and fish purchases after turn-in. The Gravedigger offers Talk, Gossip
-and a separate tombstone return when the item is held; the Ancient Lich offers
-an additional Black Key topic when equipped. Quest labels reflect whether work
-can be taken, reviewed or turned in; a ready reward gets a visible `!` in the
-menu. Accepting work or claiming rewards requires selecting the quest choice,
-not merely speaking to that NPC. There is no free preview-and- reroll of a
-procedurally generated hunt before acceptance.
+Hunter offers Talk, Gossip, Share news, Ask anything and a separate hunt action.
+The Fisherman Hermit offers Talk, a swimming-lesson reminder while training is
+pending, and fish purchases after turn-in. His initial Empty Nets offer appears
+only after Talk has been selected in the current conversation. The Gravedigger
+offers Talk, Gossip and a separate tombstone return when the item is held; the
+Ancient Lich offers an additional Black Key topic when equipped. Quest labels
+reflect whether work can be taken, reviewed or turned in; a ready reward gets a
+visible `!` in the menu. Accepting work or claiming rewards requires selecting
+the quest choice, not merely speaking to that NPC. There is no free
+preview-and- reroll of a procedurally generated hunt before acceptance.
 
 Informational topics remain zero-turn interactions. Topics that use world
 state, such as the Herbalist's rare clue toward the Fisherman, compute from the
@@ -11806,13 +11821,15 @@ permanent home.
 
 `fishermanQuest` is an extensible `{type, state, targetId, ...}` record. The
 current `fish_predator` variant is **Empty Nets**. No predator exists before the
-first quest choice. Ordinary Talk does not activate Empty Nets. Activation
-chooses a free, foot-reachable land bank at least 25 tiles away, preferring the
-same connected water region. The generated village center used by the target
-exclusion rule is persisted exactly in saves/replay snapshots so restoring the
-same action cannot change the legal target set. Activation then creates one
-non-wandering **Fat Slurper** (Slurper, `fat` prefix, double template HP).
-Fishbone clues appear near a suitable water-bank target before the quest is
+first quest choice. Ordinary Talk does not activate Empty Nets. In the
+conversation, the initial `Help with the empty nets` option appears only after
+Talk has been selected during that visit; closing the menu hides it again.
+Activation chooses a free, foot-reachable land bank at least 25 tiles away,
+preferring the same connected water region. The generated village center used
+by the target exclusion rule is persisted exactly in saves/replay snapshots so
+restoring the same action cannot change the legal target set. Activation then
+creates one non-wandering **Fat Slurper** (Slurper, `fat` prefix, double template
+HP). Fishbone clues appear near a suitable water-bank target before the quest is
 accepted; activation favors those prepared banks when valid, allowing the player
 to recognize the Slurper's feeding ground ahead of time. Only that stored enemy
 ID's death, through the shared kill hook, makes the quest ready. The `!` is
@@ -12650,8 +12667,10 @@ per-unit price, in one transaction. This also works with Command on macOS.
 The Herbalist offers her services directly in the adjacent NPC conversation.
 The two brewing choices share one row. Each service shows its price or
 requirements in smaller text beneath the name, and the service icons share
-the same display area and spacing. Service results appear in the conversation and the message log.
-Services keep the conversation open:
+the same display area and spacing. The batch **Brew Life Potions** option alone
+shows three tightly overlapping potion emojis instead of one, keeping them
+combined as a single compact icon. Service results appear in the conversation
+and the message log. Services keep the conversation open:
 
 - Mushrooms cost 2g each to purify. The attempt has a 50% chance of poison
   and removal (per each mushroom); successful results become Edible Mushrooms.

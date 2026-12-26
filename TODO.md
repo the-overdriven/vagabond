@@ -123,20 +123,21 @@ yeti should not spawn in dwarven fort ! it has "biomes": ["snow"], so we did it 
 summoned stone should last longer
 add broken pillars
 A spell/curse that makes the monsters on a given level know where the player is!
-
 Wands can be recharged with matching stones.
-
 Bloodpact should be changed
-
 summoned stone should last longer
-
 it should be easier to hit/shoot unaware enemies
+witch: any domain can be selected without scroll
+the green re-color of the water emoji on mobile doesnt seem to work
+picking up ruby wands should make the regular gear pick up sound
 
 You bash the Imp with your shield for 5 damage!
 You have slain the Imp!
 You gain 50 XP.
 The Imp dropped Unidentified Tunic.
 the tunic landed in my backpack, it should have landed on the ground
+
+improve gas chamber: better loot but gas makes everyone confused
 
 meat description doesnt make any sense
 grounding spell doesnt show which enemy was affected!
@@ -152,6 +153,8 @@ Backtrail punishes your pursuer!
 - order of these msgs is wrong, "Backtrail punishes your pursuer" should be printed before the ogre even receives the damage
 
 trivia msg should appear only above 1000 turns and be logged into msg log
+
+swamps should show status in left bottom corner, sometimes they dont?
 
 potential refactoring (28 Sep 2026)
 Rendering → src/render.js 1,753 lines

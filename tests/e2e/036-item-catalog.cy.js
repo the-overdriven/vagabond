@@ -580,9 +580,21 @@ describe('Non-gear item catalog', () => {
         addHerb(); addPotato(); addIdScroll(); addInventoryItem('amber')
         addInventoryItem('blackkey'); addInventoryItem('treasurecasket'); addInventoryItem('shovel')
         addInventoryItem('wheelbarrow'); addInventoryItem('bigbell')
+        addInventoryItem('potion'); addInventoryItem('arrows',{count:5})
         player.hp = playerMaxHp() - 50
         invTab = 'all'; toggleInv(true)
       `))
+      cy.window().then(win => win.eval(`(() => {
+        setInvTab('supplies')
+        const rows = [...document.querySelectorAll('#invList .invitem')]
+        if (!rows[0]?.textContent.includes('Life Potion')) throw Error('Life Potion must be first in Supplies')
+        if (rows.slice(1).some(row => row.textContent.includes('Life Potion')))
+          throw Error('the Life Potion stack must lead Supplies')
+        if (!rows.some(row => row.textContent.includes('Arrows')) ||
+            !rows.some(row => row.textContent.includes('Potato')))
+          throw Error('other supplies still appear below the Life Potion')
+        setInvTab('all')
+      })()`))
       cy.get('#invList .invitem').contains('Potato').parent().find('button').should('have.text', 'Drop')
       cy.get('#invList .invitem').contains('Scroll of Identification').parent().find('button').should('have.text', 'Drop')
       cy.get('#invList .invitem').contains('Amber').parent().find('button').should('have.text', 'Drop')
