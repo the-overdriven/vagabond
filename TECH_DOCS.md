@@ -1344,9 +1344,12 @@ effective-stat calculations. A monster does not take a negative SPD modifier
 on its native terrain; normal minimum-stat limits still apply. Cold river
 terrain may apply an additional SPD penalty (see Snow / Cold).
 
-The HUD highlights effective player DEF/SPD in green with an upward arrow for
-terrain gains and red with a downward arrow for terrain losses. The status strip
-identifies the terrain and the effective changes while the modifier is active.
+The HUD highlights actual effective player DEF/SPD in green with an upward
+arrow for terrain gains and red with a downward arrow for terrain losses. The
+status strip always shows the current terrain's own SPD/DEF modifier, including
+Swamp and Shallow Swamp Pool, even when the minimum-speed floor absorbs part or
+all of the penalty; its detail calls out an absorbed SPD penalty. HUD arrows
+still reflect only effective changes after stat limits.
 Enemy inspection tooltips show effective stats without directional arrows. The
 **Terrain** line appears only when the current tile actually changes the
 monster's effective SPD or DEF, so harmless floors such as `cavefloor2` or an
@@ -1604,7 +1607,9 @@ equipment rules; there are no tower-specific stat multipliers, new species or
 new abilities. The summit always keeps its Lich with two Gargoyles. Both of
 those Gargoyles are always **Champions** with their normal prefix bonuses; a
 Gargoyle on another tower floor is not forced to be one. Each upper floor has
-one ordinary, persistent chest. The summit is an optional high-risk
+one ordinary chest that remains permanently looted: opening removes it, and
+save/load, leaving and returning, or replay never recreates it. The summit is
+an optional high-risk
 encounter, not a safe early-game loot route. Retreat is allowed, but collected
 treasure and damage persist. There is also a **25% chance of one Dwarven Stove
 per tower**, appearing on one of the intermediate floors (+1 to +3), never the
@@ -2418,12 +2423,15 @@ before that creature. The emitter remains a wall. Automatic player travel
 excludes all trigger tiles; manual movement is allowed.
 
 Balance lives in `dungeons.dwarvenRuins.traps` in `world_generation.json`: spike
-ATK 8, arrow ATK 10, mechanism speed 5, arrow range 12. Both mechanisms **ignore
-numerical DEF**, including temporary DEF bonuses and monster DEF. Separate armor
-glancing and critical rolls still apply; arrows retain their ranged dodge
-multiplier. Ordinary weapon attacks still use DEF. Traps grant no player XP,
-kill count, bestiary entry, strongest-kill record or immediate quest-kill
-credit. Normal loot and stolen items still drop, and enemy fatal-hit protection
+ATK 10, arrow ATK 12, mechanism speed 5, arrow range 12. Trap damage uses a flat
+seeded roll with 65% variance around ATK: **4–16 for spikes and 4–20 for
+arrows** before glancing or critical multipliers, averaging about 10 and 12.
+Both mechanisms **ignore numerical DEF**, including temporary DEF bonuses and
+monster DEF. Separate armor glancing and critical rolls still apply. Arrows
+retain their ranged dodge multiplier. Ordinary weapon attacks still use DEF.
+Traps grant no player XP, kill count, bestiary entry, strongest-kill record or
+immediate quest-kill credit. Normal loot and stolen items still drop, and
+enemy fatal-hit protection
 still applies. A trap's damage message appears before its fatality message;
 deaths and drops still resolve in the same game action. Resolution and RNG
 finish before presentation; projectile animation never determines a hit.
@@ -3032,19 +3040,26 @@ steps away or fights before finishing. **Two valve interaction turns** fully
 open it. The valve works without a weapon or matching key. Normal dungeon locks,
 breaching, entrance keys and ordinary door behavior are unchanged.
 
-Opening the marked chest awards its loot exactly once, closes any intact
-owned entrance leaves under an **emergency seal**, then begins a **15-action
-gas window**. The opening action is free of gas damage. Thereafter, each
-consumed player action while inside the room (including failed breach attempts
-and waiting) deals `max(1, ceil(0.08 × current maximum HP))`, bypassing
-numerical DEF, dodge and armor glancing. The exposure test is performed
+The gas-chamber chest uses `min(5, 3 + dungeon floor index)` as its tier, one
+above the ordinary room-chest tier for that depth. Opening the marked chest
+awards its loot exactly once, closes any intact owned entrance leaves under an
+**emergency seal**, then begins a **15-action gas window**. The opening action
+is free of gas damage. Thereafter, each consumed player action while inside the
+room (including failed breach attempts and waiting) deals
+`max(1, ceil(0.08 × current maximum HP))`, bypassing numerical DEF, dodge and
+armor glancing. The exposure test is performed
 **after** movement or an interaction, so stepping onto a broken/open doorway,
 opening the valve, or leaving the room ends damage for that action. There is
-no poison-status timer to cure. God Mode and one-use fatal-hit protection still
-apply. Living monsters remaining inside also take environmental max-HP damage;
-undead and construct monsters are immune to the gas. Deaths award no player XP
-or kill credit. The room vents by itself after **15 active turns**, leaving no
-permanent lock.
+no poison-status timer to cure. Living monsters remaining inside also take
+environmental max-HP damage unless ethereal or immune. Witch Ward blocks both
+the damage and new confusion from gas; God Mode and one-use fatal-hit
+protection still apply to damage, but God Mode does not prevent confusion. Each
+exposure also refreshes **5 turns of confusion** on the player and on every
+non-undead, non-construct monster in the gas, even if that monster is ethereal
+or otherwise immune to the damage. Player confusion uses the ordinary
+stumble/redirection rules; enemy confusion uses the artifact-confusion action
+split. Deaths award no player XP or kill credit. The room vents by itself after
+**15 active turns**, leaving no permanent lock.
 
 A sealed entrance can alternatively be broken with an equipped weapon. It
 requires **two successful hits** across the pair of leaves with independent
@@ -3371,7 +3386,10 @@ than from a fixed number of blind coordinate attempts. During world generation,
 the game collects marble tiles inside the fort, excludes tiles too close to the
 entrance, and randomly chooses up to **8 distinct positions**. Therefore a
 normally generated fort receives eight Ghosts as long as at least eight valid
-candidate tiles exist.
+candidate tiles exist. These scripted Ghosts are the Fort's only natural
+garrison; habitat-gated random encounters do not add snow-only species such as
+Yeti. Earthmaw depth transfer is not habitat-limited: any eligible swallowed
+creature may be carried to a valid lower landing, including into the Fort.
 
 The guaranteed artifact chest is created as a tier-5 chest with
 `artifactGuaranteed: true` on the fort's z:-3 chain map. When looted, it is
@@ -3936,8 +3954,10 @@ legal moves and target tiles.
 
 **Mining pockets and minerals.** Each mine floor targets **5–12** generated,
 irregular hidden cavities, never larger than an 8×8 bounding box. Their contents
-are drawn from empty hollows, minerals, limited water, nonhumanoid nests, caches
-and rare glowing geodes. A monster nest contains 1–3 members of **one**
+are drawn from empty hollows, minerals, limited water, nonhumanoid nests and
+rare glowing geodes. The historical cache band now produces an ordinary empty
+hollow, and **Dwarven Mines never generate chests**. A monster nest contains
+1–3 members of **one**
 nonhumanoid species, selected for that floor. **One or two non-water chambers
 per floor start with their passage already open**; the other pockets remain
 sealed until their mineable seams are broken. The first floor's nearby one-wall
@@ -4219,13 +4239,14 @@ to initial placement, not items dropped during play. Purely ornamental props do 
 block walking or vision. Alcohol barrels and Workshops have ASCII glyphs; purely
 decorative props remain tile-image-only. Discovered static scenery remains visible
 through fog of war, including when browsing with the camera. Decorative props,
-workshops, stoves, abandoned campfires, anvils and old remains are dimmed outside
-current sight. Tile-only ornaments remain tile-only. Remembered fires and torches
-do not emit light or animate. Chests are never remembered: real chests and
-disguised Mimics retain live-only visibility. Loose loot, fresh corpses and
-actors remain hidden. Undiscovered tiles and other floors are not revealed, and
-sight and interaction range are unchanged. Props are drawn below creatures
-and items.
+workshops, stoves, abandoned campfires, anvils and old remains receive the same
+darkening as ordinary props and terrain outside current sight, including
+surface dawn fade and the later mine-lighting pass. Tile-only ornaments remain
+tile-only. Remembered fires and torches do not emit light or animate. Chests
+are never remembered: real chests and disguised Mimics retain live-only
+visibility. Loose loot, fresh corpses and actors remain hidden. Undiscovered
+tiles and other floors are not revealed, and sight and interaction range remain
+unchanged. Props are drawn below creatures and items.
 
 Placement uses a stable hash of world seed, depth and coordinates, without
 consuming gameplay RNG. At eligible corners, webs have an 18% placement chance;
@@ -4912,16 +4933,19 @@ freeing its original tile and leaving a disturbance where it disappeared. No
 destination marker is shown. The destination is selected at preparation time
 from free tiles adjacent to the player's position, reachable from the monster's
 origin within **four terrain-traversable steps** without crossing solid walls,
-gates or closed doors. The monster remains hidden and untargetable for **two
-complete player actions**, then emerges on the following enemy action. If its
+gates or closed doors. Non-walkable tiles, exposed mine crystals and solid
+workshop/stove props are never valid burrow landings or transit tiles. The
+monster remains hidden and untargetable for **two complete player actions**,
+then emerges on the following enemy action. If its
 chosen tile is still free, it may make **one ordinary melee attack** when
 adjacent; it cannot gain an extra weapon-speed attack. If the player is standing
 on the disturbed origin or the secret landing tile, the monster instead attempts
 **one 90%-accuracy collision attack** from that tile. A successful hit uses
 ordinary melee damage, armor, critical and status rules, then shoves the player
-onto one randomly selected adjacent walkable tile (including hazardous tiles,
-which trigger normally); no second attack or critical knockback occurs. If the
-collision misses, the monster emerges at its origin or a free adjacent tile
+onto one randomly selected adjacent walkable tile without an exposed crystal
+(including hazardous tiles, which trigger normally); no second attack or
+critical knockback occurs. If the collision misses, the monster emerges at its
+origin or a free adjacent tile
 without attacking again. If an ordinary landing is blocked, it uses the same
 harmless fallback. If there is nowhere to push a player occupying its landing,
 or no safe return space exists after a miss, it stays buried until an opening
@@ -4938,7 +4962,8 @@ action, but no floor warning overlay appears. The next enemy phase moves the
 jumper to an available landing tile without damage or same-turn melee. A
 blocked landing leaves it at the origin. Cooldown: **four complete active-floor
 turns**. Blind hesitation is checked before pursuit Jumps. Neither Jump nor
-Burrow can land on dungeon transitions, protecting staircase access.
+Burrow can land on dungeon transitions, exposed crystals or solid workshop/stove
+props; this also protects staircase access.
 The warning announces that a leap is imminent but never names or highlights
 the target square.
 
@@ -5293,7 +5318,7 @@ the monster's abilities, not its species or name.
 | `slow` | SPD −10% for 5 player turns | Slow is not already active |
 | `disarm` | One uniformly random equipped weapon, shield or armor moves intact to the player's inventory | At least one of these slots is occupied |
 | `dispel` | Removes one uniformly random active temporary buff | At least one dispellable buff is active |
-| `deathBolt` | Fires a slow, skull-shaped magical projectile with fixed 20 ATK | Clear shot to the visible player beyond melee range and within effective aggro |
+| `deathBolt` | Slow 20-ATK skull | Wall-only line; visible target, not adjacent |
 | `immunity` | Blocks all incoming attacks for 5 player actions | Not already used by this monster |
 | `lowHpTeleport` | Teleports to a distant reachable tile outside player detection range | Below 25% HP; not used before; safe destination exists |
 | `sacrifice` | Kills one nearby monster and heals the caster by its remaining HP (capped at max HP) | Below 50% HP; eligible creature within 4 tiles and line of sight |
@@ -5326,12 +5351,15 @@ Dodging a Death Bolt uses the regular dodge feedback without playing the weapon
 miss sound. Death Bolt has **unlimited ammunition** and shares arrow/stone rules
 for ranged SPD-based dodge (2× normal), armor glancing blows, and critical hits.
 Its damage roll ignores numeric DEF. Ordinary ranged misses deal no damage;
-glancing may deal zero; an actual non-glancing hit deals at least 1. Like ordinary
-projectiles, Death Bolt cannot pass through projectile-blocking terrain or living
-ground creatures, but can pass through flying creatures. A blocked line removes
-Death Bolt from that turn's eligible spell pool without consuming a cast or an
-RNG roll; the monster can still pursue or choose another spell. True Sight is
-required to target an invisible player. Sanctuary protections remain in force.
+glancing may deal zero; an actual non-glancing hit deals at least 1. Death Bolt
+ignores creatures, ground items and terrain that only blocks projectiles, such
+as trees and boulders. Only walls and other sight-blocking barriers stop it,
+including closed doors, sealed gates, masonry and solid rock. Casting
+eligibility uses the same wall-only line: an intervening creature or obstacle
+cannot prevent the cast, but an actual wall removes Death Bolt from that turn's
+eligible pool without consuming a cast or RNG roll. The caster can still pursue
+or choose another spell. True Sight is required to target an invisible player,
+and forest concealment and sanctuary protections remain in force.
 
 The supplied pixel-art skull is rendered as a `deathBolt` projectile in tile
 mode (with an ASCII skull fallback), travelling for **650 ms** compared with
@@ -5684,6 +5712,11 @@ Movement and waiting input pause until the charge presentation is finished.
 This timing is cosmetic and does not change the number of turns, RNG, combat,
 or the resolved enemy position.
 
+A Charge visits each crossed tile and its stopping tile in order for Backtrail.
+An armed barb on that route hits once and is consumed; a lethal barb
+stops the Charge before its melee attack. Intermediate tiles do not trigger
+Springplates or Whirling Razor.
+
 Pull has a 70% chance to connect. The web drags the player onto the eligible
 floor tile adjacent to the spider, followed by one ordinary melee attack. The
 attack can miss normally and gains no damage bonus. Escape Artist shortens
@@ -5793,7 +5826,9 @@ HP and abilities serialization preserve it without an additional status.
 Equipped **Lifesteal** artifacts use the same per-hit 30% chance and
 one-third effective-damage healing formula as Vampire. Enemy Lifesteal and
 player Lifesteal share their core calculation, while using their respective
-HP limits and feedback.
+HP limits and feedback. Player Lifesteal does not trigger against undead or
+construct targets and consumes no proc roll for them; enemy Vampire healing
+from the player is unaffected.
 
 ## Poison
 
@@ -5806,10 +5841,11 @@ enemy-Slow status and duration rules (documented with artifact powers).
 coat the currently equipped melee weapon or prepare one arrow when a Short Bow
 is equipped. Soaking costs one turn and consumes one gland. It is refused
 without an equipped weapon, if the weapon is already coated, or if a bow has
-no arrows; refused uses cost no turn or gland. A green droplet beside the
-weapon name shows the prepared charge, which stays with that weapon through
-unequipping and reequipping. A non-glancing melee hit spends the coating and
-poisons a living target; misses and glancing blows preserve it. A valid bow
+no arrows; refused uses cost no turn or gland. A green, font-independent inline
+droplet beside the weapon name shows the prepared charge, which stays with that
+weapon through unequipping and reequipping. A non-glancing melee hit spends the
+coating and poisons a living target; misses and glancing blows preserve it. A
+valid bow
 shot spends the prepared arrow and coating even if it misses, glances, or
 strikes an immune target. Hitting in melee with a bow never spends the arrow.
 Venom does not stack on one weapon, and attacks on poison-immune families
@@ -6206,6 +6242,7 @@ DEF +1
 ```text
 SPD ×1.8
 SPD +2
+(SPD bonus capped at +10 over the pre-prefix SPD)
 DEF ×0.6
 AGGRO +1
 ```
@@ -8714,7 +8751,9 @@ magic pass. They can fly over water, over the grotto's Fort shaft, and beyond
 the edge of the tower roof. Walls and closed doors stop them. Bump an
 adjacent weapon to return it to the backpack
 in one turn. The active group has no duration limit and survives loss of the
-trinket.
+trinket. Hovering or tapping an animated weapon shows that item's actual
+display name; an unidentified artifact reveals only its public unidentified
+noun, never its hidden full name.
 
 | Weapon tier | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
@@ -9487,7 +9526,12 @@ does not cancel an existing pursuit. Retargeting does not renew the duration.
 After engagement the target can retaliate during its own phase or continue
 normal AI. Visible exchanges report hits, misses and immunity in the log, and
 a commanded creature's death gets its own message. Neither reveals unseen names.
-Other creatures retain their normal targets. Ordinary combat stats, misses,
+Visible attacks in either direction use the ordinary enemy melee lunge and
+ranged projectile presentation. Damage text waits for the lunge or projectile
+impact, and buffered movement waits for the shared attack-presentation window.
+This presentation never changes resolved HP, targets, turnCount or RNG. If
+either endpoint is unseen, no revealing animation is drawn. Other creatures
+retain their normal targets. Ordinary combat stats, misses,
 critical hits, immunities and fatal shields apply. Ordinary monster attacks can
 harm a commanded creature despite Ethereal. Monster combat does not execute
 player-specific weapon procs or special attacks.
@@ -9661,7 +9705,7 @@ the ability cannot cast Identification, Homecoming or Wayfaring.
 | Fortune's Fang | martial | **Melee weapons only.** Each **3 complete MF** adds **+1 percentage point** of melee critical chance, capped at **+8 points** (24 MF). Uses current effective MF and the normal critical roll. |
 | Growing Malice | martial | **Melee weapons only.** Every consecutive landed direct strike on the same enemy improves critical chance for the **next** strike by **+2 percentage points**, up to **+10**. A miss, enemy evasion/immunity, target change, target death, leaving its global Z-level or weapon swap resets the series. A landed zero-damage glance counts; GRACE follow-ups count individually. |
 | Knockback | martial | A damaging **critical melee strike** pushes a surviving target **one tile away** if the destination and diagonal corners are legal and unoccupied. On-entry traps and terrain hazards apply; no movement across floors. |
-| Lifesteal | martial | Each damaging melee hit has a **30%** chance to restore **floor(actual HP removed / 3)**, capped by missing HP. |
+| Lifesteal | martial | 30% melee heal; no undead or construct targets. |
 | Petrifying Strike | martial | Each damaging melee hit has a **15%** chance to make its victim skip its next action opportunity, without stacking. |
 | Poison | martial | Each damaging melee hit has a **20%** chance to apply the **existing venom** status, including its budget, ticks and immunities. |
 | Reaper | martial | **Two-handed melee weapons only**, excluding bows. On a direct killing strike, store **floor(overkill × Two-Handed skill × 0.005)** damage, capped at **floor(current ATK × 0.5)**. The next landed direct strike on a **different** enemy releases it after ordinary mitigation and multipliers. Misses, evasion and immunity preserve it; a landed zero-damage glance releases it. The former reserve is excluded when computing a new reserve; new reserves replace, never add. |
@@ -9980,8 +10024,8 @@ loot, not a separate loot roll or an identification effect.
 Monster templates may define a flat `lootTable`. Each entry specifies an item
 `kind`, its **absolute drop chance** (0–1), and an optional fixed `count`
 (default **1**). Entries without `group` roll independently: a creature can
-drop guaranteed meat and an additional material, and Giant Spiders can drop
-both Spider Silk (70%) and a Venom Gland (55%). Entries sharing the same `group`
+drop meat and an additional material on separate rolls, and Giant Spiders can
+drop both Spider Silk (70%) and a Venom Gland (55%). Entries sharing the same `group`
 are mutually exclusive: one group roll selects at most one item, with each
 entry's `chance` representing its **actual probability per kill**. Group
 probabilities must total at most 1; the remainder is the chance of no drop
@@ -10025,10 +10069,11 @@ loot, Magic Find, and artifact drops, and follows the normal adjacent-award or
 ground-drop rules. The thief drop rule, summoning, and non-spell abilities do
 not qualify a monster for this roll.
 
-The following **32 non-humanoid species** always drop raw meat on death
-(except deaths that suppress ordinary loot), with fixed quantities:
+The following **32 non-humanoid species** each have an **80%** chance to drop
+raw meat on death (except deaths that suppress ordinary loot), with the whole
+stack determined by one roll:
 
-| Meat per kill | Species |
+| Meat per successful roll | Species |
 | --- | --- |
 | **1** | Giant Rat, Giant Bat, Wolf, Jackal, Hyena, Vulture, Giant Toad, Murkspawn, Chupacabra, Harpy, Bog Spitter, Thornmaw, Glaber, Tmusapod, Adelocosa, Barolg, Alacran, Amplyg, Spineback, Marsutal, Trogloraptor, Sifulian, Akravis |
 | **2** | Boar, Hogwyrm, Giant Crab, Serpent, Lion, White Tiger, Manticore |
@@ -10051,7 +10096,7 @@ These are alternative drops, not extra meat:
 | Rare Trophy | NULK, SKELD, DRUSK, GAUR, ASHFANG, MIREHOWL and NHALUUN **100%** each | 60g |
 
 Wyvern, Manticore and Alacran additionally have an independent **55%** chance to
-drop one Venom Gland alongside their guaranteed meat. Either drop can be
+drop one Venom Gland alongside their meat roll. Either drop can be
 collected separately when the creature is killed from a distance.
 
 Materials are stackable and may be sold or dropped. Venom Glands can also be
@@ -10149,7 +10194,9 @@ under the existing below-10% rules. Ordinary equipment and dedicated item cues
 take priority over gold and the fallback in a mixed reward. When an enemy
 drops ordinary equipment, it plays the gear-drop cue. When gear is collected
 from the ground, it uses the usual pickup sound for equipment or bows regardless
-of rarity. Rarity and artifact cues play for enemy drops and chest rewards.
+of rarity. Wands collected from the ground or recovered as loose loot use the
+same ordinary gear-pickup cue; wand chest rewards and monster drops retain the
+magic cue. Rarity and artifact cues play for enemy drops and chest rewards.
 The cue reveals no artifact powers or identification outcome. Offscreen enemy deaths,
 including hidden Mimic rewards, stay silent. Loot from visible enemy deaths,
 including Mimics, sounds one third of a second after the death cue. For
@@ -10628,7 +10675,7 @@ using the other existing scroll weights.
 
 | Result | Ordinary chest | Ordinary Ruins chest |
 |---|---:|---:|
-| Gold | 26.5% | 25.5% |
+| Gold | 26.5% | 23.5% |
 | Arrows | 7.5% | 8% |
 | Short Bow | 0.5% | 0.5% |
 | Chitin | 0.5% | 0.5% |
@@ -10637,8 +10684,8 @@ using the other existing scroll weights.
 | Speed Potion | 4.5% | 4.5% |
 | Stone Skin Potion | 3% | 3% |
 | Berserk Potion | 3% | 3% |
-| Existing scrolls (including Chaos and Identification) | 9.1% | 9.35% |
-| Artifact-derived scrolls | 9.1% | 9.35% |
+| Existing scrolls (including Chaos and Identification) | 9.1% | 10.35% |
+| Artifact-derived scrolls | 9.1% | 10.35% |
 
 The artifact-derived pool uses weight `1 − a + a × 350 / priceBonus`, with
 `a = 0.45 − 0.075 × (tier − 1)`. Blink multiplies its weight by **1.2**.
@@ -11239,10 +11286,11 @@ Every newly generated alcohol barrel in the Dwarven Fort and Ruins starts with
 while beside a reachable barrel. The barrel itself is impassable. Its tooltip
 shows its name. One turn fills as much of the available capacity as its remaining
 stock allows. With several legal barrels, the closest nonempty barrel is chosen,
-with ties resolved by row then column. Its supply
-does not regenerate when changing floors or loading a save. A filled
-Waterskin is displayed as Dwarven Ale with its distinct icon. The barrel sprite
-is drawn on its side (rotated 90 degrees); this is purely cosmetic.
+with ties resolved by row then column. Its supply does not regenerate when
+changing floors or loading a save. A filled Waterskin is displayed as Dwarven
+Ale with its distinct icon. Barrels with ale remaining are drawn upright; once
+a barrel is empty, its sprite rotates 90 degrees onto its side. This is purely
+cosmetic.
 
 Drinking one portion gives **25 world turns** of Drunk, including the
 drinking turn. Additional portions extend the same timer rather than
@@ -11358,11 +11406,13 @@ HP and food recovery are shown in the contextual panel. The existing status
 interface displays warmth and the food effect. Recipes and meals use
 food-specific meat, potato and fish symbols; cooked-food inventory names show
 the name and stack count, with recovery details behind the `?` control.
-Fine-pointer desktop panels group Hearth, Cook, Eat and Rest controls in compact
-two-column rows with warm brown/copper actions, dock at the right edge, and
-leave the game view undimmed and unblurred. Narrow and touch layouts retain
-centered, full-width, touch-sized actions with the modal backdrop. Appearance
-does not affect gameplay or replay.
+Cooking and workshop panels share the same warm brown gradient, copper border,
+section headings, status/info blocks and styled button variants on every
+platform. Fine-pointer desktop panels group Hearth, Cook, Eat and Rest controls
+in compact two-column rows, dock at the right edge, and leave the game view
+undimmed and unblurred. Narrow and touch layouts retain centered, full-width,
+touch-sized single-column actions with the modal backdrop. Appearance does not
+affect gameplay or replay.
 
 Fire expiry and campfire searched state persist on the existing ground object.
 The shared food timer and partial food-free rest progress persist on the player.
@@ -12813,10 +12863,16 @@ but makes one deterministic RNG roll when the Hermit exists. Forest ambush
 candidate selection excludes enemy templates with `aggro: 0`; passive creatures
 do not initiate ambushes. Each eligible step onto forest or ancient-forest
 terrain rolls the base `surfaceEnemies.forestAmbushChance` of **2.5% in daylight
-and dusk**, or twice that amount at night (**5%** before modifiers), unless a forest ambush
-successfully spawned in the preceding **40 turns**. The cooldown begins only
-after the monster is placed, not after a failed chance or invalid spawn, and
-expires at `ambush turn + forestAmbushCooldownTurns` from
+and dusk**, or twice that amount at night (**5%** before modifiers), unless a
+forest ambush successfully spawned in the preceding **60 complete turns**. The
+cooldown begins only after the monster is placed, not after a failed chance or
+invalid spawn. The deadline includes one extra increment for ordinary moves
+because the triggering action's own enemy phase advances `turnCount` after the
+spawn check. That keeps the next random ambush blocked for all **60 following
+actions**; it first becomes eligible on the 61st. A zero-turn artifact step does
+not add that extra increment. The stored deadline is therefore normally
+`spawn-turnCount + forestAmbushCooldownTurns + 1` (without the extra `+1` for a
+zero-turn step), using `forestAmbushCooldownTurns` from
 `content/world_generation.json`. It applies to random forest ambushes, including
 ancient forests, not scripted encounters, mimics or hidden wall monsters. While
 cooling down, no ambush roll or RNG is consumed. The remaining restriction is
@@ -14496,6 +14552,8 @@ the digging action when the player has a shovel and is standing on sand.
 - The tile is recorded in `dugSandTiles` and immediately redrawn so its hole
   becomes visible in tile-image mode (or its darker background in ASCII mode),
   including both minimaps and the full map once that tile is discovered.
+- A fresh sand dig consumes **five turns**. Five ordinary world and NPC turn
+  passes resolve before loot is awarded; a lethal effect ends the dig early.
 - Digging the same treasure-map location does not create another casket if the
   casket is already present in the player's inventory or on the current level.
 - The treasure-map location takes priority over the normal digging loot table.

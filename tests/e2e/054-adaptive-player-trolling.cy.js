@@ -1564,8 +1564,8 @@ describe('Adaptive Player Trolling', () => {
         check(enemies.length===count+1 && fxAnims.filter(effect=>effect.ch==='Ambush!').length===previousFxCount+1,
           'successful forest ambush shows one red banner after the creature spawns')
         const cooldownEnd=player.forestAmbushCooldownUntil
-        check(cooldownEnd===turnCount+WORLD_GEN_CONFIG.surfaceEnemies.forestAmbushCooldownTurns,
-          'cooldown starts only after a real forest ambush')
+        check(cooldownEnd===turnCount+WORLD_GEN_CONFIG.surfaceEnemies.forestAmbushCooldownTurns+1,
+          'an ordinary ambush action accounts for its following turn increment')
         const save=JSON.parse(JSON.stringify(buildSaveObject()))
         loadGameFromObject(save,{isReplayInit:true})
         check(player.forestAmbushCooldownUntil===cooldownEnd,
@@ -1577,12 +1577,12 @@ describe('Adaptive Player Trolling', () => {
         turnCount=cooldownEnd-1
         maybeSpawnForestAmbush(wild,y)
         check(called===rollsBefore && rngState===rngBefore && enemies.length===monstersBefore,
-          'cooldown blocks all rolls and spawns for the first 29 turns')
+          'cooldown blocks all rolls and spawns before its deadline')
         turnCount=cooldownEnd
         maybeSpawnForestAmbush(wild,y)
         check(called===rollsBefore+1 && rngState===rngBefore && enemies.length===monstersBefore &&
           player.forestAmbushCooldownUntil===cooldownEnd,
-          'forest ambush rolls become eligible on turn 30 without spawning or restarting cooldown on failure')
+          'forest ambush rolls become eligible at the deadline without spawning or restarting cooldown on failure')
       } finally {chance=originalChance}
     })()`))
   })

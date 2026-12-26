@@ -224,13 +224,22 @@ const ArtifactSpirits = (() => {
   function commandAttack(actor,target,shot=null,path=null) {
     const credit=isCommanded(actor)
     if (switchEnemyShooterMode(actor,shot?'ranged':'melee',!knownEndpoint(actor))) return
-    if (shot) {
-      actor.shotsRemaining--
-      if (knownEndpoint(actor) && knownEndpoint(target)) spawnProjectileAnim(path,shot.projectile,RANGED_CONFIG.projectileAnimationMs,0)
-    }
     revealEnemyInvisibility(actor,!knownEndpoint({...actor,invisibleUntilTurn:0}))
     if (!shot) exposeEnemyAfterMelee(actor)
     const visible=knownEndpoint(target), actorVisible=knownEndpoint(actor)
+    const animateBoth=actorVisible && visible
+    let impactDelay=0
+    if (animateBoth && !replayAnimationsDisabled && !replaySimulationMode) {
+      if (shot) {
+        const presentation=queueEnemyAttackPresentation(RANGED_CONFIG.projectileAnimationMs,true)
+        spawnProjectileAnim(path,shot.projectile,RANGED_CONFIG.projectileAnimationMs,presentation.delay)
+        impactDelay=presentation.delay+RANGED_CONFIG.projectileAnimationMs
+      } else {
+        const presentation=beginEnemyAttackAnim(actor,target)
+        impactDelay=presentation.delay+100
+      }
+    }
+    if (shot) actor.shotsRemaining--
     const attacker = credit ? (actorVisible ? `Your commanded ${actor.name}` : 'Your commanded creature') :
       (actorVisible ? `The ${actor.name}` : 'An unseen foe')
     const defender = credit ? (visible ? `the ${target.name}` : 'an unseen foe') :
@@ -241,16 +250,16 @@ const ArtifactSpirits = (() => {
     // Invisibility still protects the target against enemies without True Sight.
     const miss=Math.min(1,missChance(enemySpd(actor),enemySpd(target))*(shot?RANGED_CONFIG.dodgeMultiplier:1))
     if (chance(miss) || (enemyInvisibleActive(target) && !enemyHasAbility(actor,'trueSight') && chance(MONSTER_INVISIBILITY_MISS_CHANCE))) {
-      if (shot && visible && actorVisible) playLootSound('projectileMiss', RANGED_CONFIG.projectileAnimationMs)
+      if (shot && animateBoth) playLootSound('projectileMiss', impactDelay)
       report(`misses ${defender}.`)
-      if (visible) spawnDamageNumber(target.x,target.y,'Miss!','#B4D7FF')
+      if (visible) spawnDamageNumber(target.x,target.y,'Miss!','#B4D7FF',impactDelay)
       return
     }
     // A commanded ethereal creature is vulnerable to mundane monster attacks.
     const weapon=isWeaponItem(actor.equipment)?actor.equipment:null
     if (enemyImmunityActive(target) || (enemyHasAbility(target,'ethereal') && !isCommanded(target) && !ArtifactCraftwork.isMagicalGear(weapon))) {
       report(`cannot harm ${defender}.`)
-      if (visible) spawnDamageNumber(target.x,target.y,'Immune!','#B4D7FF')
+      if (visible) spawnDamageNumber(target.x,target.y,'Immune!','#B4D7FF',impactDelay)
       return
     }
     const glancing=!!equippedArmor(target.equipment) && chance(missChance(enemySpd(actor),enemySpd(target)))
@@ -264,10 +273,10 @@ const ArtifactSpirits = (() => {
     const arrowHit = shot?.projectile === 'arrow' && visible && lost > 0
     const arrowDelay = arrowHit ? RANGED_CONFIG.projectileAnimationMs : 0
     if (visible && lost>0) {
-      if (arrowHit) playLootSound('arrowHit', arrowDelay)
-      spawnDamageNumber(target.x,target.y,`-${lost}`,'#B4D7FF')
+      if (arrowHit) playLootSound('arrowHit', animateBoth ? impactDelay : arrowDelay)
+      spawnDamageNumber(target.x,target.y,`-${lost}`,'#B4D7FF',impactDelay)
     }
-    if (target.alive && target.hp<=0) killEnemy(target,credit,'command',arrowDelay)
+    if (target.alive && target.hp<=0) killEnemy(target,credit,'command',animateBoth ? impactDelay : arrowDelay)
     else if (target.alive && lost>0) {breakEnemyFear(target);triggerEnemyShellRetreat(target)}
   }
   function commandTurn(e) {

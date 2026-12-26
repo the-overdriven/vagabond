@@ -46,17 +46,23 @@ describe('Nymph herbs and surface scroll variety',()=>{
             check(itemIconKinds().includes('meat') && itemIconHTML({kind:'meat'}).includes('img/icons/meat.svg'),
               'meat resolves its supplied SVG icon')
             check(Object.keys(meatDrops).length===32,'all selected species are covered')
-            chance=p=>p===1
+            chance=p=>p===0.8
             for(const [species,count] of Object.entries(meatDrops)) {
               const t=ENEMY_TEMPLATE_BY_NAME[species]
-              check(t && !t.humanoid && t.lootTable?.[0]?.chance===1 &&
+              check(t && !t.humanoid && t.lootTable?.[0]?.chance===0.8 &&
                 t.lootTable[0].kind==='meat' && t.lootTable[0].count===count,
-                species+' has the requested guaranteed meat count')
+                species+' has the requested 80% meat count')
               player.inventory=[]
               lootFromEnemy({...t,baseName:species,equipment:null})
               check(player.inventory.length===1 && player.inventory[0].kind==='meat' &&
                 player.inventory[0].count===count,
                 species+' grants the entire meat stack in one loot roll')
+              chance=()=>false
+              player.inventory=[]
+              lootFromEnemy({...t,baseName:species,equipment:null})
+              check(!player.inventory.some(i=>i.kind==='meat'),
+                species+' leaves no meat when the 80% roll fails')
+              chance=p=>p===0.8
             }
             // Poisonous meat sources also provide a separate, optional gland.
             for (const [species,meatCount] of [['Wyvern',3],['Manticore',2],['Alacran',1]]) {
@@ -65,19 +71,19 @@ describe('Nymph herbs and surface scroll variety',()=>{
               check(extra.length===1 && extra[0].chance===0.55 &&
                 extra[0].kind==='venomGland' && extra[0].count===1,
                 species+' has an independent 55% venom gland drop')
-              chance=p=>p===1 || p===0.55
+              chance=p=>p===0.8 || p===0.55
               player.inventory=[]
               lootFromEnemy({...t,baseName:species,equipment:null})
               check(player.inventory.some(i=>i.kind==='meat' && i.count===meatCount) &&
                 player.inventory.some(i=>i.kind==='venomGland' && i.count===1),
                 species+' can drop guaranteed meat and a venom gland together')
-              chance=p=>p===1
+              chance=p=>p===0.8
               player.inventory=[]
               lootFromEnemy({...t,baseName:species,equipment:null})
               check(player.inventory.length===1 && player.inventory[0].kind==='meat' &&
                 player.inventory[0].count===meatCount,
                 species+' retains meat when the gland roll fails')
-              chance=p=>p===1 || p===0.55
+              chance=p=>p===0.8 || p===0.55
               groundItems=[]
               lootFromEnemy({...t,baseName:species,equipment:null,x:player.x,y:player.y,
                 level:currentZ,levelKind:currentLevelKind(),caveIndex:currentCave},true)
@@ -90,7 +96,7 @@ describe('Nymph herbs and surface scroll variety',()=>{
                 check(!t.lootTable?.some(drop=>drop.kind==='meat'),
                   t.name+' must not drop meat')
             }
-            chance=p=>p===1;player.inventory=[];groundItems=[]
+            chance=p=>p===0.8;player.inventory=[];groundItems=[]
             const wyvern=ENEMY_TEMPLATE_BY_NAME.Wyvern
             const deathTile={...wyvern,baseName:'Wyvern',x:player.x,y:player.y,
               level:currentZ,levelKind:currentLevelKind(),caveIndex:currentCave,equipment:null}

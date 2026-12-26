@@ -132,32 +132,50 @@ function deathBoltRulesCheck() {
 
 function deathBoltBlockersCheck() {
   const check = (ok, why) => { if (!ok) throw Error(why) }
-  const original = {chance, pick}
+  const original = {chance, pick, hp:player.hp, maxHp:player.maxHp}
   try {
     setupEnemySpellArena()
     const caster = makeSpellTestEnemy('Skeleton', ['deathBolt'], 37, 40)
     check(availableEnemySpells(caster).includes('deathBolt'), 'unobstructed Death Bolt initially eligible')
     map[40][38] = 'mountain'
     chance = () => { throw Error('no RNG roll allowed for blocked bolt') }
-    check(!availableEnemySpells(caster).includes('deathBolt') && !tryEnemySpell(caster), 'solid terrain blocks cast and consumes no RNG')
+    check(!availableEnemySpells(caster).includes('deathBolt') && !tryEnemySpell(caster), 'walls block cast and consume no RNG')
+    map[40][38] = 'boulder'
+    check(availableEnemySpells(caster).includes('deathBolt'), 'ordinary obstacle terrain does not block eligibility')
+    chance = p => p === ENEMY_SPELL_CHANCE
+    const beforeObstacle = player.hp
+    check(tryEnemySpell(caster) && player.hp < beforeObstacle,
+      'Death Bolt passes through a boulder and damages the player')
     map[40][38] = 'grass'
     const groundAlly = makeSpellTestEnemy('Goblin', [], 38, 40)
-    check(!availableEnemySpells(caster).includes('deathBolt'), 'living ground monster intercepts line; no friendly fire')
+    const allyHp = groundAlly.hp
+    check(availableEnemySpells(caster).includes('deathBolt'), 'living ground monster does not block eligibility')
+    player.hp = player.maxHp = 1000
+    chance = p => p === ENEMY_SPELL_CHANCE
+    check(tryEnemySpell(caster) && player.hp < 1000 && groundAlly.hp === allyHp,
+      'Death Bolt passes through a living creature without friendly fire')
     groundAlly.abilities = ['fly']
-    check(availableEnemySpells(caster).includes('deathBolt'), 'flying creatures do not block the projectile')
+    check(availableEnemySpells(caster).includes('deathBolt'), 'flying creatures also leave the line open')
     groundAlly.alive = false
+    map[40][38] = 'dwarvendoorclosed'
+    check(!availableEnemySpells(caster).includes('deathBolt') && !tryEnemySpell(caster),
+      'closed doors remain solid barriers')
+    map[40][38] = 'grass'
     player.invisibleTurns = 4
     check(!tryEnemySpell(caster), 'invisible player not targetable by normal caster')
     caster.abilities.push('trueSight')
     chance = p => p === ENEMY_SPELL_CHANCE
-    check(tryEnemySpell(caster), 'true sight can cast at an invisible player if shot is clear')
+    check(tryEnemySpell(caster), 'true sight can cast at an invisible player through ordinary obstacles')
     player.invisibleTurns = 0
     spawnPoint = {x:player.x,y:player.y}
     check(!tryEnemySpell(caster), 'sanctuary prevents a bolt')
     spawnPoint = {x:5,y:5}
     caster.x = 12; caster.y = 12
     check(!tryEnemySpell(caster), 'caster outside effective aggro cannot shoot')
-  } finally {chance = original.chance;pick = original.pick}
+  } finally {
+    chance = original.chance;pick = original.pick
+    if (typeof player !== 'undefined') { player.hp = original.hp; player.maxHp = original.maxHp }
+  }
 }
 
 async function deathBoltReplayCheck() {

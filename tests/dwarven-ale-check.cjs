@@ -17,6 +17,12 @@ context.fixture=require('./saves/Tester_start.json')
   assert.equal(run("artifactRule('drunken_courage','priceBonus')"),100)
   assert.equal(run('barrels().length'),10)
   assert.equal(run('barrels().every(p=>p.alePortions===5)'),true,'the older fixture retains its saved stock')
+  assert.equal(run("caveDecorationRenderVisual({kind:'alcohol-barrel',alePortions:10}).quarterTurns || 0"),0,
+    'a full ale barrel renders upright')
+  assert.equal(run("caveDecorationRenderVisual({kind:'alcohol-barrel',alePortions:1}).quarterTurns || 0"),0,
+    'a partially used ale barrel renders upright')
+  assert.equal(run("caveDecorationRenderVisual({kind:'alcohol-barrel',alePortions:0}).quarterTurns"),1,
+    'only an empty ale barrel rotates onto its side')
   run('globalThis.beforeRng=rngState;spawnCaveDecorations();globalThis.generated=JSON.stringify(barrels());spawnCaveDecorations()')
   assert.equal(run('JSON.stringify(barrels())'),run('generated'))
   assert.equal(run('rngState'),run('beforeRng'))

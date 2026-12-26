@@ -116,7 +116,11 @@ const Mining = (() => {
     const choices = Object.entries(config().generation.pocketTypes)
       .map(([type, weight]) => ({type, weight: weight * (floor > 1 && type === 'empty'
         ? config().generation.deeperEmptyWeightFactor : 1)}))
-    return pickWeighted(choices, v => v.weight).type
+    const type = pickWeighted(choices, v => v.weight).type
+    // The former cache band is now an ordinary empty chamber: Dwarven Mines
+    // never generate chests, while the band's weight keeps worldgen layout and
+    // the established seeded pocket distribution stable.
+    return type === 'cache' ? 'empty' : type
   }
   function originalMineDistances(cm) {
     // Multi-source Chebyshev distance: a long route must actually reach far
@@ -193,11 +197,6 @@ const Mining = (() => {
         hardness: p === entrance || preferred || !chance(cfg.deepRouteHardChance) ? 'weak' : 'hard',
         ...(p === entrance && preferred ? {threshold: 0} : {}), pocketId: pocket.id})
       level.minePockets.push(pocket)
-      if (pocket.type === 'cache') {
-        const p = pick(cells)
-        groundItems.push({x: p.x, y: p.y, level: -9 - (floor - 1), levelKind: 'chain',
-          caveIndex: -1, kind: 'chest', opened: false, tier: Math.min(5, Math.max(1, floor))})
-      }
       // Additional approaches are short intentionally mineable chains. Deep
       // isolated rooms may have only their first approach; do not punch an
       // unguarded passage through solid walls to satisfy an entrance quota.

@@ -118,7 +118,8 @@ const DungeonHazards = (() => {
         }
         const id=`dwarven-gas:${z}:${room.id}`
         groundItems.push({x:chest.x,y:chest.y,level:z,levelKind:'chain',caveIndex:-1,kind:'chest',
-          opened:false,tier:Math.max(1,Math.min(5,2+(level.dungeonFloor||1))),dungeonRoomId:room.id,
+          opened:false,tier:Math.max(1,Math.min(5,2+(level.dungeonFloor||1)+(gasConfig().chestTierBonus||0))),
+          dungeonRoomId:room.id,
           gasChamberId:id})
         room.gasChamber=true
         level.hazards.push({id,type:'gas',z,roomId:room.id,
@@ -546,6 +547,7 @@ const DungeonHazards = (() => {
         // Movement/valve/door actions have already changed state and position.
         // On the chest-opening action no exposure is dealt.
         const damageFor = actor => Math.max(1,Math.ceil(ArtifactOmens.enemyMaxHp(actor) * (gasConfig().damageMaxHpFraction||.08)))
+        const confusionTurns = Math.max(0, Math.floor(gasConfig().confusionTurns || 0))
         if (exposed(hazard,player.x,player.y)) {
           if (player.witchWardTurns > 0) {
             log("The witch's ward shields you from the poison gas.", 'good')
@@ -556,10 +558,23 @@ const DungeonHazards = (() => {
             log(`Poison gas burns your lungs for ${damage} HP!`, 'bad')
             spawnDamageNumber(player.x,player.y,damage||'Immune!',RENDER_STYLE.damage.playerHit)
             if (player.hp<=0) {die(null,'poison gas');return}
+            if (confusionTurns > 0) {
+              player.confusionTurns = Math.max(player.confusionTurns || 0, confusionTurns + 1)
+              player.confusionSourceId = null
+              log('The poison gas clouds your thoughts. You are confused!', 'bad')
+              spawnDamageNumber(player.x,player.y,'Confused!','#dba3fa')
+            }
           }
         }
         for(const e of [...enemies]) {
-          if (!e.alive || !presentOnCurrentLevel(e) || !exposed(hazard,e.x,e.y) || enemyHasAbility(e, 'ethereal') || enemyImmunityActive(e) || e.family === 'undead' || e.family === 'construct') continue
+          if (!e.alive || !presentOnCurrentLevel(e) || !exposed(hazard,e.x,e.y) ||
+              e.family === 'undead' || e.family === 'construct') continue
+          if (confusionTurns > 0) {
+            e.artifactConfusedUntilTurn = Math.max(e.artifactConfusedUntilTurn || 0,
+              turnCount + confusionTurns + 1)
+            if (enemyIsVisibleOnMainView(e)) spawnDamageNumber(e.x,e.y,'Confused!','#dba3fa')
+          }
+          if (enemyHasAbility(e, 'ethereal') || enemyImmunityActive(e)) continue
           const damage=damageFor(e),wasEnraged=enemyIsEnraged(e),visible=enemyIsVisibleOnMainView(e)
           damageEnemyHp(e,damage);absorbEnemyFatalHit(e);triggerEnemyShellRetreat(e);logEnemyEnrageTransition(e,wasEnraged)
           if(visible) spawnDamageNumber(e.x,e.y,damage,RENDER_STYLE.damage.enemyHit)

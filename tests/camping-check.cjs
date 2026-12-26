@@ -103,8 +103,8 @@ async function main() {
     player.inventory.find(i=>i.kind==='brushwood').count=4;lootSkeletonOrForage();`)
   check('Campfires.count("brushwood")===5 && groundItems.find(g=>g.kind==="droppeditem").item.count===2','partial fuel pickup leaves excess on the ground')
   run(`groundItems=groundItems.filter(g=>g.kind!=='droppeditem');map[player.y][player.x]='sand';
-    addInventoryItem('shovel');dugSandTiles=new Set();rng=()=>0.172;replayAnimationsDisabled=false;fxAnims=[];tryDig();window.digTurn=turnCount;tryDig();`)
-  check('Campfires.count("flint")===1 && turnCount===digTurn','flint sand find can be claimed only once')
+    addInventoryItem('shovel');dugSandTiles=new Set();rng=()=>0.172;replayAnimationsDisabled=false;fxAnims=[];window.digStart=turnCount;tryDig();window.digTurn=turnCount;tryDig();`)
+  check('Campfires.count("flint")===1 && turnCount===digTurn && digTurn===digStart+5','flint sand find takes five turns and can be claimed only once')
   check('fxAnims.filter(p=>p.ch==="found!").length===1','discovered flint shows one found label')
   run(`dugSandTiles=new Set();rng=()=>0.177;tryDig();`)
   check('Campfires.count("flint")===1 && fxAnims.filter(p=>p.ch==="found!").length===1','empty dig adds neither flint nor found label')

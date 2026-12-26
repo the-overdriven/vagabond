@@ -434,6 +434,10 @@ test('real loot and tool actions request the appropriate cues', async () => {
     player.inventory=[bow];groundItems=[ground('skeleton')];dropInventoryItem(0);
     groundItems=[];dropInventoryItem(0);lootSkeletonOrForage()`)
   assert.equal(run('cueList()'),'["bowDrop","bow"]')
+  run(`groundItems=[ground('droppeditem',{item:createItem('rubyWand')})];lootSkeletonOrForage()`)
+  assert.equal(run('cueList()'),'["gearPickup"]','a loose ruby wand uses the regular gear pickup sound')
+  assert.equal(run(`lootCue(createItem('rubyWand'),1,false,{chest:true})`),'magic')
+  assert.equal(run(`lootCue(createItem('rubyWand'),1,false,{monsterDrop:true})`),'magic')
   run(`const plainGear=makeImprovisedWeapon('Club');
     groundItems=[ground('droppeditem',{item:plainGear})];lootSkeletonOrForage();
     const rewardRoll=rollOrdinaryChestMainReward, weaponRoll=makeWeaponItem;

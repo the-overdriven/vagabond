@@ -58,7 +58,7 @@ describe('Workshop crafting and Waterskins', () => {
         for(const kind of ['deadbody','droppeditem','goldcoin','stolenloot','chest'])
           checkWorkshop(!rememberGroundObject({kind}),'loose object hidden: '+kind)
         drawImageVisual=(x,y,v,alpha)=>{
-          if(USE_TILE_IMAGES&&v===RENDER_STYLE.caveDecorations.workshop&&alpha===0.65)remembered++
+          if(USE_TILE_IMAGES&&v===RENDER_STYLE.caveDecorations.workshop&&alpha===0.5)remembered++
           return originalImage(x,y,v,alpha)
         }
         drawTile=(x,y,ch,color,bg)=>{
@@ -80,6 +80,18 @@ describe('Workshop crafting and Waterskins', () => {
       window.started=turnCount;lootSkeletonOrForage()
     })()`))
     cy.get('#campOverlay').should('be.visible').and('contain.text','Dwarven Workshop')
+    cy.get('#campOverlay .panelbox').should($box=>{
+      const style=$box[0].ownerDocument.defaultView.getComputedStyle($box[0])
+      expect(style.backgroundImage).to.include('linear-gradient')
+      expect(style.borderRadius).to.equal('8px')
+    })
+    cy.contains('#campOverlay button','Close').should($button=>{
+      const style=$button[0].ownerDocument.defaultView.getComputedStyle($button[0])
+      expect(style.borderRadius).to.equal('4px')
+      expect(style.transition).to.include('background-color')
+      expect(style.backgroundColor==='rgb(239, 239, 239)'&&
+        style.backgroundImage==='none').to.equal(false)
+    })
     cy.get('#campOverlay').should('contain.text','Wasp Wax: 0/1')
     cy.contains('#campOverlay button','Craft · 5 turns').should('be.disabled')
     cy.contains('#campOverlay button','Close').click()

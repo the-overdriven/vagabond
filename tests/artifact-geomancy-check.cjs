@@ -289,6 +289,29 @@ const copy = expression => JSON.parse(JSON.stringify(run(expression)))
   run("upperTarget.abilities=[];upperTarget.hp=1;chance=()=>false;player.wayfaring.cooldowns={}")
   assert.equal(run('ArtifactGeomancy.activate(0)'),true)
   assert.ok(run('!upperTarget.alive && upperTarget.level===0 && !ArtifactGeomancy.buried(upperTarget)'))
+  // Earthmaw depth transfer is not restricted by destination habitat.
+  run(`loadGameFromObject(structuredClone(fixture),{isReplayInit:true});
+    replayAnimationsDisabled=true;replayRecording=false;replayPlaying=false;
+    resolveEnemyPhase=()=>{};player.wayfaring=ArtifactWayfaring.freshState();
+    ARTIFACT_ABILITIES.abilities.earthmaw.enabled=true;
+    player.inventory=[{...makeArtifactTrinket('Stone',ARTIFACT_EFFECTS.find(e=>e.tier===3),0,'earthmaw'),identified:true}];
+    currentZ=-2;map=deepLevels[0].map;currentCave=-1;turnCount=1700;
+    player.x=40;player.y=40;player.hp=playerMaxHp();
+    enemies=[];groundItems=[];npcs=[];occupied=new Set();
+    map[40][40]='cavefloor2';map[40][41]='cavefloor2';
+    deepLevels[1].map[40][41]='marble';
+    globalThis.fortYeti=addEnemy({...ENEMY_TEMPLATE_BY_NAME.Yeti,
+      name:'Yeti',baseName:'Yeti',level:-2,levelKind:'chain',caveIndex:0,
+      tier:3,x:41,y:40,hp:84,maxHp:84,alive:true,equipment:null});
+    earthChanceRolls=[];chance=p=>{earthChanceRolls.push(p);return p===.2};`)
+  assert.equal(run('ArtifactGeomancy.activate(0)'),true)
+  assert.equal(run('fortYeti.level'),-3,
+    'Yeti can be carried into the Dwarven Fort when the lower landing is legal')
+  assert.equal(run('fortYeti.levelKind'),'chain')
+  assert.ok(run('ArtifactGeomancy.buried(fortYeti)'),
+    'the transferred Yeti remains buried for its normal emergence delay')
+  assert.equal(copy('earthChanceRolls').includes(.2),true,
+    'a legal Fort landing still consumes the ordinary depth-transfer roll')
   run('chance=earthOriginalChance;resolveEnemyPhase=earthEnemyPhase')
   console.log('PASS Geomancy catalog, cooldowns, Grounding, Earthmaw 3D transfer and save')
 })().catch(err=>{console.error(err);process.exitCode=1})

@@ -41,7 +41,7 @@
       "call_to_arms", "shields_up", "destinys_chosen"
     ],
     "chestGoldReduction": 4,
-    "ruinsGoldReduction": 5,
+    "ruinsGoldReduction": 7,
     "chestArrowReduction": 0.5,
     "chaosChance": 1,
     "merchantChance": 0.2,

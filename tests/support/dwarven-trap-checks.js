@@ -113,6 +113,18 @@ async function trapRuleChecks() {
   check(!UndergroundFov.canSee(map,10,12,12,12),'door blocks shared FOV')
   check(!UndergroundFov.canSee(map,8,12,10,12),'emitter retains wall sight blocking')
   check(!DungeonTraps.safeSpawn(15,12,-4)&&!DungeonTraps.safeSpawn(17,12,-4)&&DungeonTraps.safeSpawn(18,12,-4),'spawn exclusion radius')
+  const cfg=WORLD_GEN_CONFIG.dungeons.dwarvenRuins.traps
+  check(cfg.spikeAtk===10 && cfg.projectileAtk===12 && cfg.damageVariance===0.65,
+    'traps use stronger ATK values and the wider configured variance')
+  enemies=[];groundItems=[];occupied.clear();l.traps=[{id:'spike-range',type:'spikes',trigger:{x:11,y:12}}]
+  map[12][11]='dwarvenspikes';player.x=10;player.y=12
+  const trapOldChance=chance;chance=()=>false
+  rng=()=>0
+  player.x=11;player.hp=1000;DungeonTraps.onEntry(player,10,12)
+  check(player.hp===996,'minimum spike roll is 4 damage')
+  player.x=11;player.hp=1000;rng=()=>0.999999;DungeonTraps.onEntry(player,10,12)
+  check(player.hp===984,'maximum spike roll is 16 damage')
+  chance=trapOldChance
   rng=oldRng
   return {movement:true,forced:true,airborneAndEtherealImmune:true,noKillCredit:true,projectileBlocking:true,pathfinding:true,fov:true}
 }

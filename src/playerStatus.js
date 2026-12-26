@@ -113,13 +113,17 @@ function activePlayerStatuses() {
   if (rushSteps) statuses.push({id:'artifact-rush',icon:'➤',label:'Rush',counter:`${rushSteps} steps`,tone:'up',
     detail:'Rush: move using WASD, QEZC, D-pad or adjacent tiles. Press T, Enter or Escape, or tap your character to finish early.'})
   const terrain = playerTerrainEffects()
-  const terrainChanges = playerEffectiveTerrainStatChanges()
+  const terrainChanges = {speed: terrain.speed, defense: terrain.defense}
+  const effectiveTerrainChanges = playerEffectiveTerrainStatChanges()
   const terrainBonus = terrainModifierText(terrainChanges)
   if (terrainBonus) {
+    const absorbedSpeed = terrainChanges.speed < 0 && effectiveTerrainChanges.speed === 0
     statuses.push({id:'terrain', icon:'⌁', label:`${terrainDisplayName(terrain.tile)} · ${terrainBonus}`,
       counter:'', tone: terrainChanges.speed * terrainChanges.defense < 0 ? 'mixed' :
         terrainChanges.speed > 0 || terrainChanges.defense > 0 ? 'up' : 'down',
-      detail:`${terrainDisplayName(terrain.tile)} changes your effective ${terrainBonus.replace(', ', ' and ')}. Leaving this terrain removes the modifier.`})
+      detail:`${terrainDisplayName(terrain.tile)} applies ${terrainBonus.replace(', ', ' and ')}. ` +
+        (absorbedSpeed ? 'Your effective SPD is already at its minimum, so the penalty is currently absorbed. '
+          : '') + 'Leaving this terrain removes the modifier.'})
   }
   if (['forest','ancientForest'].includes(terrain.tile) && Campfires.litAt(player.x,player.y))
     statuses.push({id:'firelight',icon:'♨',label:'Exposed by firelight',counter:'',tone:'down',
@@ -174,7 +178,9 @@ function activePlayerStatuses() {
     ['root', '⛓', 'Rooted', player.rootTurns, 'Cannot move, but can attack or use items.'],
     ['gaze', '◈', 'Petrified', player.gazeTurns, 'Petrifying Gaze: −3 SPD and −3 GRACE.'],
     ['mummy-curse', '☾', 'Cursed', player.mummyCurseTurns, 'Mummy curse: −2 ATK.'],
-    ['confused', '⁇', 'Confused', player.confusionTurns, '40% chance to redirect a move or melee attack when a legal alternative is nearby. Kill the Banshee to end early.'],
+    ['confused', '⁇', 'Confused', player.confusionTurns, player.confusionSourceId
+      ? '40% chance to redirect a move or melee attack when a legal alternative is nearby. Kill the Banshee to end early.'
+      : '40% chance to redirect a move or melee attack when a legal alternative is nearby. It fades over time.'],
     ['weaken', '↓', 'Weakened', player.weakenTurns, 'Maximum HP reduced by 10%.'],
     ['slow', '↓', 'Slowed', playerHasArtifactAbility('fleetfoot') ? 0 : player.slowTurns, 'SPD reduced by 10%.']
   ]) if (counter > 0) statuses.push({id,icon,label,counter:`${counter}t`,detail:`${detail} ${turns(counter)} remaining.`})

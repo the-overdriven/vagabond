@@ -239,7 +239,13 @@ const DungeonTraps = (() => {
     const armor = equippedArmor(isPlayer ? player.equip.armor : target.equipment)
     const glancing = !!armor && chance(missChance(cfg.speed, speed))
     // Mechanical hazards ignore numeric DEF, not armor glancing/dodge/crit.
-    let damage = damageRoll(trap.type === 'spikes' ? cfg.spikeAtk : cfg.projectileAtk, 0)
+    // Traps use a wider, flat spread around their configured ATK; other attacks
+    // keep the ordinary peaked damage distribution.
+    const trapAtk = trap.type === 'spikes' ? cfg.spikeAtk : cfg.projectileAtk
+    const variance = Math.max(0, Math.min(1, Number(cfg.damageVariance) || 0))
+    let damage = variance > 0
+      ? Math.max(1, Math.round(trapAtk * (1 - variance + 2 * variance * rng())))
+      : damageRoll(trapAtk, 0)
     const critical = chance(BASE_CRIT_CHANCE)
     if (glancing) damage = Math.floor(damage / 3)
     else if (critical) damage *= 2

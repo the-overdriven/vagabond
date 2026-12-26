@@ -350,3 +350,17 @@ test('Call to Arms impact, miss and evade cues follow the flying weapon', async 
     run('LootAudio.play=armsPlay;chance=armsSoundChance;clearEnemyAnims()')
   }
 })
+
+test('animated weapon inspection shows its name without revealing an unidentified artifact', async () => {
+  await ready()
+  run(`discovered[50][51]=true;invalidateUndergroundFov()
+    player.animatedWeapons=[fly(armsGear('Dagger',{name:'Sharpened Dagger'}),51,50)]`)
+  assert.match(run('tileInspectInfo(51,50).html'), /Sharpened Dagger/,
+    'ordinary animated weapons use their actual item name')
+  run(`player.animatedWeapons=[fly({kind:'artifact',artifactSlot:'weapon',noun:'Blade',
+    name:'Secret Ascendant Name',identified:false,tier:3},51,50)]`)
+  const hidden = run('tileInspectInfo(51,50).html')
+  assert.match(hidden, /Unidentified Blade/, 'unidentified artifacts show their public noun')
+  assert.doesNotMatch(hidden, /Secret Ascendant Name/, 'the hidden artifact name is not revealed')
+  assert.doesNotMatch(hidden, /Animated Weapon/, 'the generic placeholder is gone')
+})

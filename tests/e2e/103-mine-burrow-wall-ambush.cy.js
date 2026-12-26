@@ -108,6 +108,48 @@ describe('Mine creatures: hidden Burrow and Wall Ambush',()=>{
     })
   })
 
+  it('never burrows under an exposed crystal or a solid workshop prop',()=>{
+    cy.visit('/')
+    cy.get('#loadingOverlay',{timeout:60000}).should('not.be.visible')
+    cy.readFile('tests/saves/Tester_start.json').then(save=>{
+      cy.window().then(win=>{
+        win.__mineAbilitySave=save
+        win.eval(`(() => {
+          loadGameFromObject(window.__mineAbilitySave,{isReplayInit:true})
+          const check=(ok,msg)=>{if(!ok)throw Error(msg)}
+          enemies=[];groundItems=[];occupied=new Set();currentZ=0;currentCave=-1;map=surfaceMap
+          turnCount=90;player.x=40;player.y=40;player.invisibleTurns=0
+          for(let y=34;y<=46;y++)for(let x=34;x<=46;x++){
+            map[y][x]='grass';grasslandTrees.delete(keyXY(x,y))
+          }
+          const t=ENEMY_TEMPLATE_BY_NAME.Marsutal
+          const m=addEnemy({...t,name:'Marsutal',baseName:'Marsutal',x:44,y:40,
+            homeX:44,homeY:40,homeTileType:'grass',alive:true,
+            level:0,levelKind:'surface',hp:t.hp,maxHp:t.hp,equipment:null})
+          const oldBlocks=Mining.blocksPathAt
+          try {
+            Mining.blocksPathAt=(x,y)=>x===42&&y===40
+            check(!enemyAbilityLandingOpen(m,42,40),'an exposed crystal is not a legal burrow landing')
+            check(enemyAbilityLandingOpen(m,43,40),'ordinary mine floor remains legal')
+            check(!enemyBurrowDestinations(m).some(p=>p.x===42&&p.y===40),
+              'burrow destinations exclude exposed crystals')
+            m.x=-1;m.y=-1
+            const pending={type:'burrow',preparedTurn:turnCount,origin:{x:44,y:40},
+              destination:{x:42,y:40}}
+            check(resolveEnemyBurrow(m,pending)&&m.x===44&&m.y===40,
+              'a landing that becomes blocked falls back instead of emerging under crystal')
+            Mining.blocksPathAt=oldBlocks
+            groundItems.push({kind:'dwarvenstove',x:42,y:40,level:0,levelKind:'surface',caveIndex:-1})
+            check(!enemyAbilityLandingOpen(m,42,40) &&
+              !enemyBurrowDestinations(m).some(p=>p.x===42&&p.y===40),
+              'solid props also reject burrow landings')
+          } finally {Mining.blocksPathAt=oldBlocks}
+        })()`)
+        delete win.__mineAbilitySave
+      })
+    })
+  })
+
   it('spawns a concealed Trogloraptor on the thirteenth distinct mineral extraction, once per run',()=>{
     cy.visit('/')
     cy.get('#raceName').clear().type('Mine Ambush Tester')

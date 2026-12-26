@@ -417,8 +417,10 @@ const plain = value => JSON.parse(JSON.stringify(value))
       });
       if(levels.some(l=>!l))throw Error('unable to construct mine level');
       if(!mineAlignCageShaft(levels))throw Error('unaligned cage');
+      const chestsBefore=groundItems.filter(g=>g.kind==='chest').length;
       Mining.generate(levels);
-      return levels.map(level=>({pockets:level.minePockets,tiles:level.map,
+      return {addedChests:groundItems.filter(g=>g.kind==='chest').length-chestsBefore,
+        floors:levels.map(level=>({pockets:level.minePockets,tiles:level.map,
         crystals:level.mineExcavations.filter(t=>t.kind==='exposed').map(t=>({x:t.x,y:t.y})),
         minerals:level.mineExcavations.filter(t=>t.mineral)
           .map(t=>({x:t.x,y:t.y,mineral:t.mineral})),
@@ -429,13 +431,15 @@ const plain = value => JSON.parse(JSON.stringify(value))
           MINING_CONFIG.skill.xp[t.hardness]),0),
         stairDistance:level.mineDownstairs?
           dungeonWalkDistances(level.map,level.mineUpstairs).get(keyXY(level.mineDownstairs.x,level.mineDownstairs.y)):null,
-        budget:level.mineMineralBudget}))
+        budget:level.mineMineralBudget}))}
     })()`))
-    assert.equal(survey.length,count)
+    assert.equal(survey.addedChests,0,`${seed}: Dwarven Mines never generate chests`)
+    const floors=survey.floors
+    assert.equal(floors.length,count)
     let wideCorridorCrystals=0
-    console.log(`seed ${seed}: ${count} floors, ${survey.reduce((n,f)=>n+f.availableXp,0)} available mining XP`)
-    for (let i = 0; i < survey.length; i++) {
-      const floor=survey[i], limits=[[50,150],[250,450],[350,650],[500,900],[700,1000]][i]
+    console.log(`seed ${seed}: ${count} floors, ${floors.reduce((n,f)=>n+f.availableXp,0)} available mining XP`)
+    for (let i = 0; i < floors.length; i++) {
+      const floor=floors[i], limits=[[50,150],[250,450],[350,650],[500,900],[700,1000]][i]
       assert(floor.pockets.length>=3&&floor.pockets.length<=12,`${seed}: pocket count on floor ${i+1}`)
       assert(floor.mineralValue>=limits[0]&&floor.mineralValue<=limits[1],
         `${seed}: floor ${i+1} generated mineral value remains in budget`)

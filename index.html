@@ -71,9 +71,16 @@
     .venom-marker {
       color: #52d778;
       margin-left: 3px;
-      font-family: 'Segoe UI Symbol', sans-serif;
-      font-variant-emoji: text;
+      display: inline-flex;
+      align-items: center;
       white-space: nowrap;
+    }
+
+    .venom-marker svg {
+      width: 1em;
+      height: 1em;
+      display: block;
+      fill: currentColor;
     }
 
     .paperdoll .slot .item-icon {
@@ -1338,6 +1345,7 @@
 
   function applyEnemyPrefix(e, prefix) {
     const effects = ENEMY_PREFIXES[prefix] || {}
+    const roundedCaps = {}
     for (const [stat, effect] of Object.entries(effects)) {
       if (stat === 'addAbility') {
         e.abilities ||= []
@@ -1353,15 +1361,20 @@
         continue
       }
       let value = e[stat] || 0
+      const original = value
       if (effect.multiply !== undefined) value *= effect.multiply
       if (effect.add !== undefined) value += effect.add
       if (effect.round) value = Math.round(value)
       if (effect.min !== undefined) value = Math.max(effect.min, value)
       e[stat] = value
+      if (effect.bonusCap !== undefined) roundedCaps[stat] = Math.round(original + effect.bonusCap)
     }
     for (const stat of ['hp', 'maxHp', 'atk', 'def', 'spd', 'aggro']) {
       // Equipment can grant fractional stats; only round stats this prefix changed.
-      if (Object.hasOwn(effects, stat) && typeof e[stat] === 'number') e[stat] = Math.round(e[stat])
+      if (Object.hasOwn(effects, stat) && typeof e[stat] === 'number') {
+        e[stat] = Math.round(e[stat])
+        if (roundedCaps[stat] !== undefined) e[stat] = Math.min(e[stat], roundedCaps[stat])
+      }
     }
   }
 
@@ -4909,7 +4922,8 @@
   }
 
   function terrainDisplayName(tile) {
-    return ({ancientForest: 'Ancient Forest', frozenriver: 'Frozen River'})[tile] ||
+    return ({ancientForest: 'Ancient Forest', frozenriver: 'Frozen River',
+      swamppool: 'Shallow Swamp Pool'})[tile] ||
       (tile ? tile.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase()) : 'Unknown terrain')
   }
 
@@ -6681,7 +6695,7 @@
     if (quality > 1 && (monsterDrop || chest)) return quality
     if (item.rangedAtk) return 'bow'
     if (quality) return monsterDrop ? quality : 'gearPickup'
-    if (Wands.isKind(item.kind)) return 'magic'
+    if (Wands.isKind(item.kind)) return monsterDrop || chest ? 'magic' : 'gearPickup'
     const {kind} = item
     if (isScrollKind(kind) || ['treasuremap','tauntingNote','dwarvenTradeLedger'].includes(kind)) return 'paper'
     if (kind.toLowerCase().endsWith('potion')) return 'potion'
@@ -7529,7 +7543,7 @@
           ()=>applyEnemyFear(e,dread.duration),enemyCanReceivePlayerFear(e))) log(`The ${e.name} recoils in terror!`, 'good')
       applyArtifactMeleeStatuses(e,dmg,cruelPower)
       if (playerHasArtifactAbility('lifesteal'))
-        applyLifesteal({attacker:player,effectiveDamage,source:'player',cruelPower})
+        applyLifesteal({attacker:player,target:e,effectiveDamage,source:'player',cruelPower})
     }
     if (scrollInvisibleAttack) AdaptivePlayerTrolling.onPlayerInvisibleHit(e, turnCount)
     triggerEnemyShellRetreat(e)
@@ -7814,6 +7828,19 @@
     return path
   }
 
+  function deathBoltWallAt(x, y) {
+    const tile = map[y]?.[x]
+    return !tile || ['cavewall', 'dwarvenwall', 'mountain', 'snowmountain', 'volcano'].includes(tile) ||
+      TILE[tile]?.blocksSight === true
+  }
+
+  function clearDeathBoltPath(e, target = player) {
+    const path = projectilePathBetween(e.x, e.y, target.x, target.y)
+    for (let i = 1; i < path.length - 1; i++)
+      if (deathBoltWallAt(path[i].x, path[i].y)) return null
+    return path
+  }
+
   function playerBowShotPath(e) {
     const bow = equippedShortBow()
     if (!bow || !e?.alive || !presentOnCurrentLevel(e) || !undergroundTileVisible(e.x, e.y) || !enemyCanBeSeen(e)) return null
@@ -8049,9 +8076,12 @@
     if (e.summonedTurn === turnCount || enemyInsideSanctuary(e) || playerInsideSanctuary()) return false
     const shot = spellAttack || shooterDefinition(e)
     if (playerHiddenFromEnemy(e) || enemyIsPassive(e) || !shot || (!spellAttack && !enemyIsShooter(e))) return false
-    // Magical projectiles require the same unobstructed shot as physical ones.
+    // Death Bolt ignores creatures and ordinary obstacles but not walls. Other
+    // magical and physical projectiles require the ordinary unobstructed shot.
     // No ammunition is consumed for a spell; both types share all combat rolls.
-    let projectilePath = spellAttack ? clearProjectilePath(e) : (path || clearProjectilePath(e))
+    let projectilePath = spellAttack
+      ? (spellAttack.projectile === 'deathBolt' ? clearDeathBoltPath(e) : clearProjectilePath(e))
+      : (path || clearProjectilePath(e))
     if (!projectilePath) return false
     if (!spellAttack && switchEnemyShooterMode(e, 'ranged')) return false
     AdaptivePlayerTrolling.onCombatAttack(turnCount)
@@ -8947,6 +8977,24 @@
       const sightTile = map[y]?.[x]
       if (sightTile === 'cavewall' || sightTile === 'dwarvenwall' ||
         sightTile === 'mountain' || sightTile === 'snowmountain' || TILE[sightTile]?.blocksSight === true) return false
+    }
+    return true
+  }
+
+  // Death Bolt may pass terrain that hides the player from ordinary sight, but
+  // never a wall or another sight-blocking barrier.
+  function enemyHasDeathBoltSight(e, target = player) {
+    if (currentZ === 0) return true
+    let x = e.x, y = e.y
+    const dx = Math.abs(target.x - x), dy = Math.abs(target.y - y)
+    const sx = x < target.x ? 1 : -1, sy = y < target.y ? 1 : -1
+    let error = dx - dy
+    while (x !== target.x || y !== target.y) {
+      const twice = 2 * error
+      if (twice > -dy) { error -= dy; x += sx }
+      if (twice < dx) { error += dx; y += sy }
+      if (x === target.x && y === target.y) return true
+      if (deathBoltWallAt(x, y)) return false
     }
     return true
   }
@@ -10380,8 +10428,9 @@
   let surfaceDepartureTurn = null
   let consecutiveWaitTurns = 0
   const MAX_CONSECUTIVE_WAIT_TURNS = 10
-  function applyLifesteal({attacker, effectiveDamage, source, cruelPower = null}) {
+  function applyLifesteal({attacker, target, effectiveDamage, source, cruelPower = null}) {
     if (!(effectiveDamage > 0) || (attacker===player && ArtifactSpirits.linkDeathPending()) || (attacker!==player && !attacker.alive)) return 0
+    if (source === 'player' && ['undead', 'construct'].includes(target?.family)) return 0
     const maxHp = source === 'player' ? playerMaxHp() : ArtifactOmens.enemyMaxHp(attacker)
     const heal = Math.min(Math.max(0, maxHp - attacker.hp), Math.floor(effectiveDamage / 3))
     const rolled=source==='player'?ArtifactOmens.proc('lifesteal',ArtifactOmens.weaponProcChance('lifesteal',cruelPower,0.30),null,heal>0):chance(0.30)
@@ -11909,9 +11958,13 @@
       minimapDirty = true
     }
     // Digging is a real action once the tile is marked dug, regardless of
-    // what (if anything) it turns up, so the world gets a turn here.
-    enemyTurn()
-    npcTurn()
+    // what (if anything) it turns up. Each shovelful consumes a full turn.
+    const digTurns = Math.max(1, Math.floor(WORLD_GEN_CONFIG.environment.sandDigTurns || 1))
+    for (let dugTurn = 0; dugTurn < digTurns && player.hp > 0 && !deathTransition; dugTurn++) {
+      enemyTurn()
+      if (player.hp > 0 && !deathTransition) npcTurn()
+    }
+    if (player.hp <= 0 || deathTransition) { updateHud(); render(); runAnimationLoop(); return }
     // Count only fresh dig actions (after the normal turn is resolved).
     // Delaying the new monster until here gives the player their next turn
     // to react instead of allowing an immediate free enemy attack.
@@ -14050,7 +14103,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   // Low-odds ambushes start ordinary forest creatures, or stronger creatures
   // when the player enters the ancient forest.
-  function maybeSpawnForestAmbush(x, y) {
+  function maybeSpawnForestAmbush(x, y, advancesTurn = true) {
     // Ambushes are surprise attacks; a hidden player cannot trigger one,
     // including god mode while its invisibility is enabled.
     if (playerIsInvisible()) return
@@ -14113,7 +14166,12 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     addEnemy(e)
     alarmEnemy(e)
     occupied.add(keyXY(spot.x, spot.y))
-    player.forestAmbushCooldownUntil = turnCount + WORLD_GEN_CONFIG.surfaceEnemies.forestAmbushCooldownTurns
+    // Ambushes resolve before the triggering action's enemy phase increments
+    // turnCount. Count that immediate increment against the deadline so the
+    // player receives 40 complete following turns, not 39. A zero-turn artifact
+    // step (advancesTurn=false) does not need that extra step.
+    player.forestAmbushCooldownUntil = turnCount +
+      WORLD_GEN_CONFIG.surfaceEnemies.forestAmbushCooldownTurns + (advancesTurn ? 1 : 0)
     log(`Ambush! A sneaky ${e.name} rustles out from the trees nearby!`, 'bad')
     spawnAmbushAnim()
   }
@@ -14224,7 +14282,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (!teleport) ArtifactWayfaring.onStep(wayfaringStep)
     discoverPlayerSight()
     AdaptivePlayerTrolling.onPlayerMoved(consumesTurn)
-    maybeSpawnForestAmbush(nx, ny)
+    maybeSpawnForestAmbush(nx, ny, consumesTurn)
     consecutiveWaitTurns = 0
     hideDesktopCombatTooltip()
     if (mobileInfoPanel) {
@@ -19055,6 +19113,11 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   let rememberedCanopyBaseCanvas = null, rememberedCanopyBaseCtx = null
   let rememberedCanopyMaskCanvas = null, rememberedCanopyMaskCtx = null
+  function caveDecorationRenderVisual(prop) {
+    const visual = RENDER_STYLE.caveDecorations[prop.kind]
+    return visual && prop.kind === 'alcohol-barrel' && prop.alePortions <= 0
+      ? {...visual, quarterTurns: 1} : visual
+  }
   function drawRememberedGroundWithCanopy(g, x, y, draw) {
     const canopy = USE_TILE_IMAGES ? treeCanopyVisualAt(g.x, g.y) : null
     if (!canopy) { draw(); return }
@@ -19092,13 +19155,13 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (masked) ctx.drawImage(rememberedCanopyMaskCanvas,0,0,w,h,left,top,w,h)
   }
 
-  function drawRememberedScenery(visibleAt) {
+  function drawRememberedScenery(visibleAt, alpha) {
     for (const prop of renderViewportObjects('decorations')) {
       if (!browseCameraKnown(prop.x,prop.y) || visibleAt(prop.x,prop.y)) continue
       if (prop.kind === 'mountain-water') continue
       if (prop.level === 0 && (['forest','taiga','ancientForest','hill'].includes(surfaceMap[prop.y]?.[prop.x]) ||
           grasslandTrees.has(keyXY(prop.x,prop.y)))) continue
-      const visual = RENDER_STYLE.caveDecorations[prop.kind]
+      const visual = caveDecorationRenderVisual(prop)
       if (!visual || (visual.tileOnly && !USE_TILE_IMAGES)) continue
       const x = Math.round((prop.x-camX)*TILE_PX), y = Math.round((prop.y-camY)*TILE_PX)
       let drawn
@@ -19106,12 +19169,12 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         ctx.save()
         ctx.translate(x+TILE_PX/2,y+TILE_PX/2)
         ctx.rotate(prop.rotation*Math.PI/2)
-        drawn = drawImageVisual(-TILE_PX/2,-TILE_PX/2,visual,0.65)
+        drawn = drawImageVisual(-TILE_PX/2,-TILE_PX/2,visual,alpha)
         ctx.restore()
-      } else drawn = drawImageVisual(x,y,visual,0.65)
+      } else drawn = drawImageVisual(x,y,visual,alpha)
       if (drawn || visual.tileOnly) continue
       ctx.save()
-      ctx.globalAlpha = 0.65
+      ctx.globalAlpha = alpha
       drawTile(x,y,visual.glyph,visual.color,'transparent')
       ctx.restore()
     }
@@ -19122,13 +19185,13 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         const visual = RENDER_STYLE.groundItems[g.kind]
         ctx.save()
         if (g.looted || g.searched) ctx.filter = 'grayscale(0.7) brightness(0.8)'
-        const drawn = drawImageVisualWithShadow(x,y,visual,0.65)
+        const drawn = drawImageVisualWithShadow(x,y,visual,alpha)
         ctx.restore()
         if (drawn) return
         const glyph = groundGlyph(g)
         if (!glyph) return
         ctx.save()
-        ctx.globalAlpha = 0.65
+        ctx.globalAlpha = alpha
         drawTile(x,y,glyph.ch,glyph.color,'transparent')
         ctx.restore()
       }
@@ -19445,7 +19508,12 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       }
       // Remembered landmarks are not live actors, so draw before clipping
       // the live layers back to the player-centred view during camera browsing.
-      drawRememberedScenery(visibleAt)
+      // Terrain fog is painted before remembered scenery. Match the darkness
+      // an ordinary prop receives: 50% for explored caves and tower interiors,
+      // the dawn-adjusted surface overlay, or the later mine-light pass.
+      const rememberedAlpha = outdoorSight ? 1 - 0.5 * outdoorFogOpacity
+        : (USE_TILE_IMAGES && Mining.activeLevel()) ? 1 : 0.5
+      drawRememberedScenery(visibleAt, rememberedAlpha)
       if (browsing) clipBrowseLiveLayers()
       drawBeastTracks()
       drawCaveSpoor(undergroundVisible)
@@ -19464,7 +19532,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       if (vx < -TILE_PX || vy < -TILE_PX || vx > canvas.width || vy > canvas.height) continue
       if (!vision && prop.kind === 'dwarven-wall-torch' &&
           !Mining.torchFaceVisible(map,prop.x,prop.y,player.x,player.y)) continue
-      const visual = RENDER_STYLE.caveDecorations[prop.kind]
+      const visual = caveDecorationRenderVisual(prop)
       if (!visual) continue
       if (visual.tileOnly && (!USE_TILE_IMAGES || prop.kind==='mountain-water')) continue
       let drawn
@@ -20475,8 +20543,11 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     return path ? `background-image:linear-gradient(rgba(45,45,45,.38),rgba(45,45,45,.38)),url('${imageSrc(path)}');background-size:cover;background-position:center;background-repeat:no-repeat;` : ''
   }
   function tileInspectInfo(mx, my, ignoreDroppedItems = false) {
-    if (ArtifactCraftwork.weaponAt(mx,my) && ArtifactCraftwork.flyingWeaponVisible(mx,my)) return {
-      mini:false, enemy:null, html:'<div class="info-body"><div class="nm">Animated Weapon</div><div class="pfx">Strike from an adjacent tile to recover it.</div></div>'
+    if (ArtifactCraftwork.weaponAt(mx,my) && ArtifactCraftwork.flyingWeaponVisible(mx,my)) {
+      const weapon = ArtifactCraftwork.weaponAt(mx,my)
+      return {
+        mini:false, enemy:null, html:`<div class="info-body"><div class="nm">${artifactDisplayName(weapon.item)}</div><div class="pfx">Strike from an adjacent tile to recover it.</div></div>`
+      }
     }
     if (currentZ > 0 && map[my]?.[mx] === 'towervoid') return null
     if (!map.length || !map[my]) return null // world not generated yet
@@ -21962,8 +22033,18 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   function venomMarker(item) {
     const marker = document.createElement('span')
     marker.className = 'venom-marker'
-    marker.textContent = ' 💧︎'
-    marker.title = `${item?.venomStrength === 'witch' ? "Witch's venom" : 'Venom'} prepared for one non-glancing hit (one shot for bows)`
+    const description = `${item?.venomStrength === 'witch' ? "Witch's venom" : 'Venom'} prepared for one non-glancing hit (one shot for bows)`
+    marker.title = description
+    marker.setAttribute('aria-label', description)
+    // An inline, currentColor droplet stays green regardless of the platform's
+    // emoji font; Android renders 💧 as a fixed-color emoji even with CSS color.
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    svg.setAttribute('viewBox', '0 0 24 24')
+    svg.setAttribute('aria-hidden', 'true')
+    const drop = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+    drop.setAttribute('d', 'M12 2C10.5 4.5 5 10.2 5 15a7 7 0 0 0 14 0c0-4.8-5.5-10.5-7-13z')
+    svg.appendChild(drop)
+    marker.appendChild(svg)
     return marker
   }
 

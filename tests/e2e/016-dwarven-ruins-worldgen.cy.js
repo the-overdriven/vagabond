@@ -59,6 +59,11 @@ describe('Persistent Dwarven Ruins stratum', () => {
         check(complexMimics.length <= Math.floor(complexChests.length / 2),
           'Mimics cannot replace half or more of the chests')
         check(complexChests.some(g => !g.isMimic), 'real chest always remains')
+        const gasChests=groundItems.filter(g=>g.gasChamberId)
+        check(gasChests.length===1,'the guaranteed gas chamber contains one chest')
+        const gasFloor=deepLevels[chainDepthForZ(gasChests[0].level)-2]
+        check(gasChests[0].tier===Math.min(5,3+(gasFloor.dungeonFloor||1)),
+          'the gas chamber chest gains one chest tier, capped at tier 5')
         check(complexMimics.every(g => g.loot && g.unseenTurns === 0 &&
           !g.rolled && g.episode === 0 && g.opened === false),
           'unrevealed Mimics preserve original chest state')
@@ -477,7 +482,9 @@ describe('Persistent Dwarven Ruins stratum', () => {
         check(RENDER_STYLE.terrainTiles.dwarvenbed?.image === 'img/tiles/dwarven-bed.png', 'bed art')
         check(RENDER_STYLE.terrainTiles.dwarvenbedbarricade?.image === 'img/tiles/dwarven-bed-barricade.png', 'bed barricade art')
         check(RENDER_STYLE.terrainTiles.dwarvenshelf?.image === 'img/tiles/dwarven-bookshelf.png', 'bookshelf art')
-        check(RENDER_STYLE.caveDecorations['alcohol-barrel']?.quarterTurns === 1, 'ale barrels render on their side')
+        check(caveDecorationRenderVisual({kind:'alcohol-barrel',alePortions:10}).quarterTurns === undefined &&
+          caveDecorationRenderVisual({kind:'alcohol-barrel',alePortions:0}).quarterTurns === 1,
+          'ale barrels render upright until empty, then rotate onto their side')
         check(RENDER_STYLE.terrainTiles.dwarventable?.image === 'img/tiles/dwarven-table.png', 'table art')
         check(RENDER_STYLE.terrainTiles.dwarvencrate?.image === 'img/tiles/dwarven-crate.png', 'crate art')
         check(RENDER_STYLE.terrainTiles.dwarvenprisonbars?.image === 'img/tiles/dwarven-prison-bars.png', 'prison-bars art')

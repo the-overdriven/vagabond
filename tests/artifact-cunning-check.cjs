@@ -182,6 +182,31 @@ test('Backtrail punishes pursuit and Break Tempo interrupts or knocks down once 
   })()`)
 })
 
+test('Backtrail arms its barb against charging enemies on crossed and stopping tiles', async () => {
+  await setup()
+  await run(`(() => {
+    const check=(ok,desc)=>{if(!ok)throw Error(desc)}
+    const oldRoll=damageRoll,oldChance=chance
+    try {
+      damageRoll=atk=>atk===10?10:1
+      chance=p=>p===0.60
+      player.x=40;player.y=40;player.hp=1000
+      player.cunning.trail={x:38,y:40,level:0,levelKind:'surface',until:turnCount+6,damage:10}
+      const crossing=foeAt('rush-crossing',36,40,{baseName:'Boar',abilities:['charge']})
+      check(tryEnemyRush(crossing),'charger completes its rush across the armed tile')
+      check(crossing.hp===90 && crossing.x===39 && !player.cunning.trail,
+        'a barb on a crossed tile hits the charger once and is consumed')
+
+      enemies=[];occupied=new Set();player.x=40;player.y=40
+      player.cunning.trail={x:39,y:40,level:0,levelKind:'surface',until:turnCount+6,damage:10}
+      const stopping=foeAt('rush-stopping',36,40,{baseName:'Boar',abilities:['charge']})
+      check(tryEnemyRush(stopping),'charger completes its rush onto the armed stopping tile')
+      check(stopping.hp===90 && stopping.x===39 && !player.cunning.trail,
+        'a barb on the charger stopping tile also hits and is consumed')
+    } finally {damageRoll=oldRoll;chance=oldChance}
+  })()`)
+})
+
 test('Crossfire extends a dodged enemy arrow and respects a wall or a successful Arrow Catcher proc', async () => {
   await setup()
   run(`(() => {

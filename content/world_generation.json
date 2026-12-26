@@ -1358,8 +1358,9 @@
           4,
           10
         ],
-        "spikeAtk": 8,
-        "projectileAtk": 10,
+        "spikeAtk": 10,
+        "projectileAtk": 12,
+        "damageVariance": 0.65,
         "speed": 5,
         "projectileRange": 12,
         "triggerDistanceRange": [
@@ -1545,6 +1546,8 @@
         "gas": {
           "durationTurns": 15,
           "damageMaxHpFraction": 0.08,
+          "chestTierBonus": 1,
+          "confusionTurns": 5,
           "breachSuccessfulHits": 2,
           "breachChanceCap": 0.5,
           "valveActionTurns": 2
@@ -1830,7 +1833,7 @@
     "lichTopUpAttempts": 200,
     "statVarianceSpan": 0.1,
     "forestAmbushChance": 0.025,
-    "forestAmbushCooldownTurns": 40,
+    "forestAmbushCooldownTurns": 60,
     "highTierMinTier": 3,
     "farPromotionChance": 0,
     "roamPromotionChance": 0,
@@ -2197,8 +2200,9 @@
     "enemyEquipmentArmorShare": 0.25
   },
   "environment": {
-    "freezingDamageIntervalTurns": 5,
+    "freezingDamageIntervalTurns": 4,
     "freezingDamage": 1,
+    "sandDigTurns": 5,
     "iceCrackChance": 0.02,
     "iceInstantBreakChance": 0.01,
     "iceSpreadChance": 0.85,

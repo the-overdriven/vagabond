@@ -160,6 +160,12 @@ describe('Abandoned campfire cooking and recovery', () => {
         expect(bounds.left).to.be.at.least(0)
         expect(bounds.right).to.be.at.most(width)
         expect(bounds.bottom).to.be.at.most(height)
+        expect(win.getComputedStyle($box[0]).backgroundImage).to.include('linear-gradient')
+        const firstButton=win.getComputedStyle($box.find('button')[0])
+        expect(firstButton.borderRadius).to.equal('4px')
+        expect(firstButton.transition).to.include('background-color')
+        expect(firstButton.backgroundColor==='rgb(239, 239, 239)'&&
+          firstButton.backgroundImage==='none').to.equal(false)
         if (desktop) {
           expect(backdrop.justifyContent).to.equal('flex-end')
           expect(backdrop.backgroundColor).to.equal('rgba(0, 0, 0, 0)')

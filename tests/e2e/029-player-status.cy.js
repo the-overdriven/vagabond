@@ -140,6 +140,23 @@ describe('Active player statuses', () => {
     cy.get('#hDef').should('not.have.class', 'terrain-stat-up')
 
     cy.window().then(win => win.eval(`
+      player.equip.armor={...ARMORS.find(a=>a.name==='Plate Armor')};
+      player.equip.shield={...SHIELDS.find(s=>s.name==='Pelt Shield')};
+      map[player.y][player.x]='swamp'; updateHud()
+    `))
+    cy.get('[data-status="terrain"]').should('contain.text', 'Swamp · SPD −2')
+      .and('have.attr', 'data-tone', 'down')
+      .and('contain.text', 'already at its minimum')
+    cy.get('#hSpd').should('not.have.class', 'terrain-stat-down')
+    cy.window().then(win => win.eval(`map[player.y][player.x]='swamppool'; updateHud()`))
+    cy.get('[data-status="terrain"]').should('contain.text', 'Shallow Swamp Pool · SPD −3')
+      .and('have.attr', 'data-tone', 'down')
+    cy.window().then(win => win.eval(`
+      player.equip.armor=null; player.equip.shield=null
+      map[player.y][player.x]='grass'; updateHud()
+    `))
+
+    cy.window().then(win => win.eval(`
       player.race = 'merling'
       map[player.y][player.x] = 'river'
       delete tileUnderlays[keyXY(player.x, player.y)]

@@ -67,6 +67,28 @@ describe('Vampire lifesteal and underground guarantee', () => {
     })()`))
   })
 
+  it('does not let player lifesteal heal from undead or construct targets', () => {
+    cy.window().then(win => win.eval(`(() => {
+      const check = (ok, message) => {if (!ok) throw new Error(message)}
+      const previous = {chance, hp:player.hp, maxHp:player.maxHp}
+      try {
+        player.hp = 50; player.maxHp = 1000
+        let rolls = 0
+        chance = () => {rolls++; return true}
+        for (const family of ['undead','construct']) {
+          const healed = applyLifesteal({attacker:player,target:{family},effectiveDamage:30,
+            source:'player'})
+          check(healed === 0 && player.hp === 50 && rolls === 0,
+            family + ' target cannot trigger lifesteal or consume its proc roll')
+        }
+        const healed = applyLifesteal({attacker:player,target:{family:'living'},effectiveDamage:30,
+          source:'player'})
+        check(healed === 10 && player.hp === 60 && rolls === 1,
+          'living targets retain one-third effective-damage healing')
+      } finally {chance = previous.chance;player.hp = previous.hp;player.maxHp = previous.maxHp}
+    })()`))
+  })
+
   it('places a reachable distant underground Vampire and restores it without respawning', () => {
     cy.window().then(win => win.eval(`(async () => {
       const check = (ok, message) => {if (!ok) throw new Error(message)}

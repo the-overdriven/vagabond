@@ -125,7 +125,8 @@ describe('Ranged shooter monster variants', () => {
     cy.get('#invOverlay').should('not.have.class','show')
     cy.window().then(win => win.eval(`(() => {
       rangedAssert(ArtifactCraftwork.weaponAt(41,40)&&ArtifactCraftwork.weaponAt(39,40),'both daggers rise')
-      rangedAssert(tileInspectInfo(41,40).html.includes('Animated Weapon'),'the weapon is inspectable')
+      rangedAssert(tileInspectInfo(41,40).html.includes('Dagger') &&
+        !tileInspectInfo(41,40).html.includes('Animated Weapon'),'the inspect tooltip uses the animated weapon name')
     })()`))
     cy.get('body').trigger('keydown',{key:'d',code:'KeyD',eventConstructor:'KeyboardEvent'})
     cy.window().should(win => win.eval(`rangedAssert(player.x===40 && turnCount===2 &&

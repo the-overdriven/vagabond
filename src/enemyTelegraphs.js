@@ -67,8 +67,12 @@ function enemyAbilityTerrainOpen(x, y) {
   return TILE[map[y]?.[x]]?.walk === true
 }
 
+function enemyBurrowTerrainOpen(x, y) {
+  return isWalkable(x, y) && !Mining.blocksPathAt(x, y)
+}
+
 function enemyAbilityLandingOpen(e, x, y) {
-  return enemyAbilityTerrainOpen(x,y) && !ArtifactCraftwork.weaponAt(x,y) &&
+  return enemyBurrowTerrainOpen(x,y) && !ArtifactCraftwork.weaponAt(x,y) &&
     !(ENEMY_TELEGRAPH_CONFIG.forbiddenLandingTiles || []).includes(map[y][x]) &&
     !(player.x===x && player.y===y) &&
     !(currentZ===0 && npcs.some(n=>n.x===x && n.y===y)) &&
@@ -93,8 +97,8 @@ function enemyBurrowDestinations(e) {
     if(from.steps>=cfg.maxPathSteps)continue
     for(const [dx,dy] of DIRS8) {
       const x=from.x+dx,y=from.y+dy,key=keyXY(x,y)
-      if(seen.has(key) || !enemyAbilityTerrainOpen(x,y) ||
-          !enemyAbilityDiagonalCanPass(from.x,from.y,dx,dy,enemyAbilityTerrainOpen))continue
+      if(seen.has(key) || !enemyBurrowTerrainOpen(x,y) ||
+          !enemyAbilityDiagonalCanPass(from.x,from.y,dx,dy,enemyBurrowTerrainOpen))continue
       seen.add(key);queue.push({x,y,steps:from.steps+1})
     }
   }
@@ -109,7 +113,7 @@ function enemyBurrowReturnTile(e,pending) {
   const options=[origin,...DIRS8.map(([dx,dy])=>({x:origin.x+dx,y:origin.y+dy}))]
   return options.find(tile=>enemyAbilityLandingOpen(e,tile.x,tile.y) &&
     enemyAbilityDiagonalCanPass(origin.x,origin.y,tile.x-origin.x,tile.y-origin.y,
-      enemyAbilityTerrainOpen)) || null
+      enemyBurrowTerrainOpen)) || null
 }
 
 function enemyBurrowShoveTiles(e) {
@@ -160,7 +164,7 @@ function resolveEnemyBurrow(e,pending) {
   // The disturbed origin is an intentional bait tile, while the other tile
   // is secret. Occupying either cannot neutralize the emerging monster.
   const collision=[pending.origin,destination].find(tile=>tile &&
-    player.x===tile.x && player.y===tile.y && enemyAbilityTerrainOpen(tile.x,tile.y) &&
+    player.x===tile.x && player.y===tile.y && enemyBurrowTerrainOpen(tile.x,tile.y) &&
     !(ENEMY_TELEGRAPH_CONFIG.forbiddenLandingTiles || []).includes(map[tile.y][tile.x]) &&
     !ArtifactCraftwork.weaponAt(tile.x,tile.y) &&
     !enemies.some(other=>other!==e && other.alive && presentOnCurrentLevel(other) &&

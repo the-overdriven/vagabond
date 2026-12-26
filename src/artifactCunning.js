@@ -146,18 +146,7 @@ const ArtifactCunning = (() => {
         enemyHasAbility(e,'fly')) return false
     const matches = device => device && device.until > turnCount && onCurrentLevel(device) &&
       device.x === e.x && device.y === e.y && ground(e.x,e.y)
-    if (matches(state.trail)) {
-      const {damage} = state.trail
-      state.trail = null
-      // The damage resolves immediately, but its feedback lands when the
-      // moving pursuer arrives at the barb (including queued fireball motion).
-      const animate = !replayAnimationsDisabled && !replaySimulationMode
-      const delay = animate ? Math.max(0,actorMoveStart()-performance.now()) + MOVE_ANIM_MS : 0
-      if (harm(e,trail,damage,delay) > 0) {
-        if (animate) spawnFxAnim(e.x,e.y,'✶','#efb477',-1,delay)
-        artifactAbilityMessage(trail,'Backtrail punishes your pursuer!','Your pursuer is cut by a hidden barb!','good',delay)
-      }
-    }
+    consumeTrailAt(e)
     if (!e.alive || player.hp<=0 || deathTransition || ArtifactSpirits.linkDeathPending() ||
         !matches(state.plate)) return false
     const {damage} = state.plate
@@ -171,6 +160,34 @@ const ArtifactCunning = (() => {
     forceEnemyPosition(e,e.x+dx,e.y+dy)
     if (e.alive && presentOnCurrentLevel(e)) beginEnemyMoveAnim(e,fromX,fromY)
     return true
+  }
+
+  function consumeTrailAt(e) {
+    const state = player.cunning, device = state.trail
+    if (!device || device.until <= turnCount || !onCurrentLevel(device) ||
+        device.x !== e.x || device.y !== e.y || !ground(e.x,e.y)) return false
+    const {damage} = device
+    state.trail = null
+    // The damage resolves immediately, but its feedback lands when the
+    // moving pursuer arrives at the barb (including queued fireball motion).
+    const animate = !replayAnimationsDisabled && !replaySimulationMode
+    const delay = animate ? Math.max(0,actorMoveStart()-performance.now()) + MOVE_ANIM_MS : 0
+    if (harm(e,trail,damage,delay) > 0) {
+      if (animate) spawnFxAnim(e.x,e.y,'✶','#efb477',-1,delay)
+      artifactAbilityMessage(trail,'Backtrail punishes your pursuer!','Your pursuer is cut by a hidden barb!','good',delay)
+    }
+    return true
+  }
+
+  // A charge crosses every tile in one simulation step. It still visits each
+  // intervening tile in order for Backtrail, without triggering springplates
+  // or the razor at every tile along the route.
+  function rushEntered(e,x,y) {
+    if (!player.cunning.trail || !hostile(e) ||
+        ArtifactSpirits.blocksEnemyActions() || ArtifactSpirits.etherealBlocksWeapon(e,null,false) ||
+        enemyHasAbility(e,'fly')) return false
+    e.x = x; e.y = y
+    return consumeTrailAt(e)
   }
 
   function crossfire(shooter,shot,impactDelay) {
@@ -273,6 +290,5 @@ const ArtifactCunning = (() => {
       throw Error('Invalid saved Whirling Razor route')
   }
 
-  return {fresh,reset,activeItem,canActivate,targetCells,activate,tick,playerStepped,enemyEntered,crossfire,directHit,draw,hideBladeSprite,validate}
+  return {fresh,reset,activeItem,canActivate,targetCells,activate,tick,playerStepped,enemyEntered,rushEntered,crossfire,directHit,draw,hideBladeSprite,validate}
 })()
-

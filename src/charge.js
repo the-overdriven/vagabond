@@ -54,6 +54,7 @@ function forcePlayerPosition(x, y, presentation, fromPosition = null) {
 
 function playerForcedTerrainOpen(x,y) {
   return !ArtifactCraftwork.weaponAt(x,y) &&
+    !Mining.blocksPathAt(x,y) &&
     (isWalkable(x,y) || deepSwimmingWater(x,y) || (map[y]?.[x]==='lava' && ArtifactWayfaring.lavaWalk()))
 }
 
@@ -92,16 +93,26 @@ function tryEnemyRush(e) {
     log(`${e.name} is charging at you with incredible speed!`, 'bad')
     const fromX = e.x, fromY = e.y
     occupied.delete(keyXY(e.x, e.y))
-    e.x = player.x - line.sx; e.y = player.y - line.sy
+    const destinationX = player.x - line.sx, destinationY = player.y - line.sy
+    e.x = destinationX; e.y = destinationY
+    let stopped = false
     for (let i=1;i<line.distance-1;i++) {
       const x=fromX+i*line.sx,y=fromY+i*line.sy
-      if (!ArtifactProfanum.rushInterrupted(e,x,y)) continue
       e.x=x;e.y=y
-      break
+      ArtifactCunning.rushEntered(e,x,y)
+      if (!e.alive || e.hp<=0) {stopped=true;break}
+      if (ArtifactProfanum.rushInterrupted(e,x,y)) {stopped=true;break}
+    }
+    if (!stopped) {
+      e.x=destinationX;e.y=destinationY
+      ArtifactCunning.rushEntered(e,destinationX,destinationY)
+      if (!e.alive || e.hp<=0) stopped=true
     }
     e.farPath = null
-    occupied.add(keyXY(e.x, e.y))
+    if (e.alive && e.hp>0) occupied.add(keyXY(e.x, e.y))
+    if (!e.alive || e.hp<=0) return true
     finishEnemyMove(e, fromX, fromY)
+    if (!e.alive || e.hp<=0) return true
     if (ArtifactProfanum.cannotAct(e)) return true
     // Presentation follows each crossed tile, but the whole charge (including
     // its hit and knockback) is resolved immediately for saves and replay.

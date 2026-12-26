@@ -2,26 +2,29 @@
 
 highest prio: deeper dungeons for endgame
 
-! Rabid should give a smaller SPD boost (cap at +10)
-! are skeletons under fog of war not darkened like other props? what other props are not darkened?
-! freezing not severe enough: -1hp every 4 turns, not 5
-unburrow should not work under crystals! in general, it should not be possible to unburrow beneath a non-walkable tile
-! The mobile interface (for cooking, crafting) can be the same as on desktop (with a unified style), or it can be similar to the dialogue UI, crafting leaves a gray background in the border for some reason...
-! reduce all meat drops? don't guarantee it. make it 80%
-! lifesteal should not work against undead and constructs - check if still a thing
-! there should be no chests in dwarven mines!
-! Traps should deal more damage, roughly 2 more on average, but with a wider damage range.
-! chance to find a spell scroll should be slightly increased (check chests in dwarven ruins)
-! lich's death bolt can ignore obstacles (except walls) - does it work like this already?
-! digging in sand should consume 5 turns
-! charging enemy should be subject to backtrail spikes
-! animated weapons should show their names in the tooltip on hover instead of the currently displayed generic "Animated Weapon" (do not reveal full name if it's an unidentified artifact)
-yeti should not never spawn in dwarven fort ! it has "biomes": ["snow"], so we did it spawn?
-! the green re-color of the water emoji used for poisoned weapons on mobile (Android) doesnt seem to work
-! picking up ruby wands should make the regular gear pick up sound
-! improve gas chamber: give a chance for better loot but also gas makes everyone confused (except undead and constructs)
-! swamps and swamppool should show status in left bottom corner, sometimes it doesnt? check
-📦 The chest at the top of the Tower respawns! It should not. Check if this is still an issue.
+✅ Rabid should give a smaller SPD boost (bonus capped at +10)
+✅ are skeletons under fog of war not darkened like other props? what other props are not darkened? (all remembered ground props/decorations now match terrain fog)
+✅ freezing not severe enough: -1hp every 4 turns, not 5
+✅ unburrow should not work under crystals! in general, it should not be possible to unburrow beneath a non-walkable tile (also solid props)
+✅ The mobile interface (for cooking, crafting) can be the same as on desktop (with a unified style), or it can be similar to the dialogue UI, crafting leaves a gray background in the border for some reason...
+✅ reduce all meat drops? don't guarantee it. make it 80%
+✅ lifesteal should not work against undead and constructs - check if still a thing
+✅ there should be no chests in dwarven mines!
+✅ Traps should deal more damage, roughly 2 more on average, but with a wider damage range. (spike 10 ATK, arrow 12 ATK, 65% variance)
+✅ chance to find a spell scroll should be slightly increased (check chests in dwarven ruins) (10.35% per pool, 20.7% total)
+✅ lich's death bolt can ignore obstacles (except walls) - does it work like this already? (now does)
+✅ digging in sand should consume 5 turns
+✅ charging enemy should be subject to backtrail spikes
+✅ animated weapons should show their names in the tooltip on hover instead of the currently displayed generic "Animated Weapon" (do not reveal full name if it's an unidentified artifact)
+✅ yeti should not never spawn in dwarven fort ! it has "biomes": ["snow"], so why did it spawn? (natural spawns exclude it; Earthmaw remains unrestricted by design)
+✅ the green re-color of the water emoji used for poisoned weapons on mobile (Android) doesnt seem to work (inline SVG droplet)
+✅ picking up ruby wands should make the regular gear pick up sound (all loose wand pickups)
+✅ improve gas chamber: +1 chest tier cap 5; gas confuses non-undead/non-construct actors for 5 turns
+✅ swamps and swamppool should show status in left bottom corner, sometimes it doesnt? check (also when SPD floor absorbs the penalty)
+✅ 📦 The chest at the top of the Tower respawns! It should not. Check if this is still an issue. (verified persistent: no current respawn path; regression passes)
+✅ forest ambush cooldown now blocks all 60 following actions (the triggering move's turn increment no longer eats one turn)
+✅ commanded creatures and their enemies animate their attacks in both directions (melee lunges and ranged projectiles)
+✅ only empty dwarven ale barrels rotate onto their side; full and partially used barrels stay upright
 
 ! fix hole in sand img
 
@@ -30,6 +33,7 @@ clean up domain relationships. one ability can be in multiple domains! draw grap
 wallAmbush should ambush from wall, not from floor! and and more monsters that erupt from wall
 
 magic protection scroll
+exorcism should deal more dmg against undeadc
 
 random
 add HP bars to symbols that can be toggable

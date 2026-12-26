@@ -18,7 +18,7 @@ describe('Generic Death Bolt and skull projectile', () => {
     cy.window().then(win => win.eval('deathBoltRulesCheck()'))
   })
 
-  it('respects terrain, intervening creatures, invisibility, aggro, and sanctuary', () => {
+  it('is stopped only by walls and respects invisibility, aggro, and sanctuary', () => {
     cy.window().then(win => win.eval('deathBoltBlockersCheck()'))
   })
 

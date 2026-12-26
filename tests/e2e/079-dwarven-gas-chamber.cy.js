@@ -52,6 +52,9 @@ describe('Sealed Dwarven gas chambers', () => {
       check(activePlayerStatuses().some(s=>s.id==='gas'),'visible gas countdown')
       await tryMove(1,0)
       check(player.hp===hp-Math.max(1,Math.ceil(hp*.08)),'subsequent spent action deals damage')
+      check(player.confusionTurns===5 && player.confusionSourceId===null,
+        'gas exposure confuses the player for five turns')
+      player.confusionTurns=0;player.confusionSourceId=null
       player.x=15;player.y=13
       await tryMove(1,0)
       check(h.valveProgress===1 && h.state==='active','valve turn 1')
@@ -74,12 +77,18 @@ describe('Sealed Dwarven gas chambers', () => {
       enemies=[{...template,id:'gas-ghost',family:'undead',abilities:['ethereal']},
         {...template,id:'gas-skeleton',name:'Skeleton',baseName:'Skeleton',family:'undead',abilities:[]},
         {...template,id:'gas-gargoyle',name:'Gargoyle',baseName:'Gargoyle',family:'construct',abilities:[]},
-        {...template,id:'gas-physical',name:'Goblin',baseName:'Goblin',abilities:[]}]
+        {...template,id:'gas-physical',name:'Goblin',baseName:'Goblin',abilities:[]},
+        {...template,id:'gas-living-spirit',name:'Wisp',baseName:'Wisp',abilities:['ethereal']}]
       player.x=1;player.y=1
       h.state='active';h.stateEnteredTurn=0;h.localTurn=2
       turnCount++;DungeonHazards.onPlayerTurnConsumed(turnCount)
-      if(enemies[0].hp!==100 || enemies[1].hp!==100 || enemies[2].hp!==100 || enemies[3].hp>=100)
+      if(enemies[0].hp!==100 || enemies[1].hp!==100 || enemies[2].hp!==100 || enemies[3].hp>=100 ||
+          enemies[4].hp!==100)
         throw Error('gas immunity for ethereal, undead or construct creatures, or living gas damage, is broken')
+      if(!(enemies[3].artifactConfusedUntilTurn>turnCount) ||
+          enemies.slice(0,3).some(e=>e.artifactConfusedUntilTurn) ||
+          !(enemies[4].artifactConfusedUntilTurn>turnCount))
+        throw Error('gas must confuse every living or ethereal non-undead creature, not constructs or undead')
     })()`))
   })
   it('lets the Witch ward block player gas damage without stopping the chamber', () => {

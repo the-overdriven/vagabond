@@ -273,6 +273,54 @@ async function spiritsChecks(fixture) {
     restore(duelSave)
     currentZ=-1;ArtifactSpirits.syncCommand();check(!ArtifactSpirits.command(),'global Z change clears command')
     chance=original.chance;damageRoll=original.damageRoll;resolveEnemyPhase=original.resolveEnemyPhase
+    // Commanded melee attacks and retaliation use the ordinary enemy lunge
+    // pipeline, while all combat state still resolves before presentation.
+    reset();const animCommand=sample('command');animCommand.identified=true;animCommand.curse=null
+    player.inventory=[animCommand];resolveEnemyPhase=()=>{}
+    const animGhost=linkedEnemy('Ghost',41,40,{abilities:['ethereal']}),animCyclops=linkedEnemy('Cyclops',42,40)
+    check(ArtifactSpirits.activate(0),'animation Command activates')
+    chance=()=>false;damageRoll=()=>10
+    replayAnimationsDisabled=false;replaySimulationMode=false;replayPlaying=false
+    spawnDamageNumber=original.spawnDamageNumber;clearEnemyAnims();damageAnims=[];projectileAnims=[]
+    check(ArtifactSpirits.commandTurn(animGhost),'commanded melee attack resolves')
+    const ghostStrike=animGhost.attackVisualQueue?.[0]
+    check(animGhost.attackVisualQueue?.length===1 &&
+      animGhost.attackVisualTargets?.get(ghostStrike)?.x===animCyclops.x &&
+      animGhost.attackVisualTargets?.get(ghostStrike)?.y===animCyclops.y,
+      'commanded creature queues a lunge toward its enemy')
+    check(enemyAttackPresentationPending(),'command lunge occupies the attack presentation window')
+    check(damageAnims.some(p=>p.x===animCyclops.x&&p.y===animCyclops.y&&p.amount==='-10'&&p.delay===ghostStrike+100),
+      'commanded melee damage text follows the lunge impact')
+    check(ArtifactSpirits.commandTurn(animCyclops),'enemy retaliation resolves')
+    const cyclopsStrike=animCyclops.attackVisualQueue?.[0]
+    check(animCyclops.attackVisualQueue?.length===1 &&
+      animCyclops.attackVisualTargets?.get(cyclopsStrike)?.x===animGhost.x &&
+      animCyclops.attackVisualTargets?.get(cyclopsStrike)?.y===animGhost.y,
+      'retaliation queues the attacker lunge toward the commanded creature')
+    check(enemyAttackPresentationPending(),'retaliation also uses the shared presentation window')
+    check(animGhost.hp<animGhost.maxHp&&animCyclops.hp<animCyclops.maxHp,
+      'combat damage resolves synchronously in both directions')
+    clearEnemyAnims();damageAnims=[];projectileAnims=[];replayAnimationsDisabled=true;spawnDamageNumber=()=>{}
+
+    // The same command path animates ranged attacks and their impact feedback.
+    reset();const rangedCommand=sample('command');rangedCommand.identified=true;rangedCommand.curse=null
+    player.inventory=[rangedCommand];resolveEnemyPhase=()=>{}
+    const rangedActor=linkedEnemy('Kobold',41,40,{shooterAbility:'shooterArrows',shooterMode:'ranged',shotsRemaining:3})
+    const rangedTarget=linkedEnemy('Cyclops',43,40)
+    check(ArtifactSpirits.activate(0)&&ArtifactSpirits.isCommanded(rangedActor),'ranged Command activates')
+    chance=()=>false;damageRoll=()=>10
+    replayAnimationsDisabled=false;replaySimulationMode=false;replayPlaying=false
+    spawnDamageNumber=original.spawnDamageNumber;clearEnemyAnims();damageAnims=[];projectileAnims=[]
+    check(ArtifactSpirits.commandTurn(rangedActor),'commanded shooter fires')
+    const arrow=rangedTarget.x!==rangedActor.x&&projectileAnims.find(p=>p.projectile==='arrow'&&
+      p.path[0].x===rangedActor.x&&p.path.at(-1).x===rangedTarget.x)
+    check(!!arrow&&arrow.duration===RANGED_CONFIG.projectileAnimationMs&&enemyAttackPresentationPending(),
+      'commanded ranged attack shows a timed projectile and blocks buffered movement')
+    check(damageAnims.some(p=>p.x===rangedTarget.x&&p.amount==='-10'&&
+      p.delay===arrow.start-performance.now()+arrow.duration),
+      'ranged damage text waits for the projectile to arrive')
+    clearEnemyAnims();damageAnims=[];projectileAnims=[];replayAnimationsDisabled=true;spawnDamageNumber=()=>{}
+    chance=original.chance;damageRoll=original.damageRoll;resolveEnemyPhase=original.resolveEnemyPhase
     // Any hostile tier 1–3 creature is eligible, but tier 4+ is target-only.
     reset();const generalCommand=sample('command');generalCommand.identified=true;generalCommand.curse=null;player.inventory=[generalCommand]
     linkedEnemy('Cyclops',43,40);linkedEnemy('Cyclops',44,40)

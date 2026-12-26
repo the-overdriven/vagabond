@@ -111,7 +111,11 @@ describe('Monster poison', () => {
         useVenomGland(0)
         check(player.inventory[0].count===2 && turnCount===1,'coating an already prepared weapon is refused')
         renderInventory()
-        check(!!document.querySelector('#slotWeapon .venom-marker'),'green weapon marker is visible')
+        const venomMarker=document.querySelector('#slotWeapon .venom-marker')
+        check(!!venomMarker && !!venomMarker.querySelector('svg path') &&
+          !venomMarker.textContent.includes('💧') &&
+          getComputedStyle(venomMarker.querySelector('svg path')).fill==='rgb(82, 215, 120)',
+          'font-independent green weapon marker is visible')
         check(ENEMY_TEMPLATES.every(t=>typeof t.family==='string') &&
           ENEMY_TEMPLATE_BY_NAME.Skeleton.family==='undead' &&
           ENEMY_TEMPLATE_BY_NAME.Gargoyle.family==='construct','all templates declare families')

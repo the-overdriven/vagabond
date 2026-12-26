@@ -125,7 +125,8 @@ function availableEnemySpells(e) {
   if (enemyHasAbility(e, 'disarm') && playerDisarmSlots().length) spells.push('disarm')
   if (enemyHasAbility(e, 'dispel') && playerDispelTargets().length) spells.push('dispel')
   const distance = Math.max(Math.abs(e.x - player.x), Math.abs(e.y - player.y))
-  if (enemyHasAbility(e, 'deathBolt') && distance > ATTACK_RANGE && clearProjectilePath(e)) spells.push('deathBolt')
+  if (enemyHasAbility(e, 'deathBolt') && distance > ATTACK_RANGE &&
+      enemyHasDeathBoltSight(e) && clearDeathBoltPath(e)) spells.push('deathBolt')
   // Immunity is a reaction to a fresh wound: it becomes available for the
   // caster's turn immediately following the turn in which it lost HP.
   if (enemyHasAbility(e, 'immunity') && !e.immunityUsed && !enemyImmunityActive(e) &&
@@ -147,14 +148,18 @@ function rollEnemySurvivalSpell(eligible) {
 
 function tryEnemySpell(e) {
   if (enemyMagicSilenced(e)) return false
+  const ordinarySight = enemyHasSight(e)
+  const obscuredBolt = !ordinarySight && enemyHasAbility(e, 'deathBolt') &&
+    enemyHasDeathBoltSight(e) && clearDeathBoltPath(e)
   if (Frostwalker.stranded(e) || ArtifactWayfaring.truce(e) || !e.alive || e.hp <= 0 || !presentOnCurrentLevel(e) || enemyIsPassive(e) ||
       e.summonedTurn === turnCount || e.fearTurns > 0 || ArtifactProfanum.sleeping(e) ||
       player.hp <= 0 || playerHiddenFromEnemy(e) || playerInsideSanctuary() ||
-      enemyInsideSanctuary(e) || !enemyHasSight(e)) return false
+      enemyInsideSanctuary(e) || (!ordinarySight && !obscuredBolt)) return false
   const distance = Math.max(Math.abs(e.x - player.x), Math.abs(e.y - player.y))
   if (distance > effectiveAggroRange(e) || (forestHideChance(e, distance) > 0 &&
       concealCached(e))) return false
-  const spells = availableEnemySpells(e)
+  const spells = ordinarySight ? availableEnemySpells(e)
+    : availableEnemySpells(e).filter(spell => spell === 'deathBolt')
   // A separate seeded roll assigns fixed 30%/20% low-HP cast chances.
   // If its selected spell has no valid target, normal magic can still fire;
   // the unused chance never boosts the other survival ability.
