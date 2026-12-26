@@ -172,9 +172,9 @@ async function main() {
         x:45,y:40,level:0,alive:true,hp:1,maxHp:1,homeX:45,homeY:40,
         equipment:null,shooterAbility:'shooterArrows',shotsRemaining:2})
       occupied.add(keyXY(45,40))
-      killEnemy(next)
+      killEnemy(next,true,'melee')
       check(player.inventory.find(i=>i.kind==='arrows')?.count===6,
-        'adjacent kills still auto-collect remaining ammunition')
+        'adjacent melee kills still auto-collect remaining ammunition')
     } finally {enemyTurn=oldEnemyTurn;npcTurn=oldNpcTurn;chance=oldChance;damageRoll=oldDamage}
   })()`)
   console.log('PASS ranged loot piles, pickup, save/restore and adjacent auto-loot')

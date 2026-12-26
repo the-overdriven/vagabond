@@ -28,8 +28,9 @@ describe('Dwarven Fort hole — continuous vertical coordinates', () => {
           let site=null
           for(let y=2;y<MAP_H-2&&!site;y++)for(let x=2;x<MAP_W-2;x++) {
             if(ensureDwarvenFortHoleLanding(x,y) &&
-               !groundItems.some(g=>g.level===-3&&g.x===x&&g.y===y) &&
-               !enemies.some(e=>e.alive&&e.level===-3&&e.x===x&&e.y===y)) {
+               !groundItems.some(g=>(g.level===-2||g.level===-3)&&g.x===x&&g.y===y) &&
+               !enemies.some(e=>e.alive&&(e.level===-2||e.level===-3)&&e.x===x&&e.y===y) &&
+               !npcs.some(n=>(n.level===-2||n.level===-3)&&n.x===x&&n.y===y)) {
               site={x,y};break
             }
           }

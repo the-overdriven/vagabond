@@ -1,6 +1,8 @@
 describe('Gear balance, racial growth, death shields and sanctuary', () => {
   beforeEach(() => {
-    cy.visit('/');cy.get('#raceName').clear().type('Balance Tester');cy.get('#worldSizeSelect').select('XS');cy.get('#btnBegin').click()
+    cy.visit('/');cy.get('#raceName').clear().type('Balance Tester');cy.get('#worldSizeSelect').select('XS')
+    cy.window().then(win=>win.eval('WORLD_SEED = 12345; rngState = WORLD_SEED'))
+    cy.get('#btnBegin').click()
     cy.get('#loadingOverlay', {timeout: 60000}).should('not.be.visible')
     cy.window().then(win=>win.eval(`(() => {
       window.check=(ok,msg)=>{if(!ok)throw new Error(msg)}

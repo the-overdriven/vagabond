@@ -90,8 +90,13 @@ describe('Player Short Bow', () => {
 
       currentZ=0;map=surfaceMap;enemies=[];npcs=[];groundItems=[];occupied=new Set()
       const template=ENEMY_TEMPLATE_BY_NAME.Kobold
+      const shooterX=player.x+2,shooterY=player.y
+      // Keep the death tile valid so the loot-position safety fallback does
+      // not move both drops away from the coordinate this test inspects.
+      map[shooterY][shooterX]='grass'
+      grasslandTrees.delete(keyXY(shooterX,shooterY))
       const shooter=addEnemy({...template,id:'bow-loot-shooter',baseName:'Kobold',name:'Kobold',
-        x:player.x+2,y:player.y,level:0,alive:true,hp:1,maxHp:1,
+        x:shooterX,y:shooterY,level:0,alive:true,hp:1,maxHp:1,
         equipment:null,shooterAbility:'shooterArrows',shotsRemaining:4})
       occupied.add(keyXY(shooter.x,shooter.y))
       const oldChance=chance
