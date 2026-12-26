@@ -607,3 +607,33 @@ test('new-world generation seeds loose, chest and merchant wand sources', async 
   assert.equal(result.saveMerchant, 1)
   assert.equal(result.saveLoose, 3)
 })
+
+test('wand base and resale prices scale with remaining charges', async () => {
+  await setup()
+  const result = run(`(() => {
+    const sample = uses => {
+      const wand = createItem('gnarledWand', {uses})
+      return {uses, base: itemBaseValue(wand), buy: itemBuyValue(wand), sell: itemSellValue(wand)}
+    }
+    const held = addInventoryItem('rubyWand', {uses: 5})
+    const before = {base: itemBaseValue(held), sell: itemSellValue(held)}
+    held.uses = 4
+    return {rows: [1, 4, 5, 6, 10].map(sample), before,
+      afterSpend: {base: itemBaseValue(held), sell: itemSellValue(held)}}
+  })()`)
+  const byUses = Object.fromEntries(result.rows.map(row => [row.uses, row]))
+  assert.deepEqual({base: byUses[5].base, buy: byUses[5].buy, sell: byUses[5].sell},
+    {base: 300, buy: 300, sell: 120},
+    'five charges are worth 300g and resell for 120g')
+  assert.equal(byUses[1].base, 100, 'four charges below five remove 200g')
+  assert.equal(byUses[4].base, 250)
+  assert.equal(byUses[6].base, 350)
+  assert.equal(byUses[10].base, 550, 'five charges above five add 250g')
+  assert.equal(byUses[1].sell, 40)
+  assert.equal(byUses[10].sell, 220)
+  assert.equal(result.before.base, 300)
+  assert.equal(result.before.sell, 120)
+  assert.equal(result.afterSpend.base, 250)
+  assert.equal(result.afterSpend.sell, 100,
+    'spending a charge immediately lowers buy and resale value')
+})

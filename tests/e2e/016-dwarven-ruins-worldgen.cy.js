@@ -230,6 +230,12 @@ describe('Persistent Dwarven Ruins stratum', () => {
                 ['dwarvenbed', 'dwarventable', 'dwarvenshelf']
                   .every(kind => positions(level.map, kind).length > 0)),
               'imported floor keeps smashable crates and furnishes its small closed rooms')
+            const importedLibraryCells = (level.importedLibraryRooms || []).flat()
+            const importedShelves = positions(level.map, 'dwarvenshelf')
+            check(importedShelves.length === 0 ||
+              (importedLibraryCells.length > 0 && importedShelves.every(p =>
+                importedLibraryCells.some(cell => cell.x === p.x && cell.y === p.y))),
+              'imported bookshelves identify the library room for scroll rolls')
             const importedItems = groundItems.filter(item => item.level === z)
             check(['chest', 'dwarvenstove', 'anvil', 'dwarvenremains', 'skeleton']
               .every(kind => importedItems.some(item => item.kind === kind)) &&
@@ -471,6 +477,7 @@ describe('Persistent Dwarven Ruins stratum', () => {
         check(RENDER_STYLE.terrainTiles.dwarvenbed?.image === 'img/tiles/dwarven-bed.png', 'bed art')
         check(RENDER_STYLE.terrainTiles.dwarvenbedbarricade?.image === 'img/tiles/dwarven-bed-barricade.png', 'bed barricade art')
         check(RENDER_STYLE.terrainTiles.dwarvenshelf?.image === 'img/tiles/dwarven-bookshelf.png', 'bookshelf art')
+        check(RENDER_STYLE.caveDecorations['alcohol-barrel']?.quarterTurns === 1, 'ale barrels render on their side')
         check(RENDER_STYLE.terrainTiles.dwarventable?.image === 'img/tiles/dwarven-table.png', 'table art')
         check(RENDER_STYLE.terrainTiles.dwarvencrate?.image === 'img/tiles/dwarven-crate.png', 'crate art')
         check(RENDER_STYLE.terrainTiles.dwarvenprisonbars?.image === 'img/tiles/dwarven-prison-bars.png', 'prison-bars art')

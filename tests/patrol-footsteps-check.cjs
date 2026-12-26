@@ -107,3 +107,18 @@ test('a consumed world turn checks patrol footsteps after enemy actions', async 
   assert.equal(run('patrolSounds.some(([cue])=>cue==="patrolFootsteps")'),true)
   assert.equal(run('player.nextPatrolFootstepTurn'),16)
 })
+
+test('an alerted patrol guard abandons its route and hunts beyond normal aggro', async () => {
+  await ready()
+  run(`patrolHide();enemies=[patrolGuardAt(48,40)];rebuildActiveLevelOccupancy();turnCount=10`)
+  await run('skipTurn()')
+  assert.equal(run('enemies[0].x'),49,'a calm guard keeps walking its patrol route')
+
+  await ready()
+  run(`patrolHide();enemies=[patrolGuardAt(48,40,{alarmed:true,alarmedZ:0,
+    alarmedLevelKind:currentLevelKind()})];rebuildActiveLevelOccupancy();turnCount=10`)
+  await run('skipTurn()')
+  assert.equal(run('enemies[0].x'),47,
+    'alarm pulls the guard toward the player instead of along its patrol route')
+  assert.equal(run('enemies[0].aware && enemies[0].alarmed'),true)
+})

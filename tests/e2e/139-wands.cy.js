@@ -123,10 +123,15 @@ describe('Wands', () => {
       player.gold=1000;player.inventory=[];serviceNpc=null
       toggleTrade(true)
     })()`))
+    let wandPrice
+    cy.window().then(win => {
+      const uses = win.eval('merchantStock.find(item=>Wands.isKind(item.kind)).uses')
+      wandPrice = 300 + (uses - 5) * 50
+    })
     cy.get('#tradeBuyList .invitem').filter(':contains("Unidentified")').should('have.length', 1)
     cy.get('#tradeBuyList .invitem').filter(':contains("Unidentified")').should($row => {
       expect($row.find('.nm').text()).to.contain('Wand | Uses ')
-      expect($row.find('button').text()).to.equal('Buy for 300g')
+      expect($row.find('button').text()).to.equal('Buy for ' + wandPrice + 'g')
     })
     cy.get('#tradeBuyList .invitem').filter(':contains("Unidentified")').find('button').click()
     cy.window().should(win => {
@@ -141,7 +146,7 @@ describe('Wands', () => {
       expect(state.stock).to.equal(0)
       expect(state.identified).to.equal(false)
       expect(state.uses).to.be.within(5, 10)
-      expect(state.gold).to.equal(700)
+      expect(state.gold).to.equal(1000 - wandPrice)
     })
     cy.window().then(win => win.eval(`(() => {
       window.boughtWand=player.inventory.find(item=>Wands.isKind(item.kind))

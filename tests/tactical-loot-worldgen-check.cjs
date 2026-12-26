@@ -7,6 +7,7 @@ const assert=require('node:assert/strict')
   run(`WORLD_SEED=${seed};rngState=WORLD_SEED;applyWorldTraits([],'XS');player.inventory=[];player.curseDebuffs=[];player.poisonTurns=0;player.berryRegenTurns=0;enemies=[];groundItems=[];occupied=new Set()`)
   await run('generateNewWorld()')
   assert(run('validateDwarvenRuinsStratum().ok'),'ruins keys, required locations, routes and safety')
+  assert(run(`enemies.filter(e=>e.alive && ['prisonShooter','gallery0','gallery1'].includes(e.dungeonRole)).every(e=>e.equipment===null && !e.gearBonuses)`),'barred prison and gallery guards carry no gear')
   assert(run(`(() => {
     const ruins=deepLevels.filter(l=>l.dungeonPackage==='dwarvenRuins')
     const ruinsZs=new Set(ruins.map(l=>-(l.dungeonFloor+3)))
@@ -78,5 +79,19 @@ const assert=require('node:assert/strict')
    return libraries.length>0&&libraries.every(({r,z})=>
      groundItems.filter(g=>g.libraryScroll&&g.level===z&&g.dungeonRoomId===r.id).length===3)
  })()`),'forced library rolls place three loose scrolls in every ordinary Ruins Library')
+ assert(run(`(()=>{
+   const imported=dungeonPackageLevels('dwarvenRuins').find(({level})=>level.importedDungeonLevel)
+   if(!imported)return false
+   const {level,z}=imported
+   const cells=(level.importedLibraryRooms||[]).flatMap(list=>list)
+   const inCells=(x,y)=>cells.some(p=>p.x===x&&p.y===y)
+   let shelves=0, shelfInLibrary=0
+   for(let y=0;y<level.map.length;y++)for(let x=0;x<level.map[y].length;x++)
+     if(level.map[y][x]==='dwarvenshelf'){shelves++;if(inCells(x,y))shelfInLibrary++}
+   const scrolls=groundItems.filter(g=>g.level===z&&g.libraryScroll)
+   return cells.length>0&&shelves>0&&shelves===shelfInLibrary&&scrolls.length===3&&
+     new Set(scrolls.map(g=>keyXY(g.x,g.y))).size===3&&
+     scrolls.every(g=>inCells(g.x,g.y)&&level.map[g.y][g.x]==='marble')
+ })()`),'forced library rolls place three scrolls inside the DF bookshelf room')
  console.log('PASS forced library rolls place a second and third scroll on distinct tiles')
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -54,7 +54,8 @@ item prefix affinity
 fix potion img sizes (yellow, red, green)
 reduce meat drops? don't guarantee it
 Spells that deal directional damage
-improve tower (tp at the end, ability to return once the doors are locked, lich teleports player to maze-only if lever was pulled and labyrinth is open)
+improve tower (tp at the end, ability to return once the doors are locked, lich teleports player to maze-only if lever was pulled and labyrinth is open, Gargoyles at the top of the tower should always be champions)
+backtrail is too op?
 lifesteal should not work against undead and constructs - check if still a thing
 village merchant sell only one unidentified artifact, wasnt he supposed to sell one trinket artifact and one gear artifact? check if still a thing
 black monolith shouldn't spawn in the middle of mountains (should be accessible from temple)
@@ -107,10 +108,50 @@ travelling merchants sleep at night?
 "the other travellers" -> "the others"
 dropped items should rotate? and land on other tiles?
 cursed items (50% of them) could be named after dwarves but only those that have negative trait: cursed, shady, itp.
-when having less than 10 artifacts, new rolled artifact should not have already rolled power
+when having less than 20 artifacts, new rolled artifact should not have already rolled power (roll again, if it has).
 log Did you know? into msg log. and show it only above 1000 turns to synchronize.
 ✨ XP to Next Level -> XP
+flying monster at night can fly when they aggro player
+digging should consume 5 turns
+cursed gear after UNcursing (at the witch) should replace the prefix "Cursed" to Uncursed
+charging enemy should be subject to backtrail spikes
+animated weapons should show their names in the tooltip on hover instead of the currently displayed generic "Animated Weapon" (do not reveal full name if it's an unidentified artifact)
+The more items you carry, the higher the chance of the ice breaking?
+-2 caves that connect can sometimes be connected with water tiles instead of cave floor tiles (20% of the time)
+champion should work within family only
+yeti should not spawn in dwarven fort ! it has "biomes": ["snow"], so we did it spawn?
+summoned stone should last longer
+add broken pillars
+A spell/curse that makes the monsters on a given level know where the player is!
 
+Wands can be recharged with matching stones.
+
+Bloodpact should be changed
+
+summoned stone should last longer
+
+it should be easier to hit/shoot unaware enemies
+
+You bash the Imp with your shield for 5 damage!
+You have slain the Imp!
+You gain 50 XP.
+The Imp dropped Unidentified Tunic.
+the tunic landed in my backpack, it should have landed on the ground
+
+meat description doesnt make any sense
+grounding spell doesnt show which enemy was affected!
+rabid SPD bonus on prefixed rabid monster is too wild
+This is separate from... - delete!
+
+my dmg stat (in char sheet) doesnt reflect this
+Duelist: With a one-handed melee weapon and no shield, deal +0.75% melee damage per point of One-Handed proficiency (up to +75%).
+
+You have slain the Hungry Ogre!
+You gain 62 XP.
+Backtrail punishes your pursuer!
+- order of these msgs is wrong, "Backtrail punishes your pursuer" should be printed before the ogre even receives the damage
+
+trivia msg should appear only above 1000 turns and be logged into msg log
 
 potential refactoring (28 Sep 2026)
 Rendering → src/render.js 1,753 lines

@@ -255,6 +255,9 @@
     },
     "usesMin": 5,
     "usesMax": 10,
+    "priceBaseUses": 5,
+    "priceBaseValue": 300,
+    "pricePerUse": 50,
     "looseCount": 3,
     "chestChanceByTier": {
       "1": 0.03,

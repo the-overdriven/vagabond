@@ -4557,8 +4557,12 @@ function dressImportedDwarvenRuinsFloor(level, z, floorIndex) {
       break
     }
   }
-  if (libraryRoom) addBlocking('dwarvenshelf', [libraryRoom.cells], 2) ||
-    addBlocking('dwarvenshelf', [libraryRoom.cells], 1)
+  if (libraryRoom) {
+    addBlocking('dwarvenshelf', [libraryRoom.cells], 2) ||
+      addBlocking('dwarvenshelf', [libraryRoom.cells], 1)
+    // The library scroll pass uses these runtime-frame cells after dressing.
+    level.importedLibraryRooms = [libraryRoom.cells.map(p => ({x: p.x, y: p.y}))]
+  }
   // Beds have a bedroom separate from the library. A second bed joins the
   // first bedroom when it fits; otherwise it may claim another spare room.
   let bedRoom = null
@@ -7634,7 +7638,7 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
         dungeonRoomId: roomId,
         dungeonVaultId: vaultId
       }
-      if (role === 'backline' || role === 'galleryBackline') {
+      if (role === 'backline' || role === 'galleryBackline' || role === 'prisonShooter') {
         const ability = shooterAbility(tmpl)
         if (ability) {
           enemy.shooterAbility = ability
@@ -7651,6 +7655,9 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
         const prefixNames = enemyPrefixNames(tmpl)
         if (prefixNames.length && chance(prefixChance)) prefix = pick(prefixNames)
       }
+      // Guards behind prison bars keep their humanoid HP scaling and prefix
+      // chances, but their equipment rolls are discarded: they never wear gear.
+      if (role === 'galleryBackline' || role === 'prisonShooter') enemy.gearless = true
       prepareEnemyEquipment(enemy, prefix)
       if (prefix) {
         enemy.prefix = prefix
@@ -7796,7 +7803,7 @@ function spawnDungeonPackageEncounters(packageId, hooks = {}) {
           Math.max(1,t.tier) <= threatBudget-spent)
         if (!tmpl) { room.prisonPopulationFailed = true; break }
         const spot = claimSpot(available[0])
-        const enemy = spawnTemplate(tmpl,spot,null,'backline',null,room.id,null)
+        const enemy = spawnTemplate(tmpl,spot,null,'prisonShooter',null,room.id,null)
         if (!enemy || !enemyIsShooter(enemy)) { room.prisonPopulationFailed = true; break }
         enemy.dungeonRole = 'prisonShooter'
         spent += Math.max(1,tmpl.tier)
@@ -8332,17 +8339,35 @@ function spawnDwarvenRuinsChests() {
         dungeonRoomId:room.id,galleryBonusChest:true})
     }
     const libraryCfg = cfg.libraryScrolls || {}
-    for (const room of rooms.filter(room => room.archetype === 'Library')) {
-      if (!libraryCfg.kinds?.length) continue
+    const placeLibraryScrolls = (spotsFor, extra = {}) => {
+      if (!libraryCfg.kinds?.length) return
       for (const kind of SpellScrolls.libraryScrollKinds(libraryCfg)) {
         // Re-read the room after every placement so extra scrolls take
         // different unoccupied tiles.
-        const spots = candidatesForRoom(room)
+        const spots = spotsFor()
         if (!spots.length) break
         const p = pick(spots)
         groundItems.push({x:p.x,y:p.y,level:z,levelKind:'chain',caveIndex:-1,
-          kind,dungeonRoomId:room.id,libraryScroll:true})
+          kind,libraryScroll:true,...extra})
       }
+    }
+    for (const room of rooms.filter(room => room.archetype === 'Library'))
+      placeLibraryScrolls(() => candidatesForRoom(room), {dungeonRoomId:room.id})
+    // Imported DF libraries are recognized by the bookshelves placed during
+    // dressing, not by procedural room archetypes. They use the same scroll
+    // rolls and safe-placement rules as ordinary Libraries.
+    for (const cells of level.importedLibraryRooms || []) {
+      placeLibraryScrolls(() => cells.filter(p => {
+        // Separated DF areas joined by rubble tunnels are valid secluded rooms;
+        // the imported scroll pass does not require a pre-mined route to them.
+        if (level.map[p.y]?.[p.x] !== 'marble' ||
+            stairLandings.has(keyXY(p.x, p.y)) || excluded.has(keyXY(p.x, p.y)) ||
+            Math.max(Math.abs(p.x - entry.x), Math.abs(p.y - entry.y)) <= cfg.entranceClearance ||
+            !DungeonTraps.safeSpawn(p.x, p.y, z) ||
+            enemies.some(e => e.alive && e.level === z && e.x === p.x && e.y === p.y) ||
+            groundItems.some(g => g.level === z && g.x === p.x && g.y === p.y)) return false
+        return true
+      }))
     }
   }
   return spawnDwarvenFortLifePotions()

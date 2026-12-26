@@ -83,6 +83,10 @@ const Wands = (() => {
     if (!Number.isInteger(cfg.usesMin) || !Number.isInteger(cfg.usesMax) ||
         cfg.usesMin < 1 || cfg.usesMax < cfg.usesMin || cfg.usesMax > MAX_USES)
       throw new Error('Invalid wand uses range')
+    if (!Number.isInteger(cfg.priceBaseUses) || cfg.priceBaseUses < 1 ||
+        !Number.isFinite(cfg.priceBaseValue) || cfg.priceBaseValue < 0 ||
+        !Number.isFinite(cfg.pricePerUse) || cfg.pricePerUse < 0)
+      throw new Error('Invalid wand pricing')
     if (!Number.isInteger(cfg.looseCount) || cfg.looseCount < 0)
       throw new Error('Invalid loose wand count')
     if (!Number.isFinite(cfg.casterDropChance) ||
@@ -103,6 +107,9 @@ const Wands = (() => {
     config = {
       usesMin:cfg.usesMin,
       usesMax:cfg.usesMax,
+      priceBaseUses:cfg.priceBaseUses,
+      priceBaseValue:cfg.priceBaseValue,
+      pricePerUse:cfg.pricePerUse,
       looseCount:cfg.looseCount,
       casterDropChance:cfg.casterDropChance,
       chestChances
@@ -204,6 +211,14 @@ const Wands = (() => {
     return item
   }
 
+  // Remaining charges determine value: 300g at five charges, then -50g per
+  // missing charge and +50g per extra charge. Uses are read live, so spending
+  // a charge lowers the wand's merchant and resale value.
+  function priceForUses(uses) {
+    const charges = Number.isInteger(uses) ? Math.max(0, uses) : config.priceBaseUses
+    return Math.max(0, config.priceBaseValue + (charges - config.priceBaseUses) * config.pricePerUse)
+  }
+
   function consumeUse(item) {
     const index = player.inventory.indexOf(item)
     if (index < 0 || !Number.isInteger(item.uses) || item.uses <= 0)
@@ -269,7 +284,7 @@ const Wands = (() => {
   return {
     configure, isKind, spellFor, artifactSpellFor, spellName, spellDescription,
     assignment, actionForItem, displayName, description,
-    statLine, prepare, consumeUse, rollKind, isCaster, looseWandDrops,
+    statLine, prepare, consumeUse, priceForUses, rollKind, isCaster, looseWandDrops,
     markGeneratedChests, chestWandKind,
     kinds: () => kinds.slice(),
     spellPool: () => spellPool.slice(),

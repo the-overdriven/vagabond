@@ -4550,6 +4550,13 @@
     const hpMultiplier = WORLD_GEN_CONFIG.environment.humanoidHpMultiplier
     e.hp = Math.max(1, Math.round(e.hp * hpMultiplier))
     e.maxHp = e.hp
+    // Barred prison and gallery guards are deliberately gearless. Keep the
+    // same equipment-roll draws so the seeded world stream is unchanged, but
+    // discard the result instead of equipping it.
+    if (e.gearless) {
+      rollEnemyEquipment(e, prefix) || rollEnemyDropEquipment(e, prefix)
+      return
+    }
     applyEnemyEquipment(e, rollEnemyEquipment(e, prefix) || rollEnemyDropEquipment(e, prefix))
   }
 
@@ -11039,7 +11046,11 @@
       // Once aware or Alarmed, monsters path around opaque corners while the
       // player is still in effective aggro range. First acquisition still needs
       // ordinary sight, and invisibility/sanctuary are handled above.
-      if (dist <= aggroRange && (enemyHasSight(e) || e.aware || e.alarmed) &&
+      // An alerted patrol guard abandons its route and hunts the player through
+      // the normal Alarmed lifetime instead of walking past a fight.
+      const patrolHunting = enemyWanderMode(e) === 'patrol' && (e.aware || e.alarmed) &&
+        dist <= Math.max(aggroRange, ALARM_CLEAR_RANGE)
+      if ((dist <= aggroRange || patrolHunting) && (enemyHasSight(e) || e.aware || e.alarmed) &&
           !forestConcealsPlayer(e, dist)) {
         Noisy.tryScream(e)
         if (tryTriggerCollectiveMind(e) && takeCollectiveMindRetreatTurn(e)) continue
@@ -22680,6 +22691,10 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   function itemSellValueBeforeInlay(it) {
     const definition = itemDefinition(it.kind)
+    if (Wands.isKind(it.kind) && definition) {
+      // Wands keep the catalog's sell/base ratio while scaling with charges.
+      return Math.round(Wands.priceForUses(it.uses) * definition.sellValue / definition.baseValue)
+    }
     if (definition) return definition.sellValue
     if (it.kind !== 'artifact') {
       if (it.startingWeapon) return 2
@@ -22709,6 +22724,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   function itemBaseValue(it) {
+    if (Wands.isKind(it.kind)) return Wands.priceForUses(it.uses)
     const definition = itemDefinition(it.kind)
     if (definition) return definition.baseValue
     const base = it.startingWeapon ? ITEM_BASE_VALUES.startingWeapon : it.baseValue

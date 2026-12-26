@@ -1,5 +1,5 @@
 describe('Dwarven prison shooter density', () => {
-  it('guarantees a D2 gallery and one armed guard for every six ordinary cell tiles', () => {
+  it('guarantees a D2 gallery and one ranged guard for every six ordinary cell tiles', () => {
     cy.visit('/')
     cy.get('#raceName').clear().type('Prison Shooter Tester')
     cy.get('#worldSizeSelect').select('XS')
@@ -33,6 +33,8 @@ describe('Dwarven prison shooter density', () => {
             check(new Set(shooters.map(e => e.baseName)).size===1 &&
               shooters.every(e=>['Goblin','Kobold'].includes(e.baseName)),
               'each barred room contains one unmixed goblin or kobold guard group')
+            check(shooters.every(e=>!e.equipment && !e.gearBonuses),
+              'barred prison and gallery guards carry no equipment')
             if(!room.gallery) {
               const cell=room.prisonCellRegion
               const intruders=enemies.filter(e=>e.alive&&e.level===z&&e.x>=cell.x1&&e.x<=cell.x2&&

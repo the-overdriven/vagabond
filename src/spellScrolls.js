@@ -2,7 +2,7 @@
 
 const SpellScrolls = (() => {
   const kindFor = id => 'scrollOf' + id.split('_').map(word => word[0].toUpperCase() + word.slice(1)).join('')
-  let config, kinds, chestTables
+  let config, kinds, chestTables, geomancyKinds
   const domainActions = {
     wayfaring:'wayfaringPower', geomancy:'geomancyPower', profanum:'profanumPower',
     cunning:'cunningPower', spirits:'spiritsPower', omens:'omensPower', craftwork:'craftworkPower'
@@ -64,6 +64,7 @@ const SpellScrolls = (() => {
         actions:[{label:'Read',handler:domainActions[domain]},{label:'?',handler:'inspect',title:'Inspect effect'}]}
       return kind
     })
+    geomancyKinds = new Set((abilities.domains?.geomancy || []).map(kindFor).filter(kind => kinds.includes(kind)))
     chestTables = [chestTable(loot.chestLoot,false),chestTable(loot.chestLoot,true)]
   }
 
@@ -96,7 +97,12 @@ const SpellScrolls = (() => {
 
   function libraryScrollKind(library) {
     if (rng() < library.identificationChance) return 'idscroll'
-    return pick([...library.kinds,...kinds])
+    // Geomancy is the scholarly domain of the libraries: each Geomancy scroll
+    // is 1.5x as likely as any other spell scroll, while Identification keeps
+    // its separate first roll.
+    const geomancyWeight = Number(library.geomancyWeight ?? 1.5)
+    return pickWeighted([...library.kinds, ...kinds],
+      kind => geomancyKinds.has(kind) ? geomancyWeight : 1)
   }
 
   function libraryKind(library) {

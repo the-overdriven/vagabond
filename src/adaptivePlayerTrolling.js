@@ -4772,7 +4772,7 @@ const AdaptivePlayerTrolling = (() => {
           equipment:null,prefix:null,shooterAbility:ability,
           shotsRemaining:RANGED_CONFIG.startingShots,shooterMode:'ranged',
           dungeonRole:`galleryReinforcement${side}`,
-          dungeonRoomId:room.id,adaptiveEventId:'explorer_galleries'}
+          dungeonRoomId:room.id,adaptiveEventId:'explorer_galleries',gearless:true}
         prepareEnemyEquipment(guard)
         addEnemy(guard)
         occupied.add(keyXY(site.x,site.y))

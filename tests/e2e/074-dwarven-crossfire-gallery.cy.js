@@ -54,9 +54,8 @@ describe('Dwarven Ruins crossfire prison galleries', () => {
               'fish remains appear behind gallery bars')
             geared += monsters.filter(e => e.equipment).length
             prefixed += monsters.filter(e => e.prefix).length
-            check(monsters.every(e => e.humanoid && Number.isFinite(e.gearScale) &&
-              (!e.equipment || e.equipment.kind === 'weapon' || e.equipment.kind === 'armor' || e.equipment.kind === 'shield')),
-              'gallery guards use ordinary humanoid equipment rules')
+            check(monsters.every(e => e.humanoid && !e.equipment && !e.gearBonuses),
+              'barred gallery guards carry no equipment')
             check(gallery.shooterSpots.flat().every(p => gallery.fireTargets.some(t =>
               dungeonClearProjectileLine(level.map,p,t))), 'clear lanes through bars')
             const reward = groundItems.filter(g => g.level === z && g.galleryReward && g.dungeonRoomId === room.id)
@@ -92,7 +91,7 @@ describe('Dwarven Ruins crossfire prison galleries', () => {
         check(validateDwarvenRuinsStratum().ok, 'rotation preserves gallery geometry and reachability')
       }
       check(seen >= 3, 'fixed seeds exercised multiple galleries')
-      check(geared>0&&prefixed>0,'fixed seeds include equipped and prefixed gallery guards')
+      check(geared===0&&prefixed>0,'fixed seeds include gearless and prefixed gallery guards')
     })()`))
   })
 })

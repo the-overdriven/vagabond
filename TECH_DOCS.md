@@ -2059,6 +2059,11 @@ restricted this way. The 3×3 doorway approach is always kept clear. The longer
 three-tile door clearance is enforced outside small rooms; inside a small room
 it is skipped so its furniture can actually be placed.
 
+The room that receives the bookshelves is treated as a Library for the loose
+spell-scroll pass: it rolls the same 90% / 50% / 25% sequence and Geomancy
+weighting. Scrolls go only on its free, safe marble tiles; unlike procedural
+Libraries, a separated DF room behind an unmined rubble route is also eligible.
+
 The imported floor still has no procedural room descriptors, room graph,
 vaults, throne hall, progression gate, lift endpoint, gas chamber or Crusher.
 It still receives normal encounters, patrols, traps, life potions and
@@ -2412,9 +2417,10 @@ status types. In addition, every floor rolls **1–4 dedicated living humanoid
 corridor patrols** (non-flying, non-ethereal, never undead) before room
 staffing. Each patrol stores
 two corridor endpoints and continuously walks between them while idle, reversing
-at each endpoint. Combat interrupts the route; afterwards the guard rebuilds its
-path from its current tile toward the stored goal. Patrol state persists through
-save/load, world rotation and replay.
+at each endpoint. An aware or Alarmed guard abandons the route and hunts the
+player while within the 20-tile alarm range or its larger effective aggro range;
+once neither applies it rebuilds its path from its current tile toward the stored
+goal. Patrol state persists through save/load, world rotation and replay.
 
 While a living patrol guard on the current level is within **30 tiles**
 (Chebyshev distance), the player hears footsteps: the log shows `You hear
@@ -2686,12 +2692,16 @@ elsewhere on that floor; prison chests likewise substitute for ordinary
 floor-budget chests. The guaranteed royal and artifact rewards are unaffected.
 This makes the higher Prison frequency a change in *where loot is found*, not a
 chest farm. Every ordinary barred Prison instead guarantees **one actual ranged
-guard per six walkable cell-floor tiles**, rounded up per cell. These are armed,
-ammunition- limited monsters that shoot through bars, not decorative prisoners
-or a 65% chance of one guard. The same staffing ratio applies to ordinary prison
-cells and gallery bays; galleries round their two sides independently. Guards
-are either **all Goblins (75%) or all Kobolds (25%) in a given barred room**,
-never mixed. Other enemies cannot spawn inside these cells. Gallery Giant
+guard per six walkable cell-floor tiles**, rounded up per cell. These are
+equipment-free, ammunition-limited monsters that shoot through bars, not
+decorative prisoners or a 65% chance of one guard. The same staffing ratio
+applies to ordinary prison cells and gallery bays; galleries round their two
+sides independently. Guards are either **all Goblins (75%) or all Kobolds (25%)
+in a given barred room**, never mixed. Other enemies cannot spawn inside these
+cells. All guards behind barred prison or gallery bars are **gearless**: they
+never receive a weapon, armor or shield and therefore drop none, though they
+keep ordinary humanoid HP scaling and depth-based prefix chances. This includes
+explorer-gallery reinforcements. Gallery Giant
 Spiders appear in the unbarred central aisle only. Guards are placed before
 ambient encounters and use a special placement exception for enclosed cells:
 they may be closer to stairs than roaming monsters, but cannot occupy the
@@ -2754,11 +2764,11 @@ side. Shooters are distributed along the length, have real ammunition, use
 existing LOS and ranged-combat AI through the bars, and count fully against the
 normal floor encounter budget before roaming enemies. This is an intentionally
 dangerous optional branch, not a progression requirement. Gallery shooters
-receive ordinary humanoid equipment/HP scaling and the same depth-based prefix
-chances as other Ruins encounters. Their gear and prefixes affect normal monster
-stats, defenses, melee behavior and loot, but cannot raise the fixed ATK of
-arrows or stones. This makes some guards harder to eliminate without multiplying
-the gallery's fixed ranged damage. Gallery cells also contain visible scraps of
+receive ordinary humanoid HP scaling and the same depth-based prefix chances as
+other Ruins encounters, but no equipment. Prefixes affect normal monster stats,
+defenses and melee behavior, but cannot raise the fixed ATK of arrows or stones.
+This makes some guards harder to eliminate without multiplying the gallery's
+fixed ranged damage. Gallery cells also contain visible scraps of
 fish, food and other refuse; this dressing does not obstruct movement, sight or
 projectiles. Each gallery also has two independent **20%** optional rolls. One
 places a Giant Spider in the unobstructed central aisle, never inside a barred
@@ -6486,7 +6496,10 @@ creature is not actively tracking the player.
 Alarmed temporarily adds 2 to the monster's effective AGGRO range without
 changing its saved base AGGRO. Alarmed monsters may pursue around sight-blocking
 corners while in range, but they still respect invisibility, concealment,
-sanctuary, and terrain/pathfinding rules. A bystander newly Alarmed by the sound
+sanctuary, and terrain/pathfinding rules. A patrol guard also abandons its route
+while aware or Alarmed and approaches the player anywhere within the 20-tile
+alarm range (or its larger effective AGGRO range), instead of walking past the
+fight. A bystander newly Alarmed by the sound
 of a hit logs `<name> is alarmed by the sounds of the battle.` only when visible
 in the main view at activation. The struck monster and a monster that first
 spots the player do not log a separate Alarmed message. Monsters obscured by
@@ -9976,11 +9989,16 @@ scrolls on safe, reachable, unoccupied floor tiles. The first scroll appears
 with **90%** chance. If it is placed, there is a **50%** chance for a second
 scroll, and if that is placed a further **25%** chance for a third. Each
 scroll independently uses the same kind roll: **5%** Identification, otherwise
-one of 37 spell scroll kinds chosen uniformly (Fear, Chaos, Fireball, Death
-Shield and the 33 artifact-derived spells). With enough free tiles, a Library
-places 0, 1, 2 or 3 scrolls with 10%, 45%, 33.75% and 11.25% probability,
-averaging 1.4625 scrolls. Libraries are the most concentrated random source of
-new spells. Their pool is independent of the ordinary chest budget.
+one of 37 spell scroll kinds (Fear, Chaos, Fireball, Death Shield and the 33
+artifact-derived spells). Each of the seven Geomancy scroll kinds has **1.5x**
+the selection weight of every other kind (`geomancyWeight`). Per scroll, one
+Geomancy kind has about **3.70%** chance and all Geomancy together **25.9%**;
+every other kind has about **2.47%**. With enough free tiles, a Library places
+0, 1, 2 or 3 scrolls with 10%, 45%, 33.75% and 11.25% probability, averaging
+1.4625 scrolls. Libraries are the most concentrated random source of new spells.
+Their pool is independent of the ordinary chest budget. The DF-imported
+bookshelf room uses the same rules, and its scrolls may also appear in a
+separated area behind an unmined rubble route.
 
 ## Enemy artifact drops
 
@@ -10466,7 +10484,9 @@ A Dwarven Ruins Library places up to three loose spell scrolls as described in
 the Library rules above: **90%** for the first, then **50%** for a second and
 **25%** for a third when prior scrolls were placed and tiles are free. Each
 scroll's first 5 percentage points yield Identification; otherwise its spell
-kind is chosen uniformly from the Library pool.
+kind is drawn from the Library pool, where each Geomancy kind has **1.5x** the
+weight of every other scroll kind. The DF-imported bookshelf room uses the same
+rules.
 
 Ordinary physical chests first roll for an artifact using their source tier:
 
@@ -10940,6 +10960,14 @@ spends its first use only on the first successful step. When the last use is
 spent, the wand is removed from the inventory. Each item stores its own
 `uses`, `maxUses` and `identified` state.
 
+A wand's price depends on its **current remaining charges**: **300g** at 5
+charges, **-50g** per charge below 5 and **+50g** per charge above 5
+(`priceBaseUses` 5, `priceBaseValue` 300 and `pricePerUse` 50 under `wands` in
+`content/loot_tables.json`). A 1-charge wand is therefore worth 100g and a
+10-charge wand 550g. Resale value is 40% of that base price, rounded to the
+nearest gold (120g at 5 charges), so spending a charge lowers both the purchase
+and resale value.
+
 Each game assigns the five kinds distinct spells drawn without replacement
 from a pool of existing enabled powers plus five new wand-only damage spells.
 At least one featured new damage spell is included among the five kinds: if
@@ -11103,7 +11131,8 @@ shows its name. One turn fills as much of the available capacity as its remainin
 stock allows. With several legal barrels, the closest nonempty barrel is chosen,
 with ties resolved by row then column. Its supply
 does not regenerate when changing floors or loading a save. A filled
-Waterskin is displayed as Dwarven Ale with its distinct icon.
+Waterskin is displayed as Dwarven Ale with its distinct icon. The barrel sprite
+is drawn on its side (rotated 90 degrees); this is purely cosmetic.
 
 Drinking one portion gives **25 world turns** of Drunk, including the
 drinking turn. Additional portions extend the same timer rather than
@@ -12404,12 +12433,13 @@ Restoration does not replenish it. Selling a scroll back adds exactly one; an
 empty stack cannot be purchased.
 
 Each newly generated world also adds **one random unidentified wand** to the
-Merchant's finite stock. Every wand kind is equally likely, and the item uses
-its catalog price of **300g** and sell value of **120g**. The guaranteed slot
-is configured as `wands.count` in `content/merchant_stock.json` and is drawn
-once during new-world initialization. Save loads, replay initialization, and
-a new character reusing a permadeath world preserve the existing stock and do
-not add another wand.
+Merchant's finite stock. Every wand kind is equally likely, and its price is
+charge-scaled: **300g** at 5 charges, **-50g** per missing charge and **+50g**
+per extra charge (see Wands). The guaranteed slot is configured as
+`wands.count` in `content/merchant_stock.json` and is drawn once during
+new-world initialization. Save loads, replay initialization, and a new
+character reusing a permadeath world preserve the existing stock and do not
+add another wand.
 
 During new-world NPC placement, Merchant candidate tiles are rejected if a
 surface ground item already occupies that coordinate. As a compatibility guard,

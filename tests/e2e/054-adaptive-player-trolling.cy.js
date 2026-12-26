@@ -2241,8 +2241,9 @@ describe('Adaptive Player Trolling', () => {
           'existing damaged guard is promoted, not replaced or healed')
         const recruits=enemies.filter(e=>e.adaptiveEventId==='explorer_galleries')
         check(recruits.length===2 && recruits.every(e=>enemyIsShooter(e)) &&
-          new Set(recruits.map(e=>e.dungeonRole)).size===2,
-          'two additional archers are divided between the bays')
+          new Set(recruits.map(e=>e.dungeonRole)).size===2 &&
+          recruits.every(e=>!e.equipment && !e.gearBonuses),
+          'two additional gearless archers are divided between the bays')
         const rolls=AdaptivePlayerTrolling.serialize().explorerGalleryRolls
         check(rolls['chain:-5:'+id]===true,'successful roll is saved')
         check(!AdaptivePlayerTrolling.tryExplorerGalleries() && enemies.length===6,

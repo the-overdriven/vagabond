@@ -1724,6 +1724,7 @@
     "alcohol-barrel": {
       "inspectionLabel": "a dwarven ale barrel",
       "image": "img/tiles/alcohol-barrel.png",
+      "quarterTurns": 1,
       "scale": 1,
       "glyph": "◉",
       "color": "#b88a55"
