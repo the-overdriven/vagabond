@@ -379,7 +379,7 @@ const TowerMaze = (() => {
     }
   }
 
-  function switchOccupant(z,spot,closing) {
+  function switchOccupant(z,spot,closing,limit=3) {
     if(!closing)return {actor:null,at:null}
     const actor=enemies.find(e=>e.alive&&e.level===z &&
       (!e.levelKind || e.levelKind===(z===0?'surface':'chain'))&&
@@ -392,7 +392,7 @@ const TowerMaze = (() => {
     const queue=[{...spot,steps:0}],seen=new Set([key(spot.x,spot.y)])
     for(let i=0;i<queue.length;i++){
       const p=queue[i]
-      if(p.steps>=3)continue
+      if(p.steps>=limit)continue
       for(const [dx,dy] of stepDirs){
         const x=p.x+dx,y=p.y+dy,k=key(x,y),t=terrain[y]?.[x]
         if(seen.has(k)||!TILE[t]?.walk || t==='water')continue
@@ -404,6 +404,65 @@ const TowerMaze = (() => {
       }
     }
     return null
+  }
+
+  // A pulled lever may only remain pulled while the player is actually inside
+  // the tower complex. Leaving it behind through Homecoming, respawn or any
+  // other rescue would otherwise seal the only way back to the lever forever.
+  function playerInsideComplex() {
+    if(!tower)return false
+    // Tower stairs update currentZ just before markPlayerPositionChanged and
+    // only then swap map/currentCave. Use the already-final destination z and
+    // coordinates here, never the not-yet-swapped map or cave index.
+    if(currentZ===0)return towerContains(player.x,player.y)
+    if(currentZ>0)return currentZ<=towerLevels.length
+    return (currentZ===-1||currentZ===-2)&&inRegion(currentZ,player.x,player.y)
+  }
+  function syncMechanismWithPlayerLocation() {
+    if(!towerMaze?.active||playerInsideComplex())return false
+    // Closing the gate must not bury a creature. Search its whole connected
+    // floor, not just the lever's usual three-step displacement range.
+    const closing=switchOccupant(-1,towerMaze.gate,true,Infinity)
+    if(!closing)return false
+    if(closing.actor){
+      const {actor,at}=closing
+      actor.x=at.x;actor.y=at.y
+      actor.homeX=at.x;actor.homeY=at.y
+      actor.animStart=undefined;actor.attackStart=undefined;actor.farPath=null
+    }
+    towerMaze.active=false
+    towerLevels[2].map[towerMaze.lever.y][towerMaze.lever.x]='dwarvenlever'
+    surfaceMap[tower.entrance.y][tower.entrance.x]='dwarvendooropen'
+    patchTile(towerMaze.levels[0],towerMaze.gate,'mazegatesealed')
+    clearAutoPath();rebuildActiveLevelOccupancy();invalidateUndergroundFov();minimapDirty=true
+    return true
+  }
+
+  function isLabyrinthOpen() {
+    return !!(tower && towerMaze?.active &&
+      undergroundMap?.[towerMaze.gate.y]?.[towerMaze.gate.x]==='mazegateopen')
+  }
+  // The summit lich banishes the player to a random safe, dry maze tile.
+  // Stairs, gates, ground objects and occupied squares are never chosen, so a
+  // landing cannot immediately trigger another transition or loot an object.
+  function banishDestinationTiles(z) {
+    if(!towerMaze||(z!==-1&&z!==-2))return []
+    const terrain=levelMap(z)
+    if(!terrain)return []
+    const blocked=new Set()
+    for(const e of enemies)if(e.alive&&(e.level??0)===z&&
+      (!e.levelKind||e.levelKind==='chain'))blocked.add(key(e.x,e.y))
+    for(const g of groundItems)if((g.level??0)===z&&
+      (!g.levelKind||g.levelKind==='chain'))blocked.add(key(g.x,g.y))
+    const {rect}=towerMaze,out=[]
+    for(let y=rect.y;y<rect.y+rect.h;y++)for(let x=rect.x;x<rect.x+rect.w;x++){
+      const tile=terrain[y]?.[x]
+      if(!inside(rect,x,y)||!TILE[tile]?.walk||tile==='water')continue
+      if(CAVE_TRANSITION_TILES.has(tile)||DungeonTraps.isTrigger(tile)||blocked.has(key(x,y)))continue
+      if(!DungeonTraps.safeSpawn(x,y,z,'chain'))continue
+      out.push({x,y})
+    }
+    return out
   }
 
   function atLever(x,y) {
@@ -499,5 +558,6 @@ const TowerMaze = (() => {
   }
   return {candidateScanner,generate,restore,inRegion,isProtectedWall,isMazeActor,populate,
     sampleMazeEnemy,weakerThanMinotaur,wheelEncounterTemplates,
-    atLever,toggle,switchStairs,populationMetrics}
+    atLever,toggle,switchStairs,populationMetrics,
+    syncMechanismWithPlayerLocation,isLabyrinthOpen,banishDestinationTiles}
 })()

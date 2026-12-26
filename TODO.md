@@ -4,6 +4,12 @@ highest prio: deeper dungeons for endgame
 
 random
 add HP bars to symbols that can be toggable
+improve skills: two-handed weapons should also add AoE dmg (to monsters that are standing adjacent to player) after skill lvl 50, proportional to skill level, starting with 10% of dmg dealt, 50% at skill lvl 100
+improve skills: one-handed weapons should also increase grace after skill lvl 50 by 1, by 2 after lvl 75, by 3 on lvl 100
+improve skills: Marksmanship should also increase dmg, +1% per every skill lvl, rounded up
+also, increase base arrow dmg range by 50%
+
+You broke away from the Oculus without slaying it. -> this triggers only if I fought a monster, but not when I didn't deal any hit, it should also trigger when I ran away without a fight
 artifact: all hits always connect (for you AND for enemies, good for def builds)
 Rabid should give a smaller SPD boost
 Men call it holy, yet the beasts sense what men do not.

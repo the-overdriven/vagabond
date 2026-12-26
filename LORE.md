@@ -89,7 +89,7 @@ A cemetery lies near the Ancient Forest. Among its graves stands an unusual tomb
 A ruined chapel stands beside the cemetery. Beneath it lies a crypt containing stone coffins, burial niches and inscriptions. Deeper burial chambers lie below.
 
 ## Stone Tower
-A distant stone tower rises from the wilderness, surrounded by withered trees. Its chambers shelter giant rats, bats, goblins, skeletons, orcs, ogres and gargoyles. A Lich and gargoyles occupy its summit. The tower is associated with a subterranean labyrinth.
+A distant stone tower rises from the wilderness, surrounded by withered trees. Its chambers shelter giant rats, bats, goblins, skeletons, orcs, ogres and gargoyles. A Lich and two champion gargoyles occupy its summit. The tower is associated with a subterranean labyrinth, where a spiral-marked scroll still hums with the tower's stone.
 
 ## Natural caves
 Caves descend beneath the surface into dark chambers and passages. Deeper caverns include winding grottos, branching burrows and unusually shaped chambers. Some passages run beside underground water or are partially flooded. Crystals, natural stone formations and abandoned campfires can be found underground.

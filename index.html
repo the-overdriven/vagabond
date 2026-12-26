@@ -3221,6 +3221,7 @@
     // relocation breaks every binding the player has created, on any level.
     for (const enemy of enemies) if (enemy.artifactBound) enemy.artifactBound = false
     WanderingTravellers.updateEscortProximity()
+    TowerMaze.syncMechanismWithPlayerLocation()
   }
 
   function playerHeldPosition() {
@@ -8359,6 +8360,7 @@
       markPlayerPositionChanged()
       if (!wasDead) ArtifactProfanum.playerEntered(fromX,fromY,departureZ!==0)
     }
+    TowerMaze.syncMechanismWithPlayerLocation()
     const catchup = updateSurfaceAbsence(departureZ, responsive)
     const finish = () => {
       clearSpiderWeb()
@@ -8558,6 +8560,7 @@
       permadeath: false
     })
     updateSurfaceAbsence(departureZ)
+    TowerMaze.syncMechanismWithPlayerLocation()
     WanderingTravellers.restoreEscort()
     selectedRaceId = DEFAULT_RACE
   }
@@ -11213,6 +11216,7 @@
     scrollOfInvisibility: idx => useInvisibilityScroll(idx),
     homecomingscroll: idx => useHomecomingScroll(idx, true),
     wayfaringscroll: idx => useWayfaringScroll(idx, true),
+    scrollOfSpire: idx => useSpireScroll(idx, true),
     tombstone: idx => readTombstone(idx),
     tauntingNote: idx => readTauntingNote(idx),
     echoBlightHorn: idx => useEchoBlightHorn(idx),
@@ -12525,7 +12529,9 @@
           const extra=randInt(1,2)
           const spell = SpellScrolls.rareReward()
           addInventoryItem(spell)
-          const bonuses=[itemDefinition(spell).name]
+          const spire=itemDefinition('scrollOfSpire').name
+          addInventoryItem('scrollOfSpire')
+          const bonuses=[spire,itemDefinition(spell).name]
           for(let j=0;j<extra;j++) {const kind=pick(bonusKinds);addInventoryItem(kind);bonuses.push(itemDefinition(kind).name)}
           const name=item.kind==='artifact'?artifactDisplayName(item):item.name
           lastLootResult=`${name}, ${gold} gold and ${bonuses.join(', ')}.`
@@ -12647,6 +12653,11 @@
       } else if (g.kind === 'homecomingscroll') {
         receiveLootItem('homecomingscroll')
         log('You pick up a Scroll of Homecoming.', 'loot')
+        spawnPickupAnim(g)
+        groundItems.splice(i, 1)
+      } else if (g.kind === 'scrollOfSpire') {
+        receiveLootItem('scrollOfSpire')
+        log('You pick up a Scroll of the Spire.', 'loot')
         spawnPickupAnim(g)
         groundItems.splice(i, 1)
       } else if (g.kind === 'dwarvenkey') {
@@ -14743,6 +14754,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         undergroundDiscovered = undergroundDiscoveredL1
         rebuildActiveLevelOccupancy()
         updateSurfaceAbsence(departureZ)
+        TowerMaze.syncMechanismWithPlayerLocation()
         if (playerHasArtifactAbility('troglodyte')) ArtifactWayfaring.syncHealth()
         log('You descend into the crypt.', 'info')
         resetSwimming()
@@ -14897,6 +14909,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       scrollOfInvisibility: 'a scroll',
       idscroll: 'a scroll',
       homecomingscroll: 'a scroll',
+      scrollOfSpire: 'a scroll',
       treasurecasket: 'an old casket',
       skeleton: 'skeletal remains',
       stolenloot: "a thief's bag",
@@ -23588,6 +23601,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const tile=terrain?.[d.y]?.[d.x]
     if (!terrain || !seen || !(TILE[tile]?.walk || (tile==='water' && raceHas('swims'))) ||
         ['towervoid','towerentrancesealed','mazegatesealed'].includes(tile) ||
+        (d.levelKind==='chain' && TowerMaze.inRegion(d.z,d.x,d.y) && !TowerMaze.isLabyrinthOpen()) ||
         Mining.find(level,d.x,d.y)?.kind==='exposed' ||
         groundItems.some(g=>g.kind==='dwarvenstove' && (g.level??0)===d.z &&
           (!g.levelKind || g.levelKind===d.levelKind) && g.x===d.x && g.y===d.y)) return null
@@ -23651,6 +23665,105 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const catchup=commitWayfaringEffect(it,responsive)
     if(catchup?.then)return catchup.then(finish).finally(()=>finishRecordedReplayAction(scope))
     try {return finish()}finally {finishRecordedReplayAction(scope)}
+  }
+
+  // The Scroll of the Spire always arrives on the +3 floor, at the stair landing
+  // reached when climbing from +2. If later occupants block it, prefer the
+  // nearest free tile in that landing's marble clearance; never displace them.
+  function towerSpireScrollLanding() {
+    if (!tower || towerLevels.length < 3 ||
+        (currentZ === 3 && currentLevelKind() === 'tower')) return null
+    const terrain = towerLevels[2].map
+    const stair = towerStair(3, false)
+    const blocked = new Set()
+    for (const e of enemies) if (e.alive && !e.nightDormant && (e.level ?? 0) === 3 &&
+        (!e.levelKind || e.levelKind === 'tower')) blocked.add(keyXY(e.x, e.y))
+    for (const g of groundItems) if ((g.level ?? 0) === 3 &&
+        (!g.levelKind || g.levelKind === 'tower') && g.kind === 'dwarvenstove') {
+      blocked.add(keyXY(g.x, g.y))
+    }
+    const options = []
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const x = stair.x + dx, y = stair.y + dy, tile = terrain[y]?.[x]
+      if (!TILE[tile]?.walk || blocked.has(keyXY(x, y))) continue
+      if (['water', 'river', 'lava', 'frozenriver', 'ice', 'crackingice', 'crypttrap'].includes(tile) ||
+          DungeonTraps.isTrigger(tile)) continue
+      options.push({x, y, distance: Math.max(Math.abs(dx), Math.abs(dy))})
+    }
+    options.sort((a, b) => a.distance - b.distance || a.y - b.y || a.x - b.x)
+    return options.length ? {x: options[0].x, y: options[0].y} : null
+  }
+
+  // Shared floor-arrival path for player teleports that change the active map.
+  // Gameplay position and floor state are final before any camera animation.
+  function commitTowerTeleportArrival(destination, terrain, seen, message, responsive = false, tone = 'good') {
+    const {x, y, z} = destination
+    const departureZ = currentZ, departureKind = currentLevelKind()
+    const departureCave = currentCave, fromX = player.x, fromY = player.y
+    ArtifactCraftwork.releaseWeapons()
+    currentZ = z
+    currentCave = -1
+    map = terrain
+    undergroundDiscovered = seen
+    player.x = x; player.y = y
+    markPlayerPositionChanged(false, true)
+    ArtifactProfanum.playerEntered(fromX, fromY, true)
+    resetSwimming(); clearSpiderWeb(); player.miningArmedTarget = null
+    pendingMove = null; clearAutoPath(); hoveredEnemy = null; bowAimTarget = null
+    stopCameraAnimation(); stopAttackAnimation(); clearEnemyAnims(); snapCameraToPlayer()
+    Mimics.onLevelChange(); cancelPreparedEnemyAbilitiesOutsideFloor()
+    rebuildActiveLevelOccupancy()
+    invalidateUndergroundFov(); minimapDirty = true
+    spawnUnseenBestiaryEncounter()
+    AdaptivePlayerTrolling.onFloorChanged({fromZ: departureZ, fromKind: departureKind,
+      fromCave: departureCave, beforeTurn: true})
+    log(message, tone)
+    const finish = () => {
+      DungeonTraps.onEntry(player, -1, -1)
+      if (player.hp > 0 && !deathTransition)
+        DungeonHazards.onActorEntered(player, -1, -1)
+      return true
+    }
+    const catchup = updateSurfaceAbsence(departureZ, responsive)
+    return catchup?.then ? catchup.then(finish) : finish()
+  }
+
+  function commitSpireScrollEffect(landing, responsive = false) {
+    return commitTowerTeleportArrival({x: landing.x, y: landing.y, z: 3},
+      towerLevels[2].map, towerLevels[2].discovered,
+      'You read the Scroll of the Spire. Stone and shadow fold around you.', responsive)
+  }
+
+  function commitPlayerBanishToMaze(e, destination) {
+    if (!towerMaze || (destination.z !== -1 && destination.z !== -2)) return false
+    const terrain = destination.z === -1 ? undergroundMap : deepLevels[0]?.map
+    const seen = destination.z === -1 ? undergroundDiscoveredL1 : deepLevels[0]?.discovered
+    if (!terrain || !seen) return false
+    return commitTowerTeleportArrival({x: destination.x, y: destination.y, z: destination.z},
+      terrain, seen, `The ${e.name} banishes you into the labyrinth!`, false, 'bad')
+  }
+
+  function useSpireScroll(idx, responsive = false) {
+    if (surfaceCatchupBusy) return
+    const it = player.inventory[idx]
+    if (!it || it.kind !== 'scrollOfSpire' || !canUseItemsWhileSwimming()) return
+    const landing = towerSpireScrollLanding()
+    if (!landing) {
+      log(currentZ === 3 && currentLevelKind() === 'tower'
+        ? 'The scroll has no pull while you stand on the floor it remembers.'
+        : 'The scroll cannot find a safe place to carry you.', 'info')
+      return
+    }
+    ensureReplayItemIds()
+    const scope = recordReplayAction({type: 'useItem', action: 'scrollOfSpire', idx, replayId: it.replayId})
+    it.count = (it.count || 1) - 1
+    if (it.count <= 0) player.inventory.splice(idx, 1)
+    playLootSound('magic')
+    AdaptivePlayerTrolling.onScrollUsed('scrollOfSpire')
+    const finish = () => { toggleInv(false); consumeItemTurn() }
+    const catchup = commitSpireScrollEffect(landing, responsive)
+    if (catchup?.then) return catchup.then(finish).finally(() => finishRecordedReplayAction(scope))
+    try { return finish() } finally { finishRecordedReplayAction(scope) }
   }
 
   function useVenomWardPotion(idx) {
@@ -24595,6 +24708,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     minimapDirty = true
     cancelPreparedEnemyAbilitiesOutsideFloor()
     rebuildActiveLevelOccupancy()
+    TowerMaze.syncMechanismWithPlayerLocation()
     const catchup = updateSurfaceAbsence(departureZ, true)
     const finish = () => {
       render()

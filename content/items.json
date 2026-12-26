@@ -396,6 +396,21 @@
     },
     "baseValue": 200
   },
+  "scrollOfSpire": {
+    "name": "Scroll of the Spire",
+    "description": "A heavy scroll sealed with a spiral of grey stone. It carries its reader back toward the stone tower's high chambers, and its magic is spent in the crossing.",
+    "icon": "img/icons/scroll.svg",
+    "category": "supplies",
+    "stackable": true,
+    "sellValue": 50,
+    "actions": [
+      {
+        "label": "Read",
+        "handler": "scrollOfSpire"
+      }
+    ],
+    "baseValue": 200
+  },
   "homecomingscroll": {
     "name": "Scroll of Homecoming",
     "description": "A magical passage back to the Temple, far from the dangers of the wilderness.",

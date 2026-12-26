@@ -1261,7 +1261,8 @@ const AdaptivePlayerTrolling = (() => {
 
   function onScrollResupply(kind) {
     if (unavailable('scroll_restock') || typeof kind !== 'string' ||
-        !(kind === 'homecomingscroll' || kind.startsWith('scrollOf')) || !itemDefinition(kind)) return false
+        !(kind === 'homecomingscroll' || kind.startsWith('scrollOf')) || !itemDefinition(kind) ||
+        kind === 'scrollOfSpire') return false
     state.scrollUses++
     if (!state.scrollKindsUsed.includes(kind)) state.scrollKindsUsed.push(kind)
     if (state.scrollUses < config.events.scroll_restock.minSuccessfulUses) return false
@@ -1728,7 +1729,8 @@ const AdaptivePlayerTrolling = (() => {
   // one leader cannot also credit another: overlapping packs are one group.
   function onLeaderKilledFirst(enemy) {
     if (!active() || unavailable('hidden_leader') || !enemy?.alive ||
-        enemy.prefix !== 'Champion' || championRetreating(enemy) || enemy.adaptiveEventId ||
+        enemy.prefix !== 'Champion' || enemy.levelKind === 'tower' ||
+        championRetreating(enemy) || enemy.adaptiveEventId ||
         !enemy.id || !presentOnCurrentLevel(enemy)) return false
     const cfg=config.events.hidden_leader
     if (state.hiddenLeaderKills.length>=cfg.minLeaderFirstKills ||

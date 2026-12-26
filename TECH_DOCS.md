@@ -1563,8 +1563,10 @@ replacement. Repeated names are possible. Higher floors draw from stronger
 existing monsters, but any particular floor may be easier or harder than its
 neighbors. Defenders retain ordinary species stats, abilities and humanoid
 equipment rules; there are no tower-specific stat multipliers, new species or
-new abilities. The summit always keeps its Lich with two Gargoyles. Each upper
-floor has one ordinary, persistent chest. The summit is an optional high-risk
+new abilities. The summit always keeps its Lich with two Gargoyles. Both of
+those Gargoyles are always **Champions** with their normal prefix bonuses; a
+Gargoyle on another tower floor is not forced to be one. Each upper floor has
+one ordinary, persistent chest. The summit is an optional high-risk
 encounter, not a safe early-game loot route. Retreat is allowed, but collected
 treasure and damage persist. There is also a **25% chance of one Dwarven Stove
 per tower**, appearing on one of the intermediate floors (+1 to +3), never the
@@ -1618,10 +1620,18 @@ Using the lever from an adjacent tile costs **one turn on success** and no turn
 when blocked. Both entrances are validated first, then changed as one rule
 action. Monsters occupying an entrance are displaced to a legal nearby walkable
 square, with no cross-level relocation; if that cannot be done, neither gate
-changes. When switched back, the normal Tower door is left open. Homecoming and
-death do not reset the lever, enemies or treasure. Save/load and replay preserve
-each monster's labyrinth membership alongside its identity; ordinary cave
-population checks exclude these separate residents and treasure. The lever,
+changes. When switched back, the normal Tower door is left open. A pulled lever
+stays pulled only while the player is inside the tower complex: any arrival
+outside it (including the surface outside the tower footprint after death,
+Homecoming, Wayfaring or a rescue, or a different dungeon) resets it to
+inactive. This automatic reset opens the front door and seals the basement
+gate without spending a turn or using RNG; a creature on the closing gate is
+moved to free walkable floor. The complex includes the tower footprint on z:0,
+all four upper floors, the basement, corridor and both maze levels. Wayfaring
+to a maze tile is refused while the gate is sealed, leaving that scroll
+intact. Enemies, treasure and damage still persist. Save/load and replay
+preserve each monster's labyrinth membership alongside its identity; ordinary
+cave population checks exclude these separate residents and treasure. The lever,
 gates and strengthened stone have visible/inspectable distinctions without
 identifying connections or solutions in tooltips or messages. Lever use only
 reports the distant sound of closing doors, regardless of the resulting state.
@@ -1656,7 +1666,16 @@ artifact** (a weapon, shield, or armor), plus **60–150 base gold** adjusted by
 the world gold multiplier and **1–2 ordinary consumables/materials**, including
 Flint Stone in the bonus pool, and **one rare spell scroll**. The scroll
 uses tier-5 weights restricted to powers with an artifact price modifier of
-at least 475g. The gear’s base equipment, magical effect, ability and
+at least 475g. The chest also guarantees one **Scroll of the Spire**. Reading
+it anywhere teleports the player to tower floor +3, arriving on the down-stair
+landing reached from +2 or, if that is occupied, on the nearest free safe tile
+in its 3×3 marble clearance. It never displaces a creature; if no tile is
+free, the read fails and the scroll is not consumed. It also fails intact when
+the player already stands on floor +3. A successful read consumes both the
+scroll and one turn. This is a magical relocation, not a stair connection. The
+wyrdling consumable bonus does not affect it. The scroll is not in ordinary
+loot tables or initial merchant stock, and adaptive Scroll Restock never
+counts or stocks it. The gear’s base equipment, magical effect, ability and
 possible curse use normal artifact generation; Magic Find affects the artifact
 under the usual rules. The chest rolls its reward when opened, including for
 already-generated worlds whose labyrinth chest remains unopened. There is no
@@ -5310,6 +5329,20 @@ destination it is ineligible and consumes no RNG. Teleport replaces the
 monster's action, reanchors its return-home position and breaks pursuit. It does
 not move the player, create a new turn or depend on visual timing. The
 disappearance and arrival show floating text.
+
+The **summit lich of the stone tower** replaces its own Low-HP Teleport with
+**banishment**; other liches keep the normal self-teleport. The summit lich
+never teleports itself. Strictly below 25% maximum HP, while the lever is
+pulled and the basement gate open, its one-use 20% survival-roll result can
+instead move the player to a random safe, dry, unoccupied maze floor tile:
+**60%** on the upper maze (z:−1) and **40%** on the lower maze (z:−2). If the
+rolled layer has no valid landing, the other layer is used. Stairs, gates,
+water, traps, occupied tiles and any ground object are excluded. Normal spell
+eligibility still applies. On success the lich stays in place, retains its HP
+and spends its action; the player is moved immediately and no extra turn is
+created. If the labyrinth is closed or no landing exists, the banishment is
+ineligible and consumes no RNG. The landing is a magical relocation, not a
+matched stair endpoint. Banishment usage persists through saves and replays.
 
 Sacrifice is available strictly below 50% maximum HP when another living monster
 has **at most two-thirds the caster's combat strength**, is within **4 tiles**
@@ -15443,6 +15476,9 @@ Thief** remains unimplemented and is not part of this table. Detailed
 qualification, placement, balance and counterplay rules follow beneath the
 spoiler.
 
+Scroll Restock never counts the Scroll of the Spire (unaffected by the wyrdling
+bonus) and never adds it to merchant stock.
+
 One-time reactions reset with the character, including when a new character
 starts on the same world following permadeath. The core bookkeeping reserves at
 most **two optional special threats per underground floor** for the entire
@@ -15884,7 +15920,8 @@ remain within its **Inspired radius (two tiles)** counts as taking down a
 group's leader before its protection. Three *distinct* qualifying groups
 activate the response; followers credited to one group cannot count again for
 another, and special adaptive Champions never qualify. The condition counts
-only player-credited kills, not traps or another monster's attacks.
+only player-credited kills, not traps or another monster's attacks. Tower-spawned
+Champions never qualify for Hidden Leader.
 
 A scheduled special-threat check may then deploy **one Guarded Champion** with
 **two ordinary guards** of a single native gang-capable humanoid species

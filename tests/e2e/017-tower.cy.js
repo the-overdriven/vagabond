@@ -154,6 +154,84 @@ describe('Guaranteed elevated tower',()=>{
       expect(result.monsters[1]).to.be.within(8,15)
     })
   })
+  it('opens the Spire scroll from the labyrinth chest, banishes with the lich and resets the lever outside',()=>{
+    cy.viewport(1280,800)
+    cy.visit('/')
+    cy.get('#loadingOverlay',{timeout:60000}).should('not.be.visible')
+    cy.window({timeout:180000}).then(async win=>{
+      const result=await win.eval(`(async()=>{
+        const check=(ok,msg)=>{if(!ok)throw Error(msg)}
+        CaveSilhouettes.prepare=async seed=>{
+          CAVE_SILHOUETTES=[{id:CaveSilhouettes.idForSeed(seed),sourceIds:['a','b'],
+            rows:Array.from({length:32},(_,y)=>Array.from({length:32},(_,x)=>
+              ((x-15)**2+(y-15)**2<212?'1':'0')).join(''))}]
+          return CAVE_SILHOUETTES[0]
+        }
+        WORLD_SEED=67893;rngState=WORLD_SEED;applyWorldTraits([],'XS')
+        map=[];surfaceMap=null;enemies=[];groundItems=[];occupied=new Set()
+        player.inventory=[];player.curseDebuffs=[];replayRecording=false;replayAnimationsDisabled=true;raceOpen=false
+        await (${generateWorldWithTowerRetry.toString()})()
+        const summit=enemies.filter(e=>e.alive&&e.levelKind==='tower'&&e.level===4)
+        const gargoyles=summit.filter(e=>e.baseName==='Gargoyle')
+        check(gargoyles.length===2&&gargoyles.every(e=>e.prefix==='Champion'&&e.name==='Champion Gargoyle'),
+          'both summit Gargoyles are Champions')
+        check(!enemies.some(e=>e.alive&&e.levelKind==='tower'&&e.level!==4&&e.prefix==='Champion'),
+          'lower tower floors do not force Champions')
+
+        currentZ=-2;currentCave=-1;map=deepLevels[0].map;undergroundDiscovered=deepLevels[0].discovered
+        Object.assign(player,towerMaze.treasure)
+        player.maxHp=9999;player.hp=9999
+        checkGroundAt(player.x,player.y)
+        const scroll=player.inventory.find(i=>i.kind==='scrollOfSpire')
+        check(!!scroll,'the labyrinth chest grants a Scroll of the Spire')
+        setInvTab('all');toggleInv(true);renderInventory()
+        const scrollRow=[...document.querySelectorAll('#invList .invitem')]
+          .find(row=>row.textContent.includes('Scroll of the Spire'))
+        check(!!scrollRow&&[...scrollRow.querySelectorAll('button')].some(button=>button.textContent==='Read'),
+          'the inventory row offers Read for the Scroll of the Spire')
+        toggleInv(false)
+        await ITEM_ACTION_HANDLERS.scrollOfSpire(player.inventory.indexOf(scroll))
+        const landing=towerStair(3,false)
+        check(currentZ===3&&map===towerLevels[2].map&&player.x===landing.x&&player.y===landing.y&&
+          map[player.y][player.x]==='towerstairsdown'&&
+          !player.inventory.some(i=>i.kind==='scrollOfSpire'),'the scroll is consumed and lands on floor +3')
+
+        currentZ=3;currentCave=-1;map=towerLevels[2].map;undergroundDiscovered=towerLevels[2].discovered
+        Object.assign(player,{x:towerMaze.lever.x-1,y:towerMaze.lever.y,hp:9999,maxHp:9999})
+        check(TowerMaze.toggle(towerMaze.lever.x,towerMaze.lever.y)&&towerMaze.active,
+          'the lever can be pulled from the +3 landing floor')
+        addInventoryItem('scrollOfSpire')
+        currentZ=-2;currentCave=-1;map=deepLevels[0].map;undergroundDiscovered=deepLevels[0].discovered
+        Object.assign(player,towerMaze.treasure)
+        await ITEM_ACTION_HANDLERS.scrollOfSpire(player.inventory.findIndex(i=>i.kind==='scrollOfSpire'))
+        check(currentZ===3&&towerMaze.active&&
+          surfaceMap[tower.entrance.y][tower.entrance.x]==='towerentrancesealed'&&
+          undergroundMap[towerMaze.gate.y][towerMaze.gate.x]==='mazegateopen',
+          'reading the scroll from the open labyrinth keeps the pulled lever and both doors unchanged')
+
+        currentZ=4;currentCave=-1;map=towerLevels[3].map;undergroundDiscovered=towerLevels[3].discovered
+        const p=towerStair(4,false)
+        Object.assign(player,{x:p.x,y:p.y,hp:9999,maxHp:9999,invisibleTurns:0,godMode:false,godInvisible:false})
+        const lich=enemies.find(e=>e.alive&&e.baseName==='Lich'&&e.levelKind==='tower'&&e.level===4)
+        lich.aware=true;lich.sleeping=false;lich.alarmed=false
+        lich.hp=Math.floor(lich.maxHp*.2);lich.lowHpTeleportUsed=false;lich.x=p.x+1;lich.y=p.y
+        rebuildActiveLevelOccupancy()
+        const oldRng=rng,oldPick=pick
+        rng=()=>0.35;pick=choices=>choices[0]
+        let cast
+        try{cast=tryEnemySpell(lich)}finally{rng=oldRng;pick=oldPick}
+        check(cast&&lich.lowHpTeleportUsed&&currentZ===-2&&TowerMaze.inRegion(currentZ,player.x,player.y)&&
+          lich.x===p.x+1&&lich.y===p.y,'the low-HP lich banishes the player instead of itself')
+        const returned=returnPlayerToTemple(false)
+        if(returned?.then)await returned
+        check(currentZ===0&&!towerMaze.active&&surfaceMap[tower.entrance.y][tower.entrance.x]==='dwarvendooropen'&&
+          undergroundMap[towerMaze.gate.y][towerMaze.gate.x]==='mazegatesealed',
+          'returning to the Temple resets the lever to inactive')
+        return {champions:true,scroll:true,banish:true,reset:true}
+      })()`)
+      expect(result).to.deep.equal({champions:true,scroll:true,banish:true,reset:true})
+    })
+  })
   for (const [device,width,height] of [['desktop',1280,800],['mobile',390,844]]) {
     it(`opens the clicked entrance without entering its tile on ${device}`,()=>{
       cy.viewport(width,height);loadTower()

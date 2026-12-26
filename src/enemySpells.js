@@ -53,8 +53,12 @@ function reachableTeleportTiles(startX,startY,maxSteps,canEnter) {
   return queue.slice(1)
 }
 
+function isTowerSummitLich(e) {
+  return !!e && e.baseName === 'Lich' && e.levelKind === 'tower' && e.level === 4
+}
+
 function lowHpTeleportDestinations(e) {
-  if (!enemyHasAbility(e, 'lowHpTeleport') || e.lowHpTeleportUsed ||
+  if (isTowerSummitLich(e) || !enemyHasAbility(e, 'lowHpTeleport') || e.lowHpTeleportUsed ||
       e.hp >= ArtifactOmens.enemyMaxHp(e) * LOW_HP_TELEPORT_THRESHOLD) return []
   const minDistance = Math.max(LOW_HP_TELEPORT_MIN_DISTANCE, effectiveAggroRange(e) + 2)
   return reachableTeleportTiles(e.x,e.y,LOW_HP_TELEPORT_SEARCH_STEPS,(x,y)=>
@@ -62,6 +66,34 @@ function lowHpTeleportDestinations(e) {
     .filter(pos=>isWalkable(pos.x,pos.y) && DungeonTraps.safeSpawn(pos.x,pos.y,currentZ,currentLevelKind()) &&
       Math.max(Math.abs(player.x-pos.x),Math.abs(player.y-pos.y))>minDistance)
     .map(({x,y})=>({x,y}))
+}
+
+// Only the tower's summit lich can turn its low-HP escape into a banishment.
+// It sends the player into the open labyrinth, never itself, and only while
+// the pulled lever keeps the basement gate open for the walk back.
+function towerLichBanishGroups(e) {
+  if (!isTowerSummitLich(e) || !enemyHasAbility(e, 'lowHpTeleport') ||
+      e.lowHpTeleportUsed || e.hp >= ArtifactOmens.enemyMaxHp(e) * LOW_HP_TELEPORT_THRESHOLD ||
+      !TowerMaze.isLabyrinthOpen()) return null
+  const upper = TowerMaze.banishDestinationTiles(-1)
+  const lower = TowerMaze.banishDestinationTiles(-2)
+  if (!upper.length && !lower.length) return null
+  return {upper, lower}
+}
+
+function pickTowerLichBanishDestination(e) {
+  const groups = towerLichBanishGroups(e)
+  if (!groups) return null
+  // 40% for the lower maze, 60% for the upper maze. Fall back to the other
+  // layer only in the degenerate case where the chosen layer has no landing.
+  let z = chance(0.4) ? -2 : -1
+  let tiles = z === -2 ? groups.lower : groups.upper
+  if (!tiles.length) {
+    z = z === -2 ? -1 : -2
+    tiles = z === -2 ? groups.lower : groups.upper
+  }
+  if (!tiles.length) return null
+  return {...pick(tiles), z}
 }
 
 // Sacrifice is neither a player kill nor a source of farmable loot/XP.
@@ -98,7 +130,7 @@ function availableEnemySpells(e) {
   // caster's turn immediately following the turn in which it lost HP.
   if (enemyHasAbility(e, 'immunity') && !e.immunityUsed && !enemyImmunityActive(e) &&
       e.lastHitTurn === turnCount - 1) spells.push('immunity')
-  if (lowHpTeleportDestinations(e).length) spells.push('lowHpTeleport')
+  if (lowHpTeleportDestinations(e).length || towerLichBanishGroups(e)) spells.push('lowHpTeleport')
   if (enemySacrificeTargets(e).length) spells.push('sacrifice')
   return spells
 }
@@ -181,24 +213,30 @@ function tryEnemySpell(e) {
     log(`The ${e.name} becomes immune to all attacks for ${ENEMY_IMMUNITY_TURNS} turns!`, 'bad')
     spawnDamageNumber(e.x, e.y, 'Immune!', '#c7a5f6')
   } else if (spell === 'lowHpTeleport') {
-    const destinations = lowHpTeleportDestinations(e)
-    if (!destinations.length) return false
-    const destination = pick(destinations)
-    const fromX=e.x, fromY=e.y
-    occupied.delete(keyXY(fromX,fromY))
-    e.x=destination.x; e.y=destination.y
-    // A blink must never reuse a previous slide/lunge animation and appear to
-    // travel across the whole map. Gameplay position is already final.
-    e.animStart=undefined; e.attackStart=undefined
-    e.hasteAnim=null; e.chargeAnim=null
-    occupied.add(keyXY(e.x,e.y))
-    e.homeX=e.x; e.homeY=e.y; e.homeTileType=map[e.y][e.x]
-    e.aware=false
-    e.forestConcealX=null; e.forestConcealY=null
-    e.lowHpTeleportUsed=true
-    log(`The ${e.name} vanishes in a burst of dark magic!`, 'bad')
-    spawnDamageNumber(fromX,fromY,'Vanished!','#c7a5f6')
-    spawnDamageNumber(e.x,e.y,'Teleported!','#c7a5f6')
+    if (isTowerSummitLich(e)) {
+      const destination = pickTowerLichBanishDestination(e)
+      if (!destination || !commitPlayerBanishToMaze(e, destination)) return false
+      e.lowHpTeleportUsed = true
+    } else {
+      const destinations = lowHpTeleportDestinations(e)
+      if (!destinations.length) return false
+      const destination = pick(destinations)
+      const fromX=e.x, fromY=e.y
+      occupied.delete(keyXY(fromX,fromY))
+      e.x=destination.x; e.y=destination.y
+      // A blink must never reuse a previous slide/lunge animation and appear to
+      // travel across the whole map. Gameplay position is already final.
+      e.animStart=undefined; e.attackStart=undefined
+      e.hasteAnim=null; e.chargeAnim=null
+      occupied.add(keyXY(e.x,e.y))
+      e.homeX=e.x; e.homeY=e.y; e.homeTileType=map[e.y][e.x]
+      e.aware=false
+      e.forestConcealX=null; e.forestConcealY=null
+      e.lowHpTeleportUsed=true
+      log(`The ${e.name} vanishes in a burst of dark magic!`, 'bad')
+      spawnDamageNumber(fromX,fromY,'Vanished!','#c7a5f6')
+      spawnDamageNumber(e.x,e.y,'Teleported!','#c7a5f6')
+    }
   } else if (spell === 'sacrifice') {
     const targets = enemySacrificeTargets(e)
     if (!targets.length) return false

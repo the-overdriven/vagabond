@@ -215,11 +215,16 @@ function populateTower() {
       Array.from({length:randInt(TOWER_ENCOUNTERS[z].min,TOWER_ENCOUNTERS[z].max)},()=>pick(towerEncounterRoster(z)))
     for(const name of roster) {
       const p=take(),tmpl=ENEMY_TEMPLATE_BY_NAME[name]
+      const prefix=z===4&&name==='Gargoyle'?'Champion':null
       const e={...tmpl,baseName:tmpl.name,abilities:[...tmpl.abilities],...p,level:z,
         levelKind:z===0?'surface':'tower',caveIndex:-1,homeX:p.x,homeY:p.y,
         homeTileType:'marble',maxHp:tmpl.hp,alive:true,prefix:null,equipment:null}
       // Existing equipment and stats retain the normal threat differences.
-      prepareEnemyEquipment(e)
+      prepareEnemyEquipment(e,prefix)
+      if(prefix){
+        e.prefix=prefix;e.prefixBase=prefixBaseStats(e);applyEnemyPrefix(e,prefix)
+        e.name=prefix+' '+e.name
+      }
       addEnemy(e)
     }
     if(z>0) groundItems.push({...take(),level:z,levelKind:'tower',caveIndex:-1,
