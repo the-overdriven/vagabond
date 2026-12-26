@@ -17,20 +17,20 @@ add monster prefixes sleepy, vigilant, clumsy/graceful - grace modifiers, scrawn
 freezing not severe enough: -1hp every 4 turns, not 5
 item gaudy prefix: aggro +1
 add deers. passive but run away
-dying should close inventory - check if still a thing
+✅ dying should close inventory - check if still a thing
 ! when delivering old hunter quest, he should comment on what was delivered!
 more use for tracking in dwarven ruins?
 the brown cave floor is not exactly seamless - change it?
 more procedurally generated NPC ?
 immersive monster sounds (from offscreen), i.e. wolves howl in distance before they show up on screen
-remove tooltip from Emergency Valve
+✅ remove tooltip from Emergency Valve
 bulgy fungus: nearby creatures receive dmg
 Diseased status: healing received −50% for 10 turns.
 healer monsters, heal others of same type
 poison field, fire fields, etc.
 fix hole in sand img
 add silk slug (drive), add golem
-spike trap doesn't make any sound, should do the piercing sound
+✅ spike trap doesn't make any sound, should do the piercing sound
 metabolism slower/quicker: szybszy regen ale szybciej sie robi zimno i zatruwanie
 unburrow should not work under crystals! in generale, it should not be possible to unburrow beneath a non-walkable tile
 wallAmbush should ambush from wall, not from floor! and and more monsters that erupt from wall
@@ -46,7 +46,7 @@ The mobile interface (cooking, crafting) can be the same as on desktop (with a u
 Hit 95%/100% (hit to chance them / their chance to hit us)
 time pressure on player: the more time u spend on a level, the higher chance monsters will learn your whereabouts. The longer the player stays on a level, the more likely its inhabitants are to discover where the player is. The dungeon gradually becomes aware of the intruder.
 swap hole to dwaren fort img
-You dropped Arrows where you fell. - the number should vary
+✅ You dropped Arrows where you fell. - the number should vary
 revisit merchant's quest (text)
 lance icon too short, wand icons too long
 swap travelling/village merchant appearance
@@ -62,7 +62,7 @@ black monolith shouldn't spawn in the middle of mountains (should be accessible 
 Windwalker: The ice beneath your feet never breaks.
 take a rare hunt -> ask for quest
 Artifact: Immunity to poison and poisonous mushrooms (they neither heal nor harm you, edible mushrooms still heal)
-Fisherman "Help with empty nets" dialogue option should appear only after tapping on "Talk"
+✅ Fisherman "Help with empty nets" dialogue option should appear only after tapping on "Talk"
 when dead tree spawns on swamppool, it should be submerged
 sleeping monsters can sleep also underground and in the tower (but smaller %)
 when synchronizing surface, wounded enemies might heal (but not 100%)
@@ -79,13 +79,13 @@ add torches, vampires flee from light, you can light up torches in the fort, red
 jump animation
 "the curse is lifted" text - wasnt added already?
 clean up domain relationships. one ability can be in multiple domains! draw graph and check
-herbalist emoji show multiple for batch life potions
+✅ herbalist emoji show multiple for batch life potions
 animate our char when idle? stretch vertically?
 dwarven fort: some rooms are a bit too big and empty, decrease size cap?
-"gallery guards are alerted" - remove
+✅ "gallery guards are alerted" - remove
 make oculus drop far sight spell scroll
 add spell scroll: true sight (removes invisibility) and also add it to oculus
-The Life Potion should always appear at the top of the Supplies list.
+✅ The Life Potion should always appear at the top of the Supplies list.
 Traps should deal more damage, roughly 2 more on average, but with a wider damage range.
 A well in the Dwarven Fort where the player can refill their waterskin. One per whole fort.
 A potion that temporarily grants protection against projectiles.
@@ -105,7 +105,7 @@ allow making torches and arrows at the workshop
 ability: Cripple, low dmg but decreases SPD (so that u can run away)
 check uninvited guest
 travelling merchants sleep at night?
-"the other travellers" -> "the others"
+✅ "the other travellers" -> "the others"
 dropped items should rotate? and land on other tiles?
 cursed items (50% of them) could be named after dwarves but only those that have negative trait: cursed, shady, itp.
 when having less than 20 artifacts, new rolled artifact should not have already rolled power (roll again, if it has).
@@ -459,7 +459,7 @@ You clear the rubble with your Pickaxe.
 
 💀 Finding nothing inside dwarven skeletons should not count toward the Debt Collector trigger. Does it currently count?
 
-🏹 The number of arrows dropped upon death should vary:
+✅ 🏹 The number of arrows dropped upon death should vary:
 
 You dropped Arrows where you fell.
 
