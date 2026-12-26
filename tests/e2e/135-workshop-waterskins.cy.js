@@ -130,7 +130,7 @@ describe('Workshop crafting and Waterskins', () => {
     cy.contains('#campOverlay button','Crystal Inlay · 5 turns').click()
     cy.window().should(win=>{
       expect(win.eval("Campfires.count('quartz')")).to.eq(1)
-      expect(win.eval('bowRangedAtk(inlayBow)')).to.eq(6)
+      expect(win.eval('bowRangedAtk(inlayBow)')).to.eq(10.2)
       expect(win.eval('inlayBow.inlaidCrystal')).to.eq('quartz')
     })
     cy.contains('#campOverlay button','Close').click()

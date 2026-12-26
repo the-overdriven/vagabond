@@ -2685,8 +2685,12 @@
     return item?.rangedAtk && item.mod === 'atk' ? 'rangedAtk' : item?.mod
   }
 
+  function bowBaseRangedAtk(bow) {
+    return (bow?.rangedAtk || 0) * 17 / 10
+  }
+
   function bowRangedAtk(bow) {
-    return (bow?.rangedAtk || 0) + (playerGearModifierStat(bow) === 'rangedAtk' ? (bow.modAmt || 0) : 0)
+    return bowBaseRangedAtk(bow) + (playerGearModifierStat(bow) === 'rangedAtk' ? (bow.modAmt || 0) : 0)
   }
 
   function equippedShortBow() {
@@ -3354,6 +3358,21 @@
       presentOnCurrentLevel(other) && Math.max(Math.abs(other.x-player.x),Math.abs(other.y-player.y)) === 1 &&
       Math.max(Math.abs(other.x-primary.x),Math.abs(other.y-primary.y)) === 1)
     for (const other of targets) artifactSplashDamage(other,strength,'cleave','Your cleave strikes the')
+  }
+
+  function twoHandedSkillSplash(primary, damage) {
+    const strength = twoHandedSplashDamage(damage)
+    if (strength <= 0) return
+    const weapon = player.equip.weapon
+    const targets = enemies.filter(other => other !== primary && other.alive && other.hp > 0 &&
+      presentOnCurrentLevel(other) && !other.nightDormant && !ArtifactGeomancy.buried(other) &&
+      !rareFleeBlocksAttack(other) && !enemyImmunityActive(other) &&
+      !ArtifactSpirits.etherealBlocksWeapon(other, weapon) &&
+      Math.max(Math.abs(other.x-player.x),Math.abs(other.y-player.y)) === 1)
+    for (const other of targets) {
+      ArtifactWayfaring.playerAggression(other)
+      resolveArtifactSideHit(other,strength,'twoHandedSkill','Your two-handed sweep strikes the')
+    }
   }
 
   function artifactSoulburst(victim, killingDamage) {
@@ -4658,7 +4677,7 @@
     }
     add('ATK', it.atk || undefined, bonus('atk'))
     if (it.rangedAtk) {
-      add('RANGED ATK', it.rangedAtk, bonus('rangedAtk'))
+      add('RANGED ATK', bowBaseRangedAtk(it), bonus('rangedAtk'))
       parts[parts.length - 1] += ', RANGE ' + it.rangedRange
     }
     add('DEF', it.def || undefined, bonus('def'))
@@ -4947,7 +4966,8 @@
       meleeCombatSkill(player.equip.weapon)
       ? Math.floor(Math.min(combatSkillValue('oneHanded'), combatSkillValue('twoHanded')) /
         artifactRule('weaponmaster','skillPerGrace')) : 0
-    return raceGrace() + levelGrace() + artifactBonusSum('grace') + master + ArtifactProfanum.jugglerGrace()
+    return raceGrace() + levelGrace() + oneHandedGraceBonus() + artifactBonusSum('grace') +
+      master + ArtifactProfanum.jugglerGrace()
   }
 
   function armorGracePenalty(armor) {
@@ -6975,8 +6995,11 @@
     // charge. Preview its damage without actually charging the player's HP.
     const flat = melee && playerHasArtifactAbility('blood_pact')
       ? Math.ceil(Math.max(playerMaxHp(),fungus.hp) * artifactRule('blood_pact','bonusDamageRate')) : 0
-    const hit = rolled => Math.round(Math.max(1,Math.round(rolled)) *
-      (strikeMultiplier * (1 + deadeyeBonus)) * crystalMultiplier) + flat
+    const hit = rolled => {
+      const damage = Math.round(Math.max(1,Math.round(rolled)) *
+        (strikeMultiplier * (1 + deadeyeBonus)) * crystalMultiplier)
+      return (bow ? marksmanshipDamage(damage) : damage) + flat
+    }
     return {min:hit(mitigatedAtk-lowerSpread),max:hit(Math.ceil(mitigatedAtk+upperSpread-.5))}
   }
 
@@ -7552,6 +7575,7 @@
     logEnemyEnrageTransition(e, wasEnraged)
     if (!wasFleeing && enemyIsFleeing(e)) log(`Wounded ${e.name} retreats!`, 'info')
     tryEnemyGangFleeFromMeleeHit(e, effectiveDamage)
+    twoHandedSkillSplash(e, dmg)
     artifactCleave(e,dmg)
     if (!e.alive || e.hp <= 0) {
       if (e.alive) {
@@ -7883,7 +7907,7 @@
         (1 + deadeyeBonus) * (1 + veilBonus)
       let damages = rolls.map(roll => {
         const adjusted = critical ? Math.round(roll * 2) : glancing ? Math.floor(roll / 3) : roll
-        return Math.round(adjusted * strikeMultiplier * crystalMultiplier)
+        return marksmanshipDamage(Math.round(adjusted * strikeMultiplier * crystalMultiplier))
       })
       const hasDamage = damages.some(damage => damage > 0)
       if (hasDamage && strikeMultiplier > 1)
@@ -11696,8 +11720,10 @@
     // Monsters retain their separate equipment/melee and projectile rules.
     const primaryStat = isWeaponItem(item) ? (!monsterGear && item.rangedAtk ? 'rangedAtk' : 'atk') : 'def'
     const modifierStat = monsterGear ? item.mod : playerGearModifierStat(item)
-    const primary = (item[primaryStat] || 0) + (modifierStat === primaryStat ? (item.modAmt || 0) : 0) +
-      (item.kind === 'artifact' ? (item.bonuses?.[primaryStat] || 0) : 0)
+    const artifactBonus = item.kind === 'artifact' ? (item.bonuses?.[primaryStat] || 0) : 0
+    const primary = primaryStat === 'rangedAtk' && !monsterGear
+      ? bowRangedAtk(item) + artifactBonus
+      : (item[primaryStat] || 0) + (modifierStat === primaryStat ? (item.modAmt || 0) : 0) + artifactBonus
 
     // A weapon's built-in GRACE is part of its combat value. This also ensures
     // equal-total-ATK weapons prefer the more graceful weapon before tier is
@@ -22054,7 +22080,12 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   function positionCombatSkillTooltip(row, tooltip) {
-    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return
+    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches || window.innerWidth < 600) {
+      tooltip.style.removeProperty('left')
+      tooltip.style.removeProperty('top')
+      tooltip.style.removeProperty('width')
+      return
+    }
     const margin = 12
     const gap = 8
     const rect = row.getBoundingClientRect()
@@ -22190,7 +22221,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         d.dataset.stat = 'fungus-damage'
         d.title = 'Normal single hit against a standard Fungus (0 DEF). Uses current stats and repeatable damage bonuses; excludes criticals, opening effects, stored charges and follow-up attacks. Bows show arrow damage.'
       }
-      if (k === '🤺 Character GRACE') d.title = 'Racial GRACE plus one for every five levels'
+      if (k === '🤺 Character GRACE')
+        d.title = 'Racial GRACE, plus one for every five levels, plus One-Handed proficiency GRACE while a one-handed melee weapon is equipped'
       if (k === '🤺 Applied GRACE') d.title = `Character GRACE × ${Math.round(weaponAffinity * 100)}% weapon affinity`
       if (k === '🤺 Effective GRACE') d.title = 'Attack delay = 6 / effective GRACE; higher means faster'
       const lbl = document.createElement('span')

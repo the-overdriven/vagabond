@@ -552,20 +552,57 @@ Marksmanship, even though they occupy both hands; unarmed attacks train neither
 melee category. Training never raises character XP or level, and weapon swaps
 never remove proficiency.
 
-| Skill at 100 | Gameplay benefit |
-| --- | --- |
-| One-Handed | −5 percentage points of melee miss chance |
-| Two-Handed | Ignore 25% of effective enemy DEF in melee |
-| Shielding | 20% chance to block a landed melee attack, reducing damage to one-third and preventing critical damage |
-| Marksmanship | Reduce the Short Bow's ranged miss multiplier from 2× to 1.5× |
+At 100, each skill provides:
+
+- **One-Handed:** −5 percentage points of melee miss chance and +3 Character
+  GRACE.
+- **Two-Handed:** ignore 25% of effective enemy DEF in melee and add 50% splash
+  damage.
+- **Shielding:** 20% chance to block a landed melee attack, reducing damage to
+  one-third and preventing critical damage.
+- **Marksmanship:** reduce the Short Bow's ranged miss multiplier from 2× to
+  1.5× and add 100% arrow damage.
+
+**One-Handed GRACE.** While a one-handed melee weapon is equipped, One-Handed
+adds +1 Character GRACE at skill 51–75, +2 at 76–99, and +3 at 100. The bonus
+joins the ordinary character GRACE total and is therefore applied through
+weapon affinity when calculating effective combat GRACE (§29). Bows, two-handed
+weapons and unarmed attacks do not receive it.
+
+**Two-Handed splash.** Once Two-Handed exceeds 50, each landed two-handed melee
+hit also deals splash damage to every other living, non-immune enemy on the
+current level within one Chebyshev tile of the player. The splash is a
+percentage of the primary hit's final damage (the target's remaining HP does
+not cap this value, so overkill is included):
+
+```text
+splash = 10% + (Two-Handed - 50) × 0.8 percentage points, when Two-Handed > 50
+```
+
+The splash is 10.8% at skill 51, 30% at 75, and 50% at 100. Round the splash to
+the nearest integer, with a minimum of 1 when the primary hit deals positive
+damage. It is a fixed packet per target: there is no hit roll, no secondary DEF
+mitigation, no on-hit status or skill training, and it never triggers another
+splash. It occurs once per landed hit, including critical hits and GRACE
+follow-ups; misses and zero-damage glances do not trigger it. Bows and unarmed
+strikes never trigger it. It respects immunity, ethereal weapon protection,
+burial and rare-monster flight protection. Splash damage uses the ordinary
+player-credited kill, XP, loot and death paths and can stack with artifact
+Cleave.
+
+**Marksmanship damage.** Each landed bow hit deals 1% more arrow damage per
+Marksmanship point, up to +100% at skill 100. Apply this after the hit's other
+damage multipliers and round up the final result; each arrow in a forked shot
+rounds separately. It does not affect melee swings with a bow.
 
 Melee gear templates classify weapons as blunt, piercing, or
 slashing. These classifications currently have no combat effect.
 
-Effects scale linearly with proficiency. Shield blocks require an equipped
-shield and do not occur after armor already produces a glancing hit. Shield
-SPD and GRACE penalties are unchanged; passive shield DEF still applies.
-Successful blocks have a visible **Block!** cue and an explanatory message.
+The melee defence, melee miss, block and ranged miss effects scale linearly with
+proficiency. Shield blocks require an equipped shield and do not occur after
+armor already produces a glancing hit. Shield SPD and GRACE penalties are
+unchanged; passive shield DEF still applies. Successful blocks have a visible
+**Block!** cue and an explanatory message.
 
 Melee swings and bow shots train their respective skills on hits and misses,
 including zero-damage glances. Attacks stopped by immunity or a target that
@@ -580,12 +617,13 @@ indefinite training against regenerating or intentionally prolonged opponents.
 
 For skill value `s`, the next point costs `3 × (1 + floor(s / 25))` skill XP,
 for cumulative requirements **75 / 225 / 450 / 750** at levels **25 / 50 / 75 /
-100**. The character sheet shows each skill simply as a **0–100 rating**; a
-desktop tooltip appears during hover or keyboard focus, while touch layouts let
-players expand one skill description at a time. Descriptions explain training,
-the current effect and the maximum benefit; intermediate XP stays internal.
-Reaching level 1 or a multiple of 25 is announced in the log; training and
-blocking resolve deterministically, independently of animations.
+100**. The character sheet shows each skill simply as a **0–100 rating**. Wide
+hover-capable layouts use a floating tooltip during hover or keyboard focus;
+touch layouts and windows narrower than 600px expand one inline description at
+a time. Descriptions explain training, the current effect and the maximum
+benefit; intermediate XP stays internal. Reaching level 1 or a multiple of 25
+is announced in the log; training and blocking resolve deterministically,
+independently of animations.
 
 ---
 
@@ -6904,7 +6942,8 @@ Therefore:
 Player One-Handed proficiency subtracts up to **5 percentage points** from
 melee miss chance when a one-handed weapon is equipped. It does not bypass
 the minimum miss chance against invisible enemies. Marksmanship separately
-reduces the bow's doubled ranged miss multiplier (see §5 and §33).
+reduces the bow's doubled ranged miss multiplier and adds arrow damage (see §5
+and §33).
 
 ---
 
@@ -6946,8 +6985,11 @@ finalDamage = max(1, round(mitigatedAtk + variance))
 ```
 
 The player's Two-Handed proficiency reduces enemy effective DEF by up to
-**25%** before this melee mitigation calculation. Bow shots and bare fists
-do not gain the benefit.
+**25%** before this melee mitigation calculation. Above skill 50, a landed
+two-handed melee hit also deals a rising percentage of its final damage to
+every other enemy adjacent to the player; this splash uses each target's
+remaining HP directly rather than repeating mitigation (§5). Bow shots and bare fists
+do not gain either Two-Handed benefit.
 
 The continuous triangular distribution peaks at zero adjustment: outcomes near
 mitigated ATK are more likely than extremes. Every damage roll consumes exactly
@@ -7111,35 +7153,39 @@ Higher weapon or natural GRACE means lower base combat delay. Reciprocal scaling
 gives high GRACE diminishing returns without making any GRACE point useless.
 
 Player bonus GRACE acts as an affinity for graceful weapons rather than being
-added directly to weapon GRACE. The bonus is the sum of racial GRACE and level
-GRACE:
+added directly to weapon GRACE. The bonus is the sum of racial GRACE, level
+GRACE and the One-Handed proficiency bonus when a one-handed melee weapon is
+equipped:
 
 ```text
 level GRACE = floor(level / 5)
-player bonus GRACE = racial GRACE + level GRACE
+one-handed GRACE = +1 at One-Handed 51–75, +2 at 76–99, +3 at 100 (else 0)
+player bonus GRACE = racial GRACE + level GRACE + one-handed GRACE
 gear GRACE penalty = 1 for a non-Buckler shield + armor.gracePenalty (if any)
 temporary GRACE penalty = 3 while Stone Skin + 2 while Berserk
 weapon affinity = min(1, weapon GRACE / 5)²
-effective combat GRACE = max(1, weapon GRACE + player bonus GRACE × weapon affinity - gear GRACE penalty - temporary GRACE penalty)
+effective combat GRACE = max(1, weapon GRACE
+  + player bonus GRACE × weapon affinity
+  - gear GRACE penalty - temporary GRACE penalty)
 player delay = 6 / effective combat GRACE
 ```
 
-This makes racial and level GRACE provide a small relative speed benefit with
-slow weapons and progressively greater benefits with graceful weapons. A
-GRACE-5 or faster weapon receives the entire character bonus. Affinity uses
-the weapon's inherent GRACE; armor, shields and statuses subtract **once**
-from effective combat GRACE rather than also weakening affinity.
+This makes racial, level and One-Handed GRACE provide a small relative speed
+benefit with slow weapons and progressively greater benefits with graceful
+weapons. A GRACE-5 or faster weapon receives the entire character bonus.
+Affinity uses the weapon's inherent GRACE; armor, shields and statuses subtract
+**once** from effective combat GRACE rather than also weakening affinity.
 
-The character sheet shows **character GRACE** (racial + level bonus),
+The character sheet shows **character GRACE** (racial + level + One-Handed bonus),
 **weapon GRACE**, the **applied GRACE bonus** (character bonus multiplied by
 weapon affinity), total **GRACE penalties**, and **effective GRACE** (rounded
 to one decimal). Effective GRACE is the only player value used to calculate
 attack delay and extra-attack checks. Without a weapon, effective GRACE is
 shown as `—` and player GRACE cannot trigger extra attacks. A level-8 Elf
-has +3 character GRACE: with a GRACE-4 Scimitar, 64% affinity applies +1.9
-bonus GRACE. With −2 gear penalties, effective GRACE is
-`4 + 3 × 0.64 − 2 = 3.92` (displayed **3.9**) and delay is
-about **1.53**, versus an unarmed Skeleton's GRACE 3 and delay 2.
+with no One-Handed bonus has +3 character GRACE: with a GRACE-4 Scimitar, 64%
+affinity applies +1.9 bonus GRACE. With −2 gear penalties, effective GRACE is
+`4 + 3 × 0.64 − 2 = 3.92` (displayed **3.9**) and delay is about **1.53**,
+versus an unarmed Skeleton's GRACE 3 and delay 2.
 
 Combat timing floors effective GRACE at 1, so heavy gear does not disable an
 armed player's extra-attack checks. Bucklers and armors without `gracePenalty`
@@ -7150,7 +7196,7 @@ carries one equipment item.
 
 For an Elf with **+2 racial GRACE**, no level GRACE and no penalties:
 
-| Weapon GRACE | Normal delay | Elf effective GRACE | Elf delay | Attack-rate increase |
+| Weapon GRACE | Normal delay | Elf effective GRACE | Elf delay | Rate increase |
 |---:|---:|---:|---:|---:|
 | 1 | 6.00 | 1.08 | 5.56 | 8% |
 | 2 | 3.00 | 2.32 | 2.59 | 16% |
@@ -7591,11 +7637,14 @@ Current base weapons include:
 
 ### Bows and player ranged attacks
 
-The Short Bow is a tier-1 two-handed weapon with **1 melee ATK** and **5 base
-ranged ATK**. The tier-3 Hunting Bow has **2 melee ATK** and **7 base ranged
-ATK**. Both have a maximum range of **6 Chebyshev tiles**, spend one action and
-one arrow per shot, and use the same Marksmanship, accuracy, poison, artifact,
-and projectile rules. Their melee GRACE of 1 does not change ranged shot timing.
+The Short Bow is a tier-1 two-handed weapon with **1 melee ATK** and **8.5 base
+ranged ATK** (5 before the 70% bow-damage increase). The tier-3 Hunting Bow has
+**2 melee ATK** and **11.9 base ranged ATK** (7 before the increase). This
+increase applies to all bows, including artifacts, restored saves and bows
+with crystal inlays; Mighty's modifier is added after it. Both bows have a
+maximum range of **6 Chebyshev tiles**, spend one action and one arrow per
+shot, and use the same Marksmanship, accuracy, poison, artifact, and projectile
+rules. Their melee GRACE of 1 does not change ranged shot timing.
 Bow templates are stored in `content/ranged_weapons.json`, separate from the
 ordinary melee weapon catalog. **A bow cannot be equipped without at least
 one arrow in inventory**, whether through the inventory, ranged-loadout hotkey
@@ -7626,13 +7675,15 @@ monsters and NPCs block intervening shots. Out-of-range or blocked attempts
 consume neither arrows nor turns. Shooting cannot bypass Temple sanctuary, enemy
 immunity, or rare-monster flight protection. Ranged attacks use double the
 normal SPD-based miss chance, ordinary critical and armor-glancing rules,
-reduced linearly to **1.5×** by maximum Marksmanship proficiency. Successful
-damaging bow hits train Marksmanship but not Two-Handed. Shots have no melee
-GRACE timing or extra attacks. Base melee ATK and ATK bonuses on other equipment
-do not increase projectile damage. Mighty on the equipped bow adds its full
-modifier to ranged ATK instead of melee ATK. For example, a Mighty +3 Short Bow
-has 8 ranged ATK and 1 melee weapon ATK; a Mighty +3 Hunting Bow has 10 ranged
-ATK and 2 melee weapon ATK. This applies to every ranged bow, including restored
+reduced linearly to **1.5×** by maximum Marksmanship proficiency. Marksmanship
+also adds 1% arrow damage per skill point, rounded up after the hit's other
+damage multipliers (up to +100% at skill 100). Successful damaging bow hits
+train Marksmanship but not Two-Handed. Shots have no melee GRACE timing or
+extra attacks. Base melee ATK and ATK bonuses on other equipment do not
+increase projectile damage. Mighty on the equipped bow adds its full modifier
+to ranged ATK instead of melee ATK. For example, a Mighty +3 Short Bow has 11.5
+ranged ATK and 1 melee weapon ATK; a Mighty +3 Hunting Bow has 14.9 ranged ATK
+and 2 melee weapon ATK. This applies to every ranged bow, including restored
 items. Enemy turns, XP, quests, and stealth reactions resolve with ordinary
 combat rules; projectile flight is visual-only and cannot affect the
 deterministic result. A lethal arrow starts the monster's death effect at visual

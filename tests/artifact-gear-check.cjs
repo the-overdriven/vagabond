@@ -291,7 +291,7 @@ test('artifact Short Bow fires at fixed bow damage and consumes ammunition', asy
   try {
     assert.equal(run('equippedShortBow()?.kind'),'artifact')
     assert.equal(run('shootEnemy(artBowTarget)'),true)
-    assert.equal(run('artBowTarget.hp'),95,'artifact bonuses do not increase fixed projectile damage')
+    assert.equal(run('artBowTarget.hp'),91,'artifact bonuses do not increase boosted fixed projectile damage')
     assert.equal(run('player.inventory.find(i=>i.kind==="arrows")?.count'),1)
   } finally {
     run('chance=artBowOriginal.chance;damageRoll=artBowOriginal.damageRoll;enemyTurn=artBowOriginal.enemyTurn;npcTurn=artBowOriginal.npcTurn;log=artBowOriginal.log')
@@ -2106,7 +2106,8 @@ test('Batch 2: Duelist requires an empty shield slot; Weaponmaster rewards both 
     run('player.combatSkills.twoHanded=60')
     assert.equal(run('playerGraceBonus()'),before+3)
     run("player.equip.weapon.base='Short Bow';player.equip.weapon.rangedAtk=5")
-    assert.equal(run('playerGraceBonus()'),before)
+    assert.equal(run('playerGraceBonus()'),before-2,
+      'changing to a bow removes the One-Handed GRACE and Weaponmaster bonuses')
   } finally {restoreArtifactCombat()}
 })
 
@@ -2695,13 +2696,14 @@ test('converted equipment preserves physical stats, modifiers, tiers, identity, 
           check(itemSellValue(item)===(sellBase+Math.floor(artifactPriceBonus(item)*.25))*2,'identified sale')
           const publicItem=Graveyard.snapshotItem(item,itemStatLine)
           check(publicItem.abilityId===item.abilityId&&publicItem.modAmt===item.modAmt&&publicItem.rangedAtk===original.rangedAtk,'online gear data')
-          if(base.rangedAtk&&mod==='atk')check(bowRangedAtk(item)===base.rangedAtk+amount,'bow Mighty applies once')
+          if(base.rangedAtk&&mod==='atk')check(bowRangedAtk(item)===bowBaseRangedAtk(base)+amount,'bow Mighty applies once')
           check(convertEquipmentToArtifact(item,40)===null,'existing artifact cannot reconvert')
         }
       }
       const bow=makeBowItem('Hunting Bow');Object.assign(bow,{name:'Mighty Hunting Bow',mod:'atk',modAmt:20,tier:5})
       convertEquipmentToArtifact(bow,20);bow.identified=true
-      check(bowRangedAtk(bow)===27 && bow.atk===2 && itemStatLine(bow).includes('RANGED ATK 7+20'),'exceptional bow')
+      check(bowRangedAtk(bow)===31.9 && bow.atk===2 &&
+        itemStatLine(bow).includes('RANGED ATK 11.9+20'),'exceptional bow')
       const mighty={kind:'weapon',base:'Sabre',name:'Mighty Sabre',atk:6,grace:5,tier:5,baseValue:110,mod:'atk',modAmt:20}
       convertEquipmentToArtifact(mighty,0);mighty.identified=true
       check(itemStatLine(mighty).includes('ATK 6+20'),'exceptional melee base retained')

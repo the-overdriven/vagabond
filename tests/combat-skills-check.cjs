@@ -56,14 +56,42 @@ assert.match(run("combatSkillDescription('oneHanded')"), /5 fewer percentage poi
 assert.match(run("combatSkillDescription('twoHanded')"), /25% of enemy DEF/)
 assert.match(run("combatSkillDescription('shielding')"), /20% chance to block/)
 assert.match(run("combatSkillDescription('marksmanship')"), /25% fewer misses/)
+assert.match(run("combatSkillDescription('oneHanded')"), /\+1\/\+2\/\+3 Character GRACE/)
+assert.match(run("combatSkillDescription('twoHanded')"), /50% of their damage to every other enemy adjacent/)
+assert.match(run("combatSkillDescription('marksmanship')"), /100% more arrow damage.*rounded up each hit/)
 context.player.equip.weapon = sword
 assert.equal(run('oneHandedMissReduction()'), 0.05)
+assert.equal(run('oneHandedGraceBonus()'), 3)
+assert.equal(run('twoHandedSplashDamage(100)'), 0, 'one-handed hits never splash')
+assert.equal(run('marksmanshipDamage(7)'), 14, 'maximum Marksmanship doubles arrow damage')
+for (const [skill, expected] of [[50,0],[51,1],[75,1],[76,2],[99,2],[100,3]]) {
+  context.player.combatSkills.oneHanded = skill
+  assert.equal(run('oneHandedGraceBonus()'), expected, `one-handed GRACE at ${skill}`)
+}
+context.player.combatSkills.oneHanded = 100
 context.player.equip.weapon = hammer
 assert.equal(run('oneHandedMissReduction()'), 0)
+assert.equal(run('oneHandedGraceBonus()'), 0, 'one-handed GRACE requires a one-handed melee weapon')
 assert.equal(run('twoHandedDefence(20)'), 15)
+for (const [skill, expected] of [[50,0],[51,0.108],[75,0.3],[100,0.5]]) {
+  context.player.combatSkills.twoHanded = skill
+  assert(Math.abs(run('twoHandedSplashFraction()') - expected) < 1e-10,
+    `two-handed splash fraction at ${skill}`)
+}
+context.player.combatSkills.twoHanded = 51
+assert.equal(run('twoHandedSplashDamage(100)'), 11, 'splash uses the primary damage packet')
+assert.equal(run('twoHandedSplashDamage(0)'), 0, 'zero-damage glances do not splash')
+context.player.combatSkills.twoHanded = 100
+assert.equal(run('twoHandedSplashDamage(9)'), 5, 'splash rounds to the nearest point')
+assert.equal(run('twoHandedSplashDamage(1)'), 1, 'a positive splash never rounds away')
 context.player.equip.weapon = bow
 assert.equal(run('twoHandedDefence(20)'), 20)
+assert.equal(run('twoHandedSplashFraction()'), 0, 'bows never use two-handed melee splash')
 assert(Math.abs(run('marksmanshipMissChance(0.15)') - 0.225) < 1e-10)
+for (const [skill, expected] of [[0,9],[1,10],[50,14],[99,18],[100,18]]) {
+  context.player.combatSkills.marksmanship = skill
+  assert.equal(run('marksmanshipDamage(9)'), expected, `Marksmanship damage at ${skill}`)
+}
 assert.equal(run('shieldingBlockChance()'), 0)
 context.player.equip.shield = {kind:'shield',base:'Buckler'}
 assert.equal(run('shieldingBlockChance()'), 0.20)

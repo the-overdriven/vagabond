@@ -68,7 +68,8 @@ describe('Non-gear item catalog', () => {
         const bow=player.inventory.find(item=>item.base==='Short Bow')
         check(arrows.count>=10&&arrows.count<=50,'arrow roll stays inside 10-50')
         check(chitin.count>=1&&chitin.count<=5,'chitin roll stays inside 1-5')
-        check(bow?.tier===1&&bow?.rangedAtk===5,'normal chest bow is not an artifact')
+        check(bow?.tier===1&&bow?.rangedAtk===5&&bowBaseRangedAtk(bow)===8.5,
+          'normal chest bow is not an artifact and uses boosted base arrow damage')
         const brass=ARMORS.find(armor=>armor.name==='Brass Armor')
         carryItem({...brass,kind:'armor',base:brass.name,name:'Mighty Brass Armor',mod:'atk',modAmt:6})
         const selectedTab=invTab

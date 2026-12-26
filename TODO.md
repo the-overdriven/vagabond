@@ -2,29 +2,58 @@
 
 highest prio: deeper dungeons for endgame
 
+! Rabid should give a smaller SPD boost (cap at +10)
+! are skeletons under fog of war not darkened like other props? what other props are not darkened?
+! freezing not severe enough: -1hp every 4 turns, not 5
+unburrow should not work under crystals! in general, it should not be possible to unburrow beneath a non-walkable tile
+! The mobile interface (for cooking, crafting) can be the same as on desktop (with a unified style), or it can be similar to the dialogue UI, crafting leaves a gray background in the border for some reason...
+! reduce all meat drops? don't guarantee it. make it 80%
+! lifesteal should not work against undead and constructs - check if still a thing
+! there should be no chests in dwarven mines!
+! Traps should deal more damage, roughly 2 more on average, but with a wider damage range.
+! chance to find a spell scroll should be slightly increased (check chests in dwarven ruins)
+! lich's death bolt can ignore obstacles (except walls) - does it work like this already?
+! digging in sand should consume 5 turns
+! charging enemy should be subject to backtrail spikes
+! animated weapons should show their names in the tooltip on hover instead of the currently displayed generic "Animated Weapon" (do not reveal full name if it's an unidentified artifact)
+yeti should not never spawn in dwarven fort ! it has "biomes": ["snow"], so we did it spawn?
+! the green re-color of the water emoji used for poisoned weapons on mobile (Android) doesnt seem to work
+! picking up ruby wands should make the regular gear pick up sound
+! improve gas chamber: give a chance for better loot but also gas makes everyone confused (except undead and constructs)
+! swamps and swamppool should show status in left bottom corner, sometimes it doesnt? check
+📦 The chest at the top of the Tower respawns! It should not. Check if this is still an issue.
+
+! fix hole in sand img
+
+clean up domain relationships. one ability can be in multiple domains! draw graph and check
+
+wallAmbush should ambush from wall, not from floor! and and more monsters that erupt from wall
+
+magic protection scroll
+
 random
 add HP bars to symbols that can be toggable
+
 improve skills: two-handed weapons should also add AoE dmg (to monsters that are standing adjacent to player) after skill lvl 50, proportional to skill level, starting with 10% of dmg dealt, 50% at skill lvl 100
 improve skills: one-handed weapons should also increase grace after skill lvl 50 by 1, by 2 after lvl 75, by 3 on lvl 100
 improve skills: Marksmanship should also increase dmg, +1% per every skill lvl, rounded up
 also, increase base arrow dmg range by 50%
 
+✅ when delivering old hunter quest, he should comment on what was delivered!
+
 You broke away from the Oculus without slaying it. -> this triggers only if I fought a monster, but not when I didn't deal any hit, it should also trigger when I ran away without a fight
+
 artifact: all hits always connect (for you AND for enemies, good for def builds)
-Rabid should give a smaller SPD boost
 Men call it holy, yet the beasts sense what men do not.
 mysteriando: digging grave can do sth
 add weapon prefix to increase crit? deadly? grim?
 wandering monsters that dont have snow biome should avoid snow
 ✅ coward monsters, one dies or receives a strong hit, others flee for 3-4 turns
-are skeletons under fog of war not darkened like other props?
 artifact power on hit and on being hit
 add monster prefixes sleepy, vigilant, clumsy/graceful - grace modifiers, scrawny - atk, - def
-freezing not severe enough: -1hp every 4 turns, not 5
 item gaudy prefix: aggro +1
 add deers. passive but run away
 ✅ dying should close inventory - check if still a thing
-✅ ! when delivering old hunter quest, he should comment on what was delivered!
 more use for tracking in dwarven ruins?
 the brown cave floor is not exactly seamless - change it?
 more procedurally generated NPC ?
@@ -34,12 +63,9 @@ bulgy fungus: nearby creatures receive dmg
 Diseased status: healing received −50% for 10 turns.
 healer monsters, heal others of same type
 poison field, fire fields, etc.
-fix hole in sand img
 add silk slug (drive), add golem
 ✅ spike trap doesn't make any sound, should do the piercing sound
-metabolism slower/quicker: szybszy regen ale szybciej sie robi zimno i zatruwanie
-unburrow should not work under crystals! in general, it should not be possible to unburrow beneath a non-walkable tile
-wallAmbush should ambush from wall, not from floor! and and more monsters that erupt from wall
+metabolism slower/quicker: faster regen, but you get cold and poisoned faster
 dwarven mines 2.0
 quest log
 do we have the scroll of water walking? we should have the power already.
@@ -48,7 +74,6 @@ there might be some beasts left that don't drop anything. add feather to some en
 un-nerf arrows, increase dmg x3, but decrease hit chance? shooting in mines and dwarven ruins should be harder.
 scroll of immunity (first 5 hits invincible) or scroll of timed immunity (first 5 turns invincible)
 add uncollapsed passage tile (small rubble / debris)
-The mobile interface (cooking, crafting) can be the same as on desktop (with a unified style), or it can be similar to the dialogue UI
 Hit 95%/100% (hit to chance them / their chance to hit us)
 time pressure on player: the more time u spend on a level, the higher chance monsters will learn your whereabouts. The longer the player stays on a level, the more likely its inhabitants are to discover where the player is. The dungeon gradually becomes aware of the intruder.
 swap hole to dwaren fort img
@@ -58,11 +83,9 @@ lance icon too short, wand icons too long
 swap travelling/village merchant appearance
 item prefix affinity
 fix potion img sizes (yellow, red, green)
-reduce meat drops? don't guarantee it
 Spells that deal directional damage
-improve tower (tp at the end, ability to return once the doors are locked, lich teleports player to maze-only if lever was pulled and labyrinth is open, Gargoyles at the top of the tower should always be champions)
+✅ improve tower (tp at the end, ability to return once the doors are locked, lich teleports player to maze-only if lever was pulled and labyrinth is open, Gargoyles at the top of the tower should always be champions)
 backtrail is too op?
-lifesteal should not work against undead and constructs - check if still a thing
 ✅ village merchant sell only one unidentified artifact, wasnt he supposed to sell one trinket artifact and one gear artifact? check if still a thing
 black monolith shouldn't spawn in the middle of mountains (should be accessible from temple)
 Windwalker: The ice beneath your feet never breaks.
@@ -80,11 +103,9 @@ enemies with natural biome taiga (like i.e. harpy) should not receive penalty fr
 Riposte usage unclear
 named ghost should wander around artifacts, or pick them up
 take up to 50% extra melee or bow damage -> just damage (reword, needed?)
-there should be no chests in dwarven mines!
 add torches, vampires flee from light, you can light up torches in the fort, reduce darkness from 8 tiles to 4 tiles and add torches
 jump animation
 "the curse is lifted" text - wasnt added already?
-clean up domain relationships. one ability can be in multiple domains! draw graph and check
 ✅ herbalist emoji show multiple for batch life potions
 animate our char when idle? stretch vertically?
 dwarven fort: some rooms are a bit too big and empty, decrease size cap?
@@ -92,16 +113,13 @@ dwarven fort: some rooms are a bit too big and empty, decrease size cap?
 make oculus drop far sight spell scroll
 add spell scroll: true sight (removes invisibility) and also add it to oculus
 ✅ The Life Potion should always appear at the top of the Supplies list.
-Traps should deal more damage, roughly 2 more on average, but with a wider damage range.
 A well in the Dwarven Fort where the player can refill their waterskin. One per whole fort.
 A potion that temporarily grants protection against projectiles.
 Borrowed Time should activate at a less predictable moment.
 add time stop spell (as time shift but without debuff)
 add red carpet to dwarven fort royal throne room
 dwarven crusher crushing sound
-chance to find a spell scroll should be slightly increased (check chests in dwarven ruins)
 collected gem silhouettes leftover are still a thing (when it's next to a light of another light source)
-death bolt can ignore obstacles (except walls)
 add one procedurally generated beast (random appearance and random abilities)
 ✅ closing door should not be possible when there is an item laying there on that tile
 dwarven fort: each room should have slightly different floor tiles
@@ -118,14 +136,10 @@ when having less than 20 artifacts, new rolled artifact should not have already 
 ✅ log Did you know? into msg log. and show it only above 1000 turns to synchronize.
 ✅ ✨ XP to Next Level -> XP
 ✅ flying monsters at night can fly when they aggro player
-digging should consume 5 turns
 cursed gear after UNcursing (at the witch) should replace the prefix "Cursed" to Uncursed
-charging enemy should be subject to backtrail spikes
-animated weapons should show their names in the tooltip on hover instead of the currently displayed generic "Animated Weapon" (do not reveal full name if it's an unidentified artifact)
 The more items you carry, the higher the chance of the ice breaking?
 -2 caves that connect can sometimes be connected with water tiles instead of cave floor tiles (20% of the time)
 champion should work within family only
-yeti should not spawn in dwarven fort ! it has "biomes": ["snow"], so we did it spawn?
 ✅ summoned stone should last longer
 add broken pillars
 A spell/curse that makes the monsters on a given level know where the player is!
@@ -133,8 +147,6 @@ Wands can be recharged with matching stones.
 Bloodpact should be changed
 it should be easier to hit/shoot unaware enemies
 witch: any domain can be selected without scroll
-the green re-color of the water emoji on mobile doesnt seem to work
-picking up ruby wands should make the regular gear pick up sound
 
 You bash the Imp with your shield for 5 damage!
 You have slain the Imp!
@@ -142,7 +154,6 @@ You gain 50 XP.
 The Imp dropped Unidentified Tunic.
 the tunic landed in my backpack, it should have landed on the ground
 
-improve gas chamber: better loot but gas makes everyone confused
 
 meat description doesnt make any sense
 grounding spell doesnt show which enemy was affected!
@@ -159,7 +170,6 @@ Backtrail punishes your pursuer!
 
 ✅ trivia msg should appear only above 1000 turns and be logged into msg log
 
-swamps should show status in left bottom corner, sometimes they dont?
 
 potential refactoring (28 Sep 2026)
 Rendering → src/render.js 1,753 lines
@@ -386,7 +396,6 @@ when monsters aggro player in forest the tree should become semi-transparent as 
 
 🎣 After completing the Fisherman's quest, the Herbalist's dialogue should be updated.
 
-📦 The chest at the top of the Tower respawns! It should not. Check if this is still an issue.
 
 💨 Evasion should make the character evade to a tile farther away from the opponent. Check if this is still an issue.
 

@@ -31,11 +31,11 @@ async function main() {
       const melee=playerAtk()
       const mighty={...normal,name:'Mighty '+base,mod:'atk',modAmt:3}
       player.equip.weapon=mighty
-      check(playerAtk()===melee&&bowRangedAtk(mighty)===normal.rangedAtk+3,
+      check(playerAtk()===melee&&bowRangedAtk(mighty)===bowRangedAtk(normal)+3,
         'Mighty modifies ranged power only for '+base)
-      check(itemStatLine(mighty).includes('RANGED ATK '+normal.rangedAtk+'+3'),
+      check(itemStatLine(mighty).includes('RANGED ATK '+bowBaseRangedAtk(normal)+'+3'),
         'item stat line shows ranged bonus for '+base)
-      check(equipmentSortValues(mighty).primary===normal.rangedAtk+3,'ranking counts the ranged bonus')
+      check(equipmentSortValues(mighty).primary===bowRangedAtk(mighty),'ranking counts the ranged bonus')
     }
     const club={kind:'weapon',base:'Club',name:'Club',atk:3,grace:1}
     player.equip.weapon=club
@@ -45,7 +45,12 @@ async function main() {
     const mightyShort={...makeBowItem('Short Bow'),name:'Mighty Short Bow',mod:'atk',modAmt:3}
     player.equip.weapon=makeBowItem('Hunting Bow')
     player.inventory=[mightyShort,createItem('arrows',{count:3})]
-    check(bestLoadoutItem('weapon',item=>!!item.rangedAtk,true)===mightyShort,'ranged loadout considers Mighty')
+    check(bowRangedAtk(bestLoadoutItem('weapon',item=>!!item.rangedAtk,true))===bowRangedAtk(makeBowItem('Hunting Bow')),
+      'ranged loadout considers the scaled bow damage')
+    const mightierShort={...makeBowItem('Short Bow'),name:'Mightier Short Bow',mod:'atk',modAmt:5}
+    player.inventory=[mightierShort,createItem('arrows',{count:3})]
+    check(bestLoadoutItem('weapon',item=>!!item.rangedAtk,true)===mightierShort,
+      'ranged loadout still chooses a stronger Mighty Short Bow')
     player.equip.weapon=mightyShort;player.inventory=[createItem('arrows',{count:3})]
   })()`)
   console.log('PASS bow merchant, inventory and equipment')
@@ -76,7 +81,7 @@ async function main() {
     player.inventory=[createItem('arrows',{count:3})]
     startReplayRecording()
     check(shootEnemy(target),'shot succeeded')
-    check(target.hp===92 && target.alarmed,'Mighty shot deals eight damage and alerts target')
+    check(target.hp===88 && target.alarmed,'Mighty shot deals twelve damage and alerts target')
     check(player.inventory[0].count===2 && turnCount===turnBefore+1,'shot costs arrow and turn')
     check(replayData.actions.length===1 && replayData.actions[0].type==='shoot' &&
       replayData.actions[0].targetId===target.id,'shot targets stable enemy identity')
@@ -102,7 +107,7 @@ async function main() {
     loadGameFromObject(save,{isReplayInit:true})
     check(!replayRecording&&buildSaveObject().replay.version===REPLAY_VERSION-1,'old recording is preserved but not extended')
     startReplayPlayback()
-    check(!replayPlaying&&bowRangedAtk(player.equip.weapon)===8,'incompatible recording is blocked and save remains playable')
+    check(!replayPlaying&&bowRangedAtk(player.equip.weapon)===11.5,'incompatible recording is blocked and save remains playable')
     replayData=null;replayRecording=false
   })()`)
   console.log('PASS bow firing, obstruction, range, ammo and replay')

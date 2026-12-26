@@ -38,6 +38,41 @@ describe('Use-based combat proficiency', () => {
         player.equip.weapon={kind:'weapon',base:'War Hammer',name:'War Hammer',atk:9,grace:1,twoHanded:true}
         for(let i=0;i<5;i++)await playerAttackEnemy(e,true)
         check(player.combatSkills.twoHanded>0,'two-handed hits develop their category')
+        player.combatSkills.oneHanded=100;player.combatSkills.twoHanded=100
+        const skillSword={kind:'weapon',base:'Scimitar',name:'Scimitar',atk:4,grace:4,twoHanded:false}
+        player.equip.weapon=null
+        const graceWithoutSkill=playerGraceBonus()
+        player.equip.weapon=skillSword
+        check(playerGraceBonus()===graceWithoutSkill+3,
+          'max One-Handed adds three Character GRACE only while a one-handed melee weapon is equipped')
+        const skillHammer={kind:'weapon',base:'War Hammer',name:'War Hammer',atk:9,grace:1,twoHanded:true}
+        player.equip.weapon=skillHammer
+        check(playerGraceBonus()===graceWithoutSkill,'two-handed weapons do not receive One-Handed GRACE')
+        const makeSide=(id,x,y)=>addEnemy({...template,id,baseName:'Goblin',x,y,homeX:x,homeY:y,
+          homeTileType:'grass',tier:2,hp:200,maxHp:200,alive:true,aware:true,
+          abilities:[],equipment:null,prefix:null})
+        const besideTarget=makeSide('two-handed-side-a',40,41)
+        const besidePlayerOnly=makeSide('two-handed-side-b',39,40)
+        const outOfReach=makeSide('two-handed-far',42,42)
+        const etherealSide=addEnemy({...template,id:'two-handed-ethereal',name:'Ghost',baseName:'Ghost',
+          family:'undead',humanoid:false,abilities:['ethereal'],x:39,y:41,homeX:39,homeY:41,
+          homeTileType:'grass',tier:2,hp:200,maxHp:200,alive:true,aware:true,equipment:null,prefix:null})
+        for(const other of [besideTarget,besidePlayerOnly,outOfReach,etherealSide])
+          occupied.add(keyXY(other.x,other.y))
+        const hpBeforeSplash=e.hp
+        damageRoll=()=>100
+        await playerAttackEnemy(e,true)
+        check(hpBeforeSplash-e.hp===100,'primary two-handed hit keeps its normal damage')
+        check(besideTarget.hp===150&&besidePlayerOnly.hp===150,
+          'max Two-Handed splashes half the primary hit to every other enemy adjacent to the player')
+        check(outOfReach.hp===200,'Two-Handed splash does not reach distant enemies')
+        check(etherealSide.hp===200,'non-magical Two-Handed splash respects ethereal weapon protection')
+        check(!besideTarget.combatSkillXp?.twoHanded,
+          'Two-Handed splash is not another direct hit or training trigger')
+        enemies=enemies.filter(other=>![besideTarget,besidePlayerOnly,outOfReach,etherealSide].includes(other))
+        for(const other of [besideTarget,besidePlayerOnly,outOfReach,etherealSide])
+          occupied.delete(keyXY(other.x,other.y))
+        damageRoll=()=>2
         player.equip.weapon=makeShortBowItem()
         player.inventory=[{kind:'arrows',name:'Arrows',count:20}]
         enemyTurn=()=>{};npcTurn=()=>{}
@@ -46,6 +81,13 @@ describe('Use-based combat proficiency', () => {
         check(shootEnemy(e)&&e.hp===healthBeforeShot&&player.combatSkillXp.marksmanship>0,
           'a missed bow shot trains Marksmanship')
         chance=()=>false
+        player.combatSkills.marksmanship=100
+        damageRoll=()=>8
+        const healthBeforeBoostedShot=e.hp
+        check(shootEnemy(e),'a trained bow can shoot the visible adjacent target')
+        check(healthBeforeBoostedShot-e.hp===16,
+          'max Marksmanship doubles each arrow damage after its ordinary modifiers')
+        damageRoll=()=>2
         for(let i=0;i<5;i++)check(shootEnemy(e),'short bow can shoot the visible adjacent target')
         check(player.combatSkills.marksmanship>0,'bow hits develop Marksmanship')
         check(e.combatSkillXp?.twoHanded>0 && e.combatSkillXp?.marksmanship>0,
@@ -146,7 +188,7 @@ describe('Use-based combat proficiency', () => {
       .find('.combat-skill-detail').should('contain', 'Misses, arrows and spells do not count')
     cy.viewport(390, 844)
     cy.get('#invOverlay').invoke('addClass', 'character-sheet')
-    cy.get('[data-stat="fungus-damage"]').should('be.visible')
+    cy.get('[data-stat="fungus-damage"]').scrollIntoView().should('be.visible')
     cy.window().then(win => {
       const original = win.matchMedia.bind(win)
       cy.stub(win, 'matchMedia').callsFake(query =>

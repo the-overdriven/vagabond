@@ -673,7 +673,7 @@ describe('Gear bases on procedural artifacts', () => {
       check(convertEquipmentToArtifact(bow,20)===bow,'same physical item')
       check(bow.kind==='artifact'&&bow.tier===5&&bow.replayId===original.replayId,'tier and identity')
       check(bow.rangedAtk===original.rangedAtk&&bow.rangedRange===original.rangedRange&&bow.twoHanded,'physical bow properties')
-      check(bowRangedAtk(bow)===original.rangedAtk+20&&bow.atk===original.atk,'Mighty applies to ranged ATK only')
+      check(bowRangedAtk(bow)===bowBaseRangedAtk(original)+20&&bow.atk===original.atk,'Mighty applies to ranged ATK only')
       check(!Object.keys(bow.bonuses).length&&bow.maxHpPct===0,'no random additional artifact stats')
       check(artifactAbilityPool(bow).includes(bow.abilityId),'eligible ability')
       check(itemStatLine(bow)==='???'&&visibleItemTier(bow)===null,'unidentified is concealed')
@@ -685,7 +685,7 @@ describe('Gear bases on procedural artifacts', () => {
       player.godMode=true
       replayAnimationsDisabled=true
       identifyArtifact(0)
-      check(bow.identified&&itemStatLine(bow).includes('RANGED ATK 7+20')&&itemStatLine(bow).includes(artifactAbilityDefinition(bow).name),'identified modifier and power visible')
+      check(bow.identified&&itemStatLine(bow).includes('RANGED ATK 11.9+20')&&itemStatLine(bow).includes(artifactAbilityDefinition(bow).name),'identified modifier and power visible')
        check(!itemStatLine(bow).includes('Original:')&&!itemStatLine(bow).includes('Mighty Hunting Bow'),'no redundant original name')
       const save=JSON.parse(JSON.stringify(buildSaveObject()))
       loadGameFromObject(save,{isReplayInit:true})
@@ -1230,7 +1230,7 @@ describe('Gear bases on procedural artifacts', () => {
       player.equip.armor.abilityId='weaponmaster'
       verify(playerGraceBonus()===grace+3,'Weaponmaster does not reward both skills')
       player.equip.weapon={kind:'weapon',base:'Short Bow',twoHanded:true,rangedAtk:5}
-      verify(playerGraceBonus()===grace,'Bow must not receive Weaponmaster GRACE')
+      verify(playerGraceBonus()===grace-2,'Bow must not receive One-Handed or Weaponmaster GRACE')
     })()`))
   })
 

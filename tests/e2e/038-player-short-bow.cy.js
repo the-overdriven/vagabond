@@ -8,14 +8,16 @@ function beginNewGame(name) {
 }
 
 describe('Player Short Bow', () => {
-  it('loads both bows from the ranged catalog and gives the tier-three Hunting Bow seven ranged ATK', () => {
+  it('loads both bows from the ranged catalog and increases their base arrow damage by 70%', () => {
     beginNewGame('Hunting Bow Tester')
     cy.window().then(win => win.eval(`(() => {
       const check=(ok,msg)=>{if(!ok)throw Error(msg)}
       const short=WEAPONS.find(w=>w.name==='Short Bow')
       const hunting=WEAPONS.find(w=>w.name==='Hunting Bow')
-      check(short?.tier===1&&short.rangedAtk===5&&short.rangedRange===6,'short bow is unchanged')
-      check(hunting?.tier===3&&hunting.rangedAtk===7&&hunting.rangedRange===6,'Hunting Bow stats')
+      check(short?.tier===1&&short.rangedAtk===5&&short.rangedRange===6,'short bow catalog data')
+      check(hunting?.tier===3&&hunting.rangedAtk===7&&hunting.rangedRange===6,'Hunting Bow catalog data')
+      check(bowRangedAtk(short)===8.5&&bowRangedAtk(hunting)===11.9,
+        'both bows apply the 70% base arrow damage increase')
       if (!window.matchMedia('(pointer: coarse)').matches) {
         check(preloadedImages.has(DESKTOP_ENEMY_CURSOR_IMAGE) && preloadedImages.has(DESKTOP_BOW_CURSOR_IMAGE),
           'both source cursors decoded before character creation')
@@ -24,12 +26,13 @@ describe('Player Short Bow', () => {
           'sword, bow, and disabled bow cursors are rasterized before the game begins')
       }
       const bow=makeBowItem('Hunting Bow')
-      check(bow.twoHanded&&bow.rangedAtk===7&&bow.atk===2&&bow.baseValue===600,'Hunting Bow item')
+      check(bow.twoHanded&&bow.rangedAtk===7&&bowRangedAtk(bow)===11.9&&bow.atk===2&&bow.baseValue===600,
+        'Hunting Bow item')
       player.equip={weapon:bow,armor:null,shield:null}
       check(equippedShortBow()===bow,'all ranged bows activate shooting')
       const saved=JSON.parse(JSON.stringify(buildSaveObject()))
       loadGameFromObject(saved,{isReplayInit:true})
-      check(player.equip.weapon.base==='Hunting Bow'&&equippedShortBow()?.rangedAtk===7,
+      check(player.equip.weapon.base==='Hunting Bow'&&bowRangedAtk(equippedShortBow())===11.9,
         'Hunting Bow survives save and replay restoration')
       for (const base of ['Short Bow','Hunting Bow']) {
         const normal=makeBowItem(base)
@@ -38,11 +41,11 @@ describe('Player Short Bow', () => {
         const mighty={...normal,name:'Mighty '+base,mod:'atk',modAmt:3}
         player.equip.weapon=mighty
         check(playerAtk()===melee,'Mighty bow does not boost melee ATK')
-        check(bowRangedAtk(mighty)===normal.rangedAtk+3,'Mighty boosts ranged ATK for '+base)
+        check(bowRangedAtk(mighty)===bowRangedAtk(normal)+3,'Mighty boosts ranged ATK for '+base)
         const stats=itemStatLine(mighty)
-        check(stats.includes('RANGED ATK '+normal.rangedAtk+'+3')&&!stats.startsWith('ATK '+normal.atk+'+3'),
+        check(stats.includes('RANGED ATK '+bowBaseRangedAtk(normal)+'+3')&&!stats.startsWith('ATK '+normal.atk+'+3'),
           'item stats show the modifier on ranged ATK only')
-        check(equipmentSortValues(mighty).primary===normal.rangedAtk+3,'inventory uses effective ranged ATK')
+        check(equipmentSortValues(mighty).primary===bowRangedAtk(mighty),'inventory uses effective ranged ATK')
       }
       const club={kind:'weapon',base:'Club',name:'Club',atk:3,grace:1}
       player.equip.weapon=club
@@ -52,17 +55,22 @@ describe('Player Short Bow', () => {
       const mightyShort={...makeBowItem('Short Bow'),name:'Mighty Short Bow',mod:'atk',modAmt:3}
       player.equip.weapon=makeBowItem('Hunting Bow')
       player.inventory=[mightyShort,createItem('arrows',{count:3})]
-      check(bestLoadoutItem('weapon',item=>!!item.rangedAtk,true)===mightyShort,
-        'Mighty Short Bow outranks plain Hunting Bow')
+      check(bowRangedAtk(bestLoadoutItem('weapon',item=>!!item.rangedAtk,true))===11.9,
+        'plain Hunting Bow now narrowly outranks a Mighty +3 Short Bow')
+      const mightierShort={...makeShortBowItem(),name:'Mightier Short Bow',mod:'atk',modAmt:5}
+      player.equip.weapon=makeBowItem('Hunting Bow')
+      player.inventory=[mightierShort,createItem('arrows',{count:3})]
+      check(bestLoadoutItem('weapon',item=>!!item.rangedAtk,true)===mightierShort,
+        'a stronger Mighty roll still outranks the plain Hunting Bow')
       player.equip.weapon=mightyShort;player.inventory=[createItem('arrows',{count:3})]
       startReplayRecording()
       const mightySave=JSON.parse(JSON.stringify(buildSaveObject()))
       loadGameFromObject(mightySave,{isReplayInit:true})
-      check(bowRangedAtk(player.equip.weapon)===8&&replayRecording,'Mighty bonus and current recording survive restore')
+      check(bowRangedAtk(player.equip.weapon)===11.5&&replayRecording,'Mighty bonus and current recording survive restore')
       mightySave.replay.version=REPLAY_VERSION-1
       mightySave.replay.actions=[{type:'shoot',targetId:'old'}]
       loadGameFromObject(mightySave,{isReplayInit:true})
-      check(bowRangedAtk(player.equip.weapon)===8&&!replayRecording&&buildSaveObject().replay.version===REPLAY_VERSION-1,
+      check(bowRangedAtk(player.equip.weapon)===11.5&&!replayRecording&&buildSaveObject().replay.version===REPLAY_VERSION-1,
         'older recording is preserved without extending it or rejecting the character')
       startReplayPlayback()
       check(!replayPlaying,'old combat recording cannot start playback')
@@ -170,7 +178,7 @@ describe('Player Short Bow', () => {
           'cursor is enabled before a valid shot')
         check(shootEnemy(enemy),'legal shot succeeds')
         const afterHp=enemy.hp
-        check(afterHp===beforeHp-8,'ranged damage uses base five ATK plus Mighty three')
+        check(afterHp===beforeHp-12,'ranged damage rounds boosted base 8.5 ATK plus Mighty three')
         check(canvas.style.cursor.includes(desktopBowCursor) && desktopBowCursor?.startsWith('data:image/png;base64,'),
           'cursor refreshes immediately after a shot if ammunition and line of fire remain')
         check(enemy.alarmed,'shot immediately alarms its target')
@@ -189,6 +197,7 @@ describe('Player Short Bow', () => {
 
         replayPlaying=false;replaySimulationMode=false;replayAnimationsDisabled=false
         enemyAttackVisualEnd=0;projectileAnims=[];damageAnims=[]
+        player.combatSkills.marksmanship=0;player.combatSkillXp.marksmanship=0
         player.equip.weapon=convertEquipmentToArtifact(makeShortBowItem(),0,{testAbilityId:'forked_shot'})
         player.inventory=[createItem('arrows',{count:4})]
         const neighbor=addEnemy({...t,id:'forked-neighbor',name:'Goblin',baseName:'Goblin',

@@ -1198,7 +1198,7 @@ body.hint-collapsed #hint .panel-toggle {
   text-align: left;
   white-space: pre-line;
 }
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) and (min-width: 600px) {
   .statgrid .combat-skill-detail {
     position: fixed;
     box-sizing: border-box;
