@@ -1671,8 +1671,8 @@ inactive. This automatic reset opens the front door and seals the basement
 gate without spending a turn or using RNG; a creature on the closing gate is
 moved to free walkable floor. The complex includes the tower footprint on z:0,
 all four upper floors, the basement, corridor and both maze levels. Wayfaring
-to a maze tile is refused while the gate is sealed, leaving that scroll
-intact. Enemies, treasure and damage still persist. Save/load and replay
+may return to a previously recorded maze tile even while the gate is sealed.
+Enemies, treasure and damage still persist. Save/load and replay
 preserve each monster's labyrinth membership alongside its identity; ordinary
 cave population checks exclude these separate residents and treasure. The lever,
 gates and strengthened stone have visible/inspectable distinctions without

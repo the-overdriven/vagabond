@@ -25,6 +25,7 @@ highest prio: deeper dungeons for endgame
 ✅ forest ambush cooldown now blocks all 60 following actions (the triggering move's turn increment no longer eats one turn)
 ✅ commanded creatures and their enemies animate their attacks in both directions (melee lunges and ranged projectiles)
 ✅ only empty dwarven ale barrels rotate onto their side; full and partially used barrels stay upright
+✅ Wayfaring can return to a recorded maze tile even while the basement gate is sealed
 
 ! fix hole in sand img
 

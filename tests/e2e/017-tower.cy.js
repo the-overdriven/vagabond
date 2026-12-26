@@ -227,6 +227,10 @@ describe('Guaranteed elevated tower',()=>{
         check(currentZ===0&&!towerMaze.active&&surfaceMap[tower.entrance.y][tower.entrance.x]==='dwarvendooropen'&&
           undergroundMap[towerMaze.gate.y][towerMaze.gate.x]==='mazegatesealed',
           'returning to the Temple resets the lever to inactive')
+        const mazeReturn=createItem('wayfaringscroll',{destination:{x:towerMaze.treasure.x,
+          y:towerMaze.treasure.y,z:-1,levelKind:'chain',caveIndex:-1}})
+        check(!!wayfaringDestination(mazeReturn),
+          'Wayfaring can return to a recorded maze tile while the gate is sealed')
         return {champions:true,scroll:true,banish:true,reset:true}
       })()`)
       expect(result).to.deep.equal({champions:true,scroll:true,banish:true,reset:true})

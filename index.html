@@ -23714,7 +23714,6 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const tile=terrain?.[d.y]?.[d.x]
     if (!terrain || !seen || !(TILE[tile]?.walk || (tile==='water' && raceHas('swims'))) ||
         ['towervoid','towerentrancesealed','mazegatesealed'].includes(tile) ||
-        (d.levelKind==='chain' && TowerMaze.inRegion(d.z,d.x,d.y) && !TowerMaze.isLabyrinthOpen()) ||
         Mining.find(level,d.x,d.y)?.kind==='exposed' ||
         groundItems.some(g=>g.kind==='dwarvenstove' && (g.level??0)===d.z &&
           (!g.levelKind || g.levelKind===d.levelKind) && g.x===d.x && g.y===d.y)) return null
