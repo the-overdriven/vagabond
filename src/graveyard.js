@@ -127,10 +127,17 @@ const Graveyard = (() => {
       freezing: 'Frozen to death',
       poison: 'Poisoned to death',
       'dungeon trap': 'Dungeon trap',
+      dungeon_trap: 'Dungeon trap',
       'dwarven crusher': 'Dwarven crusher',
       'poison gas': 'Poison gas',
+      blood_pact: 'Blood pact',
+      aftershock: 'Aftershock',
+      fireball: 'Fireball',
       'grim bargain': 'Unfulfilled bargain',
-      dungeon_trap: 'Dungeon trap',
+      'soul link': 'Soul link',
+      rupture: 'Rupture',
+      lava: 'Lava',
+      'ashen curse': 'Ashen curse',
       environment: 'Unknown environmental cause'
     }[String(row.cause_of_death || '').trim().toLowerCase()] || 'Unknown cause'
   }

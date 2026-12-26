@@ -57,7 +57,7 @@ Spells that deal directional damage
 improve tower (tp at the end, ability to return once the doors are locked, lich teleports player to maze-only if lever was pulled and labyrinth is open, Gargoyles at the top of the tower should always be champions)
 backtrail is too op?
 lifesteal should not work against undead and constructs - check if still a thing
-village merchant sell only one unidentified artifact, wasnt he supposed to sell one trinket artifact and one gear artifact? check if still a thing
+✅ village merchant sell only one unidentified artifact, wasnt he supposed to sell one trinket artifact and one gear artifact? check if still a thing
 black monolith shouldn't spawn in the middle of mountains (should be accessible from temple)
 Windwalker: The ice beneath your feet never breaks.
 take a rare hunt -> ask for quest
@@ -66,7 +66,7 @@ Artifact: Immunity to poison and poisonous mushrooms (they neither heal nor harm
 ✅ when dead tree spawns on swamppool, it should be submerged
 sleeping monsters can sleep also underground and in the tower (but smaller %)
 when synchronizing surface, wounded enemies might heal (but not 100%)
-weaponmaster should also prevent consuming turn when (re)equipping weapons
+✅ weaponmaster should also prevent consuming turn when (re)equipping weapons
 slightly too many humanoids have gear
 supabase: slain by: ... at .... (z level)
 monster AI: they try to surround you
@@ -218,7 +218,7 @@ more difficult:
 !4 [simulation] 🌐 feat: the world should feel like it lives its own life, i.e. world changes, wandering monsters, fighting monsters, wandering NPC and monsters
 !4 [status effects] 🌀 haste (increase speed)
 !4 [status effects] 🌀 blindness (reduced fov)
-!4 [status effects] 🌀 feat: add stun (enemy doesn't do anything for x turns - can use it to escape)
+✅ !4 [status effects] 🌀 feat: add stun (enemy doesn't do anything for x turns - can use it to escape)
 !4 [supabase] 🗄️ how come turn count is lower than steps taken on supabase?
 !4 [tracking] 🐾 tracking is not useful enough? i.e. add where the stronger mobs are, where the weaker ones are, and where there's no one around
 !4 [worldgen] 🌍 set up far wandering enemy destination on world gen before player makes a move? to optimize
@@ -240,7 +240,7 @@ more difficult:
 !3 feat: Monsters can fight monsters when they walk into each other aggro range (only when player is within radius), if one is killed they drop loot on the ground
 !4 feat: randomly appearing ghost (far away) to freak player out (in mysteriando)
 !3 feat: add physical wounds / states:
-  - bleeding: lose 1 HP per turn until healed
+  - ✅ bleeding: lose 1 HP per turn until healed
   - cursed: random stat is halved until cured
   - burned: lose 1 HP per turn until healed, ATK halved until healed
   - frozen: cannot move or attack for a few turns, SPD halved until healed
@@ -396,7 +396,7 @@ when monsters aggro player in forest the tree should become semi-transparent as 
 
 At night, floating crates visible through the fog of war appear to rest on top of the water rather than float partially submerged in it.
 
-💎 Merchants sell only one unidentified artifact. Weren't they supposed to sell one trinket artifact and one equipment artifact?
+✅ 💎 Merchants sell only one unidentified artifact. Weren't they supposed to sell one trinket artifact and one equipment artifact?
 
 ✅ ⚔️ Village Merchant stocks one non-magical weapon per tier from 1 to 4, with random tier-2 and tier-3 picks.
 
@@ -419,7 +419,7 @@ all AoE effects should affect mimics in general.
 
 🗡️ Buff the one-handed weapon skill?
 
-⚔️ Weaponmaster: switching weapons should not consume a turn. Didn't we already implement this?
+✅ ⚔️ Weaponmaster: switching weapons should not consume a turn. Didn't we already implement this?
 
 👑 This event takes too long to trigger, or we lose track of its progress:
 
@@ -514,7 +514,7 @@ The beasts have noticed your slaughter. A Hunting Manticore is tracking you!
 
 ⛏️ Improve the mines.
 
-⚔️ Should different weapon types have distinct traits? For example, blunt weapons could be particularly effective against undead enemies.
+✅ ⚔️ Should different weapon types have distinct traits? For example, blunt weapons could be particularly effective against undead enemies.
 
 🌀 Add a teleport at the end of the Labyrinth that returns the player to the front of the Tower, outside it?
 

@@ -3018,11 +3018,11 @@ it. A fatal hit records **`poison gas`** separately from `dwarven crusher` or
 introduces the gas tiles and chamber state; old save compatibility is
 intentionally not provided.
 
-The browser client supports these death cause strings, but a deployed Graveyard
-or Highscores database may separately constrain `cause_of_death`. Confirm that
-its constraint includes `poison gas` and `dwarven crusher` before deploying;
-otherwise the server may reject those death submissions even when the game
-shows the correct local cause.
+The browser client sends these death causes separately. Apply
+`supabase-graveyard-death-causes.sql` before deploying: older Graveyard
+constraints omit `poison gas`, `dwarven crusher` and the artifact death causes,
+so Supabase rejects those submissions with HTTP 400 even though the game shows
+the correct local cause. Section 84 lists the complete accepted cause set.
 
 ### Dwarven Ruins integration rules and verification (v162)
 
@@ -3064,8 +3064,9 @@ Rule-level checks additionally cover real bump/open/close actions, prison cell
 quotas, crossfire shooter geometry, trapped doors, hazard damage, valve/breach,
 traps' DEF bypass, throne rotation and Death Bolt. Browser Cypress execution,
 mobile/tile/ASCII visual inspection and Supabase death-cause constraints are
-separate release gates; headless rule checks are not substitutes. The currently
-supported death labels are `dwarven crusher`, `poison gas` and `dungeon trap`.
+separate release gates; headless rule checks are not substitutes. The browser
+supports the death labels `dwarven crusher`, `poison gas` and `dungeon trap`;
+apply the Graveyard migration in section 84 so all three are accepted.
 
 The four throne-facing sprites are supplied as **100×100 transparent PNGs**,
 with the original artwork scaled proportionally. The Death Bolt projectile
@@ -7323,11 +7324,13 @@ already-equipped unidentified artifact is left in place when it belongs to the
 requested weapon category. The shield is automatically put away when a
 two-handed weapon is selected.
 
-These are convenience shortcuts, **not free combat swaps**: equipping a weapon
-costs one ordinary turn, and equipping or upgrading its shield costs another.
-No action or turn is spent when the requested loadout already matches. Each
-equipment change uses the normal logged, saved and replayed equip action, so
-monsters continue acting between successive changes. The shortcuts are disabled
+These are convenience shortcuts, **not free combat swaps** unless the equipped
+armor grants Weaponmaster: equipping a weapon costs one ordinary turn, and
+equipping or upgrading its shield costs another. The Weaponmaster exemption
+covers only weapon changes, not shield changes. No action or turn is spent when
+the requested loadout already matches. Each equipment change uses the normal
+logged, saved and replayed equip action, so monsters continue acting between
+successive changes unless a weapon change is free. The shortcuts are disabled
 while other gameplay overlays are open, during replay, and when item use is
 restricted.
 
@@ -14065,9 +14068,9 @@ Do not infer a general system from a specific implemented mechanic:
   Swimming are learned individually, with no tree)
 - generic cross-NPC quest framework (the Old Hunter and Fisherman Hermit have
   NPC-specific quests)
-- generic wound system (wounded enemies can flee, but there are no persistent
-  wounds)
-- bleeding
+- generic wound system (wounded enemies can flee, but there is no general
+  persistent-wound system; slashing-weapon bleeding in section 26 is a specific
+  weapon-type effect)
 - broken limbs
 - generic burning
 - monster-vs-monster combat
@@ -14080,9 +14083,9 @@ Do not infer a general system from a specific implemented mechanic:
 - general hunger/thirst survival system (berries, fish, mushrooms and herbs are
   consumables)
 
-Poison, enemy abilities, player critical hits, and the strongest-kill
-achievement are current; see sections 20, 28, 4 and 84. Design notes/TODOs are
-**not implementation**.
+Poison, enemy abilities, player critical hits, blunt-weapon stun,
+slashing-weapon bleeding, and the strongest-kill achievement are current; see
+sections 20, 26, 28, 4 and 84. Design notes/TODOs are **not implementation**.
 
 ---
 
@@ -14099,8 +14102,7 @@ Ideas not implemented as general systems or named locations include:
 
 ### Combat
 
-- persistent wounds
-- bleeding
+- general persistent wounds beyond weapon-type bleeding
 - broken limbs
 - burning
 - dispel
@@ -14134,11 +14136,12 @@ Ideas not implemented as general systems or named locations include:
 - unidentified consumables
 
 Already implemented, not planned: freezing (§12, §69); poison, summoning and
-knockback (§20); traps and Dwarven Ruins (§13); expanded wandering (§22);
-quests (§50–51); special cave scenarios (§15); volcanoes (§9–10);
-achievements (§4, §84); Bestiary (§4); monster victory progression (§31);
-berries and foraging (§47–48); and mobile controls (§70). These are
-NPC- or feature-specific where the corresponding general system remains absent.
+knockback (§20); weapon-type stun and bleeding (§26); traps and Dwarven Ruins
+(§13); expanded wandering (§22); quests (§50–51); special cave scenarios (§15);
+volcanoes (§9–10); achievements (§4, §84); Bestiary (§4); monster victory
+progression (§31); berries and foraging (§47–48); and mobile controls (§70).
+These are NPC- or feature-specific where the corresponding general system
+remains absent.
 
 ---
 
@@ -14895,30 +14898,34 @@ and `world_size` (text) columns; older rows continue to be readable. The
 migration is supplied alongside the changed source files. New projects need
 these columns in their baseline schema or must apply the same migration.
 
-For an existing Graveyard database, apply `supabase-graveyard-drowning.sql`
-before deploying the client so its cause constraint accepts drowning deaths.
-For poison support, `death_cause_check` must also allow `poison` in both
-existing and new databases before deploying the poison client. The current
-`supabase-graveyard.sql` and the drowning migration allow `drowning` but not
-`poison`; a poison migration is not present in this repository.
+Apart from `supabase-graveyard-death-causes.sql` below, the checked-out
+repository contains only the Highscores SQL files. It does not include the
+Graveyard baseline or the older drowning and dungeon-traps migrations referred
+to above. The dungeon-traps migration allowed `enemy`, `environment`,
+`poisonous_mushroom`, `freezing`, `drowning`, `poison` and `dungeon trap`; the
+deployed Graveyard already contains accepted poison deaths.
 
-For Dwarven Ruins trap deaths, apply `supabase-graveyard-dungeon-traps.sql`
-to existing databases. It extends `death_cause_check` to allow the existing
-`dungeon trap` cause (used by wall arrows and spikes) and extends
-`death_position_check` from the original shallow levels (z:0 through -3) to
-chain floors down to z:-32, while retaining JSON shape, coordinates, level
-kind and payload-length checks. This is a database migration; the client
-continues to send the real cause and z level. Without the migration,
-PostgREST returns HTTP 400 for trap fatalities in the deeper ruins.
+Apply `supabase-graveyard-death-causes.sql` to an existing Graveyard database
+before deploying a client that submits hazard or artifact deaths. CHECK
+constraints cannot be extended in place, so the migration recreates
+`death_cause_check` as the deployed constraint's original expression ORed
+with every cause the client can send: `enemy`, `environment`,
+`poisonous_mushroom`, `freezing`, `drowning`, `poison`, `dungeon trap`, the
+legacy alias `dungeon_trap`, `dwarven crusher`, `poison gas`, `blood_pact`,
+`aftershock`, `fireball`, `grim bargain`, `soul link`, `rupture`, `lava` and
+`ashen curse`. Every value the database already accepts therefore remains
+accepted, including any value not listed here. The added causes cover wall
+arrows and spikes, Dwarven Ruins hazards, poison and artifact powers. The
+migration does not alter `death_position_check`, records, grants, RLS policies
+or rate-limit triggers; deep-floor positions still require
+`supabase-graveyard-dungeon-traps.sql` where its z-range is not applied.
 
-Crusher fatalities call the same `die()` function as other deaths and
-submit the cause **`dwarven crusher`** to `death_records`. Supabase can reject
-the insert if its deployed `death_cause_check` or `death_position_check` does
-not allow the cause or deep-floor position. Rejected submissions now log the
-returned PostgREST code, message, detail, hint and HTTP status in the browser
-console; no offline queue or retry is added. Actual deployed constraints and
-live server responses must be checked before claiming Crusher submissions
-are fixed.
+Without that migration, older constraints reject `dwarven crusher`,
+`poison gas` and the artifact causes with HTTP 400 even though the game shows
+the correct local cause. Rejected submissions log the returned PostgREST code,
+message, detail, hint and HTTP status in the browser console; no offline queue
+or retry is added. The client sends the real cause and z level, and the
+Graveyard displays a label for every cause listed above.
 
 The client maps accepted `dungeon trap` records to the display label
 **Dungeon trap**. The hotfix refreshes the service-worker asset cache so
@@ -14961,7 +14968,12 @@ Exact uploaded columns (apart from server-generated `id` and `created_at`):
 `permadeath`, `level`, `cumulated_xp` (`totalXpEarned`), `death_number`,
 `killer_name`, `killer_prefix`, `cause_of_death` (`enemy`, `poisonous_mushroom`,
 `freezing`, `drowning` (shown as Drown), `poison` (shown as Poisoned to death),
-`dungeon trap` (shown as Dungeon trap), or legacy/unknown `environment`),
+`dungeon trap` (shown as Dungeon trap), `dungeon_trap` (legacy alias),
+`dwarven crusher` (shown as Dwarven crusher), `poison gas` (shown as Poison
+gas), `blood_pact` (shown as Blood pact), `aftershock` (shown as Aftershock),
+`fireball` (shown as Fireball), `grim bargain` (shown as Unfulfilled bargain),
+`soul link` (shown as Soul link), `rupture` (shown as Rupture), `lava` (shown
+as Lava), `ashen curse` (shown as Ashen curse), or legacy/unknown `environment`),
 `max_hp`, `atk`, `def`, `spd`, `grace`, `gold`, `weapon`, `armor`, `shield`
 (base equipment names), `equipment` (JSONB equipped-item snapshots with
 base/name, actual ATK/DEF/SPD/GRACE, speed penalty, tier, modifiers, XP bonus,
