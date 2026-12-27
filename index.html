@@ -16015,17 +16015,27 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     deep:false, images:false, pending:false, budgetStarted:false, refillScheduled:false}
   // Slots live outside the visual objects so those stay plain serializable data.
   let surfaceBakeSlots = new WeakMap()
+  const surfaceBakeReuse = new Map()
+  function clearSurfaceBakeReuse() {
+    for (const canvas of surfaceBakeReuse.values()) canvas.width = canvas.height = 0
+    surfaceBakeReuse.clear()
+  }
 
   function surfaceBakeBudgetBytes() {
     return (IS_COARSE_POINTER ? 24 : 96) * 1024 * 1024
   }
 
-  function releaseSurfaceBakeChunk(chunk) {
+  function releaseSurfaceBakeChunk(chunk, preserveHill = false) {
     chunk.released = true
     for (const slot of chunk.slots) if (slot.canvas) {
       surfaceBake.bytes -= slot.bytes
-      slot.canvas.width = slot.canvas.height = 0
+      if (preserveHill && slot.reuseKey) {
+        const previous=surfaceBakeReuse.get(slot.reuseKey)
+        if (previous) previous.width = previous.height = 0
+        surfaceBakeReuse.set(slot.reuseKey, slot.canvas)
+      } else slot.canvas.width = slot.canvas.height = 0
       slot.canvas = null
+      slot.bytes = 0
     }
     chunk.slots.length = 0
   }
@@ -16035,6 +16045,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     surfaceBake.chunks.clear()
     surfaceBake.bytes = 0
     surfaceBakeSlots = new WeakMap()
+    clearSurfaceBakeReuse()
   }
 
   // Evict least-recently-drawn chunks, never one painted in the current frame.
@@ -16107,7 +16118,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         chunk.frame = bake.frame
         bake.chunks.set(key, chunk)
       } else {
-        releaseSurfaceBakeChunk(chunk)
+        releaseSurfaceBakeChunk(chunk, surfaceBake.active)
         chunk = null
       }
     }
@@ -16144,6 +16155,16 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (slot.chunk.released) return null
     const size = TILE_PX, night = worldIsNight()
     if (slot.canvas && slot.size === size && slot.night === night) return slot.canvas
+    const stamp = size+'|'+(night?1:0)
+    if (!slot.canvas && slot.reuseKeyStamp === stamp) {
+      const reused=surfaceBakeReuse.get(slot.reuseKey)
+      if (reused) {
+        surfaceBakeReuse.delete(slot.reuseKey)
+        slot.size=size
+        slot.night=night
+        if (adoptSurfaceBakeCanvas(slot,reused)) return reused
+      }
+    }
     if (surfaceBake.active) {
       const now = performance.now()
       if (!surfaceBake.budgetStarted) {
@@ -16155,7 +16176,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
           surfaceBake.pending = true
           return slot.canvas
         }
-        if (!fresh) {
+        if (!fresh || (fresh === 'soft' &&
+            now > surfaceBake.deadline + (IS_COARSE_POINTER ? 4 : 8))) {
           surfaceBake.pending = true
           slot.deferredFrame = surfaceBake.frame
           return null
@@ -16696,15 +16718,26 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     return canvas
   }
 
-  function surfaceGroundBlendCanvas(biomes, groundX = 0, groundY = 0, groupGround = null) {
-    const size=TILE_PX
+  function surfaceGroundBlendCacheKey(biomes, groundX = 0, groundY = 0, groupGround = null) {
     const masks = biomes.materialMasks || surfaceMaterialMasks(biomes,3)
     const mixedDry = surfaceDryMaterialMask(masks)
     const uneven = mixedDry || masks.some(mask => mask & (mask-1))
-    const key = [size,worldIsNight(),uneven ? groundX : 0,uneven ? groundY : 0,
+    return ['g',TILE_PX,worldIsNight(),uneven ? groundX : 0,uneven ? groundY : 0,
       ...biomes,...masks,mixedDry ? biomes.patchSignature?.() : null,
       groupGround ? [groupGround.grass,groupGround.sand,groupGround.factor,
         groupGround.dx,groupGround.dy].join(':') : ''].join('|')
+  }
+
+  function prepareSurfaceGroundBlendSlot(slot,biomes,groundX,groundY,groupGround) {
+    if (!slot) return
+    const stamp=TILE_PX+'|'+(worldIsNight()?1:0)
+    if (slot.reuseKeyStamp===stamp) return
+    slot.reuseKey=surfaceGroundBlendCacheKey(biomes,groundX,groundY,groupGround)
+    slot.reuseKeyStamp=stamp
+  }
+
+  function surfaceGroundBlendCanvas(biomes, groundX = 0, groundY = 0, groupGround = null) {
+    const key = surfaceGroundBlendCacheKey(biomes,groundX,groundY,groupGround)
     let canvas=getSurfaceBlend(surfaceGroundBlendCache, key)
     if (!canvas) {
       canvas=buildSurfaceGroundBlendCanvas(biomes,groundX,groundY,groupGround)
@@ -16717,14 +16750,16 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   // Baked surface cells skip the signature key and LRU lookup entirely.
   function bakedSurfaceGroundCanvas(biomes, groundX, groundY, groupGround = null) {
     const slot=surfaceBakeSlot(biomes)
+    prepareSurfaceGroundBlendSlot(slot,biomes,groundX,groundY,groupGround)
     return slot && bakedSurfaceCanvas(slot,
-      () => buildSurfaceGroundBlendCanvas(biomes,groundX,groundY,groupGround))
+      () => buildSurfaceGroundBlendCanvas(biomes,groundX,groundY,groupGround),'soft')
   }
 
   function drawSurfaceGroundBlend(px,py,biomes,groundX,groundY,groupGround = null) {
     const slot=surfaceBakeSlot(biomes)
+    prepareSurfaceGroundBlendSlot(slot,biomes,groundX,groundY,groupGround)
     const baked=slot && bakedSurfaceCanvas(slot,
-      () => buildSurfaceGroundBlendCanvas(biomes,groundX,groundY,groupGround))
+      () => buildSurfaceGroundBlendCanvas(biomes,groundX,groundY,groupGround),'soft')
     if (baked) {
       drawSurfaceBake(baked,px,py)
       return true
@@ -16850,11 +16885,25 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     return canvas
   }
 
+  function surfaceShoreBlendCacheKey(visual,biomes,iceEdge) {
+    const masks=biomes.materialMasks || []
+    return ['s',TILE_PX,worldIsNight(),visual.shoreX,visual.shoreY,visual.riverBank,iceEdge,
+      !!visual.enclosedBank,!!visual.poolBank,!!visual.waterBank,...biomes,...masks,
+      !iceEdge && surfaceDryMaterialMask(masks) ? biomes.patchSignature?.() : null].join(',')
+  }
+
   function drawSurfaceShoreBlend(px, py, visual, iceEdge = false) {
     const size = TILE_PX, biomes = iceEdge ? visual.iceEdge : visual.shoreBlend
     const slot = surfaceBakeSlot(biomes)
+    if (slot) {
+      const stamp=TILE_PX+'|'+(worldIsNight()?1:0)
+      if (slot.reuseKeyStamp!==stamp) {
+        slot.reuseKey=surfaceShoreBlendCacheKey(visual,biomes,iceEdge)
+        slot.reuseKeyStamp=stamp
+      }
+    }
     const baked = slot && bakedSurfaceCanvas(slot,
-      () => buildSurfaceShoreBlendCanvas(visual, biomes, iceEdge))
+      () => buildSurfaceShoreBlendCanvas(visual, biomes, iceEdge),'soft')
     if (baked) {
       drawSurfaceBake(baked,px,py)
       return true
@@ -16862,9 +16911,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (slot && slot.deferredFrame === surfaceBake.frame) return false
     const {shoreX, shoreY} = visual
     const masks = biomes.materialMasks || []
-    const key = [size, worldIsNight(), shoreX, shoreY, visual.riverBank, iceEdge,
-      !!visual.enclosedBank, !!visual.poolBank, !!visual.waterBank, ...biomes, ...masks,
-      !iceEdge && surfaceDryMaterialMask(masks) ? biomes.patchSignature?.() : null].join(',')
+    const key = surfaceShoreBlendCacheKey(visual,biomes,iceEdge)
     let canvas = getSurfaceBlend(surfaceShoreBlendCache, key)
     if (!canvas) {
       const ice = iceEdge && resolveVisualImage(RENDER_STYLE.terrainTiles.ice)
@@ -17392,22 +17439,33 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     ctx.drawImage(canvas,px,py-over,TILE_PX,TILE_PX+over)
   }
 
-  function drawSurfaceHillShade(px,py,shade) {
-    const slot=surfaceBakeSlot(shade)
-    const baked=slot && bakedSurfaceCanvas(slot,()=>buildSurfaceHillShadeCanvas(shade),true)
-    if (baked) {
-      drawHillOverlayCanvas(baked,px,py,shade)
-      return true
-    }
-    if (slot && slot.deferredFrame === surfaceBake.frame) return false
+  function hillShadeCacheKey(shade,night) {
     const parts=[]
     for (let i=0; i<shade.domes.length; i+=6) parts.push(
       Math.round((shade.domes[i]-shade.x)*1000),
       Math.round((shade.domes[i+1]-shade.y)*1000),
       Math.round(shade.domes[i+2]*1000),Math.round(shade.domes[i+3]*1000),
       Math.round(shade.domes[i+4]*1000),Math.round(shade.domes[i+5]*1000))
-    const key=[TILE_PX,worldIsNight()?1:0,shade.ground,WORLD_SEED,
+    return ['h',TILE_PX,night?1:0,shade.ground,WORLD_SEED,
       shade.x&7,shade.y&7,parts.join(',')].join('|')
+  }
+
+  function drawSurfaceHillShade(px,py,shade) {
+    const slot=surfaceBakeSlot(shade)
+    const night=worldIsNight(), stamp=TILE_PX+'|'+(night?1:0)
+    let key=slot && slot.reuseKeyStamp===stamp ? slot.reuseKey : null
+    if (!key) {
+      key=hillShadeCacheKey(shade,night)
+      if (slot) {
+        slot.reuseKey=key
+        slot.reuseKeyStamp=stamp
+      }
+    }
+    const baked=slot && bakedSurfaceCanvas(slot,()=>buildSurfaceHillShadeCanvas(shade),true)
+    if (baked) {
+      drawHillOverlayCanvas(baked,px,py,shade)
+      return true
+    }
     let canvas=getSurfaceBlend(surfaceHillShadeCache,key)
     if (!canvas) {
       canvas=buildSurfaceHillShadeCanvas(shade)
@@ -17439,6 +17497,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (!slot || slot.chunk.released) return
     const night=worldIsNight()
     if (slot.canvas && slot.size===TILE_PX && slot.night===night) return
+    const estimate=TILE_PX*(TILE_PX+hillExtrudeHeadroom())*4
+    if (surfaceBake.bytes+estimate > surfaceBakeBudgetBytes()*.8) return
     const canvas=buildSurfaceHillShadeCanvas(shade)
     if (!canvas) return
     slot.size=TILE_PX
@@ -17469,6 +17529,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     setTimeout(run,50)
   }
   function queueSurfaceHillPrefetch() {
+    if (IS_COARSE_POINTER) return
     const prefetch=surfaceHillPrefetch
     const night=worldIsNight()?1:0
     const signature=[TILE_PX,night,Math.floor(camX),Math.floor(camY),
@@ -19801,6 +19862,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     } finally {
       surfacePatchSignatureMemo = previousMemo
       Object.assign(surfaceBake, previousBake)
+      clearSurfaceBakeReuse()
     }
     if (!vision && !terrainCells && !browsingCamera() && currentZ === 0 && USE_TILE_IMAGES &&
         !gameCanvasLost && map.length && !worldGenerating) queueSurfaceHillPrefetch()
