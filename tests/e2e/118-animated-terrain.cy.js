@@ -522,6 +522,12 @@ describe('Animated terrain rendering', () => {
           const snowShade = terrainVisual('snow',7,7).hillShade
           const snowShadeArt = snowShade?.kind === 'snow' &&
             terrainVisual('hill',7,7).hillBlank === true
+          map[7][5] = 'grass'
+          const snowReliefSpill = terrainVisual('grass',5,7).hillShade?.kind === 'snow'
+          tileUnderlays[keyXY(7,7)] = 'grass'
+          const snowyGrassHill = overlayBaseTileKey('hill',7,7) === 'snow' &&
+            terrainVisual('hill',7,7).baseTileKey === 'snow'
+          delete tileUnderlays[keyXY(7,7)]
           map[7][7] = 'boulder'
           const snowyBoulder = terrainVisual('boulder',7,7).image === hills.boulderSnow.singleImage
           const boulderAssets = ['leftImage','middleImage','rightImage']
@@ -560,7 +566,7 @@ describe('Animated terrain rendering', () => {
           return {hillBlank:hill.hillBlank===true,hillShade:!!hillShade,
             neighbourShade:!!neighbourShade,farNoShade:!farShade,shadeAlpha,extrusionTaller,
             continuousSeam,hillLiftsActors,towerBasesPreserved,groundUnderObject,
-            snowShadeArt,mountain,ascii,
+            snowShadeArt,snowReliefSpill,snowyGrassHill,mountain,ascii,
             adjacentRawLevel,adjacentGrassStaysLow,northClip,swampHillNeverSwampArt,sandRockBase,
             waterAttenuatesRelief,
             snowyBoulder,boulderAssets,snowyMountain,towerSame,ordinaryMountain,
@@ -575,7 +581,7 @@ describe('Animated terrain rendering', () => {
       for (const key of ['hillBlank','hillShade','neighbourShade','farNoShade','shadeAlpha',
         'extrusionTaller','continuousSeam','hillLiftsActors','towerBasesPreserved','groundUnderObject','snowShadeArt',
         'adjacentGrassStaysLow','northClip','swampHillNeverSwampArt','sandRockBase','mountain','ascii','snowyBoulder','boulderAssets','snowyMountain','towerSame',
-        'ordinaryMountain','inferredSnowMountain','waterAttenuatesRelief'])
+        'ordinaryMountain','inferredSnowMountain','waterAttenuatesRelief','snowyGrassHill','snowReliefSpill'])
         expect(result[key],key).to.equal(true)
       expect(result.adjacentRawLevel).to.be.greaterThan(0)
     })

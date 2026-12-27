@@ -1012,11 +1012,12 @@ source signature instead of rebuilt, so mining a rock does not repaint the whole
 view. New hill relief, shore and ground-blend canvases build immediately in the
 same frame when walking reveals them. After a terrain edit invalidates chunks,
 at most eight changed layers (three on touch) rebuild in that frame; the rest
-finish in later idle renders. Only old-size zoom bakes wait: they are drawn
-scaled until rebuilt within the per-frame budget (8 ms desktop, 4 ms on touch).
-Idle refills run through requestIdleCallback only when no movement or animation
-is active. A day/night flip rebuilds every visible bake in the same frame, so the
-whole view changes palette at once.
+finish in later idle renders, without limiting new tiles revealed by walking.
+Only old-size zoom bakes wait: they are drawn scaled until rebuilt within the
+per-frame budget (8 ms desktop, 4 ms on touch). Idle refills run through
+requestIdleCallback only when no movement or animation is active. A day/night
+flip rebuilds every visible bake in the same frame, so the whole view changes
+palette at once.
 The bake store is limited to 24 MB (touch) or 96 MB and 256 chunks, evicting
 least-recently-drawn chunks. `releaseRasterCaches` discards it on canvas loss or
 restore. Explicit tile-art base underlays, such as marble under tower stairs and
@@ -13734,10 +13735,12 @@ or snow beneath them, and that same visible ground selection determines their
 artwork. Boulders prefer snow underlays; recorded sand stays sand; otherwise
 swamp ground is used when bordering it, and a connected boulder group keeps
 that swamp ground through its interior. Hills never use swamp artwork: their
-base and relief use snow when snow is recorded or adjacent, recorded sand when
-the ground was sand, otherwise grass. Mountains likewise use the existing
-ground selection so a mountain rendered over snow appears snow-covered even if
-its stored terrain is `mountain`.
+base and relief use snow when snow is recorded or the connected hill cluster
+touches snow, recorded sand when the ground was sand, otherwise grass.
+Hill relief follows the hill cluster's material where it spills onto a
+neighbouring tile, so snowy relief never leaves a grass-coloured fringe.
+Mountains likewise use the existing ground selection so a mountain rendered over
+snow appears snow-covered even if its stored terrain is `mountain`.
 These artwork choices do not change terrain IDs, collision, FOV or ASCII
 glyphs, nor any saved world data. The surface and tower views use the same
 selection at the same X/Y coordinates. On enclosed upper floors (`z:+1` through

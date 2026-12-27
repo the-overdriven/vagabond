@@ -15804,10 +15804,58 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     return false
   }
 
+  function surfaceSnowRockAt(x, y, terrain) {
+    const saved=tileUnderlays[keyXY(x,y)]
+    if (['snow','taiga','snowmountain'].includes(saved)) return true
+    for (let dy=-1;dy<=1;dy++) for (let dx=-1;dx<=1;dx++) {
+      if ((dx || dy) && ['snow','taiga','snowmountain'].includes(terrain?.[y+dy]?.[x+dx]))
+        return true
+    }
+    return false
+  }
+
+  function surfaceSnowRockConnectedAt(x, y, terrain = surfaceMap) {
+    const startCell=terrain===surfaceMap ? surfaceBakeCell(x,y) : null
+    if (startCell?.snowRock !== undefined) return startCell.snowRock
+    if (surfaceSnowRockAt(x,y,terrain)) {
+      if (startCell) startCell.snowRock=true
+      return true
+    }
+    if (!['hill','boulder'].includes(terrain?.[y]?.[x])) return false
+    const queue=[[x,y]], seen=new Set([keyXY(x,y)])
+    const visitedCells=startCell ? [startCell] : []
+    for (let i=0;i<queue.length;i++) {
+      const [px,py]=queue[i]
+      for (const [dx,dy] of DIRS8) {
+        const nx=px+dx, ny=py+dy, key=keyXY(nx,ny)
+        if (seen.has(key) || !['hill','boulder'].includes(terrain?.[ny]?.[nx])) continue
+        const cell=terrain===surfaceMap ? surfaceBakeCell(nx,ny) : null
+        if (cell?.snowRock === true) {
+          for (const visited of visitedCells) visited.snowRock=true
+          if (startCell) startCell.snowRock=true
+          return true
+        }
+        if (cell?.snowRock === false) { seen.add(key); continue }
+        if (surfaceSnowRockAt(nx,ny,terrain)) {
+          if (cell) cell.snowRock=true
+          for (const visited of visitedCells) visited.snowRock=true
+          if (startCell) startCell.snowRock=true
+          return true
+        }
+        seen.add(key)
+        queue.push([nx,ny])
+        if (cell) visitedCells.push(cell)
+      }
+    }
+    for (const visited of visitedCells) visited.snowRock=false
+    return false
+  }
+
   function computeSurfaceRockGroundAt(x, y, terrain = map) {
     const saved = tileUnderlays[keyXY(x,y)]
     const hill = terrain?.[y]?.[x] === 'hill'
     if (['snow','taiga','snowmountain'].includes(saved)) return 'snow'
+    if (hill && terrain === surfaceMap && surfaceSnowRockConnectedAt(x,y,terrain)) return 'snow'
     if (!hill && (saved === 'swamp' || (terrain === surfaceMap &&
         surfaceSwampRockConnectedAt(x,y,terrain)))) return 'swamp'
     if (saved === 'sand') return 'sand'
@@ -16015,7 +16063,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   const surfaceBake = {chunks:new Map(), bytes:0, frame:0, active:false,
     deadline:Infinity, surface:null, underlays:null, seed:null, styles:null,
     deep:false, images:false, pending:false, budgetStarted:false, refillScheduled:false,
-    invalidated:false, invalidatedBuilds:0}
+    invalidated:false, invalidatedBuilds:0, invalidationFrame:-1}
   // Slots live outside the visual objects so those stay plain serializable data.
   let surfaceBakeSlots = new WeakMap()
   const surfaceBakeReuse = new Map()
@@ -16122,7 +16170,10 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         bake.chunks.set(key, chunk)
       } else {
         releaseSurfaceBakeChunk(chunk, surfaceBake.active)
-        if (bake.active) bake.invalidated = true
+        if (bake.active) {
+          bake.invalidated = true
+          bake.invalidationFrame = bake.frame
+        }
         chunk = null
       }
     }
@@ -16169,11 +16220,13 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         if (adoptSurfaceBakeCanvas(slot,reused)) return reused
       }
     }
-    if (!slot.canvas && surfaceBake.active && surfaceBake.invalidated) {
+    if (!slot.canvas && surfaceBake.active && surfaceBake.invalidated &&
+        (surfaceBake.invalidationFrame === surfaceBake.frame || slot.rebuildDeferred)) {
       const limit = IS_COARSE_POINTER ? 3 : 8
       if (surfaceBake.invalidatedBuilds >= limit) {
         surfaceBake.pending = true
         slot.deferredFrame = surfaceBake.frame
+        slot.rebuildDeferred = true
         return null
       }
       surfaceBake.invalidatedBuilds++
@@ -16195,7 +16248,9 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (!canvas) return slot.canvas
     slot.size = size
     slot.night = night
-    return adoptSurfaceBakeCanvas(slot, canvas) ? canvas : null
+    const adopted = adoptSurfaceBakeCanvas(slot, canvas)
+    if (adopted) slot.rebuildDeferred = false
+    return adopted ? canvas : null
   }
 
   function drawSurfaceBake(canvas, px, py) {
@@ -17199,11 +17254,13 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const tiles=[]
     let count=0, sx=0, sy=0
     const spots=[]
+    const hillSpots=[]
     for (let iy=by*B; iy<by*B+B; iy++) for (let ix=bx*B; ix<bx*B+B; ix++) {
       const tile=terrain[iy]?.[ix]
       tiles.push(tile)
       if (tile === 'hill') {
         count++; sx+=ix+.5; sy+=iy+.5; spots.push(ix+.5,iy+.5)
+        hillSpots.push(ix,iy)
       }
     }
     const domes=[]
@@ -17219,6 +17276,15 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       ry+=.20*worldDecorationRoll(bx,by,19)
       domes.push(cx,cy,rx,ry,1,0)
     }
+    if (domes.length) {
+      let ground=0
+      for (let i=0;i<hillSpots.length;i+=2) {
+        const g=surfaceHillGround[overlayBaseTileKey('hill',hillSpots[i],hillSpots[i+1],terrain)]
+        if (g===2) { ground=2; break }
+        if (g===1) ground=1
+      }
+      domes.ground=ground
+    }
     blocks.set(key,{seed:WORLD_SEED,tiles,domes})
     return domes
   }
@@ -17231,8 +17297,17 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     for (let by=blockY-1; by<=blockY+1; by++) for (let bx=blockX-1; bx<=blockX+1; bx++) {
       const block=surfaceHillBlockDomes(bx,by,terrain)
       for (let i=0; i<block.length; i++) domes.push(block[i])
+      if (block.length) {
+        if (block.ground===2) domes.ground=2
+        else if (block.ground===1 && domes.ground!==2) domes.ground=1
+      }
     }
-    return domes.length ? {x,y,kind:tileKey,ground:surfaceHillGround[tileKey],domes} : null
+    let ground=surfaceHillGround[tileKey]
+    if (ground!==2) {
+      if (domes.ground===2) ground=2
+      else if (domes.ground===1) ground=1
+    }
+    return domes.length ? {x,y,kind:surfaceMaterials[ground],ground,domes} : null
   }
 
   const HILL_COAST_FADE = 1.6
@@ -19880,6 +19955,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       Object.assign(surfaceBake, previousBake)
       clearSurfaceBakeReuse()
     }
+    if (!surfaceBake.pending) surfaceBake.invalidated = false
     if (!vision && !terrainCells && !browsingCamera() && currentZ === 0 && USE_TILE_IMAGES &&
         !gameCanvasLost && map.length && !worldGenerating) queueSurfaceHillPrefetch()
     const idleForBakes = !surfaceBakeMotionBusy()
