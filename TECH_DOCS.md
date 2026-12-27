@@ -2397,7 +2397,9 @@ platforms. Every staircase, Dwarven key source (including key-bearing searchable
 remains) and lift endpoint retains a route avoiding all triggers; keys reachable
 before unlocking also retain their original accessibility. Optional loot and
 non-key searchable/decorative remains are not mandatory safe-route targets and
-may sit beyond a trap. Trap triggers are separated by more than three tiles.
+may sit beyond a trap, but ground objects must never occupy a trigger tile.
+Dwarven Ruins room props and Prison-cell remains use the same trigger exclusion
+as ordinary loot placement. Trap triggers are separated by more than three tiles.
 Existing monsters cannot start within two tiles of either a trigger or emitter.
 Summoning uses the same `DungeonTraps.safeSpawn` predicate, as does Ruins
 encounter placement. Triggers and emitters also keep that clearance from

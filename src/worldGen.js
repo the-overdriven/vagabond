@@ -8117,6 +8117,8 @@ function spawnDwarvenRuinsRoomProps(level, z) {
   const rooms = (level.rooms || []).filter(room => !room.stairRoom)
   const hall = rooms.find(room => room.landmark === 'throneHall') || null
   const occupied = new Set(groundItems.filter(g => (g.level ?? 0) === z).map(g => keyXY(g.x, g.y)))
+  const trapTriggerKeys = new Set((level.traps || []).map(trap =>
+    keyXY(trap.trigger.x, trap.trigger.y)))
   const slotKeys = new Set(rooms.flatMap(room => Object.values(room.tacticalSlots || {}).flat().map(p => keyXY(p.x, p.y))))
   // Keep authored shooter lanes clear of decorative ground props as well as
   // terrain. Ground items stop projectiles, so occupying an intermediate lane
@@ -8145,6 +8147,7 @@ function spawnDwarvenRuinsRoomProps(level, z) {
   const doorBuffer=dwarvenDoorwayBuffer(level)
   const roomSpots = (room, outsideCells = false) => dwarvenRoomInterior(room).filter(p =>
     level.map[p.y]?.[p.x] === 'marble' && !occupied.has(keyXY(p.x, p.y)) &&
+    !trapTriggerKeys.has(keyXY(p.x, p.y)) &&
     !doorBuffer.has(keyXY(p.x,p.y)) &&
     (!room.landmark || (outsideCells && (() => {
       const forward = [[0,-1],[1,0],[0,1],[-1,0]][room.facing]
@@ -8182,6 +8185,7 @@ function spawnDwarvenRuinsRoomProps(level, z) {
     let spots = roomSpots(room).filter(inside)
     if (!spots.length) spots = dwarvenPrisonCellPoints(room).filter(p =>
       level.map[p.y]?.[p.x] === 'marble' && !occupied.has(keyXY(p.x, p.y)) &&
+      !trapTriggerKeys.has(keyXY(p.x, p.y)) &&
       !doorBuffer.has(keyXY(p.x,p.y)))
     if (!spots.length) continue
     const spot = pick(spots)
