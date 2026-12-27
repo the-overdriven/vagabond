@@ -183,6 +183,8 @@ describe('Animated terrain rendering', () => {
       const result = win.eval(`(() => {
         const originalMap = map, originalSurfaceMap = surfaceMap, originalUnderlays = tileUnderlays, originalZ = currentZ
         const ground = RENDER_STYLE.terrainTiles
+        const surfaceWaterCadenceMatches = ground.river.frameDuration === ground.water.frameDuration &&
+          ground.frozenriver.frameDuration === ground.water.frameDuration
         const x = 4, y = 4
         const cell = (dx, dy, tile) => {map[y + dy][x + dx] = tile}
         const reset = (tile, fill = tile) => {
@@ -280,10 +282,47 @@ describe('Animated terrain rendering', () => {
           cell(-1,0,'crackingice')
           if (!terrainVisual('water',x,y).iceEdge?.[3])
             throw new Error('cracking lake ice extends into the adjacent water texture')
+          reset('ice')
+          cell(0,-1,'grass')
+          const lakeIceKeepsOldEdges = !terrainVisual('ice',x,y).waterBank
+          reset('swamp')
+          cell(0,0,'swamppool')
+          const swampPoolKeepsOldEdges = !terrainVisual('swamppool',x,y).waterBank
+          reset('river')
+          cell(0,-1,'grass')
+          const riverKeepsOldEdges = !terrainVisual('river',x,y).waterBank
+          reset('frozenriver')
+          cell(0,-1,'snow')
+          const frozenRiverKeepsOldEdges = !terrainVisual('frozenriver',x,y).waterBank
           reset('water')
           cell(0,-1,'grass'); cell(-1,-1,'snow')
           const sharedShoreBiomes = mixedShore.shoreBlend[4] === null &&
             mixedShore.shoreBlend[0] === 'snow' && mixedShore.shoreBlend[1] === 'grass'
+          reset('water')
+          cell(0,-1,'grass')
+          const grassyShore = terrainVisual('water',x,y)
+          const shoreBankFixture = !!grassyShore.waterBank
+          const bankPlain = buildSurfaceShoreBlendCanvas(
+            {...grassyShore,waterBank:false},grassyShore.shoreBlend,false)
+          const bankStyled = buildSurfaceShoreBlendCanvas(
+            grassyShore,grassyShore.shoreBlend,false)
+          const plainPixels = bankPlain.getContext('2d').getImageData(0,0,TILE_PX,TILE_PX).data
+          const styledPixels = bankStyled.getContext('2d').getImageData(0,0,TILE_PX,TILE_PX).data
+          let bankChanged = 0, newWaterPixels = 0
+          for (let i=0; i<styledPixels.length; i+=4) {
+            if (plainPixels[i+3] > 0 &&
+                (Math.abs(styledPixels[i]-plainPixels[i]) > 6 ||
+                 Math.abs(styledPixels[i+1]-plainPixels[i+1]) > 6 ||
+                 Math.abs(styledPixels[i+2]-plainPixels[i+2]) > 6)) bankChanged++
+            else if (plainPixels[i+3] === 0 && styledPixels[i+3] > 0) newWaterPixels++
+          }
+          const shoreBankArt = bankChanged > 0 && newWaterPixels === 0
+          reset('lava')
+          cell(0,-1,'grass')
+          const lavaBanksUntouched = !terrainVisual('lava',x,y).waterBank &&
+            !terrainVisual('grass',x,y-1).waterBank
+          reset('water')
+          cell(0,-1,'grass'); cell(-1,-1,'snow')
           const oldPixels = ctx.getImageData(0,0,TILE_PX,TILE_PX)
           let noWhiteCornerPatch
           try {
@@ -343,7 +382,9 @@ describe('Animated terrain rendering', () => {
           return {sandBasePreserved,sandBlend,snowBasePreserved,snowBlend,riverBasePreserved,riverDiagonalArms,riverGround,
             riverHasNoTransparentMain,cornerUsesOneRotatedSprite,undergroundNoShore,caveShore,
             mixedJoin,lakeJoin,frozenJoin,ordinaryCorner,landBridge,landBridgePixels,frozenGround,opaqueGround,sharedShoreBiomes,noWhiteCornerPatch,
-            frozenZigzag,frozenChannelPainted}
+            shoreBankFixture,shoreBankArt,lavaBanksUntouched,lakeIceKeepsOldEdges,
+            swampPoolKeepsOldEdges,riverKeepsOldEdges,frozenRiverKeepsOldEdges,
+            surfaceWaterCadenceMatches,frozenZigzag,frozenChannelPainted}
         } finally {
           map = originalMap
           surfaceMap = originalSurfaceMap
@@ -372,36 +413,61 @@ describe('Animated terrain rendering', () => {
       expect(result.opaqueGround).to.equal(true)
       expect(result.sharedShoreBiomes).to.equal(true)
       expect(result.noWhiteCornerPatch).to.equal(true)
+      expect(result.shoreBankFixture).to.equal(true)
+      expect(result.shoreBankArt).to.equal(true)
+      expect(result.lavaBanksUntouched).to.equal(true)
+      expect(result.lakeIceKeepsOldEdges).to.equal(true)
+      expect(result.swampPoolKeepsOldEdges).to.equal(true)
+      expect(result.riverKeepsOldEdges).to.equal(true)
+      expect(result.frozenRiverKeepsOldEdges).to.equal(true)
+      expect(result.surfaceWaterCadenceMatches).to.equal(true)
       expect(result.frozenZigzag).to.equal(true)
       expect(result.frozenChannelPainted).to.equal(true)
     })
   })
 
-  it('matches hill, boulder and mountain artwork to the snow beneath it at every surface elevation', () => {
+  it('draws extruded surface hills and keeps snow rock artwork', () => {
     cy.window().then(win => {
       const result = win.eval(`(() => {
         const previous = {map, surfaceMap, tileUnderlays, currentZ, USE_TILE_IMAGES}
         try {
           currentZ = 0; USE_TILE_IMAGES = true; tileUnderlays = {}
-          map = Array.from({length:7}, () => Array(7).fill('snow'))
-          surfaceMap = map
           const hills = RENDER_STYLE.terrainTiles
-          for (const x of [2,3,4]) map[3][x] = 'hill'
-          tileUnderlays[keyXY(2,3)] = 'grass'
-          tileUnderlays[keyXY(3,3)] = 'snow'
-          tileUnderlays[keyXY(4,3)] = 'snow'
-          const row = [2,3,4].map(x => terrainVisual('hill',x,3).image)
-          const bases = [2,3,4].map(x => overlayBaseTileKey('hill',x,3))
-          map[3][2] = map[3][4] = 'snow'
-          const single = terrainVisual('hill',3,3).image === hills.hillSnow.singleImage
-          map[3][3] = 'boulder'
-          const snowyBoulder = terrainVisual('boulder',3,3).image === hills.boulderSnow.singleImage
+          map = Array.from({length:15}, () => Array(15).fill('grass'))
+          surfaceMap = map
+          for (const x of [6,7,8]) map[7][x] = map[8][x] = 'hill'
+          const hill = terrainVisual('hill',7,7)
+          const hillShade = terrainVisual('grass',7,7).hillShade
+          const neighbourShade = terrainVisual('grass',8,7).hillShade
+          const farShade = terrainVisual('grass',0,0).hillShade
+          const shadeCanvas = buildSurfaceHillShadeCanvas(neighbourShade)
+          const shadePixels = shadeCanvas.getContext('2d')
+            .getImageData(0,0,shadeCanvas.width,shadeCanvas.height).data
+          let shadeAlpha = false
+          for (let i=3; i<shadePixels.length; i+=4) if (shadePixels[i]) { shadeAlpha = true; break }
+          const extrusionTaller = shadeCanvas.height === TILE_PX + hillExtrudeHeadroom()
+          const seamA = sampleSurfaceHill(hillShade,7,7.5).level
+          const seamB = sampleSurfaceHill(neighbourShade,7,7.5).level
+          const continuousSeam = !!hillShade && !!neighbourShade &&
+            Math.abs(seamA-seamB) < 1e-9
+          const hillLiftsActors = surfaceHillLiftAt(7.5,7.5) > 0
+          map[6][7] = 'mountain'
+          map[7][7] = 'boulder'
+          const groundUnderObject = !!terrainVisual('grass',7,7).hillShade
+          map[6][7] = 'grass'
+          map[7][7] = 'hill'
+          map = Array.from({length:15}, () => Array(15).fill('snow'))
+          surfaceMap = map
+          for (const x of [6,7,8]) map[7][x] = 'hill'
+          const snowShade = terrainVisual('snow',7,7).hillShade
+          const snowShadeArt = snowShade?.kind === 'snow' &&
+            terrainVisual('hill',7,7).hillBlank === true
+          map[7][7] = 'boulder'
+          const snowyBoulder = terrainVisual('boulder',7,7).image === hills.boulderSnow.singleImage
           const boulderAssets = ['leftImage','middleImage','rightImage']
             .every(key => preloadedImages.has(hills.boulderSnow[key]))
-          const assetsLoaded = ['singleImage','leftImage','middleImage','rightImage']
-            .every(key => preloadedImages.has(hills.hillSnow[key]))
-          map[3][3] = 'snowmountain'
-          const mountain = terrainVisual('snowmountain',3,3).image === hills.snowmountain.singleImage
+          map[7][7] = 'snowmountain'
+          const mountain = terrainVisual('snowmountain',7,7).image === hills.snowmountain.singleImage
           // Ordinary mountains with snow visible under them should share the
           // snowmountain artwork, without changing their stored terrain ID.
           map = Array.from({length:7}, () => Array(7).fill('grass'))
@@ -431,20 +497,23 @@ describe('Animated terrain rendering', () => {
           const mountainRow = [2,3,4].map(x => terrainVisual('mountain',x,3).image)
           USE_TILE_IMAGES = false
           const ascii = overlayBaseTileKey('hill',3,3) === null && TILE.mountain.ch === '▲'
-          return {row,bases,single,assetsLoaded,mountain,ascii,snowyBoulder,boulderAssets,
-            snowyMountain,towerSame,ordinaryMountain,inferredSnowMountain,mountainRow}
+          return {hillBlank:hill.hillBlank===true,hillShade:!!hillShade,
+            neighbourShade:!!neighbourShade,farNoShade:!farShade,shadeAlpha,extrusionTaller,
+            continuousSeam,hillLiftsActors,groundUnderObject,snowShadeArt,mountain,ascii,
+            snowyBoulder,boulderAssets,snowyMountain,towerSame,ordinaryMountain,
+            inferredSnowMountain,mountainRow}
         } finally {
           map = previous.map; surfaceMap = previous.surfaceMap; tileUnderlays = previous.tileUnderlays
           currentZ = previous.currentZ; USE_TILE_IMAGES = previous.USE_TILE_IMAGES
         }
       })()`)
-      expect(result.row).to.deep.equal(['img/tiles/hill-left.png',
-        'img/tiles/hill-snow-middle.png','img/tiles/hill-snow-right.png'])
-      expect(result.bases).to.deep.equal(['grass','snow','snow'])
       expect(result.mountainRow).to.deep.equal(['img/tiles/mountain-left-tall.png',
         'img/tiles/snow-mountain-middle.png','img/tiles/snow-mountain-right.png'])
-      for (const key of ['single','assetsLoaded','mountain','ascii','snowyBoulder','boulderAssets',
-        'snowyMountain','towerSame','ordinaryMountain','inferredSnowMountain']) expect(result[key],key).to.equal(true)
+      for (const key of ['hillBlank','hillShade','neighbourShade','farNoShade','shadeAlpha',
+        'extrusionTaller','continuousSeam','hillLiftsActors','groundUnderObject','snowShadeArt',
+        'mountain','ascii','snowyBoulder','boulderAssets','snowyMountain','towerSame',
+        'ordinaryMountain','inferredSnowMountain'])
+        expect(result[key],key).to.equal(true)
     })
   })
 

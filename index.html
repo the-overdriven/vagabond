@@ -16124,6 +16124,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     terrainReadbackCanvas = null
     clearSurfaceBlendCache(surfaceGroundBlendCache)
     clearSurfaceBlendCache(surfaceShoreBlendCache)
+    clearSurfaceBlendCache(surfaceHillShadeCache)
     clearSurfaceBake()
   }
 
@@ -16654,11 +16655,14 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   const surfaceShoreBlendCache=new Map()
+  const surfaceHillShadeCache=new Map()
 
   // Sample one continuous bank contour in world coordinates. The threshold
   // varies below tile scale while neighboring tiles share the same field.
-  function shorelineAlpha(biomes, x, y, u, v, size, riverBank = false,
+  // Positive coverage is dry land; negative coverage is open water/lava.
+  function shorelineCoverage(biomes, x, y, u, v, riverBank = false,
       enclosed = false, poolBank = false) {
+    const worldX = x + u, worldY = y + v
     if (riverBank) {
       // Taper displacement to zero at tile boundaries so river mouths meet lakes.
       const weight = Math.sin(Math.PI*u)**2 * Math.sin(Math.PI*v)**2
@@ -16684,6 +16688,12 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         (threshold - 0.185) * 0.5
       coverage = Math.min(coverage, Math.hypot(u - 0.5, v - 0.5) - radius)
     }
+    return {coverage, worldX, worldY}
+  }
+
+  function shorelineAlpha(biomes, x, y, u, v, size, riverBank = false,
+      enclosed = false, poolBank = false) {
+    const {coverage} = shorelineCoverage(biomes,x,y,u,v,riverBank,enclosed,poolBank)
     return Math.max(0, Math.min(1, coverage * size + 0.5))
   }
 
@@ -16693,6 +16703,43 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       data[(y*size+x)*4+3] *= shorelineAlpha(biomes,shoreX,shoreY,
         (x+0.5)/size,(y+0.5)/size,size,visual.riverBank,visual.enclosedBank,
         visual.poolBank)
+    }
+  }
+
+  // Dry ground beside water gets a narrow muddy/wet bank. The colours stay tied
+  // to the surrounding material, while the shared world-space contour keeps the
+  // strip continuous across tile seams.
+  const surfaceShoreBankColors = [
+    {r:106, g:80, b:45, light:56},   // grass -> mud
+    {r:140, g:110, b:70, light:156}, // sand -> wet sand
+    {r:143, g:140, b:130, light:234},// snow -> packed, wet snow
+    {r:64, g:53, b:38, light:43}     // swamp -> peat
+  ]
+  function applySurfaceShoreBank(data, visual, biomes) {
+    const size = TILE_PX, {shoreX, shoreY} = visual
+    const night = worldIsNight(), enclosed = !!visual.enclosedBank
+    const pool = !!visual.poolBank, sample = dryGroundSampler(biomes,shoreX,shoreY)
+    for (let y=0; y<size; y++) for (let x=0; x<size; x++) {
+      const u=(x+0.5)/size, v=(y+0.5)/size, i=(y*size+x)*4
+      const point=shorelineCoverage(biomes,shoreX,shoreY,u,v,
+        visual.riverBank,enclosed,pool)
+      const depth=point.coverage*size, wx=point.worldX, wy=point.worldY
+      if (depth <= 0) continue
+      const broad=surfaceSplatNoise(wx+0.37,wy+0.61,2,true)
+      const fine=surfaceSplatNoise(wx-0.23,wy+0.17,8,true)
+      const bank=size*(enclosed ? 0.048+0.018*broad : 0.086+0.044*broad+0.018*fine)
+      if (depth > bank+1) continue
+      const strength=Math.max(0,Math.min(1,bank-depth+1))*.9
+      const material=sample(u,v).material
+      if (material<0) continue
+      const palette=surfaceShoreBankColors[material]
+      const lum=.3*data[i]+.59*data[i+1]+.11*data[i+2]
+      const light=Math.max(.68,Math.min(1.34,lum/palette.light))
+      const tone=(.88+.24*fine)*(night ? .79 : 1)
+      const r=palette.r*light*tone, g=palette.g*light*tone, b=palette.b*light*tone
+      data[i]   = Math.round(data[i]  *(1-strength)+r*strength)
+      data[i+1] = Math.round(data[i+1]*(1-strength)+g*strength)
+      data[i+2] = Math.round(data[i+2]*(1-strength)+b*strength)
     }
   }
 
@@ -16716,6 +16763,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (groundPixels) pixels.data.set(groundPixels)
     else paintSurfaceGroundBlend(pixels.data,biomes,visual.shoreX,visual.shoreY,textures)
     applyShorelineAlpha(pixels.data, visual, biomes)
+    if (!iceEdge && visual.waterBank) applySurfaceShoreBank(pixels.data, visual, biomes)
     cctx.putImageData(pixels,0,0)
     return canvas
   }
@@ -16732,7 +16780,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const {shoreX, shoreY} = visual
     const masks = biomes.materialMasks || []
     const key = [size, worldIsNight(), shoreX, shoreY, visual.riverBank, iceEdge,
-      !!visual.enclosedBank, !!visual.poolBank, ...biomes, ...masks,
+      !!visual.enclosedBank, !!visual.poolBank, !!visual.waterBank, ...biomes, ...masks,
       !iceEdge && surfaceDryMaterialMask(masks) ? biomes.patchSignature?.() : null].join(',')
     let canvas = getSurfaceBlend(surfaceShoreBlendCache, key)
     if (!canvas) {
@@ -16748,6 +16796,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       const pixels = cctx.createImageData(size,size)
       pixels.data.set(groundPixels)
       applyShorelineAlpha(pixels.data, visual, biomes)
+      if (!iceEdge && visual.waterBank) applySurfaceShoreBank(pixels.data, visual, biomes)
       cctx.putImageData(pixels,0,0)
       if (ground?.patchCacheable !== false)
         rememberSurfaceBlend(surfaceShoreBlendCache, key, canvas)
@@ -16901,6 +16950,19 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     return true
   }
 
+  // Lava keeps its existing scorched banks. Only water-backed shore blends get
+  // the wet bank and foam treatment; a mixed water/lava seam stays untouched.
+  function surfaceShoreHasWaterBank(x, y, terrain) {
+    if (isLakeIce(terrain?.[y]?.[x])) return false
+    let water = false, lava = false
+    for (let dy=-1; dy<=1; dy++) for (let dx=-1; dx<=1; dx++) {
+      const tile = terrain?.[y+dy]?.[x+dx]
+      if (tile === 'lava') lava = true
+      else if (surfaceWaterTile(tile) || tile === 'swamppool') water = true
+    }
+    return water && !lava
+  }
+
   // The source terrain is explicit: when looking out from Tower floors, use
   // the real surface grid instead of the playable tower map at the same x/y.
   function surfaceWaterVisual(tileKey, x, y, terrain = map) {
@@ -16926,6 +16988,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       enclosedBank: shoreBlend && [1, 3, 5, 7].every(i => shoreBlend[i]) &&
         (tileKey !== 'swamppool' || [0, 2, 6, 8].every(i => shoreBlend[i])),
       poolBank: tileKey === 'swamppool',
+      waterBank: tileKey !== 'swamppool' && tileKey !== 'river' &&
+        tileKey !== 'frozenriver' && surfaceShoreHasWaterBank(x, y, terrain),
       riverX:x, riverY:y, riverBank: tileKey === 'river' || tileKey === 'frozenriver',
       shoreX: x % 8, shoreY: y % 8,
       diagonalRiverJoinArms: riverArms
@@ -16962,9 +17026,168 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     }
   }
 
+  // Surface hills use a column extrusion for a three-quarter view. Hill cells
+  // seed irregular domes in a continuous world-space height field; each source
+  // pixel stretches upward by its local height. Tiles render back-to-front, so
+  // later rows cover earlier columns. The field uses no gameplay RNG.
+  const HILL_EXTRUDE_HEIGHT = .72
+  const HILL_EXTRUDE_BRIGHTNESS = .44
+  const HILL_EXTRUDE_SIDE = .09
+  const HILL_EXTRUDE_BLADE_CHANCE = .38
+  const HILL_EXTRUDE_PAD = 4
+  const HILL_SHADE_BLOCK = 3
+  const surfaceHillGround = {grass:0,sand:1,snow:2,swamp:3}
+  function hillExtrudeHeadroom() {
+    return Math.ceil(TILE_PX*HILL_EXTRUDE_HEIGHT)+HILL_EXTRUDE_PAD
+  }
+
+  function surfaceHillShade(tileKey,x,y,terrain) {
+    if (terrain !== surfaceMap || surfaceHillGround[tileKey] === undefined) return null
+    const B = HILL_SHADE_BLOCK
+    const blockX = Math.floor(x/B), blockY = Math.floor(y/B)
+    const domes = []
+    for (let by=blockY-1; by<=blockY+1; by++) for (let bx=blockX-1; bx<=blockX+1; bx++) {
+      let count=0, sx=0, sy=0
+      const spots=[]
+      for (let iy=by*B; iy<by*B+B; iy++) for (let ix=bx*B; ix<bx*B+B; ix++)
+        if (terrain[iy]?.[ix] === 'hill') {
+          count++; sx+=ix+.5; sy+=iy+.5; spots.push(ix+.5,iy+.5)
+        }
+      if (!count) continue
+      const cx=sx/count+(worldDecorationRoll(bx,by,5)-.5)*.3
+      const cy=sy/count+(worldDecorationRoll(bx,by,9)-.5)*.3
+      let rx=.75, ry=.75
+      for (let i=0; i<spots.length; i+=2) {
+        rx=Math.max(rx,Math.abs(spots[i]-cx)+.75)
+        ry=Math.max(ry,Math.abs(spots[i+1]-cy)+.75)
+      }
+      rx+=.22*worldDecorationRoll(bx,by,17)
+      ry+=.20*worldDecorationRoll(bx,by,19)
+      domes.push(cx,cy,rx,ry,1,0)
+    }
+    return domes.length ? {x,y,kind:tileKey,ground:surfaceHillGround[tileKey],domes} : null
+  }
+
+  const hillFieldSample = {level:0, side:0}
+  function sampleSurfaceHill(shade,wx,wy) {
+    const xw=wx+.16*(surfaceSplatNoise(wx+2.3,wy+4.1,.5,true)-.5)
+    const yw=wy+.16*(surfaceSplatNoise(wx+8.7,wy-1.2,.5,true)-.5)
+    let level=0, side=0
+    for (let i=0; i<shade.domes.length; i+=6) {
+      const dx=xw-shade.domes[i], dy=yw-shade.domes[i+1]
+      const nx=(shade.domes[i+4]*dx+shade.domes[i+5]*dy)/shade.domes[i+2]
+      const ny=(-shade.domes[i+5]*dx+shade.domes[i+4]*dy)/shade.domes[i+3]
+      const r=nx*nx+ny*ny
+      if (r<1) {
+        const q=1-r, v=q*q
+        if (v>level) { level=v; side=nx }
+      }
+    }
+    hillFieldSample.level=level
+    hillFieldSample.side=side
+    return hillFieldSample
+  }
+
+  function surfaceHillLiftAt(wx,wy) {
+    if (currentZ !== 0 || !USE_TILE_IMAGES || !surfaceMap?.length) return 0
+    const x=Math.floor(wx), y=Math.floor(wy)
+    const tile=surfaceMap[y]?.[x]
+    if (!tile || !['grass','hill','sand','snow','swamp','forest','ancientForest','taiga'].includes(tile))
+      return 0
+    const shade=surfaceHillShade('grass',x,y,surfaceMap)
+    if (!shade) return 0
+    return sampleSurfaceHill(shade,wx,wy).level*TILE_PX*HILL_EXTRUDE_HEIGHT
+  }
+
+  function buildSurfaceHillShadeCanvas(shade) {
+    const size=TILE_PX, headroom=hillExtrudeHeadroom(), height=size+headroom
+    const textures=surfaceGroundTextures()
+    if (!textures) return null
+    const source=textures[shade.ground] || textures[0]
+    const canvas=document.createElement('canvas')
+    canvas.width=size; canvas.height=height
+    const cctx=optionalCanvasContext(canvas,'hill relief')
+    if (!cctx) return null
+    const pixels=cctx.createImageData(size,height), data=pixels.data
+    const night=worldIsNight()
+    const gain=HILL_EXTRUDE_BRIGHTNESS*(night ? .42 : 1)
+    const sideGain=HILL_EXTRUDE_SIDE*(night ? .5 : 1)
+    const topmost=new Int16Array(size); topmost.fill(-1)
+    for (let sy=0; sy<size; sy++) {
+      const wy=shade.y+(sy+.5)/size
+      for (let sx=0; sx<size; sx++) {
+        const wx=shade.x+(sx+.5)/size
+        const sample=sampleSurfaceHill(shade,wx,wy), v=sample.level
+        if (v<=.004) continue
+        const lift=Math.round(v*HILL_EXTRUDE_HEIGHT*size)
+        if (lift<=0) continue
+        const end=headroom+sy, top=end-lift
+        const factor=1+gain*v-sideGain*sample.side*v
+        const pulled=(sy*size+sx)*4
+        for (let yy=top; yy<=end; yy++) {
+          const texRow=((yy-headroom)%size+size)%size
+          const src=(texRow*size+sx)*4
+          const dst=(yy*size+sx)*4
+          data[dst]=Math.min(255,Math.round((source[src]*.65+source[pulled]*.35)*factor+3*v))
+          data[dst+1]=Math.min(255,Math.round((source[src+1]*.65+source[pulled+1]*.35)*factor+4*v))
+          data[dst+2]=Math.min(255,Math.round((source[src+2]*.65+source[pulled+2]*.35)*factor-v))
+          data[dst+3]=255
+        }
+        if (topmost[sx]<0 || top<topmost[sx]) topmost[sx]=top
+      }
+    }
+    for (let sx=0; sx<size; sx++) {
+      const top=topmost[sx]
+      if (top<=0 || worldDecorationRoll(shade.x*size+sx,shade.y,947)>HILL_EXTRUDE_BLADE_CHANCE) continue
+      const length=2+Math.floor(worldDecorationRoll(shade.x*size+sx,shade.y,948)*3)
+      const src=(top*size+sx)*4
+      const red=Math.min(255,Math.round(data[src]*(night?1.08:1.18)+(night?1:5)))
+      const green=Math.min(255,Math.round(data[src+1]*(night?1.08:1.18)+(night?1:6)))
+      const blue=Math.min(255,Math.round(data[src+2]*(night?1.08:1.18)))
+      for (let k=1; k<=length; k++) {
+        const yy=top-k
+        if (yy<0) break
+        const dst=(yy*size+sx)*4
+        data[dst]=red; data[dst+1]=green; data[dst+2]=blue; data[dst+3]=255
+      }
+    }
+    cctx.putImageData(pixels,0,0)
+    return canvas
+  }
+
+  function drawHillOverlayCanvas(canvas,px,py) {
+    const over=hillExtrudeHeadroom()
+    ctx.drawImage(canvas,px,py-over,TILE_PX,TILE_PX+over)
+  }
+
+  function drawSurfaceHillShade(px,py,shade) {
+    const slot=surfaceBakeSlot(shade)
+    const baked=slot && bakedSurfaceCanvas(slot,()=>buildSurfaceHillShadeCanvas(shade))
+    if (baked) {
+      drawHillOverlayCanvas(baked,px,py)
+      return true
+    }
+    const parts=[]
+    for (let i=0; i<shade.domes.length; i+=6) parts.push(
+      Math.round((shade.domes[i]-shade.x)*1000),
+      Math.round((shade.domes[i+1]-shade.y)*1000),
+      Math.round(shade.domes[i+2]*1000),Math.round(shade.domes[i+3]*1000),
+      Math.round(shade.domes[i+4]*1000),Math.round(shade.domes[i+5]*1000))
+    const key=[TILE_PX,worldIsNight()?1:0,shade.ground,WORLD_SEED,
+      shade.x&7,shade.y&7,parts.join(',')].join('|')
+    let canvas=getSurfaceBlend(surfaceHillShadeCache,key)
+    if (!canvas) {
+      canvas=buildSurfaceHillShadeCanvas(shade)
+      if (!canvas) return false
+      rememberSurfaceBlend(surfaceHillShadeCache,key,canvas)
+    }
+    drawHillOverlayCanvas(canvas,px,py)
+    return true
+  }
+
   // A snow ground under a surface rock determines its sprite family. This
   // remains cosmetic: mountains keep their terrain ID and collision rules.
-  const surfaceSnowRockArt = {hill: 'hillSnow', boulder: 'boulderSnow', mountain: 'snowmountain'}
+  const surfaceSnowRockArt = {boulder: 'boulderSnow', mountain: 'snowmountain'}
 
   function terrainVisual(tileKey, x, y, terrain = map) {
     if (terrain === surfaceMap && tower && x === tower.entrance.x && y === tower.entrance.y &&
@@ -17047,8 +17270,9 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         const memo = cell.visuals[tileKey]
         if (memo && memo.source === visual) return memo.result
         const result = terrainVisualTail(tileKey, x, y, terrain, visual)
-        if (result !== visual) for (const biomes of [result.groundBlend, result.shoreBlend, result.iceEdge])
-          if (biomes && !surfaceBakeSlots.has(biomes)) surfaceBakeSlots.set(biomes,
+        if (result !== visual) for (const layer of [result.groundBlend, result.shoreBlend,
+            result.iceEdge, result.hillShade])
+          if (layer && !surfaceBakeSlots.has(layer)) surfaceBakeSlots.set(layer,
             {chunk:cell.chunk, canvas:null, bytes:0, size:0, night:null})
         cell.visuals[tileKey] = {source:visual, result}
         return result
@@ -17059,7 +17283,12 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   function terrainVisualTail(tileKey, x, y, terrain, visual) {
     const groundBlend = surfaceGroundBlend(tileKey,x,y,terrain)
-    if (groundBlend) return {...visual,groundBlend,groundX:x%8,groundY:y%8}
+    if (groundBlend) {
+      const result = {...visual,groundBlend,groundX:x%8,groundY:y%8}
+      const hillShade = terrain === surfaceMap ? surfaceHillShade(tileKey,x,y,terrain) : null
+      if (hillShade) result.hillShade = hillShade
+      return result
+    }
     if (tileKey === 'lava' && terrain === surfaceMap) {
       const shoreBlend = surfaceBlendBiomes(null,x,y,terrain)
       if (shoreBlend.some(Boolean)) return {...visual,shoreBlend,shoreX:x%8,shoreY:y%8}
@@ -17070,6 +17299,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     }
     const waterEffects = surfaceWaterVisual(tileKey, x, y, terrain)
     if (waterEffects) return {...visual,...waterEffects}
+    if (tileKey === 'hill' && terrain === surfaceMap)
+      return {...visual, hillBlank:true}
 
     const leftSame = terrain?.[y]?.[x - 1] === tileKey
     const rightSame = terrain?.[y]?.[x + 1] === tileKey
@@ -17092,7 +17323,9 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     ].includes(image)) return {...visual, image, borderImage: visual.image}
 
     const resolved = image ? {...visual, image} : visual
-    return coordinateVisualVariant(resolved, x, y, tileKey === 'village' ? 97 : 0)
+    const result = coordinateVisualVariant(resolved, x, y, tileKey === 'village' ? 97 : 0)
+    const hillShade = terrain === surfaceMap ? surfaceHillShade(tileKey,x,y,terrain) : null
+    return hillShade ? {...result,hillShade} : result
   }
 
   function terrainBaseBg(baseTileKey) {
@@ -17106,7 +17339,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     // An opaque baked splat covers the base sprite completely.
     const baked = visual.groundBlend && !visual.diagonalRiverArms &&
       bakedSurfaceGroundCanvas(visual.groundBlend, visual.groundX, visual.groundY)
-    const drawn = baked?.opaque || (visual.diagonalRiverArms
+    const drawn = visual.hillBlank || baked?.opaque || (visual.diagonalRiverArms
       ? drawDiagonalRiverChannel(px, py, visual)
       : drawImageVisual(px, py, visual, visual.opacity))
     if (!drawn) return false
@@ -17122,13 +17355,14 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         if (layerVisual?.image) drawImageVisual(px, py, layerVisual)
       }
     }
+    if (visual.hillShade && currentZ === 0) drawSurfaceHillShade(px,py,visual.hillShade)
     if (visual.overlayImage) drawImageVisual(px, py, {image: visual.overlayImage, scale: visual.scale ?? 1})
     if (visual.diagonalRiverJoinArms) drawDiagonalRiverChannel(px, py,
       {...visual, diagonalRiverArms: visual.diagonalRiverJoinArms})
     return true
   }
 
-  function drawTerrainVisualStack(px, py, tileKey, mx, my, visual, fallbackBg, terrain = map, depth = 0) {
+  function drawTerrainVisualStack(px, py, tileKey, mx, my, visual, fallbackBg, terrain = map, depth = 0, groundOnly = false) {
     if (!visual || depth > 4) return false
     let drewBase = false
     const baseTileKey = visual.baseTileKey || overlayBaseTileKey(tileKey, mx, my, terrain)
@@ -17151,11 +17385,14 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       drewBase = true
     }
     if (depth === 0 && baseTileKey) drawDiagonalWaterLandCorners(px, py, mx, my, terrain)
-    const drewMain = drawSurfaceVisualLayer(px, py, visual)
-    if (drewMain && depth === 0 && terrain === surfaceMap && tileKey === 'grass' &&
-        terrain[my]?.[mx] === 'grass')
-      drawScree(px,py,mx,my,terrain)
-    if (depth === 0 && !baseTileKey) drawDiagonalWaterLandCorners(px, py, mx, my, terrain)
+    let drewMain = false
+    if (!groundOnly) {
+      drewMain = drawSurfaceVisualLayer(px, py, visual)
+      if (drewMain && depth === 0 && terrain === surfaceMap && tileKey === 'grass' &&
+          terrain[my]?.[mx] === 'grass')
+        drawScree(px,py,mx,my,terrain)
+      if (depth === 0 && !baseTileKey) drawDiagonalWaterLandCorners(px, py, mx, my, terrain)
+    }
     return drewBase || drewMain
   }
 
@@ -19302,6 +19539,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const renderRows = VIEW_H + (fracY ? 1 : 0)
     const mapW = sceneMap?.[0]?.length || MAP_W
     const mapH = sceneMap?.length || MAP_H
+    const deferSurfaceObjects = currentZ === 0 && USE_TILE_IMAGES
+    const deferredSurfaceObjects = []
     for (let vy = 0; vy < renderRows; vy++) {
       for (let vx = 0; vx < renderCols; vx++) {
         if (terrainCells && !terrainCells.has(vy * VIEW_W + vx)) continue
@@ -19376,9 +19615,13 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
                 drew = true
               }
               if (!hasBeastTrack) {
-                if (swampScenery?.submerged)
-                  drawSwampPoolTree(px, py, overlayVisual, terrainSource)
-                else drawImageVisual(px, py, overlayVisual)
+                const drawOverlay = () => {
+                  if (swampScenery?.submerged)
+                    drawSwampPoolTree(px, py, overlayVisual, terrainSource)
+                  else drawImageVisual(px, py, overlayVisual)
+                }
+                if (deferSurfaceObjects) deferredSurfaceObjects.push(drawOverlay)
+                else drawOverlay()
               }
             } else {
               const playerBehindAncientTree = !vision && tileKey === 'ancientForest' &&
@@ -19395,26 +19638,50 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
                   ctx.fillRect(px, py, TILE_PX, TILE_PX)
                 }
                 drew = true
+              } else if (deferSurfaceObjects &&
+                  !['grass','sand','snow','swamp','hill'].includes(tileKey)) {
+                const hasBase = !!(visual.baseTileKey ||
+                  overlayBaseTileKey(tileKey,mx,my,terrainSource))
+                if (hasBase) {
+                  const baseDrew = drawTerrainVisualStack(px,py,tileKey,mx,my,visual,bg,terrainSource,0,true)
+                  if (baseDrew) {
+                    deferredSurfaceObjects.push(() => drawSurfaceVisualLayer(px,py,visual))
+                  } else deferredSurfaceObjects.push(() => {
+                    if (!drawTerrainVisualStack(px,py,tileKey,mx,my,visual,bg,terrainSource))
+                      drawTile(px,py,glyph,color,bg)
+                  })
+                } else deferredSurfaceObjects.push(() => {
+                  if (!drawTerrainVisualStack(px,py,tileKey,mx,my,visual,bg,terrainSource))
+                    drawTile(px,py,glyph,color,bg)
+                })
+                drew = true
               } else {
                 drew = drawTerrainVisualStack(px, py, tileKey, mx, my, visual, bg, terrainSource)
               }
             }
             if (!drew) drawTile(px, py, glyph, color, bg)
           } else {
-            drawTile(px, py, treeStyle ? treeStyle.glyph : glyph, color, bg)
+            const drawGlyph = () => drawTile(px, py, treeStyle ? treeStyle.glyph : glyph, color, bg)
+            if (deferSurfaceObjects && !['grass','sand','snow','swamp','hill'].includes(tileKey))
+              deferredSurfaceObjects.push(drawGlyph)
+            else drawGlyph()
           }
-          const springs = terrainSource === surfaceMap && springChannels.get(keyXY(mx,my))
-          if (springs) for (const spring of springs) drawSpringOutlet(px,py,mx,my,spring)
-          if (tileKey === 'sand' && dugSandTiles.has(keyXY(mx, my))) {
-            // Keep the original sand/grass connector and the entire outer edge
-            // untouched; the dug hole is only a transparent central overlay.
-            ctx.save()
-            ctx.beginPath()
-            ctx.rect(px + TILE_PX * 0.25, py + TILE_PX * 0.25, TILE_PX * 0.5, TILE_PX * 0.5)
-            ctx.clip()
-            drawImageVisual(px, py, RENDER_STYLE.specialTiles.dugSand)
-            ctx.restore()
+          const drawSurfaceExtras = () => {
+            const springs = terrainSource === surfaceMap && springChannels.get(keyXY(mx,my))
+            if (springs) for (const spring of springs) drawSpringOutlet(px,py,mx,my,spring)
+            if (tileKey === 'sand' && dugSandTiles.has(keyXY(mx, my))) {
+              // Keep the original sand/grass connector and the entire outer edge
+              // untouched; the dug hole is only a transparent central overlay.
+              ctx.save()
+              ctx.beginPath()
+              ctx.rect(px + TILE_PX * 0.25, py + TILE_PX * 0.25, TILE_PX * 0.5, TILE_PX * 0.5)
+              ctx.clip()
+              drawImageVisual(px, py, RENDER_STYLE.specialTiles.dugSand)
+              ctx.restore()
+            }
           }
+          if (deferSurfaceObjects) deferredSurfaceObjects.push(drawSurfaceExtras)
+          else drawSurfaceExtras()
         }
         // The outside surface is scenery from another Z, not gameplay terrain.
         // Its dimming is applied after the regular terrain pass.
@@ -19481,6 +19748,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         }
       }
     }
+    for (const drawDeferred of deferredSurfaceObjects) drawDeferred()
+    deferredSurfaceObjects.length = 0
     if (vision?.dream) {
       drawVisionEnemies(vision,sceneMap)
       return
@@ -19552,7 +19821,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       if (!visibleAt(g.x, g.y)) continue
       if (g.kind === 'gear' || g.kind === 'buriedgear' || g.kind === 'buriedartifact') continue
       const vx = Math.round((g.x - camX) * TILE_PX)
-      const vy = Math.round((g.y - camY) * TILE_PX)
+      const vy = Math.round((g.y - camY) * TILE_PX - surfaceHillLiftAt(g.x+.5,g.y+.5))
       if (vx < -TILE_PX || vy < -TILE_PX || vx > canvas.width || vy > canvas.height) continue
       if (g.kind === 'chest' && g.opened) continue
       const visual = SpellScrolls.isKind(g.kind) ? {image:itemIconPath(g.kind),scale:.72} : RENDER_STYLE.groundItems[g.kind]
@@ -19818,7 +20087,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       }
       if (charge && now >= charge.start + charge.duration + 220) e.chargeAnim = undefined
       if (haste && !hastening) e.hasteAnim = undefined
-      const vx = Math.round((ex - camX) * TILE_PX), vy = Math.round((ey - camY) * TILE_PX)
+      const vx = Math.round((ex - camX) * TILE_PX)
+      const vy = Math.round((ey - camY) * TILE_PX - surfaceHillLiftAt(ex,ey))
       if (vx < -TILE_PX || vy < -TILE_PX || vx > canvas.width || vy > canvas.height) continue
       if (browsing && !browseLiveTile(e.x,e.y)) continue
       if (!undergroundTileVisible(e.x, e.y)) continue
@@ -20006,7 +20276,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
           nyp = n.animFromY + (n.y - n.animFromY) * p
         }
       }
-      const vx = Math.round((nxp - camX) * TILE_PX), vy = Math.round((nyp - camY) * TILE_PX)
+      const vx = Math.round((nxp - camX) * TILE_PX)
+      const vy = Math.round((nyp - camY) * TILE_PX - surfaceHillLiftAt(nxp,nyp))
       if (vx < -TILE_PX || vy < -TILE_PX || vx > canvas.width || vy > canvas.height) continue
       drawSwimmingCreature(vx, vy, () => drawNpcVisual(vx, vy, n))
       if (npcHasNewDialogue(n)) {
@@ -20109,7 +20380,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         px += dodge.dx * recoil
         py += dodge.dy * recoil
       }
-      const vx = Math.round((px - camX) * TILE_PX), vy = Math.round((py - camY) * TILE_PX)
+      const vx = Math.round((px - camX) * TILE_PX)
+      const vy = Math.round((py - camY) * TILE_PX - surfaceHillLiftAt(px,py))
       const faded = playerIsInvisible()
       const playerColor = faded ? RENDER_STYLE.player.fadedColor : RENDER_STYLE.player.color
       const playerAlpha = faded ? RENDER_STYLE.player.fadedAlpha : 1

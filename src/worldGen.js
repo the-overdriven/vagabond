@@ -9397,38 +9397,63 @@ function submergedSurfaceChestCandidates() {
   }
   const used = new Set(groundItems.filter(g => (g.level ?? 0) === 0).map(g => keyXY(g.x,g.y)))
   const pools = {sea: [], lake: []}
+  const bodies = {sea: new Map(), lake: new Map()}
   for (let y = cfg.placementEdgeMargin; y < height - cfg.placementEdgeMargin; y++)
     for (let x = cfg.placementEdgeMargin; x < width - cfg.placementEdgeMargin; x++) {
       const index = y * width + x, distance = shoreDistances[index]
       if (distance < minDistance || distance > maxDistance || used.has(keyXY(x, y)) || occupied.has(keyXY(x, y))) continue
-      pools[seaRegions[regions[index]] ? 'sea' : 'lake'].push({x, y})
+      const type = seaRegions[regions[index]] ? 'sea' : 'lake'
+      const spot = {x, y}
+      pools[type].push(spot)
+      const region = regions[index]
+      let body = bodies[type].get(region)
+      if (!body) bodies[type].set(region, body = [])
+      body.push(spot)
     }
-  return pools
+  return {...pools, bodies:{sea:[...bodies.sea.values()], lake:[...bodies.lake.values()]}}
 }
 
 function spawnSubmergedSurfaceChests() {
   const cfg = WORLD_GEN_CONFIG.surfaceLoot.submergedChests
   if (!cfg?.countRange || !cfg?.shoreDistanceRange) return
   const pools = submergedSurfaceChestCandidates()
+  // Keep a shared world budget from bunching up in one small basin: each
+  // connected water body may spend one chest per 32 eligible tiles (but at
+  // least one), and chests within a basin stay at least three tiles apart.
+  const basinLimit = spots => Math.max(1, Math.floor(spots.length / 32))
+  const basins = {sea: [], lake: []}
+  for (const type of ['sea', 'lake']) for (const spots of pools.bodies[type])
+    basins[type].push({spots:spots.slice(), capacity:Math.min(basinLimit(spots), spots.length)})
+  const capacity = type => basins[type].reduce((sum, basin) => sum + basin.capacity, 0)
   const total = Math.min(pools.sea.length + pools.lake.length, randInt(...cfg.countRange))
-  const lakeTarget = Math.min(pools.lake.length, Math.round(total * cfg.lakeShare))
-  const seaTarget = Math.min(pools.sea.length, total - lakeTarget)
+  const lakeTarget = Math.min(capacity('lake'), Math.round(total * cfg.lakeShare))
+  const seaTarget = Math.min(capacity('sea'), total - lakeTarget)
   const counts = {sea: seaTarget, lake: lakeTarget}
   // When one water class is scarce, fill the remaining budget from the other.
   let remaining = total - seaTarget - lakeTarget
   for (const type of ['sea','lake']) {
-    const extra = Math.min(remaining, pools[type].length - counts[type])
+    const extra = Math.min(remaining, capacity(type) - counts[type])
     counts[type] += extra
     remaining -= extra
   }
   for (const type of ['sea','lake']) {
-    const spots = pools[type]
-    for (let i = 0; i < counts[type]; i++) {
-      const index = randInt(0, spots.length - 1)
-      const {x, y} = spots[index]
-      spots[index] = spots[spots.length - 1]
-      spots.pop()
+    const tokens = []
+    for (let i=0; i<basins[type].length; i++)
+      for (let n=0; n<basins[type][i].capacity; n++) tokens.push(i)
+    for (let i=tokens.length-1; i>0; i--) {
+      const j=randInt(0,i)
+      const swap=tokens[i]; tokens[i]=tokens[j]; tokens[j]=swap
+    }
+    let placed=0
+    for (const token of tokens) {
+      if (placed>=counts[type]) break
+      const basin=basins[type][token]
+      if (!basin.spots.length) continue
+      const index=randInt(0,basin.spots.length-1)
+      const {x, y}=basin.spots[index]
+      basin.spots=basin.spots.filter(spot => Math.max(Math.abs(spot.x-x),Math.abs(spot.y-y))>2)
       groundItems.push({x, y, kind:'chest', tier:surfaceOrdinaryChestTier(x, y), opened:false})
+      placed++
     }
   }
 }

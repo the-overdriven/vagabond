@@ -1336,7 +1336,7 @@
         "img/tiles/river-frame-4.png",
         "img/tiles/river-frame-5.png"
       ],
-      "frameDuration": 90
+      "frameDuration": 220
     },
     "frozenriver": {
       "image": "img/tiles/frozenriver.gif",
@@ -1347,7 +1347,7 @@
         "img/tiles/frozenriver-frame-2.png",
         "img/tiles/frozenriver-frame-3.png"
       ],
-      "frameDuration": 150
+      "frameDuration": 220
     },
     "lava": {
       "image": "img/tiles/lava.gif",

@@ -10532,29 +10532,33 @@ They spawn only in deep `water`, both in edge-connected seas and enclosed lakes,
 **4–8 swimming steps from the nearest walkable dry shore**, measured across
 water using eight-direction movement. Water directly beside shore is distance 1;
 shore-near tiles at distances 1–3 cannot contain these chests. Small lakes and
-water bodies lacking eligible positions are excluded; if a world does not have
-enough eligible water, actual placement falls below the requested count rather
-than violating the minimum distance. The `lakeShare` knob gives enclosed lakes a
-35% share when sufficient qualifying positions exist, otherwise the remainder
-can be placed in the sea (or vice versa). No ground item or occupied creature
-may share a submerged chest tile. Ordinary surface chest tier uses the same
-spawn-distance formula and tier config; contents, Magic Find, and gold bonuses
-use the existing chest system. Chests are collected by entering their water
-square and do not alter swimming or drowning mechanics. On the main view they
-render half-submerged, using the same water clipping treatment as swimming
-creatures. In tile mode, each visible chest gently bobs in place (about one pixel
-sideways and two pixels vertically at 40-pixel tile size, on a 2.7-second
-cycle). The phase depends on the chest's position. The player gently bobs in
-deep `water` (lakes and seas) at a constant rate, including while drowning.
-Its vertical bob moves **downward from the usual sprite position, never above
-it**, so the fixed water clip cannot cut off the top of the head. River tiles
-retain their half-submerged clipping but **do not bob**. Clipping and the
-waterline stay anchored to the tile. Chests are never shown outside current
-sight. Other remembered ground objects use the same water clip on water. Land
-actors, ASCII sprites, and game positions stay still;
-movement is only visual: loot coordinates, swimming turns, RNG, pickup, save,
-and replay rules are unchanged. They are created at world generation and
-persist with the normal ground item save/replay state.
+water bodies lacking eligible positions are excluded. Each connected eligible
+water body supplies at most **one chest per 32 eligible tiles** (and at least
+one when it has any), with chosen chests kept at least **three tiles apart** in
+Chebyshev distance. This stops one small basin from receiving the world's whole
+lake share. The `lakeShare` knob gives enclosed lakes a 35% share of the target
+when their combined basin capacity allows it; any unused share spills over to
+the sea (or vice versa). If total safe capacity is too low, actual placement
+falls below the requested count rather than violating distance, spacing or
+basin limits. No ground item or occupied creature may share a submerged chest
+tile. Ordinary surface chest tier uses the same spawn-distance formula and
+tier config; contents, Magic Find, and gold bonuses use the existing chest
+system. Chests are collected by entering their water square and do not alter
+swimming or drowning mechanics. On the main view they render half-submerged,
+using the same water clipping treatment as swimming creatures. In tile mode,
+each visible chest gently bobs in place (about one pixel sideways and two
+pixels vertically at 40-pixel tile size, on a 2.7-second cycle). The phase
+depends on the chest's position. The player gently bobs in deep `water` (lakes
+and seas) at a constant rate, including while drowning. Its vertical bob moves
+**downward from the usual sprite position, never above it**, so the fixed
+water clip cannot cut off the top of the head. River tiles retain their
+half-submerged clipping but **do not bob**. Clipping and the waterline stay
+anchored to the tile. Chests are never shown outside current sight. Other
+remembered ground objects use the same water clip on water. Land actors, ASCII
+sprites, and game positions stay still; movement is only visual: loot
+coordinates, swimming turns, RNG, pickup, save, and replay rules are unchanged.
+They are created at world generation and persist with the normal ground item
+save/replay state.
 
 Generic z:-2 ordinary caves now use the **world-wide, area-derived reward
 budget** in §15 instead of one fixed chest quota per source cave. Tier-2 and
@@ -13627,6 +13631,15 @@ while their centers remain open. A single water or ice tile enclosed by land on
 all four sides retains a broad, rounded center, including along snowy banks. These
 contours affect only the tile artwork.
 
+On surface water, a narrow wet-bank strip follows the world-space contour.
+Grass and swamp ground turn to mud or peat, sand darkens as wet sand, and snowy
+ground gets packed grey snow. The strip follows the underlying material and
+the day/night palette, so it crosses tile boundaries without directional
+sprites. Isolated one-tile water pools use a narrower strip. Rivers, swamp
+pools, lava and lake-ice edges keep their existing treatment. The waterside
+keeps its transparent contour without an added foam line. This artwork shares
+the cached shore blend and never changes tile state, movement, saves or replay.
+
 A river's actual map tiles never change just to improve its appearance. Surface
 lava pools use the same irregular bank contour along grass, sand, snow and the
 ground beneath mountains and volcano cones. Connected lava tiles share an
@@ -13654,16 +13667,34 @@ cavern bank textures. ASCII rendering is unchanged.
 These visual rules do not change world generation, FOV, saves, replay state or
 gameplay RNG.
 
-Hills, boulders and mountains each use their own regular and snow-covered sprite
-families. Hills retain single/left/middle/right variants; boulders retain
-left/middle/right variants, using the middle image for isolated clusters.
-Connectivity selects the shape independently from snow coverage, including mixed
-rows at biome edges. Transparent sprites show grass, swamp or snow beneath them, and
-that same visible ground selection determines their artwork. Hills and boulders
-prefer snow underlays and otherwise use swamp ground when bordering it; away
-from the swamp, recorded ground or nearby snow determines their artwork.
-Mountains likewise use the existing ground selection so a mountain rendered
-over snow appears snow-covered even if its stored terrain is `mountain`.
+Hills use a column-extruded three-quarter view instead of tile sprites. Hill
+cells seed broad, irregular domes in a shared world-space height field. Each
+ground pixel inside a dome is stretched upward by up to about three-quarters of a
+tile, keeping the grass, sand, snow or swamp texture and brightening toward the
+crest; the lit left slope is slightly brighter than the right. Rows render
+back-to-front, so nearer hill columns cover farther terrain, and short bright
+grass blades break up each crest silhouette. The grass artwork stays anchored
+to the destination row, with only a minority share of lifted source colour, so
+slopes do not turn into vertical barcode strips. All foreground terrain objects
+(mountains, boulders, trees, rivers, structures and plants) render in a second
+back-to-front pass above the relief, so raised grass never cuts through their
+sprites, canopies or water surfaces. The field extends a few tiles beyond its
+hill cells and is precomputed per surface chunk for the current zoom and
+daylight phase. Player, NPC, enemy and ground-item sprites lift by the local
+height; the existing actor layering order is unchanged. Terrain IDs, collision,
+FOV and ASCII glyphs do not change. Height and decoration hashes never consume
+gameplay RNG.
+
+Boulders and mountains retain their regular and snow-covered sprite families.
+Boulders use left/middle/right variants, keeping the middle image for isolated
+clusters; connectivity selects the shape independently from snow coverage,
+including mixed rows at biome edges. Transparent sprites show grass, swamp or
+snow beneath them, and that same visible ground selection determines their
+artwork. Boulders prefer snow underlays and otherwise use swamp ground when
+bordering it; away from the swamp, recorded ground or nearby snow determines
+their artwork. Mountains likewise use the existing ground selection so a
+mountain rendered over snow appears snow-covered even if its stored terrain is
+`mountain`.
 These artwork choices do not change terrain IDs, collision, FOV or ASCII
 glyphs, nor any saved world data. The surface and tower views use the same
 selection at the same X/Y coordinates. On enclosed upper floors (`z:+1` through
@@ -13767,10 +13798,11 @@ map still renders independently. Idle surface terrain animation uses clipped
 damage regions around animated tiles, redrawing overlapping terrain and all
 upper layers in their normal order without a persistent scene cache. Water
 cycles its eight frames at **220 ms per frame** (previously 110 ms), giving a
-slower surface ripple; other animated terrain keeps its configured cadence.
-Underground views and unsettled cameras retain full rendering. Movement,
-effects, visibility changes and zoom continue through the full renderer with a
-shared frame timestamp.
+slower surface ripple. Flowing and frozen rivers share that same **220 ms**
+cadence (previously 90 ms and 150 ms); other animated terrain keeps its
+configured cadence. Underground views and unsettled cameras retain full
+rendering. Movement, effects, visibility changes and zoom continue through the
+full renderer with a shared frame timestamp.
 
 At the end of a movement animation, buffered movement/automatic-path processing
 is scheduled as a timer task after the animation frame, rather than running the

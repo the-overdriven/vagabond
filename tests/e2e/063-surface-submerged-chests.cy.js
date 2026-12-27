@@ -46,6 +46,9 @@ describe('Submerged surface treasure', () => {
             : Math.min(item.x-65, 111-item.x, item.y-34, 76-item.y)
           check(distance >= 4 && distance <= 8, 'chest is 4–8 moves from its nearest shore')
         }
+        for (let i=0; i<first.length; i++) for (let j=i+1; j<first.length; j++)
+          check(Math.max(Math.abs(first[i].x-first[j].x), Math.abs(first[i].y-first[j].y)) > 2,
+            'submerged chests keep at least three tiles of separation')
         groundItems = []
         rngState = initialSeed
         spawnSubmergedSurfaceChests()
@@ -57,6 +60,22 @@ describe('Submerged surface treasure', () => {
         groundItems = []
         spawnSubmergedSurfaceChests()
         check(groundItems.length === 15 && groundItems.every(rectangularLake), 'count and lake-share config honored')
+        // A single tiny lake cannot absorb the world's whole lake quota.
+        map = Array.from({length:MAP_H}, () => Array(MAP_W).fill('grass'))
+        groundItems = []
+        for (let y=8; y<=68; y++) for (let x=0; x<=34; x++) map[y][x] = 'water'
+        for (let y=45; y<=51; y++) for (let x=70; x<=79; x++) map[y][x] = 'water'
+        cfg.countRange = [15,30]
+        cfg.lakeShare = 0.35
+        const tinyEligible = submergedSurfaceChestCandidates()
+        check(tinyEligible.bodies.lake.length === 1 && tinyEligible.lake.length > 0 &&
+          tinyEligible.lake.length < 32, 'small lake is eligible but below the per-basin chest budget')
+        spawnSubmergedSurfaceChests()
+        const tinyLakeChests = groundItems.filter(({x,y}) =>
+          x>=70 && x<=79 && y>=45 && y<=51)
+        check(tinyLakeChests.length === 1, 'small lake receives exactly one safe submerged chest')
+        check(groundItems.length >= 15 && groundItems.length <= 30,
+          'small lake does not crash the world submerged-chest total')
         // Tiny ponds can never make close-to-shore exceptions to the rule.
         map = Array.from({length:MAP_H}, () => Array(MAP_W).fill('grass'))
         for (let y=20; y<24; y++) for (let x=20; x<24; x++) map[y][x]='water'
