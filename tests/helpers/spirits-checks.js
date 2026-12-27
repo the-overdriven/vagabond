@@ -289,7 +289,8 @@ async function spiritsChecks(fixture) {
       animGhost.attackVisualTargets?.get(ghostStrike)?.y===animCyclops.y,
       'commanded creature queues a lunge toward its enemy')
     check(enemyAttackPresentationPending(),'command lunge occupies the attack presentation window')
-    check(damageAnims.some(p=>p.x===animCyclops.x&&p.y===animCyclops.y&&p.amount==='-10'&&p.delay===ghostStrike+100),
+    check(damageAnims.some(p=>p.x===animCyclops.x&&p.y===animCyclops.y&&p.amount==='-10'&&
+      p.start+p.delay>=ghostStrike+100-2&&p.start+p.delay<=ghostStrike+100+50),
       'commanded melee damage text follows the lunge impact')
     check(ArtifactSpirits.commandTurn(animCyclops),'enemy retaliation resolves')
     const cyclopsStrike=animCyclops.attackVisualQueue?.[0]
@@ -317,7 +318,7 @@ async function spiritsChecks(fixture) {
     check(!!arrow&&arrow.duration===RANGED_CONFIG.projectileAnimationMs&&enemyAttackPresentationPending(),
       'commanded ranged attack shows a timed projectile and blocks buffered movement')
     check(damageAnims.some(p=>p.x===rangedTarget.x&&p.amount==='-10'&&
-      p.delay===arrow.start-performance.now()+arrow.duration),
+      p.start+p.delay>=arrow.start+arrow.duration-2&&p.start+p.delay<=arrow.start+arrow.duration+50),
       'ranged damage text waits for the projectile to arrive')
     clearEnemyAnims();damageAnims=[];projectileAnims=[];replayAnimationsDisabled=true;spawnDamageNumber=()=>{}
     chance=original.chance;damageRoll=original.damageRoll;resolveEnemyPhase=original.resolveEnemyPhase

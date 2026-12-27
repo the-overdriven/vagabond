@@ -131,7 +131,8 @@ describe('Abandoned campfire cooking and recovery', () => {
           expect(win.getComputedStyle(firstButton).backgroundColor).to.equal('rgb(51, 39, 30)')
           expect(firstButton.getBoundingClientRect().height).to.be.lessThan(42)
         } else {
-          expect(style.display).not.to.equal('grid')
+          expect(style.display).to.equal('grid')
+          expect(style.gridTemplateColumns.trim().split(/\s+/).length).to.equal(1)
           expect(firstButton.getBoundingClientRect().height).to.be.at.least(42)
         }
       })

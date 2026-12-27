@@ -123,8 +123,10 @@ describe('Guaranteed Dwarven Throne Hall geometry', () => {
           royalChests[0].x === treasury.chest.x && royalChests[0].y === treasury.chest.y &&
           [royalChests[0],...gems].every(p=>distance(p,treasury.door)>1),
           'royal chest behind throne is independent of separate artifact')
-        check(enemies.filter(enemy => enemy.alive && enemy.level === z && enemy.prefix === 'Champion').length === 1,
-          'the hall does not duplicate the floor Champion')
+        const floorChampions = enemies.filter(enemy => enemy.alive && enemy.level === z && enemy.prefix === 'Champion')
+        check(floorChampions.length === final.expectedChampions &&
+          floorChampions.every(enemy => enemy.dungeonRole === 'champion'),
+          'the hall does not duplicate the floor Champions')
 
         const before = JSON.stringify({landmarks:final.landmarks,rooms:final.rooms,route:final.roomGraph})
         const saved = JSON.parse(JSON.stringify(buildSaveObject()))
