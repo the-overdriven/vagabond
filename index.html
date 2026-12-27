@@ -15249,8 +15249,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     document.documentElement.style.setProperty('--game-width', `${canvas.width}px`)
     document.documentElement.style.setProperty('--game-height', `${canvas.height}px`)
     if (tileSizeChanged) {
-      // These caches contain canvases already rasterized at the old tile size.
-      releaseRasterCaches()
+      // Size-keyed caches keep old-size entries for LRU reuse. Surface bakes
+      // draw the previous canvas scaled until they can be rebuilt lazily.
       prepareAnimatedVisuals()
       lastMousePx = lastMousePy = null
       hoveredEnemy = null
@@ -15764,11 +15764,31 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     return terrain === surfaceMap ? (tileUnderlays[keyXY(tx, ty)] || t) : t
   }
 
+  // A hill or boulder keeps swamp ground across its whole connected rock
+  // group, not only on the outer rocks that directly touch a swamp tile.
+  function surfaceSwampRockConnectedAt(x, y, terrain = surfaceMap) {
+    if (surfaceSwampRockAt(x, y, terrain)) return true
+    if (!['hill', 'boulder'].includes(terrain?.[y]?.[x])) return false
+    const queue = [[x, y]], seen = new Set([keyXY(x, y)])
+    for (let i = 0; i < queue.length && seen.size <= 128; i++) {
+      const [px, py] = queue[i]
+      for (const [dx, dy] of DIRS8) {
+        const nx = px + dx, ny = py + dy, key = keyXY(nx, ny)
+        if (seen.has(key) || !['hill', 'boulder'].includes(terrain?.[ny]?.[nx])) continue
+        if (['snow', 'taiga', 'snowmountain'].includes(tileUnderlays[key])) continue
+        if (surfaceSwampRockAt(nx, ny, terrain)) return true
+        seen.add(key)
+        queue.push([nx, ny])
+      }
+    }
+    return false
+  }
+
   function surfaceRockGroundAt(x, y, terrain = map) {
     const saved = tileUnderlays[keyXY(x,y)]
     if (['snow','taiga','snowmountain'].includes(saved)) return 'snow'
     if (saved === 'swamp' || (terrain === surfaceMap &&
-        surfaceSwampRockAt(x,y,terrain))) return 'swamp'
+        surfaceSwampRockConnectedAt(x,y,terrain))) return 'swamp'
     if (['grass','forest','ancientForest','sand'].includes(saved)) return 'grass'
     // No ground record exists for ordinary generated hills/boulders. Keep
     // the established snow adjacency rule shared by the sprite and its ground.
@@ -15962,7 +15982,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     'forest','ancientForest','taiga','water','swamppool','lava','ice','crackingice'])
   const surfaceBake = {chunks:new Map(), bytes:0, frame:0, active:false,
     deadline:Infinity, surface:null, underlays:null, seed:null, styles:null,
-    deep:false, images:false}
+    deep:false, images:false, pending:false, budgetStarted:false, refillScheduled:false}
   // Slots live outside the visual objects so those stay plain serializable data.
   let surfaceBakeSlots = new WeakMap()
 
@@ -16089,8 +16109,19 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (slot.chunk.released) return null
     const size = TILE_PX, night = worldIsNight()
     if (slot.canvas && slot.size === size && slot.night === night) return slot.canvas
-    if (slot.canvas && slot.night === night && performance.now() > surfaceBake.deadline)
-      return slot.canvas
+    if (surfaceBake.active) {
+      const now = performance.now()
+      if (!surfaceBake.budgetStarted) {
+        surfaceBake.deadline = now + (IS_COARSE_POINTER ? 4 : 8)
+        surfaceBake.budgetStarted = true
+      }
+      if ((!slot.canvas || slot.night === night) && now > surfaceBake.deadline) {
+        surfaceBake.pending = true
+        if (slot.canvas) return slot.canvas
+        slot.deferredFrame = surfaceBake.frame
+        return null
+      }
+    }
     const canvas = build()
     if (!canvas) return slot.canvas
     slot.size = size
@@ -16125,6 +16156,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     clearSurfaceBlendCache(surfaceGroundBlendCache)
     clearSurfaceBlendCache(surfaceShoreBlendCache)
     clearSurfaceBlendCache(surfaceHillShadeCache)
+    surfaceGroundGroupTextureCache.clear()
     clearSurfaceBake()
   }
 
@@ -16605,9 +16637,14 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     return {cacheable:!filter || filter.cacheable, opaque}
   }
 
-  function buildSurfaceGroundBlendCanvas(biomes, groundX, groundY) {
+  function buildSurfaceGroundBlendCanvas(biomes, groundX, groundY, groupGround = null) {
     const size=TILE_PX, textures=surfaceGroundTextures()
     if (!textures) return null
+    const groupTextures=surfaceGroundGroupTextures(groupGround)
+    if (groupTextures) {
+      textures[0]=groupTextures.grass
+      textures[1]=groupTextures.sand
+    }
     const canvas=document.createElement('canvas');canvas.width=canvas.height=size
     const cctx=optionalCanvasContext(canvas, 'ground blend')
     if (!cctx) return null
@@ -16619,16 +16656,18 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     return canvas
   }
 
-  function surfaceGroundBlendCanvas(biomes, groundX = 0, groundY = 0) {
+  function surfaceGroundBlendCanvas(biomes, groundX = 0, groundY = 0, groupGround = null) {
     const size=TILE_PX
     const masks = biomes.materialMasks || surfaceMaterialMasks(biomes,3)
     const mixedDry = surfaceDryMaterialMask(masks)
     const uneven = mixedDry || masks.some(mask => mask & (mask-1))
     const key = [size,worldIsNight(),uneven ? groundX : 0,uneven ? groundY : 0,
-      ...biomes,...masks,mixedDry ? biomes.patchSignature?.() : null].join('|')
+      ...biomes,...masks,mixedDry ? biomes.patchSignature?.() : null,
+      groupGround ? [groupGround.grass,groupGround.sand,groupGround.factor,
+        groupGround.dx,groupGround.dy].join(':') : ''].join('|')
     let canvas=getSurfaceBlend(surfaceGroundBlendCache, key)
     if (!canvas) {
-      canvas=buildSurfaceGroundBlendCanvas(biomes,groundX,groundY)
+      canvas=buildSurfaceGroundBlendCanvas(biomes,groundX,groundY,groupGround)
       if (!canvas) return null
       if (canvas.patchCacheable) rememberSurfaceBlend(surfaceGroundBlendCache, key, canvas)
     }
@@ -16636,19 +16675,22 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   }
 
   // Baked surface cells skip the signature key and LRU lookup entirely.
-  function bakedSurfaceGroundCanvas(biomes, groundX, groundY) {
+  function bakedSurfaceGroundCanvas(biomes, groundX, groundY, groupGround = null) {
     const slot=surfaceBakeSlot(biomes)
     return slot && bakedSurfaceCanvas(slot,
-      () => buildSurfaceGroundBlendCanvas(biomes,groundX,groundY))
+      () => buildSurfaceGroundBlendCanvas(biomes,groundX,groundY,groupGround))
   }
 
-  function drawSurfaceGroundBlend(px,py,biomes,groundX,groundY) {
-    const baked=bakedSurfaceGroundCanvas(biomes,groundX,groundY)
+  function drawSurfaceGroundBlend(px,py,biomes,groundX,groundY,groupGround = null) {
+    const slot=surfaceBakeSlot(biomes)
+    const baked=slot && bakedSurfaceCanvas(slot,
+      () => buildSurfaceGroundBlendCanvas(biomes,groundX,groundY,groupGround))
     if (baked) {
       drawSurfaceBake(baked,px,py)
       return true
     }
-    const canvas=surfaceGroundBlendCanvas(biomes,groundX,groundY)
+    if (slot && slot.deferredFrame === surfaceBake.frame) return false
+    const canvas=surfaceGroundBlendCanvas(biomes,groundX,groundY,groupGround)
     if (!canvas) return false
     ctx.drawImage(canvas,px,py)
     return true
@@ -16777,6 +16819,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       drawSurfaceBake(baked,px,py)
       return true
     }
+    if (slot && slot.deferredFrame === surfaceBake.frame) return false
     const {shoreX, shoreY} = visual
     const masks = biomes.materialMasks || []
     const key = [size, worldIsNight(), shoreX, shoreY, visual.riverBank, iceEdge,
@@ -17092,11 +17135,63 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (currentZ !== 0 || !USE_TILE_IMAGES || !surfaceMap?.length) return 0
     const x=Math.floor(wx), y=Math.floor(wy)
     const tile=surfaceMap[y]?.[x]
-    if (!tile || !['grass','hill','sand','snow','swamp','forest','ancientForest','taiga'].includes(tile))
-      return 0
+    if (tile !== 'hill') return 0
     const shade=surfaceHillShade('grass',x,y,surfaceMap)
     if (!shade) return 0
     return sampleSurfaceHill(shade,wx,wy).level*TILE_PX*HILL_EXTRUDE_HEIGHT
+  }
+
+  // Zoomed-out surface grass and sand reuse one image across a world-aligned
+  // 2x2 square of tiles below 60 px per tile. Every grass or sand tile uses its
+  // group image, including ground under trees and objects; blended ground
+  // samples the same enlarged material textures. Hills keep their per-tile
+  // extrusion path.
+  function surfaceGroundTileFactor() {
+    if (TILE_PX > 60) return 1
+    return 2
+  }
+
+  function surfaceGroundGroupImages(gx,gy) {
+    const tiles=RENDER_STYLE.terrainTiles
+    const grassStyle=tiles?.grass, sandStyle=tiles?.sand
+    if (!grassStyle || !sandStyle) return null
+    const grass=grassStyle.variants?.length
+      ? tileVariantImage(grassStyle.variants,gx,gy) : grassStyle.image
+    const sand=sandStyle.image
+    return grass && sand ? {grass,sand} : null
+  }
+
+  const surfaceGroundGroupTextureCache = new Map()
+  function surfaceGroundGroupTextures(group) {
+    if (!group) return null
+    const key=[TILE_PX,worldIsNight()?1:0,group.grass,group.sand,
+      group.factor,group.dx,group.dy].join('|')
+    if (surfaceGroundGroupTextureCache.has(key)) {
+      const hit=surfaceGroundGroupTextureCache.get(key)
+      surfaceGroundGroupTextureCache.delete(key)
+      surfaceGroundGroupTextureCache.set(key,hit)
+      return hit
+    }
+    const readQuadrant=path => {
+      const image=resolveVisualImage({image:path})
+      const scaled=image && scaledVisualCanvas(image,group.factor)
+      if (!scaled) return null
+      const full=terrainPixels(scaled)
+      if (!full) return null
+      const fullWidth=scaled.width, out=new Uint8ClampedArray(TILE_PX*TILE_PX*4)
+      const x0=group.dx*TILE_PX, y0=group.dy*TILE_PX
+      for (let row=0; row<TILE_PX; row++) {
+        const start=((y0+row)*fullWidth+x0)*4
+        out.set(full.subarray(start,start+TILE_PX*4),row*TILE_PX*4)
+      }
+      return out
+    }
+    const textures={grass:readQuadrant(group.grass),sand:readQuadrant(group.sand)}
+    const result=textures.grass && textures.sand ? textures : null
+    if (surfaceGroundGroupTextureCache.size >= 512)
+      surfaceGroundGroupTextureCache.delete(surfaceGroundGroupTextureCache.keys().next().value)
+    surfaceGroundGroupTextureCache.set(key,result)
+    return result
   }
 
   function buildSurfaceHillShadeCanvas(shade) {
@@ -17167,6 +17262,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       drawHillOverlayCanvas(baked,px,py)
       return true
     }
+    if (slot && slot.deferredFrame === surfaceBake.frame) return false
     const parts=[]
     for (let i=0; i<shade.domes.length; i+=6) parts.push(
       Math.round((shade.domes[i]-shade.x)*1000),
@@ -17336,15 +17432,31 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   // Keep transition compositing identical on z:0 and in positive-Z
   // tower windows. The tower only supplies a different source terrain map.
   function drawSurfaceVisualLayer(px, py, visual) {
+    let drawn = false, groupedBlend = false
+    const group = visual.groupGround
+    if (group?.drawMaterial && !visual.groundBlend) {
+      const image = resolveVisualImage({image:group[group.drawMaterial]})
+      const scaled = image && scaledVisualCanvas(image,group.factor)
+      if (scaled) {
+        ctx.drawImage(scaled, group.dx*TILE_PX, group.dy*TILE_PX, TILE_PX, TILE_PX,
+          px, py, TILE_PX, TILE_PX)
+        drawn = true
+      }
+    }
+    if (!drawn && group && visual.groundBlend) {
+      groupedBlend = drawSurfaceGroundBlend(px, py, visual.groundBlend,
+        visual.groundX, visual.groundY, group)
+      drawn = groupedBlend
+    }
     // An opaque baked splat covers the base sprite completely.
-    const baked = visual.groundBlend && !visual.diagonalRiverArms &&
+    const baked = !drawn && !group && visual.groundBlend && !visual.diagonalRiverArms &&
       bakedSurfaceGroundCanvas(visual.groundBlend, visual.groundX, visual.groundY)
-    const drawn = visual.hillBlank || baked?.opaque || (visual.diagonalRiverArms
-      ? drawDiagonalRiverChannel(px, py, visual)
-      : drawImageVisual(px, py, visual, visual.opacity))
+    if (!drawn) drawn = visual.hillBlank || baked?.opaque || (visual.diagonalRiverArms
+        ? drawDiagonalRiverChannel(px, py, visual)
+        : drawImageVisual(px, py, visual, visual.opacity))
     if (!drawn) return false
     if (baked) drawSurfaceBake(baked, px, py)
-    else if (visual.groundBlend) drawSurfaceGroundBlend(px, py, visual.groundBlend,
+    else if (!groupedBlend && !group && visual.groundBlend) drawSurfaceGroundBlend(px, py, visual.groundBlend,
       visual.groundX, visual.groundY)
     if (visual.caveBank) drawCaveWaterBank(px,py,visual)
     if (visual.iceEdge) drawSurfaceShoreBlend(px, py, visual, true)
@@ -17367,8 +17479,10 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     let drewBase = false
     const baseTileKey = visual.baseTileKey || overlayBaseTileKey(tileKey, mx, my, terrain)
     if (baseTileKey) {
-      const baseVisual = terrainVisual(baseTileKey, mx, my, terrain)
+      let baseVisual = terrainVisual(baseTileKey, mx, my, terrain)
       if (baseVisual) {
+        if (visual.groupGround && (baseTileKey === 'grass' || baseTileKey === 'sand'))
+          baseVisual = {...baseVisual,groupGround:{...visual.groupGround,drawMaterial:baseTileKey}}
         drewBase = drawTerrainVisualStack(px, py, baseTileKey, mx, my, baseVisual, terrainBaseBg(baseTileKey), terrain, depth + 1)
       } else {
         const baseBg = terrainBaseBg(baseTileKey)
@@ -19439,17 +19553,28 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   function renderScene(now, terrainCells = null, vision = null, refreshAlarms = true) {
     const previousMemo = surfacePatchSignatureMemo
-    const previousBake = {active:surfaceBake.active, deadline:surfaceBake.deadline}
+    const previousBake = {active:surfaceBake.active, deadline:surfaceBake.deadline,
+      budgetStarted:surfaceBake.budgetStarted}
     surfacePatchSignatureMemo = new WeakMap()
     surfaceBake.frame++
     surfaceBake.active = true
+    surfaceBake.pending = false
+    surfaceBake.budgetStarted = false
     // Rebuilding stale bakes after zoom or a day flip is spread over frames.
-    surfaceBake.deadline = performance.now() + (IS_COARSE_POINTER ? 4 : 8)
+    surfaceBake.deadline = Infinity
     try {
       drawScene(now, terrainCells, vision, refreshAlarms)
     } finally {
       surfacePatchSignatureMemo = previousMemo
       Object.assign(surfaceBake, previousBake)
+    }
+    if (surfaceBake.pending && !surfaceBake.refillScheduled && !vision &&
+        !gameCanvasLost && map.length && !worldGenerating) {
+      surfaceBake.refillScheduled = true
+      requestAnimationFrame(() => {
+        surfaceBake.refillScheduled = false
+        if (!gameCanvasLost && map.length && !worldGenerating) render()
+      })
     }
   }
 
@@ -19541,6 +19666,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const mapH = sceneMap?.length || MAP_H
     const deferSurfaceObjects = currentZ === 0 && USE_TILE_IMAGES
     const deferredSurfaceObjects = []
+    const groundGroupFactor = surfaceGroundTileFactor()
     for (let vy = 0; vy < renderRows; vy++) {
       for (let vx = 0; vx < renderCols; vx++) {
         if (terrainCells && !terrainCells.has(vy * VIEW_W + vx)) continue
@@ -19602,12 +19728,24 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
             ? RENDER_STYLE.caveDecorations['mountain-water']
             : foragedForestVisual || terrainVisual(tileKey, mx, my, terrainSource)
           const overlayVisual = grassTreeVisual || swampScenery?.visual
-          const visual = overlayVisual || terrainImgVisual
+          let visual = overlayVisual || terrainImgVisual
+          if (groundGroupFactor > 1 && deferSurfaceObjects && visual &&
+              terrainSource === surfaceMap && sceneZ === 0 && !surfaceTowerCell) {
+            const gx = Math.floor(mx/groundGroupFactor)*groundGroupFactor
+            const gy = Math.floor(my/groundGroupFactor)*groundGroupFactor
+            const images = surfaceGroundGroupImages(gx,gy)
+            if (images) visual = {...visual,groupGround:{
+              ...images,factor:groundGroupFactor,dx:mx-gx,dy:my-gy,
+              drawMaterial:!overlayVisual && (tileKey==='grass'||tileKey==='sand')
+                ? tileKey : null}}
+          }
           if (visual?.image || (Array.isArray(visual?.frames) && visual.frames.length)) {
             let drew = false
             if (overlayVisual) {
               // Tree and plant sprites sit over their original walkable terrain.
-              const baseVisual = terrainVisual(tileKey, mx, my, terrainSource)
+              let baseVisual = terrainVisual(tileKey, mx, my, terrainSource)
+              if (baseVisual && visual.groupGround && (tileKey==='grass'||tileKey==='sand'))
+                baseVisual = {...baseVisual,groupGround:{...visual.groupGround,drawMaterial:tileKey}}
               if (baseVisual) drew = drawTerrainVisualStack(px, py, tileKey, mx, my, baseVisual, bg, terrainSource)
               if (!drew && bg !== 'transparent') {
                 ctx.fillStyle = bg
@@ -19632,7 +19770,9 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
                 // Paint the ground first; the tree returns in the foreground
                 // canopy pass above tracks and actors. Taiga uses snowy ground.
                 const groundKey = tileKey === 'taiga' ? 'snow' : 'grass'
-                const groundVisual = terrainVisual(groundKey, mx, my, terrainSource)
+                let groundVisual = terrainVisual(groundKey, mx, my, terrainSource)
+                if (groundVisual && visual.groupGround && groundKey==='grass')
+                  groundVisual = {...groundVisual,groupGround:{...visual.groupGround,drawMaterial:'grass'}}
                 if (!groundVisual || !drawTerrainVisualStack(px, py, groundKey, mx, my, groundVisual, TILE[groundKey].bg, terrainSource)) {
                   ctx.fillStyle = TILE[groundKey].bg
                   ctx.fillRect(px, py, TILE_PX, TILE_PX)

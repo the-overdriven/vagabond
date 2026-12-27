@@ -994,10 +994,11 @@ process that is terminated or a main thread that never resumes.
 
 Path searches reuse traversal and occupancy checks only within the current
 synchronous search, preserving route order, swimming limits and floor-specific
-blockers. Offscreen path markers are not drawn. Terrain blend caches retain
-recently used tiles with lower memory budgets on touch devices and discard
-old-size buffers when zoom changes; these optimizations do not change turns,
-visibility or terrain geometry.
+blockers. Offscreen path markers are not drawn. Terrain blend and zoom-scaled
+sprite caches retain recently used tiles and old-size entries with lower memory
+budgets on touch devices; size-keyed entries are evicted as needed instead of
+cleared on every zoom step. These optimizations do not change turns, visibility
+or terrain geometry.
 
 Static surface ground (mixed-biome splats, shore and ice banks, rocky scree,
 diagonal water corners and each cell's resolved terrain visual) is baked per
@@ -1005,12 +1006,15 @@ diagonal water corners and each cell's resolved terrain visual) is baked per
 widest neighbourhood its cells read (the dry-patch radius at maximum zoom plus
 two tiles) and is rebuilt when any snapshot entry changes, so direct terrain
 writes need no explicit invalidation. Each scene validates a chunk once.
-Opaque splats skip the base sprite underneath. After a zoom change,
-out-of-date bakes are drawn scaled and rebuilt within a per-frame time budget
-of 4 ms on touch devices and 8 ms elsewhere. A day/night flip rebuilds every
-visible bake in the same frame, so the whole view changes palette at once. The bake store is limited
-to 24 MB (touch) or 96 MB and 256 chunks, evicting least-recently-drawn chunks.
-`releaseRasterCaches` discards it. Bakes never affect gameplay state.
+Opaque splats skip the base sprite underneath. After a zoom change, out-of-date
+bakes are drawn scaled; uncached bakes and their replacements wait for the same
+per-frame budget and are caught up in following animation frames. The budget is
+4 ms on touch devices and 8 ms elsewhere and starts when the frame first needs
+a bake, so slow base drawing cannot starve catch-up. A day/night flip rebuilds
+every visible bake in the same frame, so the whole view changes palette at once.
+The bake store is limited to 24 MB (touch) or 96 MB and 256 chunks, evicting
+least-recently-drawn chunks. `releaseRasterCaches` discards it on canvas loss or
+restore. Bakes never affect gameplay state.
 
 Surface boulders are never eligible destinations or intermediate steps for
 automatic travel, whether the player has a Pickaxe or is using God Mode.
@@ -13681,8 +13685,20 @@ back-to-front pass above the relief, so raised grass never cuts through their
 sprites, canopies or water surfaces. The field extends a few tiles beyond its
 hill cells and is precomputed per surface chunk for the current zoom and
 daylight phase. Player, NPC, enemy and ground-item sprites lift by the local
-height; the existing actor layering order is unchanged. Terrain IDs, collision,
+height only on hill tiles; adjacent grass outside the hill stays at ground
+level. The existing actor layering order is unchanged. Terrain IDs, collision,
 FOV and ASCII glyphs do not change. Height and decoration hashes never consume
+gameplay RNG.
+
+When zoomed out, surface grass and sand group into world-aligned square
+blocks so one texture image spans several tiles and its detail stays readable.
+Above 60 px per tile the block is 1x1; below that cap it is always 2x2, so
+strong zoom-out never enlarges grass clumps past twice a tile. Every grass or
+sand tile uses its enlarged group image, including ground under trees and
+objects; blended boundaries sample the same enlarged material textures. Hill
+extrusion remains per-tile. Grouped textures and hill overlays are cached per
+tile size; revisiting a zoom level reuses them until bounded caches need space.
+Grouping is tile-mode surface presentation only and changes no terrain IDs or
 gameplay RNG.
 
 Boulders and mountains retain their regular and snow-covered sprite families.
@@ -13690,9 +13706,10 @@ Boulders use left/middle/right variants, keeping the middle image for isolated
 clusters; connectivity selects the shape independently from snow coverage,
 including mixed rows at biome edges. Transparent sprites show grass, swamp or
 snow beneath them, and that same visible ground selection determines their
-artwork. Boulders prefer snow underlays and otherwise use swamp ground when
-bordering it; away from the swamp, recorded ground or nearby snow determines
-their artwork. Mountains likewise use the existing ground selection so a
+artwork. Boulders and hills prefer snow underlays and otherwise use swamp
+ground when bordering it; a connected rock group keeps that swamp ground
+through its interior. Away from the swamp, recorded ground or nearby snow
+determines their artwork. Mountains likewise use the existing ground selection so a
 mountain rendered over snow appears snow-covered even if its stored terrain is
 `mountain`.
 These artwork choices do not change terrain IDs, collision, FOV or ASCII

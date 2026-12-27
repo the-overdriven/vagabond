@@ -451,11 +451,21 @@ describe('Animated terrain rendering', () => {
           const continuousSeam = !!hillShade && !!neighbourShade &&
             Math.abs(seamA-seamB) < 1e-9
           const hillLiftsActors = surfaceHillLiftAt(7.5,7.5) > 0
+          const adjacentShade = surfaceHillShade('grass',9,8,surfaceMap)
+          const adjacentRawLevel = adjacentShade
+            ? sampleSurfaceHill(adjacentShade,9.01,8.5).level : 0
+          const adjacentGrassStaysLow = surfaceHillLiftAt(9.01,8.5) === 0
           map[6][7] = 'mountain'
           map[7][7] = 'boulder'
           const groundUnderObject = !!terrainVisual('grass',7,7).hillShade
           map[6][7] = 'grass'
           map[7][7] = 'hill'
+          map = Array.from({length:15}, () => Array(15).fill('swamp'))
+          surfaceMap = map
+          tileUnderlays = {}
+          for (const y of [6,7,8]) for (const x of [6,7,8]) map[y][x] = 'hill'
+          const swampHillBase = overlayBaseTileKey('hill',7,7) === 'swamp' &&
+            terrainVisual('swamp',7,7).hillShade?.kind === 'swamp'
           map = Array.from({length:15}, () => Array(15).fill('snow'))
           surfaceMap = map
           for (const x of [6,7,8]) map[7][x] = 'hill'
@@ -500,6 +510,7 @@ describe('Animated terrain rendering', () => {
           return {hillBlank:hill.hillBlank===true,hillShade:!!hillShade,
             neighbourShade:!!neighbourShade,farNoShade:!farShade,shadeAlpha,extrusionTaller,
             continuousSeam,hillLiftsActors,groundUnderObject,snowShadeArt,mountain,ascii,
+            adjacentRawLevel,adjacentGrassStaysLow,swampHillBase,
             snowyBoulder,boulderAssets,snowyMountain,towerSame,ordinaryMountain,
             inferredSnowMountain,mountainRow}
         } finally {
@@ -511,9 +522,42 @@ describe('Animated terrain rendering', () => {
         'img/tiles/snow-mountain-middle.png','img/tiles/snow-mountain-right.png'])
       for (const key of ['hillBlank','hillShade','neighbourShade','farNoShade','shadeAlpha',
         'extrusionTaller','continuousSeam','hillLiftsActors','groundUnderObject','snowShadeArt',
-        'mountain','ascii','snowyBoulder','boulderAssets','snowyMountain','towerSame',
+        'adjacentGrassStaysLow','swampHillBase','mountain','ascii','snowyBoulder','boulderAssets','snowyMountain','towerSame',
         'ordinaryMountain','inferredSnowMountain'])
         expect(result[key],key).to.equal(true)
+      expect(result.adjacentRawLevel).to.be.greaterThan(0)
+    })
+  })
+
+  it('groups grass and sand textures when zoomed out', () => {
+    cy.window().then(win => {
+      const result = win.eval(`(() => {
+        const previous = {TILE_PX}
+        try {
+          TILE_PX = 48
+          const factors = {}
+          for (const size of [96, 60, 48, 36, 32, 28, 24, 20]) {
+            TILE_PX = size
+            factors[size] = surfaceGroundTileFactor()
+          }
+          TILE_PX = 48
+          const images = surfaceGroundGroupImages(6,6)
+          const repeat = surfaceGroundGroupImages(6,6)
+          const same = !!images && !!repeat &&
+            images.grass === repeat.grass && images.sand === repeat.sand
+          const textures = images && surfaceGroundGroupTextures({...images,
+            factor:2,dx:1,dy:1})
+          const textureSize = TILE_PX*TILE_PX*4
+          const texturesReady = !!textures &&
+            textures.grass.length === textureSize && textures.sand.length === textureSize
+          return {factors, same, texturesReady}
+        } finally {
+          TILE_PX = previous.TILE_PX
+        }
+      })()`)
+      expect(result.factors).to.deep.equal({96:1,60:2,48:2,36:2,32:2,28:2,24:2,20:2})
+      expect(result.same).to.equal(true)
+      expect(result.texturesReady).to.equal(true)
     })
   })
 
