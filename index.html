@@ -16151,7 +16151,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       deathTransition || surfaceCatchupBusy
   }
 
-  function bakedSurfaceCanvas(slot, build, fresh = false) {
+  function bakedSurfaceCanvas(slot, build) {
     if (slot.chunk.released) return null
     const size = TILE_PX, night = worldIsNight()
     if (slot.canvas && slot.size === size && slot.night === night) return slot.canvas
@@ -16175,12 +16175,6 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         if (slot.canvas) {
           surfaceBake.pending = true
           return slot.canvas
-        }
-        if (!fresh || (fresh === 'soft' &&
-            now > surfaceBake.deadline + (IS_COARSE_POINTER ? 4 : 8))) {
-          surfaceBake.pending = true
-          slot.deferredFrame = surfaceBake.frame
-          return null
         }
       }
     }
@@ -16752,19 +16746,18 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const slot=surfaceBakeSlot(biomes)
     prepareSurfaceGroundBlendSlot(slot,biomes,groundX,groundY,groupGround)
     return slot && bakedSurfaceCanvas(slot,
-      () => buildSurfaceGroundBlendCanvas(biomes,groundX,groundY,groupGround),'soft')
+      () => buildSurfaceGroundBlendCanvas(biomes,groundX,groundY,groupGround))
   }
 
   function drawSurfaceGroundBlend(px,py,biomes,groundX,groundY,groupGround = null) {
     const slot=surfaceBakeSlot(biomes)
     prepareSurfaceGroundBlendSlot(slot,biomes,groundX,groundY,groupGround)
     const baked=slot && bakedSurfaceCanvas(slot,
-      () => buildSurfaceGroundBlendCanvas(biomes,groundX,groundY,groupGround),'soft')
+      () => buildSurfaceGroundBlendCanvas(biomes,groundX,groundY,groupGround))
     if (baked) {
       drawSurfaceBake(baked,px,py)
       return true
     }
-    if (slot && slot.deferredFrame === surfaceBake.frame) return false
     const canvas=surfaceGroundBlendCanvas(biomes,groundX,groundY,groupGround)
     if (!canvas) return false
     ctx.drawImage(canvas,px,py)
@@ -16903,12 +16896,11 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       }
     }
     const baked = slot && bakedSurfaceCanvas(slot,
-      () => buildSurfaceShoreBlendCanvas(visual, biomes, iceEdge),'soft')
+      () => buildSurfaceShoreBlendCanvas(visual, biomes, iceEdge))
     if (baked) {
       drawSurfaceBake(baked,px,py)
       return true
     }
-    if (slot && slot.deferredFrame === surfaceBake.frame) return false
     const {shoreX, shoreY} = visual
     const masks = biomes.materialMasks || []
     const key = surfaceShoreBlendCacheKey(visual,biomes,iceEdge)
@@ -17461,7 +17453,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         slot.reuseKeyStamp=stamp
       }
     }
-    const baked=slot && bakedSurfaceCanvas(slot,()=>buildSurfaceHillShadeCanvas(shade),true)
+    const baked=slot && bakedSurfaceCanvas(slot,()=>buildSurfaceHillShadeCanvas(shade))
     if (baked) {
       drawHillOverlayCanvas(baked,px,py,shade)
       return true

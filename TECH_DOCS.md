@@ -1009,12 +1009,12 @@ writes need no explicit invalidation. Each scene validates a chunk once.
 Opaque splats skip the base sprite underneath. When a terrain edit invalidates
 surface chunks, unchanged hill, ground-blend and shore canvases are reused by
 source signature instead of rebuilt, so mining a rock does not repaint the whole
-view. New hill relief builds immediately, and new shore/ground blends get a short
-fresh grace period. Old-size zoom bakes are drawn scaled until rebuilt within the
-per-frame budget (8 ms desktop, 4 ms on touch). Idle refills run through
-requestIdleCallback only when no movement or animation is active. A day/night
-flip rebuilds every visible bake in the same frame, so the whole view changes
-palette at once.
+view. New hill relief, shore and ground-blend canvases build immediately in the
+same frame. Only old-size zoom bakes wait: they are drawn scaled until rebuilt
+within the per-frame budget (8 ms desktop, 4 ms on touch). Idle refills run
+through requestIdleCallback only when no movement or animation is active. A
+day/night flip rebuilds every visible bake in the same frame, so the whole view
+changes palette at once.
 The bake store is limited to 24 MB (touch) or 96 MB and 256 chunks, evicting
 least-recently-drawn chunks. `releaseRasterCaches` discards it on canvas loss or
 restore. Explicit tile-art base underlays, such as marble under tower stairs and
