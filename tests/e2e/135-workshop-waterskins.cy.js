@@ -85,6 +85,23 @@ describe('Workshop crafting and Waterskins', () => {
       expect(style.backgroundImage).to.include('linear-gradient')
       expect(style.borderRadius).to.equal('8px')
     })
+    if (width === 390) {
+      cy.get('#campOverlay').should($overlay=>{
+        const win=$overlay[0].ownerDocument.defaultView
+        const style=win.getComputedStyle($overlay[0])
+        expect($overlay[0].classList.contains('workshop-overlay')).to.equal(true)
+        expect(['flex-end', 'flow-end', 'end']).to.include(style.alignItems)
+        expect(style.backgroundColor).to.equal('rgba(18, 12, 8, 0.74)')
+        expect(win.getComputedStyle(win.document.body).backgroundColor).to.equal('rgb(11, 9, 6)')
+      })
+      cy.get('#campOverlay .panelbox').should($box=>{
+        const bounds=$box[0].getBoundingClientRect()
+        const win=$box[0].ownerDocument.defaultView
+        const canvas=win.document.querySelector('#stage canvas#game').getBoundingClientRect()
+        expect(bounds.bottom).to.be.closeTo(win.innerHeight-12,2)
+        expect(bounds.top).to.be.at.least(canvas.bottom)
+      })
+    }
     cy.contains('#campOverlay button','Close').should($button=>{
       const style=$button[0].ownerDocument.defaultView.getComputedStyle($button[0])
       expect(style.borderRadius).to.equal('4px')

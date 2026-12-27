@@ -299,7 +299,8 @@ describe('Desktop combat enemy tooltip', () => {
         check(mobileInfoPanel.textContent.includes('Goblin') && mobileInfoPanel.textContent.includes('HP 98 / 100'),'existing mobile combat inspection still updates')
         groundItems=[{kind:'droppeditem',item:createItem('amber'),x:39,y:40,level:0}]
         updateMobileInfoPanel(39,40)
-        check(mobileInfoPanel.textContent.includes('Tap an enemy or NPC to inspect it.') &&
+        check(mobileInfoPanel.hidden && mobileInfoPanel.textContent === '' &&
+          !document.body.textContent.includes('Tap an enemy or NPC') &&
           !mobileInfoPanel.textContent.includes('Amber'),
           'dropped floor items do not open the mobile inspection window')
         check(tileInspectInfo(39,40)?.html.includes('Amber'),

@@ -150,7 +150,7 @@ const Crafting = (() => {
     close(true)
     selected=station;craftingOpen=true;clearAutoPath()
     const overlay=document.createElement('div')
-    overlay.id='campOverlay';overlay.className='overlay show'
+    overlay.id='campOverlay';overlay.className='overlay show workshop-overlay'
     overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true')
     overlay.setAttribute('aria-label','Dwarven Workshop')
     document.body.appendChild(overlay)

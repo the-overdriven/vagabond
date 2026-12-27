@@ -617,6 +617,12 @@ describe('Gear bases on procedural artifacts', () => {
       player.inventory[0].identified=false
       check(!ArtifactWayfaring.activate(0),'unidentified power is unavailable')
       player.inventory[0].identified=true
+      const waitButton=document.getElementById('touchWait')
+      check(waitButton&&waitButton.closest('.dpad')&&waitButton.getAttribute('aria-label')==='Wait a turn',
+        'D-pad center exposes the wait control')
+      const waitsBefore=turnCount
+      waitButton.click()
+      check(turnCount===waitsBefore+1,'D-pad wait button skips one turn')
       const before=turnCount
       check(ArtifactWayfaring.activate(0),'start sprint')
       check(!document.getElementById('wayfaringRushOverlay'),'no separate movement panel')

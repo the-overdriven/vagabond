@@ -854,7 +854,7 @@ A normal player action generally causes:
 
 Waiting also consumes a turn.
 
-`T` is the wait action.
+`T`, or the hourglass in the center of the mobile D-pad, is the wait action.
 
 An attempted move into a non-walkable tile does not consume a turn. Waiting is
 limited to 10 consecutive turns; after that, another wait is refused. Moving,
@@ -11410,11 +11410,14 @@ food-specific meat, potato and fish symbols; cooked-food inventory names show
 the name and stack count, with recovery details behind the `?` control.
 Cooking and workshop panels share the same warm brown gradient, copper border,
 section headings, status/info blocks and styled button variants on every
-platform. Fine-pointer desktop panels group Hearth, Cook, Eat and Rest controls
-in compact two-column rows, dock at the right edge, and leave the game view
-undimmed and unblurred. Narrow and touch layouts retain centered, full-width,
-touch-sized single-column actions with the modal backdrop. Appearance does not
-affect gameplay or replay.
+platform. The page behind the game uses the palette's darkest brown, and the
+shared camp panel backdrop is translucent brown instead of gray or black.
+Fine-pointer desktop panels group Hearth, Cook, Eat and Rest controls in compact
+two-column rows, dock at the right edge, and leave the game view undimmed and
+unblurred. Narrow and touch layouts retain full-width, touch-sized single-column
+actions with the modal backdrop. The workshop dialog is anchored to the bottom
+of the viewport so the game canvas stays visible above it, while the taller
+campfire panel stays centered. Appearance does not affect gameplay or replay.
 
 Fire expiry and campfire searched state persist on the existing ground object.
 The shared food timer and partial food-free rest progress persist on the player.
@@ -13790,12 +13793,14 @@ touch screens, inspect the enemy and tap the sword in its inspection panel.
 The button approaches distant targets and starts auto-fight on adjacent targets.
 The sword changes to a stop icon during auto-fight. An unavailable action is
 dimmed, with the reason in its accessible label.
+The touch inspection panel stays hidden until a monster, NPC or terrain tile is
+inspected.
 The game outlines the selected enemy in tile and ASCII views. Click it again,
-press Escape or tap the stop icon in the mobile inspection panel to end the sequence. A movement input ends
-auto-fight and performs that move or bump attack after any committed exchange.
-Clicking or tapping the floor during the exchange can queue normal movement after the current
-presentation. A bow click still shoots. Closing or changing sessions does not
-carry over an active auto-fight.
+press Escape or tap the stop icon in the mobile inspection panel to end the
+sequence. A movement input ends auto-fight and performs that move or bump attack
+after any committed exchange. Clicking or tapping the floor during the exchange
+can queue normal movement after the current presentation. A bow click still
+shoots. Closing or changing sessions does not carry over an active auto-fight.
 
 Clicking or tapping the speaker icon opens the audio controls below it.
 The panel contains the soundtrack volume slider and the master mute button.
@@ -13995,7 +14000,7 @@ state.
 
 Touch controls reuse the same gameplay functions as keyboard controls. Enemy
 inspection separates SPD and hit chance with a centered dot on mobile; desktop
-retains its existing line break. The inspection prompt and touch controls are
+retains its existing line break. The inspection panel and touch controls are
 hidden while a modal overlay is open. The Bestiary keeps its own full-screen
 scrolling list and close control on touch layouts. The backpack opens the
 inventory, the magnifier runs the normal inspect action (including village
@@ -14010,6 +14015,7 @@ Touch controls suppress duplicate clicks after a touch.
 Mobile supports:
 
 - 8-direction movement
+- wait a turn (hourglass in the center of the D-pad)
 - inspect
 - forage
 - inventory

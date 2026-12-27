@@ -83,7 +83,7 @@ html, body {
   padding: 0;
   width: 100%;
   height: 100%;
-  background: gray;
+  background: var(--void);
   color: white;
   font-family: 'Consolas', 'JetBrains Mono', 'Courier New', monospace;
   overflow: hidden;
@@ -2390,6 +2390,10 @@ body:has(#raceOverlay.show) #hud .stat:not(.stat-actions) {
     overflow-wrap: anywhere;
   }
 
+  #mobileInfoPanel[hidden] {
+    display: none;
+  }
+
   #mobileInspection {
     display: block;
     position: relative;
@@ -2619,6 +2623,11 @@ body:has(#raceOverlay.show) #hud .stat:not(.stat-actions) {
     visibility: hidden;
   }
 
+  #touchWait {
+    font-size: 16px;
+    line-height: 1;
+  }
+
   #touchActions button {
     width: 56px;
     height: 56px;
@@ -2806,7 +2815,7 @@ body:has(#raceOverlay.show) #hud .stat:not(.stat-actions) {
 
 
 /* Contextual camping controls share one compact, scrollable layout on touch and desktop. */
-#campOverlay { position: fixed; inset: 0; z-index: 20000; background: #0009; display: flex; align-items: center; justify-content: center; }
+#campOverlay { position: fixed; inset: 0; z-index: 20000; background: rgba(18, 12, 8, .74); display: flex; align-items: center; justify-content: center; }
 #campOverlay .panelbox {
   width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
   overflow-y: auto; box-sizing: border-box; padding: 18px;
@@ -2875,6 +2884,17 @@ body:has(#raceOverlay.show) #hud .stat:not(.stat-actions) {
 #campOverlay .camp-button:disabled {
   background: #33271e; color: #8e7967; border-color: #564130;
   box-shadow: none; text-shadow: none; cursor: not-allowed;
+}
+
+@media (max-width: 720px), (pointer: coarse) {
+  /* Anchor the workshop to the bottom so the game canvas stays visible above it. */
+  #campOverlay.workshop-overlay {
+    align-items: flex-end;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  #campOverlay.workshop-overlay .panelbox {
+    max-height: calc(100dvh - 24px - env(safe-area-inset-bottom));
+  }
 }
 
 @media (min-width: 721px) and (any-pointer: fine) {
