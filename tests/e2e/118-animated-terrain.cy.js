@@ -500,10 +500,24 @@ describe('Animated terrain rendering', () => {
           surfaceMap = map
           tileUnderlays = {}
           for (const y of [6,7,8]) for (const x of [6,7,8]) map[y][x] = 'hill'
-          const swampHillBase = overlayBaseTileKey('hill',7,7) === 'swamp' &&
-            terrainVisual('swamp',7,7).hillShade?.kind === 'swamp'
+          const swampHillNeverSwampArt = overlayBaseTileKey('hill',7,7) === 'grass' &&
+            terrainVisual('hill',7,7).baseTileKey === 'grass' &&
+            !terrainVisual('swamp',7,7).hillShade &&
+            !!terrainVisual('grass',7,7).hillShade
+          map = Array.from({length:15}, () => Array(15).fill('grass'))
+          surfaceMap = map
+          tileUnderlays = {}
+          map[7][7] = 'boulder'
+          map[7][6] = 'hill'
+          tileUnderlays[keyXY(7,7)] = 'sand'
+          tileUnderlays[keyXY(7,6)] = 'sand'
+          const sandRockBase = overlayBaseTileKey('boulder',7,7) === 'sand' &&
+            terrainVisual('boulder',7,7).baseTileKey === 'sand' &&
+            overlayBaseTileKey('hill',7,6) === 'sand' &&
+            terrainVisual('hill',7,6).baseTileKey === 'sand'
           map = Array.from({length:15}, () => Array(15).fill('snow'))
           surfaceMap = map
+          tileUnderlays = {}
           for (const x of [6,7,8]) map[7][x] = 'hill'
           const snowShade = terrainVisual('snow',7,7).hillShade
           const snowShadeArt = snowShade?.kind === 'snow' &&
@@ -547,7 +561,7 @@ describe('Animated terrain rendering', () => {
             neighbourShade:!!neighbourShade,farNoShade:!farShade,shadeAlpha,extrusionTaller,
             continuousSeam,hillLiftsActors,towerBasesPreserved,groundUnderObject,
             snowShadeArt,mountain,ascii,
-            adjacentRawLevel,adjacentGrassStaysLow,northClip,swampHillBase,
+            adjacentRawLevel,adjacentGrassStaysLow,northClip,swampHillNeverSwampArt,sandRockBase,
             waterAttenuatesRelief,
             snowyBoulder,boulderAssets,snowyMountain,towerSame,ordinaryMountain,
             inferredSnowMountain,mountainRow}
@@ -560,7 +574,7 @@ describe('Animated terrain rendering', () => {
         'img/tiles/snow-mountain-middle.png','img/tiles/snow-mountain-right.png'])
       for (const key of ['hillBlank','hillShade','neighbourShade','farNoShade','shadeAlpha',
         'extrusionTaller','continuousSeam','hillLiftsActors','towerBasesPreserved','groundUnderObject','snowShadeArt',
-        'adjacentGrassStaysLow','northClip','swampHillBase','mountain','ascii','snowyBoulder','boulderAssets','snowyMountain','towerSame',
+        'adjacentGrassStaysLow','northClip','swampHillNeverSwampArt','sandRockBase','mountain','ascii','snowyBoulder','boulderAssets','snowyMountain','towerSame',
         'ordinaryMountain','inferredSnowMountain','waterAttenuatesRelief'])
         expect(result[key],key).to.equal(true)
       expect(result.adjacentRawLevel).to.be.greaterThan(0)
@@ -588,7 +602,11 @@ describe('Animated terrain rendering', () => {
           const textureSize = TILE_PX*TILE_PX*4
           const texturesReady = !!textures &&
             textures.grass.length === textureSize && textures.sand.length === textureSize
-          return {factors, same, texturesReady}
+          const mixedAllowed =
+            surfaceGroundGroupAllowed({groundBlend:['grass','sand']}) &&
+            !surfaceGroundGroupAllowed({groundBlend:['grass','snow']}) &&
+            !surfaceGroundGroupAllowed({groundBlend:['grass','swamp']})
+          return {factors, same, texturesReady, mixedAllowed}
         } finally {
           TILE_PX = previous.TILE_PX
         }
@@ -596,6 +614,7 @@ describe('Animated terrain rendering', () => {
       expect(result.factors).to.deep.equal({96:1,60:2,48:2,36:2,32:2,28:2,24:2,20:2})
       expect(result.same).to.equal(true)
       expect(result.texturesReady).to.equal(true)
+      expect(result.mixedAllowed).to.equal(true)
     })
   })
 

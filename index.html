@@ -15806,10 +15806,12 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   function computeSurfaceRockGroundAt(x, y, terrain = map) {
     const saved = tileUnderlays[keyXY(x,y)]
+    const hill = terrain?.[y]?.[x] === 'hill'
     if (['snow','taiga','snowmountain'].includes(saved)) return 'snow'
-    if (saved === 'swamp' || (terrain === surfaceMap &&
-        surfaceSwampRockConnectedAt(x,y,terrain))) return 'swamp'
-    if (['grass','forest','ancientForest','sand'].includes(saved)) return 'grass'
+    if (!hill && (saved === 'swamp' || (terrain === surfaceMap &&
+        surfaceSwampRockConnectedAt(x,y,terrain)))) return 'swamp'
+    if (saved === 'sand') return 'sand'
+    if (['grass','forest','ancientForest'].includes(saved)) return 'grass'
     // No ground record exists for ordinary generated hills/boulders. Keep
     // the established snow adjacency rule shared by the sprite and its ground.
     for (let dy=-1;dy<=1;dy++) for (let dx=-1;dx<=1;dx++) {
@@ -16012,7 +16014,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     'forest','ancientForest','taiga','water','swamppool','lava','ice','crackingice'])
   const surfaceBake = {chunks:new Map(), bytes:0, frame:0, active:false,
     deadline:Infinity, surface:null, underlays:null, seed:null, styles:null,
-    deep:false, images:false, pending:false, budgetStarted:false, refillScheduled:false}
+    deep:false, images:false, pending:false, budgetStarted:false, refillScheduled:false,
+    invalidated:false, invalidatedBuilds:0}
   // Slots live outside the visual objects so those stay plain serializable data.
   let surfaceBakeSlots = new WeakMap()
   const surfaceBakeReuse = new Map()
@@ -16119,6 +16122,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         bake.chunks.set(key, chunk)
       } else {
         releaseSurfaceBakeChunk(chunk, surfaceBake.active)
+        if (bake.active) bake.invalidated = true
         chunk = null
       }
     }
@@ -16164,6 +16168,15 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         slot.night=night
         if (adoptSurfaceBakeCanvas(slot,reused)) return reused
       }
+    }
+    if (!slot.canvas && surfaceBake.active && surfaceBake.invalidated) {
+      const limit = IS_COARSE_POINTER ? 3 : 8
+      if (surfaceBake.invalidatedBuilds >= limit) {
+        surfaceBake.pending = true
+        slot.deferredFrame = surfaceBake.frame
+        return null
+      }
+      surfaceBake.invalidatedBuilds++
     }
     if (surfaceBake.active) {
       const now = performance.now()
@@ -16758,6 +16771,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       drawSurfaceBake(baked,px,py)
       return true
     }
+    if (slot && slot.deferredFrame === surfaceBake.frame) return false
     const canvas=surfaceGroundBlendCanvas(biomes,groundX,groundY,groupGround)
     if (!canvas) return false
     ctx.drawImage(canvas,px,py)
@@ -16901,6 +16915,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       drawSurfaceBake(baked,px,py)
       return true
     }
+    if (slot && slot.deferredFrame === surfaceBake.frame) return false
     const {shoreX, shoreY} = visual
     const masks = biomes.materialMasks || []
     const key = surfaceShoreBlendCacheKey(visual,biomes,iceEdge)
@@ -17158,7 +17173,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   const HILL_EXTRUDE_BLADE_CHANCE = .38
   const HILL_EXTRUDE_PAD = 4
   const HILL_SHADE_BLOCK = 3
-  const surfaceHillGround = {grass:0,sand:1,snow:2,swamp:3}
+  const surfaceHillGround = {grass:0,sand:1,snow:2}
   function hillExtrudeHeadroom() {
     return Math.ceil(TILE_PX*HILL_EXTRUDE_HEIGHT)+HILL_EXTRUDE_PAD
   }
@@ -17297,6 +17312,11 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       ? tileVariantImage(grassStyle.variants,gx,gy) : grassStyle.image
     const sand=sandStyle.image
     return grass && sand ? {grass,sand} : null
+  }
+
+  function surfaceGroundGroupAllowed(visual) {
+    const blend=visual?.groundBlend
+    return !blend || !blend.some(material=>material==='snow'||material==='swamp')
   }
 
   const surfaceGroundGroupTextureCache = new Map()
@@ -17458,6 +17478,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       drawHillOverlayCanvas(baked,px,py,shade)
       return true
     }
+    if (slot && slot.deferredFrame === surfaceBake.frame) return false
     let canvas=getSurfaceBlend(surfaceHillShadeCache,key)
     if (!canvas) {
       canvas=buildSurfaceHillShadeCanvas(shade)
@@ -19841,10 +19862,13 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const previousMemo = surfacePatchSignatureMemo
     const previousBake = {active:surfaceBake.active, deadline:surfaceBake.deadline,
       budgetStarted:surfaceBake.budgetStarted}
+    const carryingRebuild = surfaceBake.pending && surfaceBake.invalidated
     surfacePatchSignatureMemo = new WeakMap()
     surfaceBake.frame++
     surfaceBake.active = true
     surfaceBake.pending = false
+    surfaceBake.invalidated = carryingRebuild
+    surfaceBake.invalidatedBuilds = 0
     surfaceBake.budgetStarted = false
     // Rebuilding stale bakes after zoom or a day flip is spread over ordinary
     // renders; zoom never starts an extra background render loop.
@@ -20025,6 +20049,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
           const overlayVisual = grassTreeVisual || swampScenery?.visual
           let visual = overlayVisual || terrainImgVisual
           if (groundGroupFactor > 1 && deferSurfaceObjects && visual &&
+              surfaceGroundGroupAllowed(visual) &&
               terrainSource === surfaceMap && sceneZ === 0 && !surfaceTowerCell) {
             const gx = Math.floor(mx/groundGroupFactor)*groundGroupFactor
             const gy = Math.floor(my/groundGroupFactor)*groundGroupFactor

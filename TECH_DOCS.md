@@ -1010,11 +1010,13 @@ Opaque splats skip the base sprite underneath. When a terrain edit invalidates
 surface chunks, unchanged hill, ground-blend and shore canvases are reused by
 source signature instead of rebuilt, so mining a rock does not repaint the whole
 view. New hill relief, shore and ground-blend canvases build immediately in the
-same frame. Only old-size zoom bakes wait: they are drawn scaled until rebuilt
-within the per-frame budget (8 ms desktop, 4 ms on touch). Idle refills run
-through requestIdleCallback only when no movement or animation is active. A
-day/night flip rebuilds every visible bake in the same frame, so the whole view
-changes palette at once.
+same frame when walking reveals them. After a terrain edit invalidates chunks,
+at most eight changed layers (three on touch) rebuild in that frame; the rest
+finish in later idle renders. Only old-size zoom bakes wait: they are drawn
+scaled until rebuilt within the per-frame budget (8 ms desktop, 4 ms on touch).
+Idle refills run through requestIdleCallback only when no movement or animation
+is active. A day/night flip rebuilds every visible bake in the same frame, so the
+whole view changes palette at once.
 The bake store is limited to 24 MB (touch) or 96 MB and 256 chunks, evicting
 least-recently-drawn chunks. `releaseRasterCaches` discards it on canvas loss or
 restore. Explicit tile-art base underlays, such as marble under tower stairs and
@@ -13715,24 +13717,27 @@ blocks so one texture image spans several tiles and its detail stays readable.
 Above 60 px per tile the block is 1x1; below that cap it is always 2x2, so
 strong zoom-out never enlarges grass clumps past twice a tile. Every grass or
 sand tile uses its enlarged group image, including ground under trees and
-objects; blended boundaries sample the same enlarged material textures. Hill
-relief keeps per-tile geometry but samples the same enlarged grass or sand group
-texture as the ground underneath, so tuft scale does not change on a hill.
-Grouped textures and hill overlays are cached per tile size; revisiting a zoom
-level reuses them until bounded caches need space. Grouping is tile-mode surface
-presentation only and changes no terrain IDs or gameplay RNG.
+objects. Blends containing only grass and sand sample the same enlarged
+textures; blends that also involve snow or swamp keep per-tile artwork, so
+enlarged grass tufts are not cut off at those biome edges. Hill relief keeps
+per-tile geometry but samples the same enlarged grass or sand group texture as
+the ground underneath, so tuft scale does not change on a hill. Grouped textures
+and hill overlays are cached per tile size; revisiting a zoom level reuses them
+until bounded caches need space. Grouping is tile-mode surface presentation only
+and changes no terrain IDs or gameplay RNG.
 
 Boulders and mountains retain their regular and snow-covered sprite families.
 Boulders use left/middle/right variants, keeping the middle image for isolated
 clusters; connectivity selects the shape independently from snow coverage,
-including mixed rows at biome edges. Transparent sprites show grass, swamp or
-snow beneath them, and that same visible ground selection determines their
-artwork. Boulders and hills prefer snow underlays and otherwise use swamp
-ground when bordering it; a connected rock group keeps that swamp ground
-through its interior. Away from the swamp, recorded ground or nearby snow
-determines their artwork. Mountains likewise use the existing ground selection so a
-mountain rendered over snow appears snow-covered even if its stored terrain is
-`mountain`.
+including mixed rows at biome edges. Transparent sprites show grass, sand, swamp
+or snow beneath them, and that same visible ground selection determines their
+artwork. Boulders prefer snow underlays; recorded sand stays sand; otherwise
+swamp ground is used when bordering it, and a connected boulder group keeps
+that swamp ground through its interior. Hills never use swamp artwork: their
+base and relief use snow when snow is recorded or adjacent, recorded sand when
+the ground was sand, otherwise grass. Mountains likewise use the existing
+ground selection so a mountain rendered over snow appears snow-covered even if
+its stored terrain is `mountain`.
 These artwork choices do not change terrain IDs, collision, FOV or ASCII
 glyphs, nor any saved world data. The surface and tower views use the same
 selection at the same X/Y coordinates. On enclosed upper floors (`z:+1` through
