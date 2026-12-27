@@ -451,15 +451,51 @@ describe('Animated terrain rendering', () => {
           const continuousSeam = !!hillShade && !!neighbourShade &&
             Math.abs(seamA-seamB) < 1e-9
           const hillLiftsActors = surfaceHillLiftAt(7.5,7.5) > 0
+          const towerBasesPreserved =
+            terrainVisual('towerwindow',3,3,map).baseTileKey === 'dwarvenwall' &&
+            terrainVisual('towerstairsup',3,3,map).baseTileKey === 'marble' &&
+            terrainVisual('towerstairsdown',3,3,map).baseTileKey === 'marble' &&
+            terrainVisual('towerstairsdown',3,3,map).image ===
+              'img/tiles/dwarven-stairs-down.png'
           const adjacentShade = surfaceHillShade('grass',9,8,surfaceMap)
           const adjacentRawLevel = adjacentShade
             ? sampleSurfaceHill(adjacentShade,9.01,8.5).level : 0
           const adjacentGrassStaysLow = surfaceHillLiftAt(9.01,8.5) === 0
+          let northClip = false
+          {
+            const oldCtx = ctx
+            const clipCanvas = document.createElement('canvas')
+            clipCanvas.width = TILE_PX * 2
+            clipCanvas.height = TILE_PX * 3
+            const cc = clipCanvas.getContext('2d')
+            cc.fillStyle = '#ff0000'
+            cc.fillRect(0, 0, clipCanvas.width, clipCanvas.height)
+            const overlay = document.createElement('canvas')
+            overlay.width = TILE_PX
+            overlay.height = TILE_PX + hillExtrudeHeadroom()
+            const oc = overlay.getContext('2d')
+            oc.fillStyle = '#00ff00'
+            oc.fillRect(0, 0, overlay.width, overlay.height)
+            try {
+              ctx = cc
+              drawHillOverlayCanvas(overlay, TILE_PX, TILE_PX, {y:0})
+            } finally { ctx = oldCtx }
+            const above = cc.getImageData(TILE_PX, 0, 1, 1).data
+            const inside = cc.getImageData(TILE_PX, TILE_PX + 1, 1, 1).data
+            northClip = above[0] === 255 && above[1] === 0 &&
+              inside[0] === 0 && inside[1] === 255
+          }
           map[6][7] = 'mountain'
           map[7][7] = 'boulder'
           const groundUnderObject = !!terrainVisual('grass',7,7).hillShade
           map[6][7] = 'grass'
           map[7][7] = 'hill'
+          const dryHillLift = surfaceHillLiftAt(7.5,7.5)
+          map[7][6] = 'water'
+          const wetHillLift = surfaceHillLiftAt(7.5,7.5)
+          const waterAttenuatesRelief = wetHillLift > 0 && wetHillLift < dryHillLift &&
+            !!surfaceHillShade('grass',7,7,surfaceMap)
+          map[7][6] = 'hill'
           map = Array.from({length:15}, () => Array(15).fill('swamp'))
           surfaceMap = map
           tileUnderlays = {}
@@ -509,8 +545,10 @@ describe('Animated terrain rendering', () => {
           const ascii = overlayBaseTileKey('hill',3,3) === null && TILE.mountain.ch === '▲'
           return {hillBlank:hill.hillBlank===true,hillShade:!!hillShade,
             neighbourShade:!!neighbourShade,farNoShade:!farShade,shadeAlpha,extrusionTaller,
-            continuousSeam,hillLiftsActors,groundUnderObject,snowShadeArt,mountain,ascii,
-            adjacentRawLevel,adjacentGrassStaysLow,swampHillBase,
+            continuousSeam,hillLiftsActors,towerBasesPreserved,groundUnderObject,
+            snowShadeArt,mountain,ascii,
+            adjacentRawLevel,adjacentGrassStaysLow,northClip,swampHillBase,
+            waterAttenuatesRelief,
             snowyBoulder,boulderAssets,snowyMountain,towerSame,ordinaryMountain,
             inferredSnowMountain,mountainRow}
         } finally {
@@ -521,9 +559,9 @@ describe('Animated terrain rendering', () => {
       expect(result.mountainRow).to.deep.equal(['img/tiles/mountain-left-tall.png',
         'img/tiles/snow-mountain-middle.png','img/tiles/snow-mountain-right.png'])
       for (const key of ['hillBlank','hillShade','neighbourShade','farNoShade','shadeAlpha',
-        'extrusionTaller','continuousSeam','hillLiftsActors','groundUnderObject','snowShadeArt',
-        'adjacentGrassStaysLow','swampHillBase','mountain','ascii','snowyBoulder','boulderAssets','snowyMountain','towerSame',
-        'ordinaryMountain','inferredSnowMountain'])
+        'extrusionTaller','continuousSeam','hillLiftsActors','towerBasesPreserved','groundUnderObject','snowShadeArt',
+        'adjacentGrassStaysLow','northClip','swampHillBase','mountain','ascii','snowyBoulder','boulderAssets','snowyMountain','towerSame',
+        'ordinaryMountain','inferredSnowMountain','waterAttenuatesRelief'])
         expect(result[key],key).to.equal(true)
       expect(result.adjacentRawLevel).to.be.greaterThan(0)
     })

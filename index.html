@@ -15767,24 +15767,44 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   // A hill or boulder keeps swamp ground across its whole connected rock
   // group, not only on the outer rocks that directly touch a swamp tile.
   function surfaceSwampRockConnectedAt(x, y, terrain = surfaceMap) {
-    if (surfaceSwampRockAt(x, y, terrain)) return true
+    const startCell=terrain===surfaceMap ? surfaceBakeCell(x,y) : null
+    if (startCell?.swampRock !== undefined) return startCell.swampRock
+    if (surfaceSwampRockAt(x, y, terrain)) {
+      if (startCell) startCell.swampRock=true
+      return true
+    }
     if (!['hill', 'boulder'].includes(terrain?.[y]?.[x])) return false
     const queue = [[x, y]], seen = new Set([keyXY(x, y)])
-    for (let i = 0; i < queue.length && seen.size <= 128; i++) {
+    const visitedCells=startCell ? [startCell] : []
+    for (let i = 0; i < queue.length; i++) {
       const [px, py] = queue[i]
       for (const [dx, dy] of DIRS8) {
         const nx = px + dx, ny = py + dy, key = keyXY(nx, ny)
         if (seen.has(key) || !['hill', 'boulder'].includes(terrain?.[ny]?.[nx])) continue
         if (['snow', 'taiga', 'snowmountain'].includes(tileUnderlays[key])) continue
-        if (surfaceSwampRockAt(nx, ny, terrain)) return true
+        const cell=terrain===surfaceMap ? surfaceBakeCell(nx,ny) : null
+        if (cell?.swampRock === true) {
+          for (const visited of visitedCells) visited.swampRock=true
+          if (startCell) startCell.swampRock=true
+          return true
+        }
+        if (cell?.swampRock === false) { seen.add(key); continue }
+        if (surfaceSwampRockAt(nx, ny, terrain)) {
+          if (cell) cell.swampRock=true
+          for (const visited of visitedCells) visited.swampRock=true
+          if (startCell) startCell.swampRock=true
+          return true
+        }
         seen.add(key)
         queue.push([nx, ny])
+        if (cell) visitedCells.push(cell)
       }
     }
+    for (const visited of visitedCells) visited.swampRock=false
     return false
   }
 
-  function surfaceRockGroundAt(x, y, terrain = map) {
+  function computeSurfaceRockGroundAt(x, y, terrain = map) {
     const saved = tileUnderlays[keyXY(x,y)]
     if (['snow','taiga','snowmountain'].includes(saved)) return 'snow'
     if (saved === 'swamp' || (terrain === surfaceMap &&
@@ -15796,6 +15816,16 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       if ((dx || dy) && ['snow','taiga','snowmountain'].includes(terrain?.[y+dy]?.[x+dx])) return 'snow'
     }
     return 'grass'
+  }
+
+  function surfaceRockGroundAt(x, y, terrain = map) {
+    if (terrain !== surfaceMap) return computeSurfaceRockGroundAt(x,y,terrain)
+    const cell=surfaceBakeCell(x,y)
+    if (!cell) return computeSurfaceRockGroundAt(x,y,terrain)
+    if (cell.rockGround !== undefined) return cell.rockGround
+    const result=computeSurfaceRockGroundAt(x,y,terrain)
+    cell.rockGround=result
+    return result
   }
 
   function overlayBaseTileKey(tileKey, x, y, terrain = map) {
@@ -16105,7 +16135,12 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
   // A bake from another zoom is drawn scaled rather than stall the frame;
   // cells catch up a few at a time. A day/night flip must repaint every tile
   // in the same frame, so a bake from the wrong phase is always rebuilt.
-  function bakedSurfaceCanvas(slot, build) {
+  function surfaceBakeMotionBusy() {
+    return cameraAnimating || animationsPending() || pendingMove || !!(autoPath?.length) ||
+      deathTransition || surfaceCatchupBusy
+  }
+
+  function bakedSurfaceCanvas(slot, build, fresh = false) {
     if (slot.chunk.released) return null
     const size = TILE_PX, night = worldIsNight()
     if (slot.canvas && slot.size === size && slot.night === night) return slot.canvas
@@ -16116,10 +16151,15 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         surfaceBake.budgetStarted = true
       }
       if ((!slot.canvas || slot.night === night) && now > surfaceBake.deadline) {
-        surfaceBake.pending = true
-        if (slot.canvas) return slot.canvas
-        slot.deferredFrame = surfaceBake.frame
-        return null
+        if (slot.canvas) {
+          surfaceBake.pending = true
+          return slot.canvas
+        }
+        if (!fresh) {
+          surfaceBake.pending = true
+          slot.deferredFrame = surfaceBake.frame
+          return null
+        }
       }
     }
     const canvas = build()
@@ -17084,19 +17124,36 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     return Math.ceil(TILE_PX*HILL_EXTRUDE_HEIGHT)+HILL_EXTRUDE_PAD
   }
 
-  function surfaceHillShade(tileKey,x,y,terrain) {
-    if (terrain !== surfaceMap || surfaceHillGround[tileKey] === undefined) return null
-    const B = HILL_SHADE_BLOCK
-    const blockX = Math.floor(x/B), blockY = Math.floor(y/B)
-    const domes = []
-    for (let by=blockY-1; by<=blockY+1; by++) for (let bx=blockX-1; bx<=blockX+1; bx++) {
-      let count=0, sx=0, sy=0
-      const spots=[]
-      for (let iy=by*B; iy<by*B+B; iy++) for (let ix=bx*B; ix<bx*B+B; ix++)
-        if (terrain[iy]?.[ix] === 'hill') {
-          count++; sx+=ix+.5; sy+=iy+.5; spots.push(ix+.5,iy+.5)
-        }
-      if (!count) continue
+  const surfaceHillBlockCache = new WeakMap()
+  function surfaceHillBlockDomes(bx,by,terrain) {
+    const B=HILL_SHADE_BLOCK
+    let blocks=surfaceHillBlockCache.get(terrain)
+    if (!blocks) {
+      blocks=new Map()
+      surfaceHillBlockCache.set(terrain,blocks)
+    }
+    const key=(by+0x8000)*0x10000+bx+0x8000
+    const entry=blocks.get(key)
+    let same=!!entry && entry.seed===WORLD_SEED
+    if (same) {
+      let i=0
+      for (let iy=by*B; iy<by*B+B && same; iy++)
+        for (let ix=bx*B; ix<bx*B+B; ix++,i++)
+          if (terrain[iy]?.[ix] !== entry.tiles[i]) { same=false; break }
+      if (same) return entry.domes
+    }
+    const tiles=[]
+    let count=0, sx=0, sy=0
+    const spots=[]
+    for (let iy=by*B; iy<by*B+B; iy++) for (let ix=bx*B; ix<bx*B+B; ix++) {
+      const tile=terrain[iy]?.[ix]
+      tiles.push(tile)
+      if (tile === 'hill') {
+        count++; sx+=ix+.5; sy+=iy+.5; spots.push(ix+.5,iy+.5)
+      }
+    }
+    const domes=[]
+    if (count) {
       const cx=sx/count+(worldDecorationRoll(bx,by,5)-.5)*.3
       const cy=sy/count+(worldDecorationRoll(bx,by,9)-.5)*.3
       let rx=.75, ry=.75
@@ -17108,7 +17165,48 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       ry+=.20*worldDecorationRoll(bx,by,19)
       domes.push(cx,cy,rx,ry,1,0)
     }
+    blocks.set(key,{seed:WORLD_SEED,tiles,domes})
+    return domes
+  }
+
+  function surfaceHillShade(tileKey,x,y,terrain) {
+    if (terrain !== surfaceMap || surfaceHillGround[tileKey] === undefined) return null
+    const B = HILL_SHADE_BLOCK
+    const blockX = Math.floor(x/B), blockY = Math.floor(y/B)
+    const domes = []
+    for (let by=blockY-1; by<=blockY+1; by++) for (let bx=blockX-1; bx<=blockX+1; bx++) {
+      const block=surfaceHillBlockDomes(bx,by,terrain)
+      for (let i=0; i<block.length; i++) domes.push(block[i])
+    }
     return domes.length ? {x,y,kind:tileKey,ground:surfaceHillGround[tileKey],domes} : null
+  }
+
+  const HILL_COAST_FADE = 1.6
+  const hillCoastBlockTiles = new Set(['water','river','frozenriver','ice',
+    'crackingice','swamppool','lava'])
+  function hillWaterRectsNear(wx,wy) {
+    const reach=Math.ceil(HILL_COAST_FADE)+1
+    const x0=Math.floor(wx)-reach, x1=Math.floor(wx)+reach
+    const y0=Math.floor(wy)-reach, y1=Math.floor(wy)+reach
+    const rects=[]
+    for (let ty=y0; ty<=y1; ty++) for (let tx=x0; tx<=x1; tx++)
+      if (hillCoastBlockTiles.has(surfaceMap?.[ty]?.[tx])) rects.push(tx,ty)
+    return rects
+  }
+  function hillCoastWeight(wx,wy,rects) {
+    let best=Infinity
+    for (let i=0; i<rects.length; i+=2) {
+      const tx=rects[i], ty=rects[i+1]
+      const dx=Math.max(tx-wx,0,wx-(tx+1)), dy=Math.max(ty-wy,0,wy-(ty+1))
+      const d2=dx*dx+dy*dy
+      if (d2<best) best=d2
+    }
+    if (best===Infinity) return 1
+    const t=Math.min(1,Math.sqrt(best)/HILL_COAST_FADE)
+    return t*t*(3-2*t)
+  }
+  function hillCoastWeightAt(wx,wy) {
+    return hillCoastWeight(wx,wy,hillWaterRectsNear(wx,wy))
   }
 
   const hillFieldSample = {level:0, side:0}
@@ -17138,7 +17236,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     if (tile !== 'hill') return 0
     const shade=surfaceHillShade('grass',x,y,surfaceMap)
     if (!shade) return 0
-    return sampleSurfaceHill(shade,wx,wy).level*TILE_PX*HILL_EXTRUDE_HEIGHT
+    return sampleSurfaceHill(shade,wx,wy).level*hillCoastWeightAt(wx,wy)*
+      TILE_PX*HILL_EXTRUDE_HEIGHT
   }
 
   // Zoomed-out surface grass and sand reuse one image across a world-aligned
@@ -17196,37 +17295,66 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   function buildSurfaceHillShadeCanvas(shade) {
     const size=TILE_PX, headroom=hillExtrudeHeadroom(), height=size+headroom
-    const textures=surfaceGroundTextures()
-    if (!textures) return null
-    const source=textures[shade.ground] || textures[0]
+    let source=null
+    const groupFactor=surfaceGroundTileFactor()
+    if (groupFactor>1 && (shade.kind==='grass'||shade.kind==='sand')) {
+      const gx=Math.floor(shade.x/groupFactor)*groupFactor
+      const gy=Math.floor(shade.y/groupFactor)*groupFactor
+      const images=surfaceGroundGroupImages(gx,gy)
+      const grouped=images && surfaceGroundGroupTextures({...images,factor:groupFactor,
+        dx:shade.x-gx,dy:shade.y-gy})
+      if (grouped) source=grouped[shade.kind]
+    }
+    if (!source) {
+      const textures=surfaceGroundTextures()
+      if (!textures) return null
+      source=textures[shade.ground] || textures[0]
+    }
     const canvas=document.createElement('canvas')
     canvas.width=size; canvas.height=height
     const cctx=optionalCanvasContext(canvas,'hill relief')
     if (!cctx) return null
     const pixels=cctx.createImageData(size,height), data=pixels.data
+    const out32=new Uint32Array(data.buffer,data.byteOffset,data.byteLength/4)
     const night=worldIsNight()
     const gain=HILL_EXTRUDE_BRIGHTNESS*(night ? .42 : 1)
     const sideGain=HILL_EXTRUDE_SIDE*(night ? .5 : 1)
+    const coastRects=hillWaterRectsNear(shade.x+.5,shade.y+.5)
+    const texRowAt=new Int16Array(height)
+    for (let yy=0; yy<height; yy++)
+      texRowAt[yy]=((yy-headroom)%size+size)%size
     const topmost=new Int16Array(size); topmost.fill(-1)
-    for (let sy=0; sy<size; sy++) {
-      const wy=shade.y+(sy+.5)/size
-      for (let sx=0; sx<size; sx++) {
-        const wx=shade.x+(sx+.5)/size
+    const column=new Float32Array(size*3)
+    for (let sx=0; sx<size; sx++) {
+      const columnOffset=sx*4
+      for (let row=0; row<size; row++) {
+        const src=row*size*4+columnOffset, at=row*3
+        column[at]=source[src]*.65
+        column[at+1]=source[src+1]*.65
+        column[at+2]=source[src+2]*.65
+      }
+      const wx=shade.x+(sx+.5)/size
+      for (let sy=0; sy<size; sy++) {
+        const wy=shade.y+(sy+.5)/size
         const sample=sampleSurfaceHill(shade,wx,wy), v=sample.level
-        if (v<=.004) continue
-        const lift=Math.round(v*HILL_EXTRUDE_HEIGHT*size)
+        const coast=coastRects.length ? hillCoastWeight(wx,wy,coastRects) : 1
+        const wv=v*coast
+        if (wv<=.004) continue
+        const lift=Math.round(wv*HILL_EXTRUDE_HEIGHT*size)
         if (lift<=0) continue
-        const end=headroom+sy, top=end-lift
-        const factor=1+gain*v-sideGain*sample.side*v
-        const pulled=(sy*size+sx)*4
-        for (let yy=top; yy<=end; yy++) {
-          const texRow=((yy-headroom)%size+size)%size
-          const src=(texRow*size+sx)*4
-          const dst=(yy*size+sx)*4
-          data[dst]=Math.min(255,Math.round((source[src]*.65+source[pulled]*.35)*factor+3*v))
-          data[dst+1]=Math.min(255,Math.round((source[src+1]*.65+source[pulled+1]*.35)*factor+4*v))
-          data[dst+2]=Math.min(255,Math.round((source[src+2]*.65+source[pulled+2]*.35)*factor-v))
-          data[dst+3]=255
+        const end=headroom+sy
+        const top=end-lift
+        const factor=1+gain*wv-sideGain*sample.side*wv
+        const pulled=sy*size*4+columnOffset
+        const pr=source[pulled]*.35, pg=source[pulled+1]*.35, pb=source[pulled+2]*.35
+        const addR=3*wv, addG=4*wv, addB=-wv
+        let dst=top*size+sx
+        for (let yy=top; yy<=end; yy++,dst+=size) {
+          const at=texRowAt[yy]*3
+          const r=Math.min(255,Math.round((column[at]+pr)*factor+addR))
+          const g=Math.min(255,Math.round((column[at+1]+pg)*factor+addG))
+          const b=Math.min(255,Math.round((column[at+2]+pb)*factor+addB))
+          out32[dst]=(255<<24)|(b<<16)|(g<<8)|r
         }
         if (topmost[sx]<0 || top<topmost[sx]) topmost[sx]=top
       }
@@ -17250,16 +17378,25 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     return canvas
   }
 
-  function drawHillOverlayCanvas(canvas,px,py) {
+  function drawHillOverlayCanvas(canvas,px,py,shade=null) {
     const over=hillExtrudeHeadroom()
+    if (shade?.y===0) {
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(px,py,TILE_PX,TILE_PX)
+      ctx.clip()
+      ctx.drawImage(canvas,px,py-over,TILE_PX,TILE_PX+over)
+      ctx.restore()
+      return
+    }
     ctx.drawImage(canvas,px,py-over,TILE_PX,TILE_PX+over)
   }
 
   function drawSurfaceHillShade(px,py,shade) {
     const slot=surfaceBakeSlot(shade)
-    const baked=slot && bakedSurfaceCanvas(slot,()=>buildSurfaceHillShadeCanvas(shade))
+    const baked=slot && bakedSurfaceCanvas(slot,()=>buildSurfaceHillShadeCanvas(shade),true)
     if (baked) {
-      drawHillOverlayCanvas(baked,px,py)
+      drawHillOverlayCanvas(baked,px,py,shade)
       return true
     }
     if (slot && slot.deferredFrame === surfaceBake.frame) return false
@@ -17277,8 +17414,100 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       if (!canvas) return false
       rememberSurfaceBlend(surfaceHillShadeCache,key,canvas)
     }
-    drawHillOverlayCanvas(canvas,px,py)
+    drawHillOverlayCanvas(canvas,px,py,shade)
     return true
+  }
+
+  // Build hill relief for the ring just outside the viewport while the browser
+  // has spare time, so a walking step does not have to bake a whole new row.
+  const surfaceHillPrefetch={signature:'',queue:[],next:0,scheduled:false,
+    lastCamX:null,lastCamY:null}
+  function prefetchSurfaceHillAt(x,y) {
+    const terrain=surfaceMap
+    const tile=terrain?.[y]?.[x]
+    if (!tile) return
+    let baseKey=surfaceHillGround[tile]!==undefined ? tile : null
+    if (!baseKey) {
+      const base=overlayBaseTileKey(tile,x,y,terrain)
+      if (base && surfaceHillGround[base]!==undefined) baseKey=base
+    }
+    if (!baseKey) return
+    const visual=terrainVisual(baseKey,x,y,terrain)
+    const shade=visual?.hillShade
+    if (!shade) return
+    const slot=surfaceBakeSlot(shade)
+    if (!slot || slot.chunk.released) return
+    const night=worldIsNight()
+    if (slot.canvas && slot.size===TILE_PX && slot.night===night) return
+    const canvas=buildSurfaceHillShadeCanvas(shade)
+    if (!canvas) return
+    slot.size=TILE_PX
+    slot.night=night
+    adoptSurfaceBakeCanvas(slot,canvas)
+  }
+  function pumpSurfaceHillPrefetch(budgetMs) {
+    const prefetch=surfaceHillPrefetch
+    if (prefetch.next>=prefetch.queue.length) return
+    if (currentZ!==0 || !USE_TILE_IMAGES || !surfaceMap?.length) return
+    const until=performance.now()+budgetMs
+    while (prefetch.next<prefetch.queue.length && performance.now()<until) {
+      const x=prefetch.queue[prefetch.next++]
+      const y=prefetch.queue[prefetch.next++]
+      prefetchSurfaceHillAt(x,y)
+    }
+    if (prefetch.next<prefetch.queue.length) scheduleSurfaceHillPrefetchIdle()
+  }
+  function scheduleSurfaceHillPrefetchIdle() {
+    const prefetch=surfaceHillPrefetch
+    if (prefetch.scheduled) return
+    prefetch.scheduled=true
+    const run=() => {
+      prefetch.scheduled=false
+      if (gameCanvasLost || !map.length || worldGenerating) return
+      pumpSurfaceHillPrefetch(4)
+    }
+    setTimeout(run,50)
+  }
+  function queueSurfaceHillPrefetch() {
+    const prefetch=surfaceHillPrefetch
+    const night=worldIsNight()?1:0
+    const signature=[TILE_PX,night,Math.floor(camX),Math.floor(camY),
+      VIEW_W,VIEW_H,currentZ].join('|')
+    if (prefetch.signature!==signature) {
+      prefetch.signature=signature
+      prefetch.queue.length=0
+      prefetch.next=0
+      const left=Math.floor(camX)-1, top=Math.floor(camY)-1
+      const right=left+VIEW_W+2, bottom=top+VIEW_H+2
+      const edges={right:[],bottom:[],left:[],top:[]}, seen=new Set()
+      const addEdge=(edge,x,y) => {
+        const key=x+','+y
+        if (seen.has(key)) return
+        seen.add(key)
+        edges[edge].push(x,y)
+      }
+      for (let y=top; y<=bottom; y++) {
+        addEdge('right',right,y)
+        addEdge('left',left,y)
+      }
+      for (let x=left+1; x<right; x++) {
+        addEdge('bottom',x,bottom)
+        addEdge('top',x,top)
+      }
+      const dirX=prefetch.lastCamX===null ? 0 : left-prefetch.lastCamX
+      const dirY=prefetch.lastCamY===null ? 0 : top-prefetch.lastCamY
+      prefetch.lastCamX=left
+      prefetch.lastCamY=top
+      const order=[]
+      if (dirX>0) order.push('right')
+      if (dirY>0) order.push('bottom')
+      if (dirX<0) order.push('left')
+      if (dirY<0) order.push('top')
+      for (const edge of ['right','bottom','left','top'])
+        if (!order.includes(edge)) order.push(edge)
+      for (const edge of order) for (const value of edges[edge]) prefetch.queue.push(value)
+    }
+    if (prefetch.next<prefetch.queue.length) pumpSurfaceHillPrefetch(5)
   }
 
   // A snow ground under a surface rock determines its sprite family. This
@@ -17381,7 +17610,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const groundBlend = surfaceGroundBlend(tileKey,x,y,terrain)
     if (groundBlend) {
       const result = {...visual,groundBlend,groundX:x%8,groundY:y%8}
-      const hillShade = terrain === surfaceMap ? surfaceHillShade(tileKey,x,y,terrain) : null
+      const hillShade = surfaceHillShade(tileKey,x,y,terrain)
       if (hillShade) result.hillShade = hillShade
       return result
     }
@@ -17396,7 +17625,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const waterEffects = surfaceWaterVisual(tileKey, x, y, terrain)
     if (waterEffects) return {...visual,...waterEffects}
     if (tileKey === 'hill' && terrain === surfaceMap)
-      return {...visual, hillBlank:true}
+      return {...visual, hillBlank:true,
+        baseTileKey:visual.baseTileKey || overlayBaseTileKey('hill',x,y,terrain)}
 
     const leftSame = terrain?.[y]?.[x - 1] === tileKey
     const rightSame = terrain?.[y]?.[x + 1] === tileKey
@@ -17420,8 +17650,11 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
     const resolved = image ? {...visual, image} : visual
     const result = coordinateVisualVariant(resolved, x, y, tileKey === 'village' ? 97 : 0)
-    const hillShade = terrain === surfaceMap ? surfaceHillShade(tileKey,x,y,terrain) : null
-    return hillShade ? {...result,hillShade} : result
+    const hillShade = surfaceHillShade(tileKey,x,y,terrain)
+    const withHill = hillShade ? {...result, hillShade} : result
+    if (result.baseTileKey) return withHill
+    const baseTileKey = overlayBaseTileKey(tileKey,x,y,terrain)
+    return baseTileKey ? {...withHill, baseTileKey} : withHill
   }
 
   function terrainBaseBg(baseTileKey) {
@@ -19560,7 +19793,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     surfaceBake.active = true
     surfaceBake.pending = false
     surfaceBake.budgetStarted = false
-    // Rebuilding stale bakes after zoom or a day flip is spread over frames.
+    // Rebuilding stale bakes after zoom or a day flip is spread over ordinary
+    // renders; zoom never starts an extra background render loop.
     surfaceBake.deadline = Infinity
     try {
       drawScene(now, terrainCells, vision, refreshAlarms)
@@ -19568,13 +19802,19 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       surfacePatchSignatureMemo = previousMemo
       Object.assign(surfaceBake, previousBake)
     }
-    if (surfaceBake.pending && !surfaceBake.refillScheduled && !vision &&
+    if (!vision && !terrainCells && !browsingCamera() && currentZ === 0 && USE_TILE_IMAGES &&
+        !gameCanvasLost && map.length && !worldGenerating) queueSurfaceHillPrefetch()
+    const idleForBakes = !surfaceBakeMotionBusy()
+    if (surfaceBake.pending && !surfaceBake.refillScheduled && !vision && idleForBakes &&
         !gameCanvasLost && map.length && !worldGenerating) {
       surfaceBake.refillScheduled = true
-      requestAnimationFrame(() => {
+      const refill = () => {
         surfaceBake.refillScheduled = false
         if (!gameCanvasLost && map.length && !worldGenerating) render()
-      })
+      }
+      if (typeof window.requestIdleCallback === 'function')
+        window.requestIdleCallback(refill,{timeout:250})
+      else setTimeout(refill,60)
     }
   }
 
@@ -19666,6 +19906,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     const mapH = sceneMap?.length || MAP_H
     const deferSurfaceObjects = currentZ === 0 && USE_TILE_IMAGES
     const deferredSurfaceObjects = []
+    const deferredSurfaceShades = []
     const groundGroupFactor = surfaceGroundTileFactor()
     for (let vy = 0; vy < renderRows; vy++) {
       for (let vx = 0; vx < renderCols; vx++) {
@@ -19869,27 +20110,43 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
         if (surfaceTowerCell && distantTowerRoof) {
           // The distant roof is terrain-only. The single translucent fill is
           // cheap in both rendering modes and does not alter game geometry.
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.55)'
-          ctx.fillRect(px, py, TILE_PX, TILE_PX)
+          if (deferSurfaceObjects) deferredSurfaceShades.push([px,py,'rgba(0, 0, 0, 0.55)'])
+          else {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.55)'
+            ctx.fillRect(px, py, TILE_PX, TILE_PX)
+          }
           continue
         }
         if (towerRoom && !towerRoomVisible) {
-          ctx.fillStyle = UndergroundFov.EXPLORED_OVERLAY
-          ctx.fillRect(px, py, TILE_PX, TILE_PX)
+          if (deferSurfaceObjects)
+            deferredSurfaceShades.push([px,py,UndergroundFov.EXPLORED_OVERLAY])
+          else {
+            ctx.fillStyle = UndergroundFov.EXPLORED_OVERLAY
+            ctx.fillRect(px, py, TILE_PX, TILE_PX)
+          }
         }
         if (undergroundVisible) {
           if (!undergroundVisible.has(keyXY(mx, my)) &&
               !(USE_TILE_IMAGES && Mining.activeLevel())) {
-            ctx.fillStyle = Mining.activeLevel()
+            const color = Mining.activeLevel()
               ? `rgba(0, 0, 0, ${MINING_CONFIG.lighting.exploredDarkness})`
               : UndergroundFov.EXPLORED_OVERLAY
-            ctx.fillRect(px, py, TILE_PX, TILE_PX)
+            if (deferSurfaceObjects) deferredSurfaceShades.push([px,py,color])
+            else {
+              ctx.fillStyle = color
+              ctx.fillRect(px, py, TILE_PX, TILE_PX)
+            }
           }
         }
       }
     }
     for (const drawDeferred of deferredSurfaceObjects) drawDeferred()
     deferredSurfaceObjects.length = 0
+    for (const shade of deferredSurfaceShades) {
+      ctx.fillStyle = shade[2]
+      ctx.fillRect(shade[0], shade[1], TILE_PX, TILE_PX)
+    }
+    deferredSurfaceShades.length = 0
     if (vision?.dream) {
       drawVisionEnemies(vision,sceneMap)
       return

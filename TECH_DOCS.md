@@ -1007,14 +1007,17 @@ widest neighbourhood its cells read (the dry-patch radius at maximum zoom plus
 two tiles) and is rebuilt when any snapshot entry changes, so direct terrain
 writes need no explicit invalidation. Each scene validates a chunk once.
 Opaque splats skip the base sprite underneath. After a zoom change, out-of-date
-bakes are drawn scaled; uncached bakes and their replacements wait for the same
-per-frame budget and are caught up in following animation frames. The budget is
-4 ms on touch devices and 8 ms elsewhere and starts when the frame first needs
-a bake, so slow base drawing cannot starve catch-up. A day/night flip rebuilds
-every visible bake in the same frame, so the whole view changes palette at once.
+bakes are drawn scaled; uncached bakes and their replacements wait for a
+per-frame budget. It starts when the frame first needs a bake: 8 ms on desktop
+(4 ms on touch). Idle refills run through requestIdleCallback only when no
+movement or animation is active, so zoom and walking never start an extra render
+loop. A day/night flip rebuilds every visible bake in the same frame, so the
+whole view changes palette at once.
 The bake store is limited to 24 MB (touch) or 96 MB and 256 chunks, evicting
 least-recently-drawn chunks. `releaseRasterCaches` discards it on canvas loss or
-restore. Bakes never affect gameplay state.
+restore. Explicit tile-art base underlays, such as marble under tower stairs and
+the dwarven wall under a tower window, always win over a cached neighbouring
+biome guess. Bakes never affect gameplay state.
 
 Surface boulders are never eligible destinations or intermediate steps for
 automatic travel, whether the player has a Pickaxe or is using God Mode.
@@ -1566,11 +1569,14 @@ depth or discovery state. The near exterior conceals the ground-floor rooms.
 Opening the entrance allows the player's normal sight lines to reveal the
 interior; closed doors and solid walls prevent seeing through them. From inside,
 the ground floor uses **eight-tile dungeon FOV**: unexplored rooms are black and
-explored rooms outside current sight are dimmed. From outside, currently
-invisible interiors are fully concealed even if explored on a previous visit.
-Windows do not grant sight through their masonry. Visibility updates immediately
-when a door opens or closes. These presentation and FOV rules use no randomness
-or additional persisted state.
+explored rooms outside current sight are dimmed. Daylight does not disable this
+FOV: it applies to every tower tile, including stairs, on every floor. From
+outside, currently invisible interiors are fully concealed even if explored on a
+previous visit. Walls, windows and stairs are painted before the explored
+overlay, so their sprites darken together with the floor. Windows do not grant
+sight through their masonry. Visibility updates immediately when a door opens or
+closes. These presentation and FOV rules use no randomness or additional
+persisted state.
 
 Upper floors align with the surface footprint, including its clipped corners.
 The northern rooms are shorter and the eastern room is narrower; the southern
@@ -1591,9 +1597,10 @@ does not block travel: its occupant is moved to a free adjacent tile traversable
 for that creature, or the nearest available tile if the immediate neighbors are
 occupied. The player retains the matching stair coordinate. Initial encounters
 remain at least three tiles from the stairs. No creatures, loot or door states
-reset when revisiting a floor. Downward tower stairs have their own
-`stairs-down.png` artwork in tile mode; the movement, ASCII glyphs and
-transitions remain the same.
+reset when revisiting a floor. Downward tower stairs use the paired
+`dwarven-stairs-down.png` artwork; like upward stairs it has a transparent
+surround, so the marble floor stays bright around both. The movement, ASCII
+glyphs and transitions remain the same.
 
 | Elevation | Number | Weighted encounter pool | Chest tier |
 |-----------|--------|-------------------------|------------|
@@ -13682,13 +13689,23 @@ to the destination row, with only a minority share of lifted source colour, so
 slopes do not turn into vertical barcode strips. All foreground terrain objects
 (mountains, boulders, trees, rivers, structures and plants) render in a second
 back-to-front pass above the relief, so raised grass never cuts through their
-sprites, canopies or water surfaces. The field extends a few tiles beyond its
-hill cells and is precomputed per surface chunk for the current zoom and
-daylight phase. Player, NPC, enemy and ground-item sprites lift by the local
-height only on hill tiles; adjacent grass outside the hill stays at ground
-level. The existing actor layering order is unchanged. Terrain IDs, collision,
-FOV and ASCII glyphs do not change. Height and decoration hashes never consume
-gameplay RNG.
+sprites, canopies or water surfaces. Land near water, lava or a swamp pool
+attenuates hill relief smoothly to ground level within about 1.6 tiles of the
+edge; there is no per-tile flat cutoff. Actor lift uses the same attenuation.
+On the north world edge, relief is clipped to the last playable tile row so it
+never covers the bronze map frame. The field extends a few tiles beyond its hill
+cells and is precomputed per surface chunk for the current zoom and daylight
+phase. Player, NPC, enemy and ground-item sprites lift by the local height only
+on hill tiles; adjacent grass outside the hill stays at ground level. The
+existing actor layering order is unchanged. Terrain IDs, collision, FOV and
+ASCII glyphs do not change. Height and decoration hashes never consume gameplay
+RNG.
+
+The hill block domes and rock/swamp ground choices are cached with the surface
+chunk snapshot. The one-tile ring outside the viewport is prefetched in short
+timer slices, so walking often finds already-baked hill
+overlays; any tile that still enters early builds its hill relief in that frame
+instead of showing flat grass first.
 
 When zoomed out, surface grass and sand group into world-aligned square
 blocks so one texture image spans several tiles and its detail stays readable.
@@ -13696,10 +13713,11 @@ Above 60 px per tile the block is 1x1; below that cap it is always 2x2, so
 strong zoom-out never enlarges grass clumps past twice a tile. Every grass or
 sand tile uses its enlarged group image, including ground under trees and
 objects; blended boundaries sample the same enlarged material textures. Hill
-extrusion remains per-tile. Grouped textures and hill overlays are cached per
-tile size; revisiting a zoom level reuses them until bounded caches need space.
-Grouping is tile-mode surface presentation only and changes no terrain IDs or
-gameplay RNG.
+relief keeps per-tile geometry but samples the same enlarged grass or sand group
+texture as the ground underneath, so tuft scale does not change on a hill.
+Grouped textures and hill overlays are cached per tile size; revisiting a zoom
+level reuses them until bounded caches need space. Grouping is tile-mode surface
+presentation only and changes no terrain IDs or gameplay RNG.
 
 Boulders and mountains retain their regular and snow-covered sprite families.
 Boulders use left/middle/right variants, keeping the middle image for isolated

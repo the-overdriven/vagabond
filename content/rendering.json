@@ -995,7 +995,7 @@
       "scale": 1
     },
     "towerstairsdown": {
-      "image": "img/tiles/stairs-down.png",
+      "image": "img/tiles/dwarven-stairs-down.png",
       "baseTileKey": "marble",
       "scale": 1
     },
@@ -1620,7 +1620,7 @@
       "scale": 1
     },
     "mazestairsdown": {
-      "image": "img/tiles/stairs-down.png",
+      "image": "img/tiles/dwarven-stairs-down.png",
       "baseTileKey": "marble",
       "scale": 1
     },
