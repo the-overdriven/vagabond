@@ -497,6 +497,41 @@ test('mining a swamp-side boulder reveals swamp rather than forest or grass', as
     'the exposed swamp persists after saving and loading')
 })
 
+test('swamp ground stays local to rocks unless the whole rock cluster is enclosed', async () => {
+  await ready()
+  const result=run(`(() => {
+    const x0=64,y0=64,old=[]
+    const write=(x,y,tile,underlay)=>{
+      old.push([x,y,surfaceMap[y][x],tileUnderlays[keyXY(x,y)]])
+      surfaceMap[y][x]=tile
+      if(underlay===undefined)delete tileUnderlays[keyXY(x,y)]
+      else tileUnderlays[keyXY(x,y)]=underlay
+    }
+    try {
+      for(let y=64;y<=78;y++)for(let x=64;x<=78;x++) write(x,y,'grass',undefined)
+      for(let y=67;y<=71;y++)for(let x=67;x<=71;x++) write(x,y,'boulder',undefined)
+      for(let y=67;y<=71;y++) write(66,y,'swamp',undefined)
+      const border=computeSurfaceRockGroundAt(67,69,surfaceMap)
+      const interior=computeSurfaceRockGroundAt(69,69,surfaceMap)
+      for(let y=71;y<=77;y++)for(let x=71;x<=77;x++) write(x,y,'swamp',undefined)
+      for(let y=73;y<=75;y++)for(let x=73;x<=75;x++) write(x,y,'boulder',undefined)
+      const enclosed=computeSurfaceRockGroundAt(74,74,surfaceMap)
+      return {border,interior,enclosed}
+    } finally {
+      for(const [x,y,tile,underlay] of old.reverse()){
+        surfaceMap[y][x]=tile
+        if(underlay===undefined)delete tileUnderlays[keyXY(x,y)]
+        else tileUnderlays[keyXY(x,y)]=underlay
+      }
+    }
+  })()`)
+  assert.equal(result.border,'swamp','a boulder directly touching swamp keeps swamp ground')
+  assert.equal(result.interior,'grass',
+    'a rock group that reaches dry land does not carry swamp ground inland')
+  assert.equal(result.enclosed,'swamp',
+    'a rock cluster fully enclosed by swamp keeps swamp ground through its interior')
+})
+
 test('Witch greetings, ale and a free working replay without RNG desync', async () => {
   await ready()
   run(`player.inventory=[createItem('waterskin',{liquid:'ale',portions:2})];

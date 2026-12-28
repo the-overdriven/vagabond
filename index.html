@@ -15769,44 +15769,48 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     return terrain === surfaceMap ? (tileUnderlays[keyXY(tx, ty)] || t) : t
   }
 
-  // A hill or boulder keeps swamp ground across its whole connected rock
-  // group, not only on the outer rocks that directly touch a swamp tile.
+  // A boulder touching the swamp shows swamp ground locally. A rock cluster
+  // completely enclosed by swamp also keeps swamp ground through its
+  // interior; a cluster that reaches dry land must not carry swamp far inland.
   function surfaceSwampRockConnectedAt(x, y, terrain = surfaceMap) {
     const startCell=terrain===surfaceMap ? surfaceBakeCell(x,y) : null
+    if (surfaceSwampRockAt(x, y, terrain)) return true
     if (startCell?.swampRock !== undefined) return startCell.swampRock
-    if (surfaceSwampRockAt(x, y, terrain)) {
-      if (startCell) startCell.swampRock=true
-      return true
-    }
     if (!['hill', 'boulder'].includes(terrain?.[y]?.[x])) return false
     const queue = [[x, y]], seen = new Set([keyXY(x, y)])
     const visitedCells=startCell ? [startCell] : []
-    for (let i = 0; i < queue.length; i++) {
+    let enclosed = true
+    for (let i = 0; i < queue.length && enclosed; i++) {
       const [px, py] = queue[i]
       for (const [dx, dy] of DIRS8) {
         const nx = px + dx, ny = py + dy, key = keyXY(nx, ny)
-        if (seen.has(key) || !['hill', 'boulder'].includes(terrain?.[ny]?.[nx])) continue
-        if (['snow', 'taiga', 'snowmountain'].includes(tileUnderlays[key])) continue
+        if (seen.has(key)) continue
+        const tile = terrain?.[ny]?.[nx]
+        if (!['hill', 'boulder'].includes(tile)) {
+          if (!['swamp', 'swamppool', 'witchhut'].includes(tile)) enclosed = false
+          continue
+        }
+        if (['snow', 'taiga', 'snowmountain'].includes(tileUnderlays[key])) {
+          enclosed = false
+          break
+        }
         const cell=terrain===surfaceMap ? surfaceBakeCell(nx,ny) : null
         if (cell?.swampRock === true) {
           for (const visited of visitedCells) visited.swampRock=true
           if (startCell) startCell.swampRock=true
           return true
         }
-        if (cell?.swampRock === false) { seen.add(key); continue }
-        if (surfaceSwampRockAt(nx, ny, terrain)) {
-          if (cell) cell.swampRock=true
-          for (const visited of visitedCells) visited.swampRock=true
-          if (startCell) startCell.swampRock=true
-          return true
+        if (cell?.swampRock === false) {
+          enclosed = false
+          break
         }
         seen.add(key)
         queue.push([nx, ny])
         if (cell) visitedCells.push(cell)
       }
     }
-    for (const visited of visitedCells) visited.swampRock=false
-    return false
+    for (const visited of visitedCells) visited.swampRock=enclosed
+    return enclosed
   }
 
   function surfaceSnowRockAt(x, y, terrain) {

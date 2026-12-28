@@ -1931,9 +1931,10 @@ and required entrances. The house has safe, traversable cardinal neighbours.
 Shallow swamp pools are walkable, not separate water levels or vertical connections.
 
 In tile-image mode, swamp ground blends into surrounding land along uneven
-edges and forms a dark, irregular shoreline against water. Transparent hills
-and boulders bordering the swamp show swamp ground rather than grassy
-underlays. Shallow pools have uneven banks; diagonally touching pools share
+edges and forms a dark, irregular shoreline against water. Transparent
+boulders directly bordering the swamp show swamp ground rather than grassy
+underlays; a rock cluster completely enclosed by swamp keeps it inside too.
+Shallow pools have uneven banks; diagonally touching pools share
 a visible channel without changing the intervening ground tiles. Their
 **−3 SPD** penalty does not make them deep water or require swimming.
 Swamp ground and pools have distinct dark tile art. Dead trees reuse
@@ -13746,12 +13747,13 @@ clusters; connectivity selects the shape independently from snow coverage,
 including mixed rows at biome edges. Transparent sprites show grass, sand, swamp
 or snow beneath them, and that same visible ground selection determines their
 artwork. Boulders prefer snow underlays; recorded sand stays sand; otherwise
-swamp ground is used when bordering it, and a connected boulder group keeps
-that swamp ground through its interior. Hills never use swamp artwork: their
-base uses snow when snow is recorded or the connected hill cluster touches
-snow, recorded sand when the ground was sand, otherwise grass. Snow hills draw
-the `hill-snow*` sprites and get no procedural relief; relief is also never
-painted over snow ground.
+swamp ground is used when directly bordering it. A rock cluster completely
+enclosed by swamp keeps swamp ground through its interior, but a cluster that
+reaches dry land must not carry swamp ground inland. Hills never use swamp
+artwork: their base uses snow when snow is recorded or the connected hill
+cluster touches snow, recorded sand when the ground was sand, otherwise
+grass. Snow hills draw the `hill-snow*` sprites and get no procedural relief;
+relief is also never painted over snow ground.
 Mountains likewise use the existing ground selection so a mountain rendered over
 snow appears snow-covered even if its stored terrain is `mountain`.
 These artwork choices do not change terrain IDs, collision, FOV or ASCII
