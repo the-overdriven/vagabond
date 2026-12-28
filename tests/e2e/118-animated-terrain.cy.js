@@ -520,10 +520,10 @@ describe('Animated terrain rendering', () => {
           tileUnderlays = {}
           for (const x of [6,7,8]) map[7][x] = 'hill'
           const snowShade = terrainVisual('snow',7,7).hillShade
-          const snowShadeArt = snowShade?.kind === 'snow' &&
-            terrainVisual('hill',7,7).hillBlank === true
+          const snowShadeArt = !snowShade &&
+            terrainVisual('hill',7,7).image === hills.hillSnow.middleImage
           map[7][5] = 'grass'
-          const snowReliefSpill = terrainVisual('grass',5,7).hillShade?.kind === 'snow'
+          const snowReliefSpill = !terrainVisual('grass',5,7).hillShade
           tileUnderlays[keyXY(7,7)] = 'grass'
           const snowyGrassHill = overlayBaseTileKey('hill',7,7) === 'snow' &&
             terrainVisual('hill',7,7).baseTileKey === 'snow'

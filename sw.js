@@ -3,7 +3,7 @@
 const CACHE_PREFIX = 'vagabond-';
 const RELEASE = new URL(self.location.href).searchParams.get('release');
 const RELEASE_ID = /^[a-f0-9]{40}$/i.test(RELEASE || '') ? RELEASE : null;
-const CACHE_REVISION = 293;
+const CACHE_REVISION = 294;
 const CACHE_VERSION = CACHE_PREFIX + (RELEASE_ID || 'local-' + CACHE_REVISION);
 const PRECACHE = CACHE_VERSION + '-precache';
 const RUNTIME = CACHE_VERSION + '-runtime';
@@ -203,7 +203,6 @@ const PRECACHE_URLS = [
   './img/ui/race-landscape-1.webp',
   './img/ui/race-landscape-2.webp',
   './img/ui/race-landscape-3.webp',
-  './img/ui/race-landscape-4.webp',
   './img/ui/race-landscape-5.webp',
   './img/ui/race-landscape-6.webp',
   './img/ui/race-landscape-7.webp',

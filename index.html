@@ -17258,7 +17258,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     for (let iy=by*B; iy<by*B+B; iy++) for (let ix=bx*B; ix<bx*B+B; ix++) {
       const tile=terrain[iy]?.[ix]
       tiles.push(tile)
-      if (tile === 'hill') {
+      if (tile === 'hill' && overlayBaseTileKey('hill',ix,iy,terrain) !== 'snow') {
         count++; sx+=ix+.5; sy+=iy+.5; spots.push(ix+.5,iy+.5)
         hillSpots.push(ix,iy)
       }
@@ -17291,6 +17291,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   function surfaceHillShade(tileKey,x,y,terrain) {
     if (terrain !== surfaceMap || surfaceHillGround[tileKey] === undefined) return null
+    if (tileKey === 'snow' || (terrain[y]?.[x] === 'hill' &&
+        overlayBaseTileKey('hill',x,y,terrain) === 'snow')) return null
     const B = HILL_SHADE_BLOCK
     const blockX = Math.floor(x/B), blockY = Math.floor(y/B)
     const domes = []
@@ -17661,7 +17663,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   // A snow ground under a surface rock determines its sprite family. This
   // remains cosmetic: mountains keep their terrain ID and collision rules.
-  const surfaceSnowRockArt = {boulder: 'boulderSnow', mountain: 'snowmountain'}
+  const surfaceSnowRockArt = {hill: 'hillSnow', boulder: 'boulderSnow', mountain: 'snowmountain'}
 
   function terrainVisual(tileKey, x, y, terrain = map) {
     if (terrain === surfaceMap && tower && x === tower.entrance.x && y === tower.entrance.y &&
@@ -17773,7 +17775,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     }
     const waterEffects = surfaceWaterVisual(tileKey, x, y, terrain)
     if (waterEffects) return {...visual,...waterEffects}
-    if (tileKey === 'hill' && terrain === surfaceMap)
+    if (tileKey === 'hill' && terrain === surfaceMap &&
+        overlayBaseTileKey('hill',x,y,terrain) !== 'snow')
       return {...visual, hillBlank:true,
         baseTileKey:visual.baseTileKey || overlayBaseTileKey('hill',x,y,terrain)}
 
@@ -26110,7 +26113,8 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     }
   }
 
-  const RACE_BACKDROP_PATHS = [1, 2, 3, 4, 5, 6, 7, 8].map(n => `img/ui/race-landscape-${n}.webp`)
+  const RACE_BACKDROP_NUMBERS = Object.freeze([1, 2, 3, 5, 6, 7, 8])
+  const RACE_BACKDROP_PATHS = RACE_BACKDROP_NUMBERS.map(n => `img/ui/race-landscape-${n}.webp`)
 
   // Cache and decode the exact URLs used by the CSS background before hiding
   // the Loading overlay. Service-worker precaching alone does not guarantee
@@ -26130,12 +26134,13 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
     }))
   }
 
-  // The scene is a pre-rendered static asset, not a generated game world.
-  // Keep presentation selection independent of the replay-seeded game RNG.
+  // The scene is a static snapshot of a real generated world, rendered with
+  // the surface worldgen and tile renderer. Keep both the snapshot and
+  // presentation selection independent of the replay-seeded game RNG.
   function cycleRaceBackdrop() {
     const overlay = document.getElementById('raceOverlay')
     const prefix = 'race-backdrop-'
-    const count = 8
+    const count = RACE_BACKDROP_NUMBERS.length
     let index = 0
     try {
       const key = 'vagabond-race-backdrop-index'
@@ -26144,11 +26149,12 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       localStorage.setItem(key, String((index + 1) % count))
     } catch (_) {
       // Storage can be disabled. Cycle per page without affecting gameplay.
-      index = cycleRaceBackdrop.nextIndex || 0
+      index = Number.isInteger(cycleRaceBackdrop.nextIndex) ? cycleRaceBackdrop.nextIndex : 0
+      if (index < 0 || index >= count) index = 0
       cycleRaceBackdrop.nextIndex = (index + 1) % count
     }
-    for (let n = 1; n <= count; n++) overlay.classList.remove(prefix + n)
-    overlay.classList.add(prefix + (index + 1))
+    for (let n = 1; n <= 8; n++) overlay.classList.remove(prefix + n)
+    overlay.classList.add(prefix + RACE_BACKDROP_NUMBERS[index])
   }
 
   function randomizeRaceName() {

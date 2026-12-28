@@ -136,17 +136,18 @@ not-yet-created player's stats entirely, without reserving their space. On
 desktop the remaining Save/Load and other HUD actions occupy a compact bar at
 the upper right; on touch layouts they keep the normal tap-sized header. The
 full centered HUD returns during play. Race cards still explain each race's
-gameplay bonuses. On desktop, the selection overlay cycles through eight static
-1920×1080 WebP panoramas captured offline from Vagabond's surface world
-generation and tile renderer. The images show terrain blending, biomes, trees,
-and small creatures; some scenes use arranged creatures for composition, while
-others show only monsters in their naturally generated spawn positions. Neither
+gameplay bonuses. On desktop, the selection overlay cycles through seven static
+1920×1080 WebP panoramas captured offline from real Vagabond surface worlds.
+Each is a 48×27-tile window rendered with the current tile renderer from a
+world produced by the surface world generator. Creatures, items and terrain
+stay in their naturally generated positions; none are placed by hand.
+The scenes cover varied biomes, landmarks, monster encounters and loot. Neither
 the player nor the gameplay HUD, messages, or pointer are visible. The backdrops
 drift slowly through CSS and advance on successive race-selection openings,
 including after page reloads when browser storage is available. These
 visual-only assets never advance gameplay RNG, change world geometry, or affect
 replay or saving. No preview world is generated at runtime: world generation
-happens only after confirming **Begin your journey**. All eight WebPs are
+happens only after confirming **Begin your journey**. All seven WebPs are
 precached by the service worker and prioritized for desktop decoding during
 `Loading...`, avoiding a black flash under normal conditions. If decoding
 stalls, selection can open before all images are ready. Subsequent visits can
@@ -13735,10 +13736,10 @@ or snow beneath them, and that same visible ground selection determines their
 artwork. Boulders prefer snow underlays; recorded sand stays sand; otherwise
 swamp ground is used when bordering it, and a connected boulder group keeps
 that swamp ground through its interior. Hills never use swamp artwork: their
-base and relief use snow when snow is recorded or the connected hill cluster
-touches snow, recorded sand when the ground was sand, otherwise grass.
-Hill relief follows the hill cluster's material where it spills onto a
-neighbouring tile, so snowy relief never leaves a grass-coloured fringe.
+base uses snow when snow is recorded or the connected hill cluster touches
+snow, recorded sand when the ground was sand, otherwise grass. Snow hills draw
+the `hill-snow*` sprites and get no procedural relief; relief is also never
+painted over snow ground.
 Mountains likewise use the existing ground selection so a mountain rendered over
 snow appears snow-covered even if its stored terrain is `mountain`.
 These artwork choices do not change terrain IDs, collision, FOV or ASCII
