@@ -1,8 +1,8 @@
 'use strict'
 
-// Decoded Dwarf Fortress levels are content, not procedural layouts. The
-// catalog is loaded once at startup; world generation only translates/rotates
-// an already validated export into one dedicated global-Z floor.
+// Decoded Dwarf Fortress levels are content, not procedural layouts. Startup
+// reads only the catalog and symbol map; world generation fetches and
+// validates just the export it actually places on its dedicated global-Z floor.
 const DwarvenRuinsLevels = (() => {
   const ORIENTATION_COUNT = 8
   const DIRECTIONS = [[0, -1], [1, 0], [0, 1], [-1, 0]]
@@ -14,7 +14,10 @@ const DwarvenRuinsLevels = (() => {
   let stairs = null
   let entrySymbols = []
   let exitSymbols = []
-  let entries = []
+  let catalog = []
+  let documentReader = null
+  const loadedLevels = new Map()
+  const loadedIds = new Set()
 
   function fail(message) {
     throw new Error('Dwarf Fortress level import: ' + message)
@@ -59,7 +62,7 @@ const DwarvenRuinsLevels = (() => {
     return {chars, width, height: chars.length}
   }
 
-  function configure(manifest, symbolMap, documents) {
+  function configure(manifest, symbolMap) {
     if (!manifest || !Array.isArray(manifest.levels) || !manifest.levels.length)
       fail('content/levels/index.json must list at least one level')
     if (!symbolMap || !symbolMap.symbols || Array.isArray(symbolMap.symbols) ||
@@ -83,11 +86,9 @@ const DwarvenRuinsLevels = (() => {
     }
     if (!nextEntrySymbols.length || !nextExitSymbols.length)
       fail('symbols.json must define at least one entry and one exit symbol')
-    if (!Array.isArray(documents) || documents.length !== manifest.levels.length)
-      fail('the number of loaded level documents does not match index.json')
 
     const ids = new Set()
-    const nextEntries = []
+    const nextCatalog = []
     manifest.levels.forEach((entry, entryIndex) => {
       if (!entry || typeof entry.id !== 'string' || !entry.id.trim())
         fail(`index entry ${entryIndex + 1} needs a non-empty id`)
@@ -95,43 +96,51 @@ const DwarvenRuinsLevels = (() => {
       ids.add(entry.id)
       if (!safeLevelFile(entry.file))
         fail(`unsafe or missing file for index entry ${entry.id}`)
-      const document = documents[entryIndex]
-      if (!document || !Array.isArray(document.levels) || !document.levels.length)
-        fail(`${entry.file} has no levels array`)
-      if (document.decoded !== true)
-        fail(`${entry.file} must be a decoded df_roguelike.js export (decoded: true)`)
-      document.levels.forEach((level, levelIndex) => {
-        const {chars, width, height} = validateRows(entry, document, level, levelIndex, mapping)
-        const id = document.levels.length > 1 ? `${entry.id}:${levelIndex + 1}` : entry.id
-        if (ids.has(id) && id !== entry.id)
-          fail(`duplicate generated level id ${JSON.stringify(id)}`)
-        ids.add(id)
-        nextEntries.push({
-          id, label: entry.name || entry.id, file: entry.file,
-          source: document.source || entry.name || entry.file,
-          sourceZ: Number.isFinite(level.z) ? level.z : null,
-          levelNumber: levelIndex + 1, levelCount: document.levels.length,
-          width, height, chars
-        })
-      })
+      nextCatalog.push({id: entry.id, label: entry.name || entry.id, file: entry.file})
     })
     symbols = mapping
     stairs = nextStairs
     entrySymbols = nextEntrySymbols
     exitSymbols = nextExitSymbols
-    entries = nextEntries
+    catalog = nextCatalog
+    loadedLevels.clear()
+    loadedIds.clear()
   }
 
-  async function configureFromIndex(manifest, symbolMap, readDocument) {
-    if (!manifest || !Array.isArray(manifest.levels) || !manifest.levels.length)
-      fail('content/levels/index.json must list at least one level')
+  function configureFromIndex(manifest, symbolMap, readDocument) {
     if (typeof readDocument !== 'function') fail('no level document reader was supplied')
-    const documents = []
-    for (const entry of manifest.levels) {
-      if (!entry || !safeLevelFile(entry.file)) fail('unsafe or missing file in content/levels/index.json')
-      documents.push(await readDocument(entry.file))
+    configure(manifest, symbolMap)
+    documentReader = readDocument
+  }
+
+  async function loadLevels(catalogIndex) {
+    const cached = loadedLevels.get(catalogIndex)
+    if (cached) return cached
+    const entry = catalog[catalogIndex]
+    const document = await documentReader(entry.file)
+    if (!document || typeof document !== 'object')
+      fail(`${entry.file} is not a JSON object`)
+    if (document.decoded !== true)
+      fail(`${entry.file} must be a decoded df_roguelike.js export (decoded: true)`)
+    if (!Array.isArray(document.levels) || !document.levels.length)
+      fail(`${entry.file} has no levels array`)
+    const levels = document.levels.map((level, levelIndex) => {
+      const {chars, width, height} = validateRows(entry, document, level, levelIndex, symbols)
+      const id = document.levels.length > 1 ? `${entry.id}:${levelIndex + 1}` : entry.id
+      return {
+        id, label: entry.label, file: entry.file,
+        source: document.source || entry.label || entry.file,
+        sourceZ: Number.isFinite(level.z) ? level.z : null,
+        levelNumber: levelIndex + 1, levelCount: document.levels.length,
+        width, height, chars
+      }
+    })
+    for (const level of levels) {
+      if (loadedIds.has(level.id)) fail(`duplicate generated level id ${JSON.stringify(level.id)}`)
     }
-    configure(manifest, symbolMap, documents)
+    for (const level of levels) loadedIds.add(level.id)
+    loadedLevels.set(catalogIndex, levels)
+    return levels
   }
 
   function entrySource(level) {
@@ -768,15 +777,20 @@ const DwarvenRuinsLevels = (() => {
     return {rooms, doors}
   }
 
-  function buildFloor(entry, floorIndex, floorCount) {
-    if (!entries.length || !symbols) fail('the level catalog is not configured')
+  async function buildFloor(entry, floorIndex, floorCount) {
+    if (!catalog.length || !symbols || !documentReader)
+      fail('the level catalog is not configured')
     if (!Number.isInteger(entry?.x) || !Number.isInteger(entry?.y))
       fail('the previous floor did not provide a stair coordinate')
     const minimumDistance = WORLD_GEN_CONFIG.dungeons?.dwarvenRuins?.layout
       ?.minimumEntranceExitWalkingDistance ?? 28
-    const first = randInt(0, entries.length - 1)
-    for (let offset = 0; offset < entries.length; offset++) {
-      const level = entries[(first + offset) % entries.length]
+    const first = randInt(0, catalog.length - 1)
+    for (let offset = 0; offset < catalog.length; offset++) {
+      // Only the chosen catalog file is fetched. Its other levels, when an
+      // export contains several, are local alternatives for this same pick.
+      const levels = await loadLevels((first + offset) % catalog.length)
+      const choices = levels.length === 1 ? levels : shuffleInPlace(levels.slice())
+      for (const level of choices) {
       // Prefer real DF stair glyphs. Only fall back to arbitrary clear floor
       // cells when the export has no usable, connected stair pair.
       const placement = choosePlacement(level, entry, minimumDistance, true) ||
@@ -839,14 +853,15 @@ const DwarvenRuinsLevels = (() => {
         importedDungeonLevel: true,
         importedDungeonSource: meta
       }
-      return {
-        map: cm, caveMaps: [cm], caves: [descriptor],
-        discovered: Array.from({length: MAP_H}, () => new Array(MAP_W).fill(false)),
-        kind: 'dwarvenRuins', dungeonPackage: 'dwarvenRuins',
-        dungeonFloor: floorIndex + 1, floorCount, progress,
-        rooms: [], roomGraph: null, vaults: [], landmarks: [], artifactRoomId: null,
-        importedDungeonLevel: true, importedDungeonSource: meta,
-        importedSeparatedAreas: separatedAreas
+        return {
+          map: cm, caveMaps: [cm], caves: [descriptor],
+          discovered: Array.from({length: MAP_H}, () => new Array(MAP_W).fill(false)),
+          kind: 'dwarvenRuins', dungeonPackage: 'dwarvenRuins',
+          dungeonFloor: floorIndex + 1, floorCount, progress,
+          rooms: [], roomGraph: null, vaults: [], landmarks: [], artifactRoomId: null,
+          importedDungeonLevel: true, importedDungeonSource: meta,
+          importedSeparatedAreas: separatedAreas
+        }
       }
     }
     return null
@@ -909,7 +924,8 @@ const DwarvenRuinsLevels = (() => {
   return {
     configureFromIndex, configure, buildFloor, entrySource, repairDoors, repairPassages,
     repairFortifications,
-    get count() { return entries.length },
-    get ids() { return entries.map(entry => entry.id) }
+    get count() { return catalog.length },
+    get ids() { return catalog.map(entry => entry.id) },
+    get loadedCount() { return loadedLevels.size }
   }
 })()

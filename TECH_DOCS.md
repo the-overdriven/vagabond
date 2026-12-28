@@ -2023,11 +2023,15 @@ descent; inspecting it describes the ruined passage without changing level.
 
 ### Imported DF floor
 
-`content/levels/index.json` lists decoded exports from Dwarf
-Fortress game; `content/levels/symbols.json` maps each Unicode glyph to a
-Vagabond tile id. Each world uses its seeded RNG to choose one listed level,
-one of eight rotations/reflections, and a connected entry-to-exit stair pair.
-The entry absorbs the previous floor's exit X/Y. Only that pair becomes live
+`content/levels/index.json` lists decoded exports from Dwarf Fortress;
+`content/levels/symbols.json` maps each Unicode glyph to a Vagabond tile id.
+Startup loads only those two catalog files. A world uses its seeded RNG to
+choose one listed level, and the game fetches only that entry's JSON when the
+imported floor is generated. The document is validated and cached at that
+point; an export that cannot be placed falls through to the next catalog
+entry and fetches it only then. The same pick also rolls one of eight
+rotations/reflections and a connected entry-to-exit stair pair. That entry
+absorbs the previous floor's exit X/Y. Only that pair becomes live
 `dwarvenstairsup` / `dwarvenstairsdown`; every other exported stair glyph is
 flattened to `marble`. A 28-step walkable route between the pair is required,
 and among all qualifying pairs the loader scores reachable pairs by their
@@ -2040,6 +2044,11 @@ no qualifying pair reaches 28 steps, the final fallback still chooses the
 farthest clear landing pair with at least 8 steps and stores its real distance
 in metadata `stairWalkingDistance`; the imported-floor validator requires
 `min(configuredDistance, stairWalkingDistance)` instead of rejecting it.
+
+The service worker precaches the catalog and symbol map, but caches a level
+export in its runtime cache only when that export is first fetched. Offline
+play can therefore use exports already fetched for the current release; an
+unfamiliar export requires a connection.
 
 An export whose whole rotated rectangle fits `MAP_W × MAP_H` is copied 1:1,
 including walls, side rooms, disconnected components and outer margins; the

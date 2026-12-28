@@ -26384,7 +26384,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       nextEnemyId = 1
       collectiveMindFloors = {}
       npcs = []
-      generateMap()
+      await generateMap()
       const weaponHuts = villageHuts.filter(h => h.startingWeapon && !h.startingWeaponTaken)
       if (weaponHuts.length !== 1 || weaponHuts[0].mausoleum || !STARTING_WEAPONS.includes(weaponHuts[0].startingWeapon)) {
         throw new Error('The world generator is out of date. Reload the game to get the starting weapon in a village hut.')

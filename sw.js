@@ -3,7 +3,7 @@
 const CACHE_PREFIX = 'vagabond-';
 const RELEASE = new URL(self.location.href).searchParams.get('release');
 const RELEASE_ID = /^[a-f0-9]{40}$/i.test(RELEASE || '') ? RELEASE : null;
-const CACHE_REVISION = 294;
+const CACHE_REVISION = 295;
 const CACHE_VERSION = CACHE_PREFIX + (RELEASE_ID || 'local-' + CACHE_REVISION);
 const PRECACHE = CACHE_VERSION + '-precache';
 const RUNTIME = CACHE_VERSION + '-runtime';
@@ -284,21 +284,6 @@ function requiredFiles(html) {
   return [...files];
 }
 
-// The imported DF level documents are data dependencies listed by the
-// checked-in level catalog rather than literal filenames in index.html.
-async function importedLevelFiles(signal) {
-  const res = await checkedResponse('./content/levels/index.json', signal);
-  const catalog = await res.json();
-  const files = [];
-  for (const entry of Array.isArray(catalog?.levels) ? catalog.levels : []) {
-    const file = entry?.file;
-    if (typeof file !== 'string' || !file || /[\\?#\0]/.test(file) || file.startsWith('/') ||
-        file.split('/').some(part => !part || part === '.' || part === '..')) continue;
-    files.push('./content/levels/' + file);
-  }
-  return files;
-}
-
 async function pool(values, fn) {
   let next = 0;
   await Promise.all(Array.from({length: Math.min(8, values.length)}, async () => {
@@ -316,8 +301,6 @@ async function installRelease() {
     const response = await checkedResponse('./index.html', controller.signal);
     const html = await response.clone().text();
     const core = requiredFiles(html);
-    for (const path of await importedLevelFiles(controller.signal))
-      if (!core.includes(path)) core.push(path);
     await cache.put(shell, response);
     await pool(core, async path => {
       const res = await checkedResponse(path, controller.signal);
@@ -404,6 +387,30 @@ self.addEventListener('fetch', event => {
         try { const res = await fresh(req, true); if (res.ok) return res; } catch {}
       }
       return await cache.match(shell, {ignoreVary: true}) || Response.error();
+    })());
+    return;
+  }
+  // Level exports are large and only one is chosen per generated world.
+  // Cache a document on first use instead of precaching the whole catalog.
+  if (url.pathname.startsWith(new URL('content/levels/', ROOT).pathname)) {
+    event.respondWith((async () => {
+      const cached = await (await caches.open(PRECACHE)).match(req, {ignoreVary: true});
+      if (cached) return cached;
+      const runtime = await caches.open(RUNTIME);
+      const previous = await runtime.match(req, {ignoreVary: true});
+      if (previous && RELEASE_ID) return previous;
+      if (!RELEASE_ID) {
+        try { const res = await fresh(req, true); if (res.ok) return res; } catch {}
+      }
+      try {
+        const res = await fresh(req);
+        if (res.ok) {
+          try { await runtime.put(req, res.clone()); } catch {}
+          return res;
+        }
+        if (res.status < 500) return res;
+      } catch {}
+      return previous || Response.error();
     })());
     return;
   }

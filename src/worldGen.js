@@ -833,7 +833,7 @@ function reportWorldGenerationRejection(message) {
   }))
 }
 
-function generateMap() {
+async function generateMap() {
   if (!CAVE_SILHOUETTES.length || CAVE_SILHOUETTES[0].id !== CaveSilhouettes.idForSeed(WORLD_SEED))
     throw new Error('Prepare the world silhouette before generating its map')
   const worldAttempts = MAX_WORLD_ATTEMPTS
@@ -861,7 +861,7 @@ function generateMap() {
       if (attempt === worldAttempts) {
         console.warn(`World generation failed to connect the Temple to a map edge in ${MAX_WORLD_ATTEMPTS} attempts; keeping the last world.`)
         surfaceMap = map.map(row => row.slice())
-        if (!generateCaves() || deepLevels[0]?.caves?.length < WORLD_GEN_CONFIG.caves.deep.minimumCaves)
+        if (!(await generateCaves()) || deepLevels[0]?.caves?.length < WORLD_GEN_CONFIG.caves.deep.minimumCaves)
           throw new Error('Could not generate the required second-level cave layouts.')
         if (!isBigBellReachableFromTemple())
           throw new Error('Cave generation left the Big Bell unreachable from the Temple.')
@@ -876,7 +876,7 @@ function generateMap() {
       continue
     }
     surfaceMap = map.map(row => row.slice())
-    const cavesValid = generateCaves()
+    const cavesValid = await generateCaves()
     // `surfaceMap` was snapshotted before cave generation, but the
     // entrance tiles are stamped during generateCaves(). Without this
     // refresh the minimap can show descriptor-based entrance markers
@@ -1395,7 +1395,7 @@ function placeGeomancyStoneObstacles() {
   return true
 }
 
-function generateCaves() {
+async function generateCaves() {
   dungeonShortcuts = []
   const cfg = WORLD_GEN_CONFIG.caves.shallow
   cryptCaveExclusionCenter = null
@@ -1520,7 +1520,7 @@ function generateCaves() {
   const fortTooClose = dwarvenRuin && caves.some(c => !c.crypt && (c.entrances || []).some(e =>
     Math.max(Math.abs(e.x - dwarvenRuin.x), Math.abs(e.y - dwarvenRuin.y)) <= 15))
   if (fortTooClose) return false
-  if (!buildDwarvenRuinsStratum()) return false
+  if (!(await buildDwarvenRuinsStratum())) return false
   if (!buildDwarvenMinesStratum()) return false
   placeDwarvenFortHole()
   initializeMausoleum()
@@ -4642,7 +4642,7 @@ function dressImportedDwarvenRuinsFloor(level, z, floorIndex) {
   }
 }
 
-function buildDwarvenRuinsStratum() {
+async function buildDwarvenRuinsStratum() {
   const cfg = WORLD_GEN_CONFIG.dungeons?.dwarvenRuins
   if (!cfg || !deepLevels[1]) return false
   deepLevels[0].kind = 'caves'
@@ -4660,7 +4660,7 @@ function buildDwarvenRuinsStratum() {
   if (!entry) return false
   for (let floorIndex = 0; floorIndex < levelCount; floorIndex++) {
     if (floorIndex === importedFloorIndex) {
-      const imported = DwarvenRuinsLevels.buildFloor(entry, floorIndex, levelCount)
+      const imported = await DwarvenRuinsLevels.buildFloor(entry, floorIndex, levelCount)
       if (!imported) return false
       const importedZ = chainZForDepth(floorIndex + 4)
       // Carved passages are collapsed rubble over real marble floors. The

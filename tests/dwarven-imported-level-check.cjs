@@ -10,6 +10,7 @@ const plain = value => JSON.parse(JSON.stringify(value))
   const mapping = JSON.parse(fs.readFileSync(path.join(__dirname, '../content/levels/symbols.json'), 'utf8'))
   assert.deepEqual(plain(run('DwarvenRuinsLevels.ids')), catalog.levels.map(entry => entry.id))
   assert(catalog.levels.length >= 1, 'at least one imported DF level is listed')
+  assert.equal(run('DwarvenRuinsLevels.loadedCount'), 0, 'startup loads no level document')
   assert.equal(run('TILE.dwarvenfortification.walk'), false)
   assert.equal(run('TILE.dwarvenfortification.blocksSight'), false)
   assert.equal(run('TILE.dwarvenfortification.projectileBlock'), false)
@@ -31,6 +32,8 @@ const plain = value => JSON.parse(JSON.stringify(value))
     player.inventory=[];player.curseDebuffs=[];player.poisonTurns=0;player.berryRegenTurns=0;
     enemies=[];groundItems=[];occupied=new Set()`)
   await run('generateNewWorld()')
+  assert(run('DwarvenRuinsLevels.loadedCount') < catalog.levels.length,
+    'generating a world fetches only the documents its own attempts choose')
   const ruins = plain(run(`dungeonPackageLevels('dwarvenRuins').map(({level,z,index})=>({
     z,index,entry:level.caves[0].entrances[0],exit:level.caves[0].entrances[1],
     imported:!!level.importedDungeonLevel,source:level.importedDungeonSource,
@@ -318,22 +321,22 @@ const plain = value => JSON.parse(JSON.stringify(value))
   assert.deepEqual(plain(run(`dungeonPackageLevels('dwarvenMines').map(({z})=>z)`)),
     Array.from({length: plain(run(`dungeonPackageLevels('dwarvenMines').length`))}, (_, i) => minesZ - i))
 
-  await run(`(()=>{
+  await run(`(async()=>{
     rngState=97531
-    const first=DwarvenRuinsLevels.buildFloor({x:Math.floor(MAP_W/2),y:Math.floor(MAP_H/2)},2,4)
+    const first=await DwarvenRuinsLevels.buildFloor({x:Math.floor(MAP_W/2),y:Math.floor(MAP_H/2)},2,4)
     rngState=97531
-    const second=DwarvenRuinsLevels.buildFloor({x:Math.floor(MAP_W/2),y:Math.floor(MAP_H/2)},2,4)
+    const second=await DwarvenRuinsLevels.buildFloor({x:Math.floor(MAP_W/2),y:Math.floor(MAP_H/2)},2,4)
     if(first.importedDungeonSource.id!==second.importedDungeonSource.id ||
       JSON.stringify(first.importedDungeonSource)!==JSON.stringify(second.importedDungeonSource) ||
       first.map.join('\\n')!==second.map.join('\\n') ||
       JSON.stringify(first.caves[0].entrances)!==JSON.stringify(second.caves[0].entrances))
       throw Error('imported build is not deterministic')
   })()`)
-  const placements = plain(run(`(()=>{
+  const placements = plain(await run(`(async()=>{
     const out=[]
     for(let seed=1;seed<=8;seed++){
       rngState=seed*7919
-      const floor=DwarvenRuinsLevels.buildFloor({x:Math.floor(MAP_W/2),y:Math.floor(MAP_H/2)},2,5)
+      const floor=await DwarvenRuinsLevels.buildFloor({x:Math.floor(MAP_W/2),y:Math.floor(MAP_H/2)},2,5)
       if(!floor)throw Error('no placement for variety seed '+seed)
       out.push(floor.importedDungeonSource)
     }

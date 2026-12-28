@@ -102,10 +102,12 @@ function page(current, deployed, online = true) {
     'src/rareFlee.js', 'src/pwaUpdates.js', 'src/spellScrolls.js', 'content/artifact_nouns.json',
     'content/races.json', 'content/player_visuals.json', 'content/loot_tables.json',
     'content/levels/index.json', 'content/levels/symbols.json',
-    ...levelCatalog.levels.map(entry => 'content/levels/' + entry.file),
     fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/href="(css\/style\.css[^"]*)"/)[1]]) {
     assert.ok(await current.match(base + file), file + ' required offline')
   }
+  const lazyLevel = 'content/levels/' + levelCatalog.levels[0].file
+  assert.equal(await current.match(base + lazyLevel), undefined,
+    'level documents are not precached')
   assert.ok(await current.match(base + 'img/icons/scroll-blink.svg'), 'spell scroll icon available offline')
   assert.equal(w.state.skipped, 0, 'installation must not force activation')
   assert.ok(w.requests.every(req => req.cache === 'no-store' &&
@@ -118,10 +120,19 @@ function page(current, deployed, online = true) {
   assert.equal(w.state.skipped, 1)
   await w.event('activate')
   assert.equal(w.state.claimed, 1)
+  const lazyResponse = await w.event('fetch', {request: new Request(base + lazyLevel)})
+  assert.equal(await lazyResponse.text(), 'current:' + lazyLevel)
+  assert.ok(await (await w.caches.open('vagabond-' + release + '-runtime')).match(base + lazyLevel),
+    'the chosen level document is cached on first use')
   w.state.offline = true
   const navigation = {method:'GET', url:base, mode:'navigate'}
   assert.match(await (await w.event('fetch', {request:navigation})).text(), /pwaUpdates/)
   assert.equal(await (await w.event('fetch', {request:new Request(base + 'content/races.json')})).text(), 'current:content/races.json')
+  assert.equal(await (await w.event('fetch', {request:new Request(base + lazyLevel)})).text(),
+    'current:' + lazyLevel, 'a previously used level stays available offline')
+  const missingLevel = await w.event('fetch', {request:new Request(base + 'content/levels/' +
+    levelCatalog.levels[1].file)})
+  assert.equal(missingLevel.status, 0, 'unused level documents are not downloaded for offline use')
   assert.equal(await (await w.event('fetch', {request:new Request(base + 'img/old.png')})).text(), 'old media')
   await assert.rejects(w.event('fetch', {request:new Request(base + 'release.txt?unique=1')}), /offline/)
   const broken = worker()
