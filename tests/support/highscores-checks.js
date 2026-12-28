@@ -97,6 +97,7 @@ async function* exclusionChecks() {
   // in the CI process before continuing in the browser.
   const check=(ok,message)=>{if(!ok)throw Error(message)}
   const tick=()=>new Promise(resolve=>setTimeout(resolve,0))
+  GOD_MODE_ENABLED=true
   yield 'build original save'
   const original=JSON.parse(JSON.stringify(buildSaveObject()))
   const malformed=JSON.parse(JSON.stringify(original))

@@ -170,5 +170,55 @@ function page(current, deployed, online = true) {
   edited.state.events.visibilitychange()
   await new Promise(resolve => setTimeout(resolve, 20))
   assert.equal(edited.state.reloads, 0, 'do not discard character setup')
-  console.log('PASS PWA worker: complete offline shell, fresh release probes, guarded activation, offline fallback and failed deployment')
+
+  async function versionPage(controller, marker, failFetch = false) {
+    const element = {textContent: ''}
+    const listeners = {}
+    const requests = []
+    const sw = {
+      controller: controller ? {scriptURL: controller} : null,
+      addEventListener(type, fn) { listeners[type] = fn }
+    }
+    const sandbox = {
+      document: {getElementById(id) { return id === 'gameBuildVersion' ? element : null }},
+      navigator: {serviceWorker: sw},
+      location: {href: base},
+      URL, Math, Date,
+      fetch: async (url, options) => {
+        requests.push({url: String(url), options})
+        if (failFetch) throw new Error('offline')
+        return {ok: true, text: async () => marker}
+      }
+    }
+    sandbox.self = sandbox
+    vm.runInNewContext(fs.readFileSync(path.join(root, 'src/version.js'), 'utf8'), sandbox)
+    const settle = () => new Promise(resolve => setTimeout(resolve, 0))
+    return {sandbox, element, sw, listeners, requests, settle}
+  }
+
+  const controlled = await versionPage(base + 'sw.js?release=' + release, '')
+  assert.equal(controlled.element.textContent, '| Version: aaaaaaa')
+  assert.equal(controlled.sandbox.VAGABOND_BUILD_VERSION, 'aaaaaaa')
+  assert.equal(controlled.requests.length, 0, 'controlled page does not probe the marker')
+
+  const bypassed = await versionPage(null, release + '\n')
+  assert.equal(bypassed.element.textContent, '| Version: unknown')
+  await bypassed.settle()
+  assert.equal(bypassed.element.textContent, '| Version: aaaaaaa', 'uncontrolled page uses deployed marker')
+  assert.ok(bypassed.requests[0].url.includes('release.txt'))
+  assert.ok(bypassed.requests[0].url.includes('__vgb_probe'))
+  assert.equal(bypassed.requests[0].options.cache, 'no-store')
+
+  const local = await versionPage(null, '---\nlayout: null\n---\n{{ site.github.build_revision }}\n')
+  await local.settle()
+  assert.equal(local.element.textContent, '| Version: unknown', 'unrendered local marker stays unknown')
+
+  const slow = await versionPage(null, '', true)
+  await slow.settle()
+  assert.equal(slow.element.textContent, '| Version: unknown')
+  slow.sw.controller = {scriptURL: base + 'sw.js?release=' + next}
+  slow.listeners.controllerchange()
+  assert.equal(slow.element.textContent, '| Version: bbbbbbb', 'late worker takeover updates the build')
+
+  console.log('PASS PWA worker: complete offline shell, fresh release probes, guarded activation, offline fallback, failed deployment and build display')
 })().catch(err => { console.error(err); process.exitCode = 1 })

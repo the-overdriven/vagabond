@@ -311,6 +311,7 @@ describe('Exact current-save state restoration', () => {
       const savedGodState=structuredClone(buildSaveObject()), oldConfirm=window.confirm
       try {
         window.confirm=()=>true
+        GOD_MODE_ENABLED=true
         enemies=[];player.x=0;player.y=0;rebuildActiveLevelOccupancy()
         // Passive monsters cover the map with 50-tile exclusion zones without aggro.
         for(let y=0;y<MAP_H;y+=40)for(let x=0;x<MAP_W;x+=40)

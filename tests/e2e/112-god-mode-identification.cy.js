@@ -9,6 +9,7 @@ describe('God Mode artifact identification',()=>{
       cy.stub(win,'confirm').returns(true)
       win.eval(`(()=>{
         const check=(condition,description)=>{if(!condition)throw Error(description)}
+        GOD_MODE_ENABLED=true
         player.inventory=player.inventory.filter(item=>item.kind!=='pickaxe')
         player.godMode=false
         const turn=turnCount,random=rngState

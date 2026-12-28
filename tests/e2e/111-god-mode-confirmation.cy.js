@@ -8,8 +8,25 @@ describe('God Mode Highscores confirmation', () => {
     cy.get('#raceOverlay', {timeout: 90000}).should('not.have.class', 'show')
   })
 
+  it('ignores G while the gameplay flag disables God Mode', () => {
+    cy.window().then(win => {
+      win.eval('GOD_MODE_ENABLED = false')
+      const prompt = cy.stub(win, 'confirm')
+      const snapshot = () => win.eval(`JSON.stringify({
+        godMode:player.godMode, godInvisible:player.godInvisible, hp:player.hp,
+        gold:player.gold, excluded:player.highscoresDisqualified,
+        actions:replayData?.actions?.length || 0, turns:turnCount, rng:rngState})`)
+      const before = snapshot()
+      win.dispatchEvent(new win.KeyboardEvent('keydown', {key:'g',bubbles:true,cancelable:true}))
+      win.eval('useGodModeKey()')
+      expect(prompt).not.to.have.been.called
+      expect(snapshot()).to.equal(before)
+    })
+  })
+
   it('rejecting G preserves the current character, eligibility, turns and replay actions', () => {
     cy.window().then(win => {
+      win.eval('GOD_MODE_ENABLED = true')
       const prompt = cy.stub(win, 'confirm').returns(false)
       win.eval("ArtifactWayfaring.startCooldown('call_to_arms')")
       const hintsBefore = win.document.body.classList.contains('hint-collapsed')
@@ -41,6 +58,7 @@ describe('God Mode Highscores confirmation', () => {
 
   it('accepting G persists exclusion through an earlier live save and allows disabling without a prompt', () => {
     cy.window().then(win => {
+      win.eval('GOD_MODE_ENABLED = true')
       const prompt = cy.stub(win, 'confirm').returns(true)
       win.eval(`ArtifactWayfaring.startCooldown('call_to_arms')
         ArtifactWayfaring.startCooldown('soul:healing',90)
@@ -88,6 +106,7 @@ describe('God Mode Highscores confirmation', () => {
       cy.stub(win, 'confirm').returns(true)
       win.eval(`(() => {
         const check=(ok,msg)=>{if(!ok)throw Error(msg)}
+        GOD_MODE_ENABLED=true
         const surfaceBefore=JSON.stringify(discovered)
         const caveBefore=JSON.stringify(undergroundDiscoveredL1)
         useGodModeKey()

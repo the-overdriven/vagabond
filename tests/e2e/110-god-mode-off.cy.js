@@ -14,6 +14,7 @@ describe('Disabling god mode in hazardous terrain', () => {
       cy.stub(win, 'confirm').returns(true)
       const result = await win.eval(`(async () => {
         replayAnimationsDisabled = true
+        GOD_MODE_ENABLED = true
         enemies = []; npcs = []; occupied = new Set()
         window.dispatchEvent(new KeyboardEvent('keydown', {key: 'g'}))
         window.dispatchEvent(new KeyboardEvent('keydown', {key: 'G', shiftKey: true}))
@@ -60,6 +61,7 @@ describe('Disabling god mode in hazardous terrain', () => {
       cy.stub(win, 'confirm').returns(true)
       const result = win.eval(`(() => {
         replayAnimationsDisabled = true
+        GOD_MODE_ENABLED = true
         enemies = []; npcs = []; occupied = new Set()
         window.dispatchEvent(new KeyboardEvent('keydown', {key: 'g'}))
         player.x = 50; player.y = 50; map[50][50] = 'water'

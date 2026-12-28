@@ -816,6 +816,7 @@
   let EDGE_MARGIN, EDGE_XP, MIN_LICHES, SURFACE_TILES_PER_ENEMY, SURFACE_TILES_PER_CHEST
   let MERCHANT_STOCK_CONFIG = {}
   let RENDER_STYLE = {}
+  let GOD_MODE_ENABLED = false
   let PLAYER_RACE_IMAGES = {}
   let RACE_SELECTION_IMAGES = {}
   let PLAYER_TERRAIN_BACKGROUNDS = {}
@@ -908,6 +909,7 @@
       items: 'items.json',
       crafting: 'crafting.json',
       mapConfig: 'map_config.json',
+      gameplay: 'gameplay.json',
       worldGeneration: 'world_generation.json',
       dwarvenRuinsLevelIndex: 'levels/index.json',
       dwarvenRuinsSymbolMap: 'levels/symbols.json',
@@ -1074,6 +1076,9 @@
     MERCHANT_STOCK_CONFIG = content.merchantStockConfig
     AdaptivePlayerTrolling.configure(content.adaptivePlayerTrolling, content.monsterNames)
     RENDER_STYLE = content.rendering
+    if (typeof content.gameplay?.godMode !== 'boolean')
+      throw new Error('Invalid godMode flag in gameplay.json.')
+    GOD_MODE_ENABLED = content.gameplay.godMode
     PLAYER_RACE_IMAGES = content.playerVisuals.playerRaceImages || {}
     RACE_SELECTION_IMAGES = content.playerVisuals.raceSelectionImages || {}
     PLAYER_TERRAIN_BACKGROUNDS = content.playerVisuals.playerTerrainBackgrounds || {}
@@ -25567,6 +25572,9 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
 
   function useGodModeKey(disable = false) {
     const turningOff = disable || player.godMode
+    // content/gameplay.json gates live activation only. Recorded activations
+    // must still replay, and an already-active character may always turn it off.
+    if (!turningOff && !GOD_MODE_ENABLED && !replayPlaying && !replaySimulationMode) return
     // Only an accepted live activation can disqualify a character. Playback
     // replays recorded actions without opening a browser confirmation dialog.
     if (!turningOff && !replayPlaying && !replaySimulationMode &&
@@ -25839,6 +25847,7 @@ Context (avoid repeating earlier stories): ${JSON.stringify(context)}`
       return
     }
     if (k === 'g' || k === 'G') {
+      if (!GOD_MODE_ENABLED && !player.godMode) return
       ev.preventDefault()
       if (!ev.repeat && !ev.shiftKey) useGodModeKey()
       return

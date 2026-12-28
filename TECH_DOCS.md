@@ -46,10 +46,13 @@ Vagabond's file caches, never local saves, character records or replay state.
 No manual cache revision is required for GitHub Pages releases.
 
 The character-selection footer and successful manual save/load messages show
-the running build's seven-character commit hash, obtained from the controlling
-service worker. Uncontrolled or local pages show an unknown build identity.
-The displayed hash identifies the running game, not the save format or the
-build that originally created a loaded save.
+the running build's seven-character commit hash. A controlled page takes it from
+the controlling service worker; an uncontrolled page (for example after a hard
+reload that bypasses the worker) reads the deployed release marker instead. The
+hash updates when a worker later takes control. Local static servers without a
+rendered marker show an unknown build identity. The displayed hash identifies
+the running game, not the save format or the build that originally created a
+loaded save.
 
 ---
 
@@ -13981,7 +13984,7 @@ Current desktop controls include:
 | Caps Lock | Lock enemy ranges                                              |
 | + / - (including numpad) | Increase / decrease game tile size               |
 | Mouse wheel over game canvas | Increase / decrease game tile size           |
-| G | Toggle god mode on or off                                       |
+| G | Toggle god mode on/off (only when enabled in gameplay.json)     |
 
 Camera browsing is limited to previously discovered terrain on the current
 floor. Live actors and effects stay within the ordinary player-centred view;
@@ -14154,7 +14157,11 @@ There is currently no mobile button for waiting (skipping the turn).
 
 # 71. Debug Mode
 
-`G` requests activation of a developer/debug mode. In live play, enabling it
+`G` requests activation of a developer/debug mode. Live activation requires
+`content/gameplay.json` -> `godMode` to be `true`; the shipped default is
+`false`, so `G` does nothing for a character without God Mode already active.
+Recorded replay actions and an already-active character turning God Mode off
+are unaffected by the flag. In live play, enabling it
 first opens a confirmation explaining that the current character will be
 **permanently disqualified from Highscores**, even after disabling God Mode,
 refreshing, or loading a save from before its activation. Cancelling does not
@@ -14170,10 +14177,11 @@ gold to **5000g**, along with its normal debug stat grants. Activation clears
 all player cooldowns,
 including Soul Vessel powers, Last Stand, and Sacred Aegis. Other readiness
 conditions, such as Time Shift's Temporal Debt, still apply. Granted stats/gold
-remain. God Mode shows a visual reveal overlay for all generated floors, including maps not yet visited,
-and allows debug map navigation on that overlay. Like underground terrain,
-outdoor terrain outside the current field of view stays shaded whether or not
-it has been discovered. God Mode preserves the current field of view and
+remain. God Mode shows a visual reveal overlay for all generated floors,
+including maps not yet visited, and allows debug map navigation on that overlay.
+Like underground terrain, outdoor terrain outside the current field of view
+stays shaded whether or not it has been discovered. God Mode preserves the
+current field of view and
 leaves the underlying discovery grids intact. Real movement still discovers
 terrain with the ordinary rules, so exploration-dependent powers remain
 testable. Disabling God Mode hides the overlay and restores ordinary fog without

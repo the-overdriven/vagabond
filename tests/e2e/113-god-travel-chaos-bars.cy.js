@@ -38,6 +38,7 @@ describe('Hidden god travel and Chaos across prison bars', () => {
       cy.stub(win, 'confirm').returns(true)
       return win.eval(`(async () => {
         const check=(ok,reason)=>{if(!ok)throw Error(reason)}
+        GOD_MODE_ENABLED=true
         replayRecording=false
         startReplayRecording()
         const position={x:player.x,y:player.y},startTurn=turnCount,startRng=rngState
